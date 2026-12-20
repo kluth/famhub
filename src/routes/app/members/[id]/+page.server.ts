@@ -28,6 +28,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		target: publicMember(target),
 		pinLocked: !!target.pinLockedUntil && target.pinLockedUntil > new Date(),
+		voiceByName: target.voiceByName,
 		can: {
 			edit: isParent,
 			setPin: isParent && (isSelf || target.role === 'child'),
@@ -82,6 +83,16 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	voice: async (event) => {
+		const { family } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const form = await event.request.formData();
+		const voiceByName = form.get('voiceByName') === 'on';
+		await db.update(members).set({ voiceByName }).where(eq(members.id, target.id));
+		publish(family.id, 'members');
+		return { saved: 'Sprachsteuerung gespeichert.' };
 	},
 
 	clearPin: async (event) => {

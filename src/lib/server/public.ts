@@ -30,7 +30,9 @@ export function publicFamily(family: Family) {
 		timezone: family.timezone,
 		locationName: family.locationName,
 		latitude: family.latitude,
-		longitude: family.longitude
+		longitude: family.longitude,
+		voiceEnabled: family.voiceEnabled,
+		voiceWakeWord: family.voiceWakeWord
 	};
 }
 

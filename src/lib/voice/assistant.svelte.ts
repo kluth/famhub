@@ -1,0 +1,451 @@
+/**
+ * Sprachassistent am Tablet.
+ *
+ * Ablauf: Mikrofon läuft dauerhaft, ein Offline-Modell (Vosk, im Tablet) wartet auf das
+ * Aktivierungswort. Danach wird der Satz aufgenommen, bis eine Pause kommt, und als WAV an
+ * den Server geschickt (Whisper). Die Antwort wird vorgelesen. Ohne Whisper-Dienst wird –
+ * falls der Browser das kann – die eingebaute Spracherkennung genutzt.
+ */
+import { concat, downsample, encodeWav, Endpointer, NoiseFloor, RingBuffer, rms } from './audio.js';
+import { containsWakeWord, type KioskPage } from './intents.js';
+
+export type VoiceStatus =
+	'off' | 'loading' | 'needs-tap' | 'listening' | 'recording' | 'thinking' | 'speaking' | 'error';
+
+export type VoiceConfig = {
+	wakeWord: string;
+	/** Whisper-Dienst auf dem Server eingerichtet? */
+	server: boolean;
+	modelUrl: string;
+};
+
+type Reply = {
+	transcript: string;
+	say: string;
+	navigate?: KioskPage;
+	pending?: unknown;
+	understood: boolean;
+};
+
+type Recognizer = {
+	on(
+		event: 'result' | 'partialresult',
+		cb: (m: { result: { text?: string; partial?: string } }) => void
+	): void;
+	acceptWaveformFloat(buffer: Float32Array, sampleRate: number): void;
+	retrieveFinalResult(): void;
+	remove(): void;
+};
+type VoskModel = {
+	KaldiRecognizer: new (sampleRate: number) => Recognizer;
+	terminate(): void;
+};
+
+/** Fully Kiosk Browser stellt eine eigene Sprachausgabe bereit (JavaScript-Schnittstelle, Plus). */
+type Fully = { textToSpeech?: (text: string, locale?: string) => void };
+type SpeechRecognitionLike = {
+	lang: string;
+	interimResults: boolean;
+	maxAlternatives: number;
+	onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+	onerror: ((e: { error: string }) => void) | null;
+	onend: (() => void) | null;
+	start(): void;
+	abort(): void;
+};
+
+const PREROLL_S = 1.2;
+const GATE_HANGOVER_MS = 900;
+const CLOSE_AFTER_MS = 5000;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class VoiceAssistant {
+	status = $state<VoiceStatus>('off');
+	message = $state<string | null>(null);
+	transcript = $state('');
+	reply = $state('');
+	overlay = $state(false);
+	level = $state(0);
+
+	private stream: MediaStream | null = null;
+	private ctx: AudioContext | null = null;
+	private node: AudioWorkletNode | null = null;
+	private model: VoskModel | null = null;
+	private rec: Recognizer | null = null;
+	private ring = new RingBuffer(48000 * 2);
+	private noise = new NoiseFloor();
+	private mode: 'idle' | 'listening' | 'recording' = 'idle';
+	private gateUntil = 0;
+	private gateOpen = false;
+	private muteUntil = 0;
+	private recorded: Float32Array[] = [];
+	private endpointer = new Endpointer();
+	private pending: unknown = null;
+	private closeTimer: ReturnType<typeof setTimeout> | undefined;
+	private stopped = false;
+	private unlock = () => void this.resume();
+
+	constructor(
+		private readonly config: VoiceConfig,
+		private readonly hooks: {
+			navigate: (page: KioskPage) => void;
+			activity: () => void;
+			changed: () => void;
+		}
+	) {}
+
+	get sampleRate() {
+		return this.ctx?.sampleRate ?? 48000;
+	}
+
+	async start() {
+		this.stopped = false;
+		if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+			return this.fail('Die Sprachsteuerung braucht eine https-Adresse und Zugriff aufs Mikrofon.');
+		}
+		this.status = 'loading';
+		try {
+			await this.openMic();
+			const Vosk = (await import('vosk-browser')) as unknown as {
+				createModel?: (url: string, logLevel?: number) => Promise<VoskModel>;
+				default?: { createModel: (url: string, logLevel?: number) => Promise<VoskModel> };
+			};
+			const createModel = Vosk.createModel ?? Vosk.default!.createModel;
+			this.model = await Promise.race([
+				createModel(this.config.modelUrl, -1),
+				sleep(120_000).then(() => {
+					throw new Error('Zeitüberschreitung beim Laden des Sprachmodells');
+				})
+			]);
+			if (this.stopped) return this.stop();
+			this.newRecognizer();
+			this.mode = 'listening';
+			this.status = this.ctx?.state === 'suspended' ? 'needs-tap' : 'listening';
+			if (this.status === 'needs-tap')
+				document.addEventListener('pointerdown', this.unlock, { once: true });
+			this.message = null;
+		} catch (e) {
+			const text = e instanceof Error ? e.message : String(e);
+			if (/Permission|NotAllowed/i.test(text))
+				this.fail('Kein Zugriff aufs Mikrofon. Bitte in den Einstellungen erlauben.');
+			else this.fail(`Sprachsteuerung konnte nicht starten: ${text}`);
+		}
+	}
+
+	stop() {
+		this.stopped = true;
+		this.mode = 'idle';
+		clearTimeout(this.closeTimer);
+		document.removeEventListener('pointerdown', this.unlock);
+		this.closeMic();
+		this.rec?.remove();
+		this.rec = null;
+		this.model?.terminate();
+		this.model = null;
+		this.status = 'off';
+	}
+
+	/** Antippen des Mikrofon-Symbols: wie das Aktivierungswort */
+	trigger() {
+		if (this.status === 'needs-tap') return void this.resume();
+		if (this.mode === 'listening' && this.status === 'listening') this.wake(false);
+	}
+
+	close() {
+		this.overlay = false;
+		this.pending = null;
+		if (this.mode === 'recording') this.backToListening();
+	}
+
+	// --- Mikrofon --------------------------------------------------------------
+
+	private async openMic() {
+		this.stream = await navigator.mediaDevices.getUserMedia({
+			audio: {
+				channelCount: 1,
+				echoCancellation: true,
+				noiseSuppression: true,
+				autoGainControl: true
+			}
+		});
+		this.ctx ??= new AudioContext();
+		await this.ctx.audioWorklet.addModule('/voice/capture-worklet.js');
+		const source = this.ctx.createMediaStreamSource(this.stream);
+		this.node = new AudioWorkletNode(this.ctx, 'famhub-capture');
+		this.node.port.onmessage = (e: MessageEvent<Float32Array>) => this.onChunk(e.data);
+		const sink = this.ctx.createGain();
+		sink.gain.value = 0;
+		source.connect(this.node);
+		this.node.connect(sink);
+		sink.connect(this.ctx.destination);
+		this.ring = new RingBuffer(Math.round(this.ctx.sampleRate * 2));
+		// Mikrofon weg (z. B. Headset abgesteckt) → neu verbinden
+		this.stream.getAudioTracks()[0]?.addEventListener('ended', () => {
+			if (!this.stopped) void this.restartMic();
+		});
+	}
+
+	private closeMic() {
+		this.node?.disconnect();
+		this.node = null;
+		this.stream?.getTracks().forEach((t) => t.stop());
+		this.stream = null;
+		void this.ctx?.close();
+		this.ctx = null;
+	}
+
+	private async restartMic() {
+		this.closeMic();
+		await sleep(2000);
+		try {
+			await this.openMic();
+		} catch {
+			this.fail('Mikrofon nicht verfügbar.');
+		}
+	}
+
+	private async resume() {
+		await this.ctx?.resume();
+		if (this.ctx?.state === 'running' && this.status === 'needs-tap') this.status = 'listening';
+	}
+
+	private newRecognizer() {
+		this.rec?.remove();
+		if (!this.model) return;
+		const rec = new this.model.KaldiRecognizer(this.sampleRate);
+		rec.on('partialresult', (m) => this.checkWake(m.result.partial ?? ''));
+		rec.on('result', (m) => this.checkWake(m.result.text ?? ''));
+		this.rec = rec;
+	}
+
+	private onChunk(chunk: Float32Array) {
+		const level = rms(chunk);
+		const speech = this.noise.isSpeech(level);
+		this.noise.update(level);
+		this.level = Math.min(1, level * 12);
+		this.ring.push(chunk);
+		const now = performance.now();
+		const ms = (chunk.length / this.sampleRate) * 1000;
+
+		if (this.mode === 'recording') {
+			this.recorded.push(chunk);
+			const state = this.endpointer.push(speech, ms);
+			if (state === 'done') void this.finishRecording();
+			else if (state === 'timeout') void this.nothingHeard();
+			return;
+		}
+		if (this.mode !== 'listening' || now < this.muteUntil || !this.rec) return;
+
+		// Nur bei Geräuschen erkennen – spart im ruhigen Raum fast die ganze Rechenzeit
+		if (speech) this.gateUntil = now + GATE_HANGOVER_MS;
+		if (now < this.gateUntil) {
+			if (!this.gateOpen) {
+				this.gateOpen = true;
+				for (const c of this.ring.tail(Math.round(this.sampleRate * 0.3)).slice(0, -1)) {
+					this.rec.acceptWaveformFloat(c, this.sampleRate);
+				}
+			}
+			this.rec.acceptWaveformFloat(chunk, this.sampleRate);
+		} else if (this.gateOpen) {
+			this.gateOpen = false;
+			this.rec.retrieveFinalResult();
+		}
+	}
+
+	private checkWake(text: string) {
+		if (this.mode !== 'listening' || this.status !== 'listening') return;
+		if (text && containsWakeWord(text, this.config.wakeWord)) this.wake(true);
+	}
+
+	// --- Aufnahme und Antwort ---------------------------------------------------
+
+	private wake(withPreroll: boolean) {
+		this.hooks.activity();
+		clearTimeout(this.closeTimer);
+		this.newRecognizer();
+		this.gateOpen = false;
+		this.gateUntil = 0;
+		this.overlay = true;
+		this.transcript = '';
+		this.reply = '';
+		this.pending = null;
+		if (!this.config.server) return void this.browserRecognition();
+		this.startRecording(withPreroll);
+	}
+
+	private startRecording(withPreroll: boolean) {
+		this.recorded = withPreroll ? this.ring.tail(Math.round(this.sampleRate * PREROLL_S)) : [];
+		this.endpointer = new Endpointer();
+		this.mode = 'recording';
+		this.status = 'recording';
+		this.chime();
+	}
+
+	private async finishRecording() {
+		this.mode = 'idle';
+		this.status = 'thinking';
+		const samples = downsample(concat(this.recorded), this.sampleRate);
+		this.recorded = [];
+		const form = new FormData();
+		form.set('audio', new Blob([encodeWav(samples)], { type: 'audio/wav' }), 'sprache.wav');
+		if (this.pending) form.set('pending', JSON.stringify(this.pending));
+		await this.send(fetch('/kiosk/voice', { method: 'POST', body: form }));
+	}
+
+	/** Für Tests und die Browser-Spracherkennung: Text statt Aufnahme */
+	async sendText(text: string) {
+		this.overlay = true;
+		this.status = 'thinking';
+		this.transcript = text;
+		await this.send(
+			fetch('/kiosk/voice', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ text, pending: this.pending })
+			})
+		);
+	}
+
+	private async send(request: Promise<Response>) {
+		let reply: Reply;
+		try {
+			const res = await request;
+			reply = (await res.json()) as Reply;
+			if (!reply.say) throw new Error(`HTTP ${res.status}`);
+		} catch {
+			reply = {
+				transcript: this.transcript,
+				say: 'Das hat leider nicht geklappt. Versuch es bitte noch einmal.',
+				understood: false
+			};
+		}
+		this.transcript = reply.transcript || this.transcript;
+		this.reply = reply.say;
+		this.pending = reply.pending ?? null;
+		this.hooks.changed();
+		if (reply.navigate) this.hooks.navigate(reply.navigate);
+		await this.speak(reply.say);
+		if (this.stopped) return;
+		if (this.pending && this.overlay) {
+			if (this.config.server) this.startRecording(false);
+			else void this.browserRecognition();
+			return;
+		}
+		this.backToListening();
+		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+	}
+
+	private async nothingHeard() {
+		this.mode = 'idle';
+		this.recorded = [];
+		const say = this.pending
+			? 'Ich habe nichts gehört. Frag mich einfach noch einmal.'
+			: 'Ich habe nichts gehört.';
+		this.pending = null;
+		this.reply = say;
+		await this.speak(say);
+		this.backToListening();
+		this.closeTimer = setTimeout(() => (this.overlay = false), 2500);
+	}
+
+	private backToListening() {
+		this.mode = 'listening';
+		this.status = this.model ? 'listening' : 'off';
+	}
+
+	private async speak(text: string) {
+		this.status = 'speaking';
+		this.muteUntil = Infinity;
+		const estimate = 900 + text.length * 70;
+		const fully = (window as unknown as { fully?: Fully }).fully;
+		try {
+			if (fully?.textToSpeech) {
+				fully.textToSpeech(text, 'de_DE');
+				await sleep(estimate);
+			} else if ('speechSynthesis' in window) {
+				await new Promise<void>((resolve) => {
+					const u = new SpeechSynthesisUtterance(text);
+					u.lang = 'de-DE';
+					const voice = speechSynthesis
+						.getVoices()
+						.find((v) => v.lang.toLowerCase().startsWith('de'));
+					if (voice) u.voice = voice;
+					u.rate = 0.95;
+					const done = () => resolve();
+					u.onend = done;
+					u.onerror = done;
+					setTimeout(done, estimate * 2);
+					speechSynthesis.cancel();
+					speechSynthesis.speak(u);
+				});
+			} else {
+				await sleep(Math.min(estimate, 4000));
+			}
+		} finally {
+			this.muteUntil = performance.now() + 700;
+		}
+	}
+
+	/** Kurzer Zweiklang: „Ich höre zu“ */
+	private chime() {
+		const ctx = this.ctx;
+		if (!ctx || ctx.state !== 'running') return;
+		const t = ctx.currentTime;
+		for (const [i, freq] of [880, 1320].entries()) {
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.frequency.value = freq;
+			gain.gain.setValueAtTime(0, t + i * 0.12);
+			gain.gain.linearRampToValueAtTime(0.15, t + i * 0.12 + 0.02);
+			gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.18);
+			osc.connect(gain).connect(ctx.destination);
+			osc.start(t + i * 0.12);
+			osc.stop(t + i * 0.12 + 0.2);
+		}
+	}
+
+	/** Ohne Whisper: eingebaute Spracherkennung des Browsers (Chrome), falls vorhanden. */
+	private async browserRecognition() {
+		const w = window as unknown as {
+			SpeechRecognition?: new () => SpeechRecognitionLike;
+			webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+		};
+		const Impl = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+		if (!Impl) {
+			this.reply = 'Die Spracherkennung ist auf dem Server noch nicht eingerichtet.';
+			this.backToListening();
+			this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+			return;
+		}
+		this.mode = 'idle';
+		this.status = 'recording';
+		this.chime();
+		// Android gibt das Mikrofon nur an einen Nutzer: kurz freigeben
+		this.closeMic();
+		const text = await new Promise<string>((resolve) => {
+			const sr = new Impl();
+			sr.lang = 'de-DE';
+			sr.interimResults = false;
+			sr.maxAlternatives = 1;
+			let result = '';
+			sr.onresult = (e) => (result = e.results[0]?.[0]?.transcript ?? '');
+			sr.onerror = () => resolve('');
+			sr.onend = () => resolve(result);
+			sr.start();
+		});
+		try {
+			await this.openMic();
+		} catch {
+			this.fail('Mikrofon nicht verfügbar.');
+		}
+		if (!text) return this.nothingHeard();
+		await this.sendText(text);
+	}
+
+	private fail(message: string) {
+		this.status = 'error';
+		this.message = message;
+		this.mode = 'idle';
+	}
+}

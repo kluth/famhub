@@ -1,0 +1,60 @@
+/**
+ * Bausteine für gesprochene Antworten. Kurz, kindgerecht und so formuliert,
+ * dass eine Sprachausgabe sie flüssig vorliest (keine Emojis, „15 Uhr 30“ statt „15:30“).
+ */
+
+/** „A“, „A und B“, „A, B und C“ */
+export function listJoin(items: string[], word = 'und'): string {
+	if (items.length <= 1) return items[0] ?? '';
+	return `${items.slice(0, -1).join(', ')} ${word} ${items[items.length - 1]}`;
+}
+
+/** „15:30“ → „15 Uhr 30“, „08:00“ → „8 Uhr“ */
+export function timeWords(hhmm: string): string {
+	const [h, m] = hhmm.split(':').map(Number);
+	return m === 0 ? `${h} Uhr` : `${h} Uhr ${m}`;
+}
+
+export function pointsWords(n: number): string {
+	if (n === 1) return 'einen Punkt';
+	if (n === -1) return 'minus einen Punkt';
+	return `${n} Punkte`;
+}
+
+/** Emojis und Symbole entfernen, die eine Sprachausgabe vorlesen würde. */
+export function speakable(text: string): string {
+	return text
+		.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** Countdown für Kinder: „Heute ist Weihnachten!“, „Noch 3-mal schlafen bis Ostern.“ */
+export function sleepsUntil(days: number, title: string, date: string): string {
+	if (days === 0) return `Heute ist ${title}!`;
+	if (days === 1) return `Morgen ist ${title}! Nur noch einmal schlafen.`;
+	const when = dateWords(date);
+	const weeks = days >= 21 ? ` Das sind ungefähr ${Math.round(days / 7)} Wochen.` : '';
+	return `Noch ${days}-mal schlafen bis ${title}. Das ist am ${when}.${weeks}`;
+}
+
+const MONTHS = [
+	'Januar',
+	'Februar',
+	'März',
+	'April',
+	'Mai',
+	'Juni',
+	'Juli',
+	'August',
+	'September',
+	'Oktober',
+	'November',
+	'Dezember'
+];
+
+/** „2026-12-24“ → „24. Dezember“ */
+export function dateWords(date: string): string {
+	const [, m, d] = date.split('-').map(Number);
+	return `${d}. ${MONTHS[m - 1]}`;
+}

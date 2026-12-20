@@ -26,13 +26,19 @@ export class RateLimiter {
 		this.hits.delete(key);
 	}
 
+	/** Einen gezählten Versuch zurücknehmen (z. B. nach erfolgreicher Anmeldung). */
+	refund(key: string, now = Date.now()) {
+		const entry = this.hits.get(key);
+		if (entry && entry.resetAt > now && entry.count > 0) entry.count--;
+	}
+
 	private prune(now: number) {
 		if (this.hits.size < 10_000) return;
 		for (const [key, entry] of this.hits) if (entry.resetAt <= now) this.hits.delete(key);
 	}
 }
 
-/** Login- und Registrierungsversuche: 10 pro 15 Minuten je IP. */
+/** Fehlgeschlagene Login- und Registrierungsversuche: 10 pro 15 Minuten je IP. */
 export const authLimiter = new RateLimiter(10, 15 * 60 * 1000);
 /** Eingabe von Kopplungscodes: 20 pro 15 Minuten je Benutzer. */
 export const pairingLimiter = new RateLimiter(20, 15 * 60 * 1000);

@@ -1,9 +1,16 @@
+# --- Offline-Sprachmodell für das Aktivierungswort (Vosk, Deutsch, ~45 MB, Prüfsumme fest) ---
+FROM --platform=$BUILDPLATFORM alpine:3.21 AS voice-model
+RUN apk add --no-cache curl
+COPY scripts/fetch-voice-model.sh /fetch-voice-model.sh
+RUN sh /fetch-voice-model.sh /voice
+
 # --- Build (läuft auf der Plattform des Build-Rechners, das Ergebnis ist reines JavaScript) ---
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+COPY --from=voice-model /voice/ ./static/voice/
 # SvelteKit prüft die Umgebungsvariablen schon beim Build; die echte Adresse kommt zur Laufzeit.
 # Beim Build wird keine Verbindung aufgebaut.
 RUN DATABASE_URL=postgres://build:build@localhost:5432/build npm run build

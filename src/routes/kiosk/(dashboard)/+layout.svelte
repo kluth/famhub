@@ -4,6 +4,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Clock from '#lib/components/Clock.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
+	import VoiceControl from '#lib/components/VoiceControl.svelte';
 	import {
 		kioskSession,
 		setKioskContext,
@@ -221,7 +222,17 @@
 					{/if}
 				</h1>
 			</div>
-			<div class="shrink-0"><Clock timezone={data.family.timezone} {now} /></div>
+			<div class="flex shrink-0 items-start gap-4">
+				{#if data.voice.enabled}
+					<VoiceControl
+						config={data.voice}
+						onnavigate={(target: string) => void goto(target)}
+						onactivity={onActivity}
+						onchanged={() => void invalidateAll()}
+					/>
+				{/if}
+				<Clock timezone={data.family.timezone} {now} />
+			</div>
 		</header>
 
 		<main class="flex min-h-0 grow flex-col">

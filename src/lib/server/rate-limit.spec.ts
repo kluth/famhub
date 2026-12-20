@@ -13,6 +13,22 @@ describe('RateLimiter', () => {
 	});
 });
 
+describe('RateLimiter.refund', () => {
+	it('zählt erfolgreiche Versuche nicht, Fehlversuche schon', () => {
+		const limiter = new RateLimiter(2, 1000);
+		for (let i = 0; i < 5; i++) {
+			expect(limiter.consume('ip', 10)).toBe(true);
+			limiter.refund('ip', 10);
+		}
+		expect(limiter.consume('ip', 10)).toBe(true);
+		expect(limiter.consume('ip', 10)).toBe(true);
+		expect(limiter.consume('ip', 10)).toBe(false);
+		// Ein Erfolg nimmt nur den eigenen Versuch zurück, nicht die Fehlversuche
+		limiter.refund('ip', 10);
+		expect(limiter.consume('ip', 10)).toBe(false);
+	});
+});
+
 describe('clientAddress', () => {
 	it('fällt ohne Proxy-Header auf einen gemeinsamen Zähler zurück', () => {
 		expect(clientAddress({ getClientAddress: () => '203.0.113.5' })).toBe('203.0.113.5');

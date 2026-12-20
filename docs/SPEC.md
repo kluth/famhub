@@ -97,10 +97,11 @@ Foto-Diashow · Home-Assistant-Integration · weitere Sprachen · Taschengeld ·
 - **Hintergrundjobs**: Kalender-Abgleich, Erinnerungen und Aufräumen laufen als Timer im App-Prozess (eine Instanz pro Server, daher ohne Job-Queue). Wiederkehrende Aufgaben brauchen keinen Job: Sie werden beim Anzeigen aus der Regel berechnet.
 - **i18n**: Paraglide ist eingerichtet. Die Texte stehen in M0 noch direkt im Code und werden ausgelagert, sobald eine zweite Sprache dazukommt.
 - **Betrieb**: Docker Compose (App, Postgres, cloudflared) auf dem Mini-PC; tägliche Backups mit `pg_dump`
+- **Sprache**: Das Aktivierungswort erkennt Vosk (WebAssembly, deutsches Small-Modell) im Browser, weil die WebView von Fully keine Web Speech API hat. Den Satz danach erkennt Whisper (speaches, optionaler Compose-Dienst). Die Intents werden regelbasiert erkannt (unscharfer Abgleich mit Namen, Aufgaben, Listen), ohne Sprachmodell. Wo der Browser selbst Sprache erkennt und kein Whisper eingerichtet ist, wird die Browser-Erkennung genutzt.
 
 ### Datenmodell (Skizze)
 
-`users` · `families` · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` · `shopping_catalog` (gelernte Kategorien, Häufigkeit) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `countdowns` · `notice_log` (verschickte Tages-Hinweise) · `dishes` (Lieblingsgerichte mit Zutaten) · `meals` (Essensplan je Tag und Mahlzeit) · `waste_rules` (feste Abfuhr-Rhythmen) · `waste_pickups` (Termine aus dem iCal-Abfuhrkalender) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel)
+`users` · `families` · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen, Sprach-Freigabe; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` · `shopping_catalog` (gelernte Kategorien, Häufigkeit) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `countdowns` · `notice_log` (verschickte Tages-Hinweise) · `dishes` (Lieblingsgerichte mit Zutaten) · `meals` (Essensplan je Tag und Mahlzeit) · `waste_rules` (feste Abfuhr-Rhythmen) · `waste_pickups` (Termine aus dem iCal-Abfuhrkalender) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel)
 
 Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vorab erzeugt, sondern aus der Regel berechnet. Gespeichert wird nur, was erledigt ist.
 
@@ -116,6 +117,7 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 8. ✅ **M7 Geburtstage & Countdowns**
 9. ✅ **M8 Essensplan** (Woche mittags/abends, Lieblingsgerichte, Zutaten auf die Einkaufsliste)
 10. ✅ **M9 Müllabfuhrkalender** (iCal der Stadt oder fester Rhythmus, Hinweis am Tablet, Mitteilung am Vorabend)
+11. ✅ **M10 Sprachsteuerung** (Aktivierungswort offline am Tablet, Satz-Erkennung mit Whisper auf dem eigenen Server; Fragen beantworten, Aufgaben abhaken, Einkaufsliste, Seiten öffnen. „Name sagen reicht“ für Kinder ohne PIN und freigeschaltete Mitglieder)
 
 ## 8. Offene Punkte / Risiken
 

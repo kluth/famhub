@@ -1,0 +1,132 @@
+import { error, json } from '@sveltejs/kit';
+import type { RequestHandler } from './$types';
+import { requireDevice } from '#lib/server/auth.js';
+import { RateLimiter } from '#lib/server/rate-limit.js';
+import { SttError, transcribe } from '#lib/server/voice/stt.js';
+import {
+	handleTranscript,
+	sttPrompt,
+	voiceContext,
+	type VoicePending
+} from '#lib/server/voice/handle.js';
+import type { VoiceIntent } from '#lib/voice/intents.js';
+
+/** Max. 40 Sprachbefehle je Tablet in 5 Minuten */
+const limiter = new RateLimiter(40, 5 * 60 * 1000);
+// 12 s Sprache (16 kHz, 16 bit) sind ~400 KB; BODY_SIZE_LIMIT im Container ist 1 MB
+const MAX_AUDIO_BYTES = 900 * 1024;
+const MAX_TEXT = 500;
+
+const INTENT_KINDS = new Set<VoiceIntent['kind']>([
+	'help',
+	'cancel',
+	'thanks',
+	'greet',
+	'navigate',
+	'time',
+	'date',
+	'weather',
+	'meal',
+	'agenda',
+	'waste',
+	'countdown',
+	'points',
+	'chores.list',
+	'chores.done',
+	'shopping.add',
+	'shopping.read',
+	'unknown'
+]);
+
+/** Die offene Rückfrage kommt vom Tablet zurück – nur die erwartete Form zulassen. */
+function parsePending(value: unknown): VoicePending | null {
+	try {
+		const raw: unknown =
+			typeof value === 'string' && value.length < 4000 ? (JSON.parse(value) as unknown) : value;
+		if (!raw || typeof raw !== 'object') return null;
+		const p = raw as Record<string, unknown>;
+		if (p.need === 'command' && typeof p.speakerId === 'string') {
+			return { need: 'command', speakerId: p.speakerId };
+		}
+		const intent = p.intent as { kind?: unknown } | undefined;
+		if (p.need === 'speaker' && intent && INTENT_KINDS.has(intent.kind as VoiceIntent['kind'])) {
+			const i = intent as VoiceIntent;
+			// Nur Rückfragen, die der Server auch stellt
+			if (i.kind === 'chores.done' && Array.isArray(i.choreIds)) {
+				return {
+					need: 'speaker',
+					intent: {
+						kind: 'chores.done',
+						choreIds: i.choreIds.filter((x) => typeof x === 'string').slice(0, 3)
+					}
+				};
+			}
+			if (i.kind === 'countdown' && i.target?.kind === 'birthday') {
+				return {
+					need: 'speaker',
+					intent: { kind: 'countdown', target: { kind: 'birthday', memberId: null } }
+				};
+			}
+		}
+	} catch {
+		// ungültig → ignorieren
+	}
+	return null;
+}
+
+/**
+ * Sprachbefehl vom Tablet: Aufnahme (WAV, multipart) oder schon erkannter Text (JSON,
+ * z. B. aus der Browser-Spracherkennung). Antwortet mit dem Text zum Vorlesen.
+ */
+export const POST: RequestHandler = async (event) => {
+	const { device, family } = requireDevice(event);
+	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
+	if (!limiter.consume(device.id)) {
+		return json(
+			{
+				transcript: '',
+				say: 'Moment, nicht so schnell. Versuch es gleich noch einmal.',
+				understood: false
+			},
+			{ status: 429 }
+		);
+	}
+
+	const type = event.request.headers.get('content-type') ?? '';
+	const ctx = await voiceContext(family, device);
+	let transcript = '';
+	let pending: VoicePending | null = null;
+
+	if (type.startsWith('multipart/form-data')) {
+		const form = await event.request.formData();
+		const audio = form.get('audio');
+		pending = parsePending(form.get('pending'));
+		if (!(audio instanceof Blob) || audio.size === 0) error(400, 'Aufnahme fehlt');
+		if (audio.size > MAX_AUDIO_BYTES) error(413, 'Aufnahme zu lang');
+		try {
+			transcript = await transcribe(audio, sttPrompt(ctx));
+		} catch (e) {
+			if (!(e instanceof SttError)) throw e;
+			console.warn('Sprachsteuerung:', e.message);
+			return json(
+				{
+					transcript: '',
+					say: 'Die Spracherkennung ist gerade nicht erreichbar. Bitte später noch einmal.',
+					understood: false
+				},
+				{ status: 503 }
+			);
+		}
+	} else if (type.startsWith('application/json')) {
+		const body = (await event.request.json().catch(() => ({}))) as {
+			text?: unknown;
+			pending?: unknown;
+		};
+		transcript = typeof body.text === 'string' ? body.text.slice(0, MAX_TEXT) : '';
+		pending = parsePending(body.pending);
+	} else {
+		error(415, 'Aufnahme oder JSON erwartet');
+	}
+
+	return json(await handleTranscript(ctx, transcript, pending));
+};

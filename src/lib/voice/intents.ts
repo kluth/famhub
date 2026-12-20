@@ -1,0 +1,621 @@
+/**
+ * Versteht kurze deutsche Sätze von Kindern und Eltern am Tablet.
+ * Bewusst regelbasiert: vorhersagbar, offline, schnell und testbar.
+ */
+import type { MealSlot } from '#lib/meals.js';
+import { classifyWaste, type WasteType } from '#lib/waste.js';
+import { addDays, isoWeekday } from '#lib/chores/schedule.js';
+import { HOLIDAYS } from './holidays.js';
+import { fold, similarity, titleScore, tokenize, type Token } from './text.js';
+
+export const VOICE_WAKE_WORDS = [
+	{ value: 'hallo tablet', label: 'Hallo Tablet' },
+	{ value: 'hallo computer', label: 'Hallo Computer' },
+	{ value: 'hallo kalender', label: 'Hallo Kalender' },
+	{ value: 'hallo pinnwand', label: 'Hallo Pinnwand' }
+] as const;
+export type WakeWord = (typeof VOICE_WAKE_WORDS)[number]['value'];
+export const DEFAULT_WAKE_WORD: WakeWord = 'hallo tablet';
+
+export function isWakeWord(value: string): value is WakeWord {
+	return VOICE_WAKE_WORDS.some((w) => w.value === value);
+}
+
+/** Enthält der (Vosk-)Text das Aktivierungswort als zusammenhängende Wörter? */
+export function containsWakeWord(text: string, wake: string): boolean {
+	const words = tokenize(text).map((t) => t.norm);
+	const target = tokenize(wake).map((t) => t.norm);
+	if (target.length === 0) return false;
+	for (let i = 0; i + target.length <= words.length; i++) {
+		if (target.every((w, j) => words[i + j] === w)) return true;
+	}
+	return false;
+}
+
+export const KIOSK_PAGES = {
+	'/kiosk': 'die Startseite',
+	'/kiosk/calendar': 'den Kalender',
+	'/kiosk/chores': 'die Aufgaben',
+	'/kiosk/rewards': 'die Belohnungen',
+	'/kiosk/shopping': 'die Einkaufsliste',
+	'/kiosk/meals': 'den Essensplan'
+} as const;
+export type KioskPage = keyof typeof KIOSK_PAGES;
+
+export type CountdownTarget =
+	| { kind: 'birthday'; memberId: string | null }
+	| { kind: 'special'; key: string }
+	| { kind: 'holiday'; title: string }
+	| { kind: 'next' };
+
+export type VoiceIntent =
+	| { kind: 'help' }
+	| { kind: 'cancel' }
+	| { kind: 'thanks' }
+	| { kind: 'greet' }
+	| { kind: 'navigate'; page: KioskPage }
+	| { kind: 'time' }
+	| { kind: 'date' }
+	| { kind: 'weather'; day: number }
+	| { kind: 'meal'; day: number; slot: MealSlot | null }
+	| { kind: 'agenda'; day: number }
+	| { kind: 'waste'; type: WasteType | null }
+	| { kind: 'countdown'; target: CountdownTarget }
+	| { kind: 'points' }
+	| { kind: 'chores.list' }
+	| { kind: 'chores.done'; choreIds: string[] }
+	| { kind: 'shopping.add'; items: string[]; listId: string | null }
+	| { kind: 'shopping.read'; listId: string | null }
+	| { kind: 'unknown' };
+
+export type VoiceContext = {
+	/** YYYY-MM-DD in der Zeitzone der Familie */
+	today: string;
+	members: { id: string; name: string }[];
+	/** Heute fällige Aufgaben */
+	chores: { id: string; title: string }[];
+	lists: { id: string; name: string }[];
+	/** Countdowns der Familie (ohne Geburtstage) */
+	specials: { key: string; title: string }[];
+	wakeWord?: string;
+};
+
+export type ParsedUtterance = {
+	intent: VoiceIntent;
+	/** Ausdrücklich genannt: „Ich bin Emma“, „Hier ist Paul“ */
+	speakerId: string | null;
+	/** Im Satz erwähnte Mitglieder in Reihenfolge */
+	mentionedIds: string[];
+	/** Spricht jemand von sich („ich“, „mein“)? */
+	firstPerson: boolean;
+};
+
+// ---------------------------------------------------------------------------
+
+const LEADING_FILLERS = new Set([
+	'hallo',
+	'hey',
+	'hi',
+	'ok',
+	'okay',
+	'aehm',
+	'aeh',
+	'hm',
+	'hmm',
+	'also',
+	'famhub',
+	'fam',
+	'hub',
+	'tablet'
+]);
+
+function stripLeading(tokens: Token[], wake?: string): Token[] {
+	const wakeWords = new Set(wake ? tokenize(wake).map((t) => t.norm) : []);
+	let i = 0;
+	while (
+		i < tokens.length &&
+		(LEADING_FILLERS.has(tokens[i].norm) || wakeWords.has(tokens[i].norm))
+	)
+		i++;
+	return tokens.slice(i);
+}
+
+function nameMatches(spoken: string, name: string): boolean {
+	if (spoken === name) return true;
+	if (spoken === `${name}s` || spoken === `${name}es`) return true; // Genitiv
+	return name.length >= 4 && similarity(spoken, name) >= 0.8;
+}
+
+/** Index (erstes Wort), an dem ein Mitgliedsname im Satz steht, oder -1. */
+function findName(tokens: Token[], name: string): number {
+	const parts = tokenize(name).map((t) => t.norm);
+	if (parts.length === 0) return -1;
+	for (let i = 0; i + parts.length <= tokens.length; i++) {
+		if (parts.every((p, j) => nameMatches(tokens[i + j].norm, p))) return i;
+	}
+	// Mehrteilige Namen („Oma Gisela“) auch am markanten letzten Teil erkennen
+	if (parts.length > 1) {
+		const last = parts[parts.length - 1];
+		const idx = tokens.findIndex((t) => last.length >= 4 && nameMatches(t.norm, last));
+		if (idx >= 0) return idx;
+	}
+	return -1;
+}
+
+const GREET_WORDS = new Set(['ich', 'bin', 'hier', 'ist', 'heisse', 'spricht', 'und', 'das']);
+const FIRST_PERSON = new Set(['ich', 'mein', 'meine', 'meinen', 'meinem', 'meiner', 'mir', 'mich']);
+
+function dayOffset(w: string[], today: string): number {
+	if (w.includes('uebermorgen')) return 2;
+	if (w.includes('morgen') && !w.includes('heute')) return 1;
+	const weekdays = [
+		'montag',
+		'dienstag',
+		'mittwoch',
+		'donnerstag',
+		'freitag',
+		'samstag',
+		'sonntag'
+	];
+	const idx = weekdays.findIndex((d) => w.includes(d) || w.includes(`${d}s`));
+	if (idx >= 0) return (idx + 1 - isoWeekday(today) + 7) % 7;
+	return 0;
+}
+
+function hasPhrase(w: string[], phrase: string): boolean {
+	const p = phrase.split(' ');
+	for (let i = 0; i + p.length <= w.length; i++) {
+		if (p.every((x, j) => w[i + j] === x)) return true;
+	}
+	return false;
+}
+
+const NAV_VERBS = new Set([
+	'zeig',
+	'zeige',
+	'zeigen',
+	'oeffne',
+	'oeffnen',
+	'geh',
+	'gehe',
+	'gehen',
+	'wechsel',
+	'wechsle',
+	'wechseln',
+	'zurueck'
+]);
+const PAGE_WORDS: [string[], KioskPage][] = [
+	[['kalender', 'termine', 'terminkalender'], '/kiosk/calendar'],
+	[['essensplan', 'speiseplan', 'essen', 'wochenplan'], '/kiosk/meals'],
+	[['einkaufsliste', 'einkaufslisten', 'einkauf', 'einkaufen', 'liste'], '/kiosk/shopping'],
+	[['aufgaben', 'aufgabe', 'aemtchen', 'dienste'], '/kiosk/chores'],
+	[['belohnungen', 'belohnung', 'punkte', 'punktestand'], '/kiosk/rewards'],
+	[['startseite', 'start', 'anfang', 'uebersicht', 'pinnwand', 'home'], '/kiosk']
+];
+
+function pageFrom(w: string[]): KioskPage | null {
+	for (const [words, page] of PAGE_WORDS) if (words.some((x) => w.includes(x))) return page;
+	return null;
+}
+
+// --- Einkaufsliste -----------------------------------------------------------
+
+const SHOP_VERBS = new Set([
+	'schreib',
+	'schreibe',
+	'schreibt',
+	'schreiben',
+	'setz',
+	'setze',
+	'setzt',
+	'setzen',
+	'pack',
+	'packe',
+	'packt',
+	'packen',
+	'tu',
+	'tue',
+	'tun',
+	'fueg',
+	'fuege',
+	'fuegen',
+	'nimm',
+	'notier',
+	'notiere',
+	'notieren',
+	'merk',
+	'merke',
+	'brauchen',
+	'braucht',
+	'fehlt',
+	'fehlen',
+	'kaufen',
+	'kauft',
+	'kauf',
+	'besorgen',
+	'besorgt'
+]);
+const ITEM_FILLERS = new Set([
+	'mal',
+	'bitte',
+	'doch',
+	'noch',
+	'auch',
+	'uns',
+	'wir',
+	'ihr',
+	'du',
+	'dass',
+	'es',
+	'mir',
+	'einfach',
+	'kannst',
+	'koenntest',
+	'kann',
+	'man',
+	'dazu',
+	'hinzu',
+	'drauf',
+	'oben',
+	'neu'
+]);
+const ITEM_ARTICLES = new Set([
+	'die',
+	'den',
+	'das',
+	'der',
+	'ein',
+	'eine',
+	'einen',
+	'etwas',
+	'paar',
+	'neue',
+	'neuen',
+	'frische',
+	'frischen'
+]);
+const LIST_PREPS = new Set(['auf', 'zur', 'zu', 'in', 'an', 'fuer']);
+const LIST_ARTICLES = new Set(['die', 'der', 'den', 'unsere', 'unserer', 'meine', 'eure']);
+
+function isListWord(norm: string) {
+	return norm === 'liste' || norm === 'einkaufszettel' || norm.endsWith('liste');
+}
+
+function matchList(word: string, lists: VoiceContext['lists']): string | null {
+	if (!word) return null;
+	for (const l of lists) {
+		const name = fold(l.name);
+		if (
+			name === word ||
+			similarity(name, word) >= 0.8 ||
+			(word.length >= 4 && name.startsWith(word))
+		)
+			return l.id;
+	}
+	return null;
+}
+
+function findListId(tokens: Token[], markerIdx: number, lists: VoiceContext['lists']) {
+	const marker = tokens[markerIdx]?.norm ?? '';
+	if (marker.endsWith('liste') && marker !== 'liste' && marker !== 'einkaufsliste') {
+		const id = matchList(marker.slice(0, -'liste'.length), lists);
+		if (id) return id;
+	}
+	// „auf die Drogerie-Liste“, „auf die Liste für die Drogerie“
+	for (const t of [
+		...tokens.slice(Math.max(0, markerIdx - 2), markerIdx),
+		...tokens.slice(markerIdx + 1)
+	]) {
+		const id = matchList(t.norm, lists);
+		if (id) return id;
+	}
+	return null;
+}
+
+function cleanItem(tokens: Token[]): string {
+	let part = tokens.filter((t) => !ITEM_FILLERS.has(t.norm));
+	while (part.length > 1 && ITEM_ARTICLES.has(part[0].norm)) part = part.slice(1);
+	if (part.length === 1 && ITEM_ARTICLES.has(part[0].norm)) return '';
+	return part
+		.map((t) => t.raw)
+		.join(' ')
+		.slice(0, 80);
+}
+
+/** Artikel aus „Schreib Milch und zwei Gurken auf die Einkaufsliste“. */
+export function extractShoppingItems(tokens: Token[], lists: VoiceContext['lists']) {
+	const markerIdx = tokens.findIndex((t) => isListWord(t.norm));
+	let end = tokens.length;
+	if (markerIdx >= 0) {
+		end = markerIdx;
+		while (end > 0 && LIST_ARTICLES.has(tokens[end - 1].norm)) end--;
+		while (end > 0 && LIST_PREPS.has(tokens[end - 1].norm)) end--;
+		// Name der Liste zwischen Artikel und „Liste“ („auf die Drogerie Liste“)
+		if (end < markerIdx && matchList(tokens[markerIdx - 1].norm, lists))
+			end = Math.min(end, markerIdx - 1);
+	}
+	const verbIdx = tokens.slice(0, end).findLastIndex((t) => SHOP_VERBS.has(t.norm));
+	let region = verbIdx >= 0 ? tokens.slice(verbIdx + 1, end) : tokens.slice(0, end);
+	// „Milch brauchen wir“: Artikel stehen vor dem Verb
+	if (region.every((t) => ITEM_FILLERS.has(t.norm)) && verbIdx > 0)
+		region = tokens.slice(0, verbIdx);
+
+	const items: string[] = [];
+	let current: Token[] = [];
+	for (const t of region) {
+		if (t.norm === 'und' || t.norm === 'sowie' || t.norm === 'oder') {
+			items.push(cleanItem(current));
+			current = [];
+		} else {
+			current.push(t);
+			if (t.comma) {
+				items.push(cleanItem(current));
+				current = [];
+			}
+		}
+	}
+	items.push(cleanItem(current));
+	return {
+		items: items.filter(Boolean).slice(0, 5),
+		listId: markerIdx >= 0 ? findListId(tokens, markerIdx, lists) : null
+	};
+}
+
+// --- Aufgaben ------------------------------------------------------------------
+
+const DONE_WORDS = new Set(['fertig', 'erledigt', 'geschafft', 'gemacht', 'getan', 'durch']);
+const HAVE = new Set(['habe', 'hab', 'hat', 'haben', 'hatte', 'bin', 'ist']);
+
+function looksDone(tokens: Token[]): boolean {
+	if (tokens.some((t) => DONE_WORDS.has(t.norm))) return true;
+	const w = tokens.map((t) => t.norm);
+	// „ich habe Zähne geputzt“, „Paul hat sein Zimmer aufgeräumt“
+	return (
+		w.some((x) => HAVE.has(x)) &&
+		tokens.some((t) =>
+			/^(ge|zurueckge|rausge|reinge|aufge|ausge|abge|ange|einge|mitge|wegge|zuge|vorge|nachge|hinge|herge)\w{3,}(t|en)$/.test(
+				t.norm
+			)
+		)
+	);
+}
+
+function matchChores(tokens: Token[], chores: VoiceContext['chores']): string[] {
+	const scored = chores
+		.map((c) => ({ id: c.id, score: titleScore(c.title, tokens) }))
+		.filter((c) => c.score >= 0.5)
+		.sort((a, b) => b.score - a.score);
+	if (scored.length === 0) return [];
+	return scored.filter((c) => c.score === scored[0].score).map((c) => c.id);
+}
+
+// --- Hauptfunktion ---------------------------------------------------------------
+
+export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance {
+	const all = stripLeading(tokenize(text), ctx.wakeWord);
+	const w = all.map((t) => t.norm);
+	const s = w.join(' ');
+	const has = (...words: string[]) => words.some((x) => w.includes(x));
+
+	// Wer spricht, wer wird erwähnt?
+	const mentions = ctx.members
+		.map((m) => ({
+			id: m.id,
+			idx: findName(all, m.name),
+			len: Math.max(1, tokenize(m.name).length)
+		}))
+		.filter((m) => m.idx >= 0)
+		.sort((a, b) => a.idx - b.idx);
+	let speakerId: string | null = null;
+	for (const m of mentions) {
+		const before = w.slice(Math.max(0, m.idx - 2), m.idx).join(' ');
+		if (/(ich bin|hier ist|ich heisse|bin|hier spricht)$/.test(before) || m.idx === 0) {
+			speakerId = m.id;
+			break;
+		}
+	}
+	const firstPerson = w.some((x) => FIRST_PERSON.has(x));
+	const result = (intent: VoiceIntent): ParsedUtterance => ({
+		intent,
+		speakerId,
+		mentionedIds: mentions.map((m) => m.id),
+		firstPerson
+	});
+
+	if (w.length === 0) return result({ kind: 'unknown' });
+
+	// Nur ein Name oder „Ich bin Emma“ → Begrüßung, danach Rückfrage
+	const covered = (i: number) => mentions.some((m) => i >= m.idx && i < m.idx + m.len);
+	const nameOnly = mentions.length > 0 && w.every((x, i) => GREET_WORDS.has(x) || covered(i));
+	if (nameOnly) {
+		speakerId ??= mentions[0].id;
+		return result({ kind: 'greet' });
+	}
+
+	if (/^(nichts|nix|abbrechen|abbruch|stopp|stop|egal|vergiss es|schon gut|nein|nee|ende)$/.test(s))
+		return result({ kind: 'cancel' });
+	if (/^(danke|dankeschoen|danke schoen|vielen dank|super danke|toll danke)$/.test(s))
+		return result({ kind: 'thanks' });
+	if (
+		has('hilfe') ||
+		hasPhrase(w, 'was kannst du') ||
+		hasPhrase(w, 'was kann ich') ||
+		hasPhrase(w, 'was weisst du')
+	)
+		return result({ kind: 'help' });
+
+	// Seiten öffnen: „Zeig mir den Kalender“, oder nur „Kalender“
+	const page = pageFrom(w);
+	if (page && (has(...NAV_VERBS) || w.length <= 2)) return result({ kind: 'navigate', page });
+
+	// Einkaufsliste lesen: „Was steht auf der Einkaufsliste?“, „Was müssen wir kaufen?“
+	const markerIdx = all.findIndex((t) => isListWord(t.norm));
+	if (
+		(hasPhrase(w, 'was steht') && markerIdx >= 0) ||
+		/^was (muessen|sollen) wir (noch )?(ein)?kaufen$/.test(s) ||
+		/^was brauchen wir( noch)?$/.test(s)
+	) {
+		return result({
+			kind: 'shopping.read',
+			listId: markerIdx >= 0 ? findListId(all, markerIdx, ctx.lists) : null
+		});
+	}
+
+	// Einkaufsliste ergänzen
+	const shopVerb = w.some((x) => SHOP_VERBS.has(x));
+	if (
+		(markerIdx >= 0 && (shopVerb || markerIdx > 0)) ||
+		hasPhrase(w, 'wir brauchen') ||
+		hasPhrase(w, 'brauchen wir') ||
+		has('fehlt', 'fehlen')
+	) {
+		const { items, listId } = extractShoppingItems(all, ctx.lists);
+		if (items.length > 0) return result({ kind: 'shopping.add', items, listId });
+	}
+
+	if (
+		hasPhrase(w, 'wie spaet') ||
+		hasPhrase(w, 'wieviel uhr') ||
+		hasPhrase(w, 'wie viel uhr') ||
+		has('uhrzeit')
+	)
+		return result({ kind: 'time' });
+	if (
+		hasPhrase(w, 'welcher tag') ||
+		hasPhrase(w, 'welches datum') ||
+		hasPhrase(w, 'der wievielte') ||
+		hasPhrase(w, 'welchen tag') ||
+		(has('datum') && !has('geburtstag'))
+	)
+		return result({ kind: 'date' });
+
+	// Aufgabe erledigt: „Ich habe Zähne geputzt“
+	if (looksDone(all)) {
+		const choreIds = matchChores(all, ctx.chores);
+		if (choreIds.length > 0 || has('aufgabe', 'aufgaben'))
+			return result({ kind: 'chores.done', choreIds });
+	}
+	if (
+		has('aufgaben', 'aufgabe', 'aemtchen') ||
+		/was (muss|soll|darf) ich( heute| noch| jetzt)* (machen|tun|erledigen)/.test(s) ||
+		/(hab|habe) ich (noch )?(was|etwas) zu tun/.test(s)
+	)
+		return result({ kind: 'chores.list' });
+	if (has('punkte', 'punktestand', 'sterne', 'sternchen')) return result({ kind: 'points' });
+
+	// Countdowns: „Wie oft noch schlafen bis Weihnachten?“, „Wann hat Emma Geburtstag?“
+	const askWhen =
+		has('wann', 'lange', 'oft', 'tage') || hasPhrase(w, 'wie viele') || has('schlafen', 'bis');
+	const holiday = HOLIDAYS.find((h) => h.words.some((x) => w.includes(x)));
+	if (askWhen && (has('geburtstag', 'geburtstage') || holiday || has('schlafen'))) {
+		if (has('geburtstag', 'geburtstage')) {
+			const other = mentions.find((m) => m.id !== speakerId) ?? (firstPerson ? null : mentions[0]);
+			return result({
+				kind: 'countdown',
+				target: { kind: 'birthday', memberId: other ? other.id : null }
+			});
+		}
+		const special = ctx.specials
+			.map((c) => ({ key: c.key, score: titleScore(c.title, all) }))
+			.filter((c) => c.score >= 0.5)
+			.sort((a, b) => b.score - a.score)[0];
+		if (special)
+			return result({ kind: 'countdown', target: { kind: 'special', key: special.key } });
+		if (holiday)
+			return result({ kind: 'countdown', target: { kind: 'holiday', title: holiday.title } });
+		return result({ kind: 'countdown', target: { kind: 'next' } });
+	}
+	if (askWhen && has('bis')) {
+		const special = ctx.specials
+			.map((c) => ({ key: c.key, score: titleScore(c.title, all) }))
+			.filter((c) => c.score >= 0.5)
+			.sort((a, b) => b.score - a.score)[0];
+		if (special)
+			return result({ kind: 'countdown', target: { kind: 'special', key: special.key } });
+	}
+
+	if (
+		has(
+			'essen',
+			'mittagessen',
+			'abendessen',
+			'abendbrot',
+			'kochen',
+			'kocht',
+			'gekocht',
+			'hunger'
+		) ||
+		(hasPhrase(w, 'gibt es') && has('mittag', 'abend', 'heute', 'morgen'))
+	) {
+		const slot: MealSlot | null = has('mittag', 'mittagessen', 'mittags')
+			? 'lunch'
+			: has('abend', 'abendessen', 'abendbrot', 'abends')
+				? 'dinner'
+				: null;
+		return result({ kind: 'meal', day: dayOffset(w, ctx.today), slot });
+	}
+
+	if (
+		has(
+			'muell',
+			'tonne',
+			'muelltonne',
+			'abfall',
+			'muellabfuhr',
+			'biotonne',
+			'papiertonne',
+			'restmuell',
+			'sperrmuell',
+			'altpapier',
+			'wertstoffe'
+		) ||
+		hasPhrase(w, 'gelbe sack') ||
+		hasPhrase(w, 'gelber sack') ||
+		hasPhrase(w, 'gelben sack')
+	) {
+		const type = classifyWaste(text);
+		return result({ kind: 'waste', type: type === 'other' ? null : type });
+	}
+
+	if (
+		has(
+			'wetter',
+			'regnet',
+			'regen',
+			'schnee',
+			'schneit',
+			'sonne',
+			'sonnig',
+			'kalt',
+			'warm',
+			'grad',
+			'temperatur',
+			'jacke',
+			'regenjacke',
+			'muetze',
+			'gewitter'
+		)
+	)
+		return result({
+			kind: 'weather',
+			day: has('morgen', 'uebermorgen') ? dayOffset(w, ctx.today) : 0
+		});
+
+	if (
+		has('termin', 'termine', 'kalender', 'plan', 'vor', 'los', 'an') &&
+		(has('was', 'welche', 'welcher', 'haben', 'hab', 'habe', 'gibt') || has('termin', 'termine'))
+	)
+		return result({ kind: 'agenda', day: dayOffset(w, ctx.today) });
+	if (/^was machen wir/.test(s)) return result({ kind: 'agenda', day: dayOffset(w, ctx.today) });
+
+	return result({ kind: 'unknown' });
+}
+
+/** Tag relativ zu heute in Worten: „heute“, „morgen“, „am Donnerstag“ */
+export function dayWords(offset: number, today: string): string {
+	if (offset === 0) return 'heute';
+	if (offset === 1) return 'morgen';
+	if (offset === 2) return 'übermorgen';
+	const days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+	return `am ${days[isoWeekday(addDays(today, offset)) - 1]}`;
+}

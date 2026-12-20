@@ -67,6 +67,15 @@ export const variables = defineEnvVars({
 			'Nur für Tests: Push-Abos an beliebige Adressen erlauben (sonst nur bekannte Push-Dienste per https)',
 		schema: (value) => value === 'true'
 	},
+	VOICE_STT_URL: {
+		description:
+			'Optional: Basis-Adresse eines OpenAI-kompatiblen Whisper-Dienstes für die Sprachsteuerung, z. B. http://whisper:8000',
+		schema: (value) => (value || '').replace(/\/+$/, '') || undefined
+	},
+	VOICE_STT_MODEL: {
+		description: 'Whisper-Modell für die Sprachsteuerung (Standard: Systran/faster-whisper-small)',
+		schema: (value) => value || 'Systran/faster-whisper-small'
+	},
 	ALLOW_PRIVATE_FETCH: {
 		description:
 			'Nur für Tests: Abfuhrkalender auch per http und aus dem lokalen Netz laden (sonst nur öffentliche https-Adressen)',

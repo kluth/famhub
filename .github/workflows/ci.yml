@@ -51,10 +51,16 @@ jobs:
       # Generierte Übersetzungsdateien (nicht im Repo) werden für Lint und Typprüfung gebraucht
       - run: npx paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
       - run: npm run lint
-      - name: Installationsskript prüfen (ShellCheck)
-        run: shellcheck scripts/install.sh
+      - name: Skripte prüfen (ShellCheck)
+        run: shellcheck scripts/install.sh scripts/fetch-voice-model.sh
       - run: npm run check
       - run: npm test
+      # Offline-Sprachmodell für das Aktivierungswort (~45 MB) – wird mitgebaut und im E2E-Test benutzt
+      - uses: actions/cache@v4
+        with:
+          path: static/voice/*.tar.gz
+          key: voice-model-${{ hashFiles('scripts/fetch-voice-model.sh') }}
+      - run: sh scripts/fetch-voice-model.sh
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -101,6 +107,13 @@ jobs:
           build-args: VERSION=${{ github.sha }}
           cache-from: type=gha,scope=arm64
           cache-to: type=gha,scope=arm64,mode=max
+
+      - name: Sprachmodell im Image, Whisper-Dienst in der Compose-Datei
+        run: |
+          docker run --rm famhub:ci sh -c 'test "$(stat -c %s build/client/voice/vosk-model-small-de-0.15.tar.gz)" -gt 40000000'
+          cp .env.example "$RUNNER_TEMP/voice.env"
+          sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=voice/' "$RUNNER_TEMP/voice.env"
+          docker compose --env-file "$RUNNER_TEMP/voice.env" config --services | grep -qx whisper
 
       - name: arm64-Image startet und hasht Passwörter (natives argon2)
         run: |

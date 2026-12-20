@@ -23,7 +23,8 @@ export const actions: Actions = {
 		const emailValue = raw(form, 'email').trim().toLowerCase();
 		const passwordValue = raw(form, 'password');
 		try {
-			if (!authLimiter.consume(`login:${clientAddress(event)}`)) {
+			const key = `login:${clientAddress(event)}`;
+			if (!authLimiter.consume(key)) {
 				throw new FormError('Zu viele Anmeldeversuche. Bitte in 15 Minuten erneut versuchen.');
 			}
 			const [user] = emailValue
@@ -32,6 +33,8 @@ export const actions: Actions = {
 			dummyHash ??= hashSecret('famhub-dummy-password');
 			const valid = await verifySecret(user?.passwordHash ?? (await dummyHash), passwordValue);
 			if (!user || !valid) throw new FormError('E-Mail oder Passwort ist falsch.');
+			// Nur Fehlversuche zählen – sonst sperren sich Familien im selben Netz gegenseitig aus
+			authLimiter.refund(key);
 			await startSession(event, user.id);
 		} catch (e) {
 			return formFail(e, { email: emailValue });

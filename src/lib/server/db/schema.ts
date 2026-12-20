@@ -58,6 +58,10 @@ export const families = pgTable('families', {
 	/** Letzter Abruf des Abfuhrkalenders (auch wenn er fehlschlug) */
 	wasteSyncedAt: tstz('waste_synced_at'),
 	wasteError: text('waste_error'),
+	/** Sprachsteuerung am Tablet (Aktivierungswort + Whisper) */
+	voiceEnabled: boolean('voice_enabled').notNull().default(false),
+	/** Aktivierungswort, eines aus VOICE_WAKE_WORDS */
+	voiceWakeWord: text('voice_wake_word').notNull().default('hallo tablet'),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -102,6 +106,8 @@ export const members = pgTable(
 		notifyChores: boolean('notify_chores').notNull().default(true),
 		notifyBoard: boolean('notify_board').notNull().default(true),
 		notifyWaste: boolean('notify_waste').notNull().default(true),
+		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
+		voiceByName: boolean('voice_by_name').notNull().default(false),
 		createdAt: createdAt()
 	},
 	(t) => [

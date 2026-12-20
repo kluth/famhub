@@ -45,7 +45,8 @@ export default defineConfig({
 				ALLOW_PRIVATE_FETCH: 'true',
 				VAPID_SUBJECT: 'mailto:e2e@example.test',
 				REMINDER_INTERVAL_SECONDS: '2',
-				DAILY_NOTICE_HOUR: '0'
+				DAILY_NOTICE_HOUR: '0',
+				VOICE_STT_URL: `http://localhost:${MOCK_PORT}`
 			}
 		}
 	]

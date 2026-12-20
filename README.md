@@ -20,6 +20,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp     | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, Symbole im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                       | Nachrichten schreiben, anheften                        |
+| Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“                   | Ein-/ausschalten, Aktivierungswort, wer was darf       |
 | Mitteilungen | –                                                         | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
 | Anmeldung    | Avatar antippen, bei Bedarf PIN                           | E-Mail und Passwort                                    |
 
@@ -30,6 +31,17 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 10 – Sprachsteuerung ✅
+
+Die Kleinen müssen nichts antippen: Aktivierungswort sagen, dann den Wunsch.
+
+- **„Hallo Tablet“** (oder „Hallo Computer“, „Hallo Kalender“, „Hallo Pinnwand“) erkennt das Tablet selbst, offline und ohne Daten zu verschicken. Erst der Satz danach geht an den eigenen Server und wird dort von Whisper erkannt. Es geht nichts an fremde Dienste, Aufnahmen werden nicht gespeichert.
+- **Fragen**: „Was gibt es heute zu essen?“, „Wann kommt der Müll?“, „Was steht morgen im Kalender?“, „Wie wird das Wetter?“, „Wie oft muss ich noch schlafen bis Weihnachten / bis zu meinem Geburtstag?“, „Wie viele Punkte habe ich?“, „Wie spät ist es?“
+- **Aufgaben abhaken**: „Ich bin Lina, ich habe Zähne geputzt.“ Ohne Namen fragt das Tablet „Wer bist du?“. Per Sprache abhaken dürfen Kinder ohne PIN, wer gerade am Tablet angemeldet ist, und wen die Eltern unter _Mitglieder_ freischalten.
+- **Einkaufsliste**: „Schreib Milch und Bananen auf die Einkaufsliste“, „Was steht auf der Einkaufsliste?“
+- **Seiten öffnen**: „Zeig mir den Kalender / das Essen / die Aufgaben.“
+- Die Antwort steht groß auf dem Bildschirm und wird vorgelesen. Eltern schalten die Sprachsteuerung unter _Einstellungen_ ein. Einrichtung siehe [Sprachsteuerung](#sprachsteuerung).
 
 ### Meilenstein 9 – Müllabfuhrkalender ✅
 
@@ -137,6 +149,8 @@ cp .env.example .env            # DATABASE_URL anpassen
 npm install
 npm run dev
 ```
+
+Für die Sprachsteuerung einmal `sh scripts/fetch-voice-model.sh` ausführen. Das lädt das Offline-Modell für das Aktivierungswort (~45 MB) nach `static/voice/`. Für die Erkennung der Sätze: `docker run -p 8000:8000 ghcr.io/speaches-ai/speaches:0.8.3-cpu` und `VOICE_STT_URL=http://localhost:8000` in `.env` setzen.
 
 Beim ersten Start steht der Einrichtungslink in der Konsole (`/setup?token=…`).
 Danach: Im Admin-Bereich einen Einladungslink erzeugen und öffnen, um die eigene Familie anzulegen.
@@ -257,6 +271,24 @@ Auf iPhone und iPad gibt es Mitteilungen erst, wenn FamHub auf dem Home-Bildschi
 Die Wetterdaten kommen von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, kostenlos für nicht-kommerzielle Nutzung).
 Über `WEATHER_API_URL` und `GEOCODING_API_URL` lässt sich ein eigener Open-Meteo-Server eintragen.
 
+### Sprachsteuerung
+
+Zwei Teile, beide laufen bei euch:
+
+1. **Aktivierungswort** am Tablet: Ein kleines Offline-Modell (Vosk, ~45 MB) ist im Image enthalten und wird beim Start des Tablets geladen. Es hört nur auf das Aktivierungswort.
+2. **Satz-Erkennung** auf dem Server: Der Dienst `whisper` ([speaches](https://github.com/speaches-ai/speaches), OpenAI-kompatibel) im Docker-Stack. Er braucht ~3 GB Platz für das Image, ~500 MB für das Modell und ~1,5 GB RAM. Ein Satz dauert auf einem Mini-PC mit 4 Kernen etwa 3 Sekunden.
+
+Einschalten:
+
+- Beim Installieren die Frage nach der Sprachsteuerung mit „j“ beantworten (oder `FAMHUB_VOICE=1`). Das Skript erneut ausführen geht auch: `FAMHUB_VOICE=1 bash install.sh`.
+- Oder von Hand in `.env`: `COMPOSE_PROFILES=voice` (mit Tunnel: `tunnel,voice`) und `VOICE_STT_URL=http://whisper:8000`, dann `docker compose up -d`.
+- In FamHub unter _Einstellungen → Sprachsteuerung am Tablet_ einschalten und das Aktivierungswort wählen. Dort steht auch, ob der Whisper-Dienst erreichbar ist.
+
+Beim ersten Satz lädt Whisper sein Modell herunter, die erste Antwort kann deshalb ein paar Minuten dauern.
+Andere Modelle über `VOICE_STT_MODEL`: `Systran/faster-whisper-base` ist schneller (z. B. Raspberry Pi), `Systran/faster-whisper-medium` genauer, braucht aber mehr RAM und Zeit.
+
+Voraussetzungen am Tablet: FamHub über **https** öffnen (sonst gibt der Browser das Mikrofon nicht frei) und in Fully das Mikrofon erlauben (siehe [Tablet einrichten](#tablet-einrichten-fully-kiosk-browser)).
+
 ### Backups
 
 Der Dienst `backup` legt beim Start und danach täglich einen Dump unter `./backups/` ab und behält die Dumps `BACKUP_KEEP_DAYS` Tage (Standard: 14).
@@ -306,6 +338,11 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
    - _Pull to Refresh_ ausschalten, damit beim Wischen nichts aus Versehen neu lädt.
    - Benachrichtigungen braucht das Tablet nicht, die gehen an die Handys.
 5. In den Android-Einstellungen die Akku-Optimierung für Fully deaktivieren.
+6. Für die [Sprachsteuerung](#sprachsteuerung):
+   - Fully unter _Android-Einstellungen → Apps → Fully Kiosk Browser → Berechtigungen_ das **Mikrofon** erlauben und in Fully unter _Web Content Settings_ **Enable Microphone Access** einschalten.
+   - Für die **Sprachausgabe** unter _Advanced Web Settings_ **Enable JavaScript Interface** einschalten (Plus). Ohne steht die Antwort nur auf dem Bildschirm.
+   - Zeigt das Mikrofon oben rechts „Antippen“, einmal auf den Bildschirm tippen. Danach hört das Tablet zu, bis die Seite neu lädt. Falls das nach jedem Neuladen nötig ist, kann in Fully _Web Content Settings → Autoplay Videos_ helfen.
+   - Das Tablet hört zu, solange FamHub in Fully offen ist. Bei ausgeschaltetem Bildschirm hört es je nach Android-Version nicht. Mit der Bewegungserkennung geht das Display an, sobald jemand davorsteht.
 
 Unabhängig von Fully dunkelt FamHub den Bildschirm nachts selbst ab (22 bis 6 Uhr, nach 30 Sekunden ohne Berührung).
 Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerung von Fully (Plus) zum Aus- und Einschalten des Bildschirms.
@@ -319,6 +356,7 @@ Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerun
 - Ein Tablet kann jederzeit unter _Tablets_ entkoppelt werden.
 - Push-Abos werden nur für bekannte Push-Dienste per HTTPS angenommen. So kann niemand den Server Anfragen an beliebige Adressen im Heimnetz schicken lassen.
 - Der Service Worker speichert keine Seiten zwischen. Auf einem verlorenen Handy liegen also keine Familiendaten im Cache.
+- Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst und wird nicht gespeichert. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
 
 ## Projektstruktur
 
@@ -327,6 +365,8 @@ src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Einkauf, Aufgaben
 src/lib/shopping/    Kategorien, Mengen-Erkennung, Grundwortschatz (auch im Browser nutzbar)
 src/lib/chores/      Wiederholung und Reihum-Logik der Aufgaben, Bildsymbole
 src/lib/calendar/    Kalender-Ansichten, Formular-Werte, Erinnerungsregeln
+src/lib/voice/       Sprachsteuerung im Browser: Aktivierungswort, Aufnahme, Satz-Erkennung (Intents)
+src/lib/server/voice/   Whisper-Anbindung und Ausführung der Sprachbefehle
 src/lib/server/google/  Google-OAuth, Calendar-API, Abbildung der Termine
 src/lib/server/push/    Web Push (Verschlüsselung, VAPID, Abos)
 src/service-worker/  Service Worker (Push-Mitteilungen, Installierbarkeit)
@@ -336,5 +376,5 @@ src/routes/app       Eltern-App (Handy/PC)
 src/routes/events    Live-Updates (Server-Sent Events)
 src/routes/kiosk     Tablet-Oberfläche + Kopplung
 drizzle/             SQL-Migrationen
-tests/e2e/           Playwright-Tests (inkl. Nachbildungen von Open-Meteo, Google und einem Push-Dienst)
+tests/e2e/           Playwright-Tests (inkl. Nachbildungen von Open-Meteo, Google, Whisper und einem Push-Dienst)
 ```

@@ -8,6 +8,7 @@
 #   2. docker compose pull && docker compose up -d   (fertiges Image aus der GitHub-Registry)
 #      docker compose up -d --build                   (selbst aus dem Quellcode bauen)
 #      Mit Cloudflare Tunnel: COMPOSE_PROFILES=tunnel in .env setzen
+#      Mit Sprachsteuerung:   COMPOSE_PROFILES=voice (beides: tunnel,voice)
 #   3. docker compose logs app  → Einrichtungslink für das erste Konto
 
 services:
@@ -47,6 +48,9 @@ services:
       # Optional: eigene VAPID-Schlüssel für Push-Mitteilungen
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      # Optional: Spracherkennung für die Sprachsteuerung (Dienst „whisper“, Profil voice)
+      VOICE_STT_URL: ${VOICE_STT_URL:-}
+      VOICE_STT_MODEL: ${VOICE_STT_MODEL:-Systran/faster-whisper-small}
     ports:
       # Standard: nur auf dem Server selbst erreichbar, von außen über den Tunnel.
       # FAMHUB_BIND=0.0.0.0 macht FamHub im Heimnetz erreichbar.
@@ -62,6 +66,19 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       - app
+
+  # Spracherkennung (Whisper, OpenAI-kompatible Schnittstelle) – nur mit COMPOSE_PROFILES=voice.
+  # Läuft nur im Docker-Netz; das Modell (~500 MB) lädt FamHub beim ersten Sprachbefehl.
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    restart: unless-stopped
+    profiles: ['voice']
+    environment:
+      # Sekunden ohne Sprachbefehl, bis das Modell den Speicher freigibt (-1 = immer geladen,
+      # schnellste Antwort; sonst dauert der erste Befehl danach ein paar Sekunden länger)
+      WHISPER__TTL: ${VOICE_STT_MODEL_TTL:--1}
+    volumes:
+      - whisper-models:/home/ubuntu/.cache/huggingface
 
   backup:
     image: postgres:16-alpine
@@ -89,3 +106,4 @@ services:
 
 volumes:
   pgdata:
+  whisper-models:

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -101,6 +102,50 @@
 		<p class="text-xs text-stone-500">
 			Wetterdaten von Open-Meteo.com (CC BY 4.0). Die Zeitzone wird beim Übernehmen angepasst.
 		</p>
+	</section>
+
+	<section class="card">
+		<form method="POST" action="?/voice" {@attach enhanced(keep)} class="space-y-4">
+			<h2 class="text-lg font-semibold">Sprachsteuerung am Tablet</h2>
+			<p class="text-sm text-stone-600">
+				Die Kinder sagen das Aktivierungswort und dann z. B. „Was gibt es heute zu essen?“, „Ich
+				habe Zähne geputzt“ oder „Schreib Milch auf die Einkaufsliste“. Das Aktivierungswort erkennt
+				das Tablet selbst, der Satz danach wird auf eurem Server erkannt.
+			</p>
+			<label class="flex items-center gap-3">
+				<input
+					type="checkbox"
+					name="enabled"
+					class="size-5 rounded"
+					checked={data.family.voiceEnabled}
+					data-testid="voice-enabled"
+				/>
+				<span>Sprachsteuerung einschalten</span>
+			</label>
+			<div>
+				<label class="label" for="wakeWord">Aktivierungswort</label>
+				<select class="input" id="wakeWord" name="wakeWord" value={data.family.voiceWakeWord}>
+					{#each VOICE_WAKE_WORDS as w (w.value)}<option value={w.value}>{w.label}</option>{/each}
+				</select>
+			</div>
+			<p class="text-sm" data-testid="voice-stt-status">
+				{#if data.stt === 'ok'}
+					✅ Spracherkennung (Whisper) auf dem Server ist erreichbar.
+				{:else if data.stt === 'unreachable'}
+					⚠️ Der Whisper-Dienst ist eingetragen, antwortet aber nicht. Läuft der Container
+					„whisper“?
+				{:else}
+					ℹ️ Auf dem Server ist noch keine Spracherkennung eingerichtet. Im Fully Kiosk Browser
+					braucht es den Whisper-Dienst (siehe README, „Sprachsteuerung“).
+				{/if}
+			</p>
+			<p class="text-xs text-stone-500">
+				Kinder ohne PIN dürfen per Sprache Aufgaben abhaken, indem sie ihren Namen sagen. Für alle
+				anderen lässt sich das bei <a class="underline" href="/app/members">Mitglieder</a> freischalten.
+				Das Tablet braucht dafür die https-Adresse und Zugriff aufs Mikrofon.
+			</p>
+			<button class="btn-primary">Speichern</button>
+		</form>
 	</section>
 {/if}
 

@@ -1,0 +1,241 @@
+import { describe, expect, it } from 'vitest';
+import {
+	containsWakeWord,
+	dayWords,
+	extractShoppingItems,
+	parseUtterance,
+	type VoiceContext
+} from './intents';
+import { easterSunday, HOLIDAYS, nextHoliday } from './holidays';
+import { stem, titleScore, tokenize } from './text';
+
+const ctx: VoiceContext = {
+	today: '2026-12-21', // Montag
+	members: [
+		{ id: 'emma', name: 'Emma' },
+		{ id: 'paul', name: 'Paul' },
+		{ id: 'mama', name: 'Mama' },
+		{ id: 'oma', name: 'Oma Gisela' }
+	],
+	chores: [
+		{ id: 'teeth', title: 'Zähne putzen' },
+		{ id: 'room', title: 'Zimmer aufräumen' },
+		{ id: 'table', title: 'Tisch decken' },
+		{ id: 'trash', title: 'Müll rausbringen' },
+		{ id: 'plants', title: 'Blumen gießen' },
+		{ id: 'homework', title: 'Hausaufgaben' }
+	],
+	lists: [
+		{ id: 'super', name: 'Supermarkt' },
+		{ id: 'drog', name: 'Drogerie' }
+	],
+	specials: [
+		{ key: 'countdown:urlaub', title: 'Urlaub in Dänemark' },
+		{ key: 'countdown:zoo', title: 'Zoobesuch' }
+	],
+	wakeWord: 'hallo tablet'
+};
+
+const parse = (text: string) => parseUtterance(text, ctx);
+
+describe('Aktivierungswort', () => {
+	it.each([
+		['hallo tablet', true],
+		['hallo tablet was gibt es heute zu essen', true],
+		['ja hallo tablet', true],
+		['hallo papa', false],
+		['das tablet ist kaputt', false],
+		['hallo', false]
+	])('%s', (text, expected) => {
+		expect(containsWakeWord(text, 'hallo tablet')).toBe(expected);
+	});
+});
+
+describe('Textwerkzeuge', () => {
+	it.each([
+		['putzen', 'geputzt'],
+		['aufraeumen', 'aufgeraeumt'],
+		['decken', 'gedeckt']
+	])('%s ≈ %s', (a, b) => {
+		expect(stem(a)).toBe(stem(b));
+	});
+
+	it('tokenisiert „gibt’s“', () => {
+		expect(tokenize('Was gibt’s heute?').map((t) => t.norm)).toEqual([
+			'was',
+			'gibt',
+			'es',
+			'heute'
+		]);
+	});
+
+	it('bewertet Titel', () => {
+		expect(titleScore('Zähne putzen', tokenize('ich hab meine Zähne geputzt'))).toBe(1);
+		expect(titleScore('Zähne putzen', tokenize('ich habe Hunger'))).toBe(0);
+	});
+});
+
+describe('Aufgaben', () => {
+	it.each([
+		['Ich habe Zähne geputzt', ['teeth']],
+		['Hallo Tablet, ich hab mir die Zähne geputzt.', ['teeth']],
+		['Ich bin fertig mit Zimmer aufräumen', ['room']],
+		['Ich habe mein Zimmer aufgeräumt!', ['room']],
+		['Tisch ist gedeckt', ['table']],
+		['Ich habe den Tisch gedeckt', ['table']],
+		['Ich hab den Müll rausgebracht', ['trash']],
+		['Blumen sind gegossen, ich hab die Blumen gegossen', ['plants']],
+		['Hausaufgaben sind fertig', ['homework']]
+	])('%s', (text, ids) => {
+		const r = parse(text);
+		expect(r.intent).toEqual({ kind: 'chores.done', choreIds: ids });
+	});
+
+	it('erkennt den Sprecher am Namen', () => {
+		const r = parse('Ich bin Emma, ich habe Zähne geputzt');
+		expect(r.speakerId).toBe('emma');
+		expect(r.intent.kind).toBe('chores.done');
+		expect(parse('Paul hat sein Zimmer aufgeräumt').speakerId).toBe('paul');
+		expect(parse('Hier ist Emma. Zähne sind geputzt.').speakerId).toBe('emma');
+	});
+
+	it('ohne passende Aufgabe', () => {
+		expect(parse('Ich habe die Aufgabe erledigt').intent).toEqual({
+			kind: 'chores.done',
+			choreIds: []
+		});
+	});
+
+	it.each([
+		'Welche Aufgaben habe ich noch?',
+		'Was muss ich heute noch machen?',
+		'Hab ich noch was zu tun?'
+	])('Liste: %s', (text) => {
+		expect(parse(text).intent.kind).toBe('chores.list');
+	});
+
+	it('Punkte', () => {
+		expect(parse('Wie viele Punkte habe ich?').intent.kind).toBe('points');
+		expect(parse('Wie viele Punkte habe ich?').firstPerson).toBe(true);
+	});
+});
+
+describe('Einkaufsliste', () => {
+	it.each([
+		['Schreib Milch auf die Einkaufsliste', ['Milch'], null],
+		['Schreib bitte Milch und Eier auf die Einkaufsliste.', ['Milch', 'Eier'], null],
+		['Setz zwei Gurken auf die Liste', ['zwei Gurken'], null],
+		['Wir brauchen noch Bananen', ['Bananen'], null],
+		['Klopapier brauchen wir', ['Klopapier'], null],
+		['Kannst du Zahnpasta auf die Drogerieliste schreiben?', ['Zahnpasta'], 'drog'],
+		['Pack Shampoo auf die Liste für die Drogerie', ['Shampoo'], 'drog'],
+		[
+			'Schreib eine Packung Nudeln, Tomaten und Käse auf die Einkaufsliste',
+			['Packung Nudeln', 'Tomaten', 'Käse'],
+			null
+		],
+		['Es fehlt Butter', ['Butter'], null]
+	])('%s', (text, items, listId) => {
+		expect(parse(text).intent).toEqual({ kind: 'shopping.add', items, listId });
+	});
+
+	it('liest vor', () => {
+		expect(parse('Was steht auf der Einkaufsliste?').intent).toEqual({
+			kind: 'shopping.read',
+			listId: null
+		});
+		expect(parse('Was müssen wir kaufen?').intent.kind).toBe('shopping.read');
+		expect(parse('Was steht auf der Drogerieliste?').intent).toEqual({
+			kind: 'shopping.read',
+			listId: 'drog'
+		});
+	});
+
+	it('extractShoppingItems begrenzt die Menge', () => {
+		const r = extractShoppingItems(
+			tokenize('schreib a und b und c und d und e und f auf die liste'),
+			[]
+		);
+		expect(r.items).toHaveLength(5);
+	});
+});
+
+describe('Fragen', () => {
+	it.each([
+		['Was gibt es heute zu essen?', { kind: 'meal', day: 0, slot: null }],
+		['Was gibt’s heute Mittag?', { kind: 'meal', day: 0, slot: 'lunch' }],
+		['Was essen wir morgen Abend?', { kind: 'meal', day: 1, slot: 'dinner' }],
+		['Was gibt es am Donnerstag zu essen?', { kind: 'meal', day: 3, slot: null }],
+		['Ich habe Hunger', { kind: 'meal', day: 0, slot: null }],
+		['Was steht heute an?', { kind: 'agenda', day: 0 }],
+		['Welche Termine haben wir morgen?', { kind: 'agenda', day: 1 }],
+		['Was machen wir am Samstag?', { kind: 'agenda', day: 5 }],
+		['Wann kommt der Müll?', { kind: 'waste', type: null }],
+		['Wann wird die Biotonne geleert?', { kind: 'waste', type: 'bio' }],
+		['Kommt morgen der gelbe Sack?', { kind: 'waste', type: 'plastic' }],
+		['Wie spät ist es?', { kind: 'time' }],
+		['Wie viel Uhr ist es?', { kind: 'time' }],
+		['Welcher Tag ist heute?', { kind: 'date' }],
+		['Wie wird das Wetter?', { kind: 'weather', day: 0 }],
+		['Regnet es morgen?', { kind: 'weather', day: 1 }],
+		['Brauche ich eine Jacke?', { kind: 'weather', day: 0 }],
+		['Was kannst du?', { kind: 'help' }],
+		['Danke', { kind: 'thanks' }],
+		['Nichts', { kind: 'cancel' }],
+		['Blablub', { kind: 'unknown' }]
+	])('%s', (text, intent) => {
+		expect(parse(text).intent).toEqual(intent);
+	});
+});
+
+describe('Countdowns', () => {
+	it.each([
+		['Wie oft muss ich noch schlafen bis Weihnachten?', { kind: 'holiday', title: 'Weihnachten' }],
+		['Wie lange noch bis Ostern?', { kind: 'holiday', title: 'Ostern' }],
+		['Wann ist Halloween?', { kind: 'holiday', title: 'Halloween' }],
+		['Wie lange dauert es noch bis zum Urlaub?', { kind: 'special', key: 'countdown:urlaub' }],
+		['Wann hat Emma Geburtstag?', { kind: 'birthday', memberId: 'emma' }],
+		['Wann ist Emmas Geburtstag?', { kind: 'birthday', memberId: 'emma' }],
+		['Wann habe ich Geburtstag?', { kind: 'birthday', memberId: null }],
+		['Wie lange noch bis zu meinem Geburtstag?', { kind: 'birthday', memberId: null }],
+		['Wie oft noch schlafen?', { kind: 'next' }]
+	])('%s', (text, target) => {
+		expect(parse(text).intent).toEqual({ kind: 'countdown', target });
+	});
+
+	it('Ostern und Feiertage', () => {
+		expect(easterSunday(2026)).toBe('2026-04-05');
+		expect(easterSunday(2027)).toBe('2027-03-28');
+		const xmas = HOLIDAYS.find((h) => h.title === 'Weihnachten')!;
+		expect(nextHoliday(xmas, '2026-12-21')).toBe('2026-12-24');
+		expect(nextHoliday(xmas, '2026-12-25')).toBe('2027-12-24');
+		const mother = HOLIDAYS.find((h) => h.title === 'Muttertag')!;
+		expect(nextHoliday(mother, '2027-01-01')).toBe('2027-05-09');
+	});
+});
+
+describe('Seiten und Begrüßung', () => {
+	it.each([
+		['Zeig mir den Kalender', '/kiosk/calendar'],
+		['Öffne den Essensplan', '/kiosk/meals'],
+		['Zeig die Einkaufsliste', '/kiosk/shopping'],
+		['Kalender', '/kiosk/calendar'],
+		['Geh zur Startseite', '/kiosk'],
+		['Zeig mir meine Punkte', '/kiosk/rewards']
+	])('%s', (text, page) => {
+		expect(parse(text).intent).toEqual({ kind: 'navigate', page });
+	});
+
+	it('Name allein', () => {
+		const r = parse('Ich bin Paul');
+		expect(r.intent.kind).toBe('greet');
+		expect(r.speakerId).toBe('paul');
+		expect(parse('Emma').speakerId).toBe('emma');
+		expect(parse('Gisela').speakerId).toBe('oma');
+	});
+
+	it('Tage in Worten', () => {
+		expect(dayWords(0, ctx.today)).toBe('heute');
+		expect(dayWords(3, ctx.today)).toBe('am Donnerstag');
+	});
+});

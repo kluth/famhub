@@ -10,3 +10,5 @@ playwright-report
 backups
 src/lib/paraglide
 project.inlang/cache
+static/voice/*.tar.gz
+tests/e2e/fixtures

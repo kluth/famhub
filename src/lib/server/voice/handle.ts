@@ -1,0 +1,510 @@
+/**
+ * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
+ */
+import type { Device, Family, Member } from '../db/schema.js';
+import { getKioskMember } from '../auth.js';
+import { listFamilyMembers } from '../families.js';
+import { balances, choreBoard, completeChore, type BoardChore } from '../chores.js';
+import { addItem, listItems, listLists } from '../shopping.js';
+import { mealsOn } from '../meals.js';
+import { eventsForDays } from '../calendar.js';
+import { pickupsBetween } from '../waste.js';
+import { listCountdowns, specialSources } from '../special-days.js';
+import { getWeather } from '../weather.js';
+import { todayFor } from '../today.js';
+import { FormError } from '../validation.js';
+import { addDays, dayNumber } from '#lib/chores/schedule.js';
+import { currentSlot, nextMeal, type MealSlot } from '#lib/meals.js';
+import { nextOccurrence, upcomingDays } from '#lib/special-days.js';
+import { hourIn, localTime } from '#lib/time.js';
+import { pickupLabel, WASTE_TYPES, type Pickup } from '#lib/waste.js';
+import { HOLIDAYS, nextHoliday } from '#lib/voice/holidays.js';
+import {
+	dayWords,
+	KIOSK_PAGES,
+	parseUtterance,
+	type KioskPage,
+	type VoiceContext,
+	type VoiceIntent
+} from '#lib/voice/intents.js';
+import {
+	dateWords,
+	listJoin,
+	pointsWords,
+	sleepsUntil,
+	speakable,
+	timeWords
+} from '#lib/voice/say.js';
+
+/** Was das Tablet nach der nächsten Aufnahme mitschickt, wenn eine Rückfrage offen ist. */
+export type VoicePending =
+	{ need: 'speaker'; intent: VoiceIntent } | { need: 'command'; speakerId: string };
+
+export type VoiceReply = {
+	transcript: string;
+	say: string;
+	navigate?: KioskPage;
+	/** Gleich weiter zuhören (ohne Aktivierungswort) und das hier mitschicken */
+	pending?: VoicePending;
+	/** Wurde der Satz verstanden? */
+	understood: boolean;
+};
+
+type Ctx = {
+	family: Family;
+	today: string;
+	members: Member[];
+	board: BoardChore[];
+	lists: { id: string; name: string }[];
+	voice: VoiceContext;
+	activeMember: Member | null;
+};
+
+export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
+	const today = todayFor(family);
+	const [members, board, lists, countdowns, activeMember] = await Promise.all([
+		listFamilyMembers(family.id),
+		choreBoard(family.id, today),
+		listLists(family.id),
+		listCountdowns(family.id),
+		getKioskMember(device)
+	]);
+	return {
+		family,
+		today,
+		members,
+		board,
+		lists,
+		activeMember,
+		voice: {
+			today,
+			members: members.map((m) => ({ id: m.id, name: m.displayName })),
+			chores: board.map((c) => ({ id: c.id, title: c.title })),
+			lists: lists.map((l) => ({ id: l.id, name: l.name })),
+			specials: countdowns.map((c) => ({ key: `countdown:${c.id}`, title: c.title })),
+			wakeWord: family.voiceWakeWord
+		}
+	};
+}
+
+/** Hinweis für Whisper: so schreibt es Namen und Aufgaben richtig. */
+export function sttPrompt(ctx: Ctx): string {
+	const names = ctx.members.map((m) => m.displayName);
+	const chores = ctx.board.map((c) => c.title);
+	return [
+		names.length ? `Namen: ${names.join(', ')}.` : '',
+		chores.length ? `Aufgaben: ${chores.join(', ')}.` : '',
+		'Einkaufsliste, Essensplan, Kalender, Müll, Geburtstag.'
+	]
+		.filter(Boolean)
+		.join(' ');
+}
+
+/** Darf diese Person per Sprache (ohne PIN-Anmeldung) Aufgaben abhaken? */
+export function mayActByVoice(member: Member, active: Member | null): boolean {
+	if (active?.id === member.id) return true;
+	if (member.voiceByName) return true;
+	return member.role === 'child' && !member.pinHash;
+}
+
+function nameOf(ctx: Ctx, id: string | null | undefined) {
+	return ctx.members.find((m) => m.id === id) ?? null;
+}
+
+export async function handleTranscript(
+	ctx: Ctx,
+	transcript: string,
+	pending: VoicePending | null
+): Promise<VoiceReply> {
+	const reply = (say: string, extra: Partial<VoiceReply> = {}): VoiceReply => ({
+		transcript,
+		say: speakable(say),
+		understood: true,
+		...extra
+	});
+
+	if (!transcript.trim()) {
+		return reply('Ich habe dich leider nicht verstanden. Sag es bitte noch einmal.', {
+			understood: false
+		});
+	}
+
+	const parsed = parseUtterance(transcript, ctx.voice);
+	let intent = parsed.intent;
+	let speaker = nameOf(ctx, parsed.speakerId);
+
+	if (pending?.need === 'speaker') {
+		const named = speaker ?? nameOf(ctx, parsed.mentionedIds[0]);
+		if (named && (intent.kind === 'greet' || intent.kind === 'unknown')) {
+			intent = pending.intent;
+			speaker = named;
+		} else if (intent.kind === 'unknown') {
+			return reply('Ich kenne den Namen leider nicht. Versuch es bitte noch einmal von vorn.', {
+				understood: false
+			});
+		}
+	} else if (pending?.need === 'command') {
+		speaker ??= nameOf(ctx, pending.speakerId);
+	}
+
+	// „ich“ ohne Namen: wer gerade am Tablet angemeldet ist
+	if (!speaker && parsed.firstPerson) speaker = ctx.activeMember;
+
+	return runIntent(ctx, intent, speaker, parsed.mentionedIds, reply);
+}
+
+async function runIntent(
+	ctx: Ctx,
+	intent: VoiceIntent,
+	speaker: Member | null,
+	mentionedIds: string[],
+	reply: (say: string, extra?: Partial<VoiceReply>) => VoiceReply
+): Promise<VoiceReply> {
+	const { family, today } = ctx;
+	const askSpeaker = () =>
+		reply('Wer bist du? Sag bitte deinen Namen.', { pending: { need: 'speaker', intent } });
+
+	switch (intent.kind) {
+		case 'help': {
+			const child = ctx.members.find((m) => m.role === 'child')?.displayName ?? 'Emma';
+			return reply(
+				`Du kannst mich zum Beispiel fragen: Was gibt es heute zu essen? Wann kommt der Müll? ` +
+					`Wie oft muss ich noch schlafen bis Weihnachten? Oder sag: Ich bin ${child}, ich habe Zähne geputzt. ` +
+					`Oder: Schreib Milch auf die Einkaufsliste.`
+			);
+		}
+		case 'cancel':
+			return reply('Okay.');
+		case 'thanks':
+			return reply('Gern geschehen!');
+		case 'greet':
+			if (!speaker) return reply('Hallo! Was möchtest du?');
+			return reply(`Hallo ${speaker.displayName}! Was möchtest du?`, {
+				pending: { need: 'command', speakerId: speaker.id }
+			});
+		case 'navigate':
+			return reply(`Ich zeige dir ${KIOSK_PAGES[intent.page]}.`, { navigate: intent.page });
+
+		case 'time':
+			return reply(`Es ist ${timeWords(localTime(new Date(), family.timezone))}.`);
+		case 'date': {
+			const text = new Intl.DateTimeFormat('de-DE', {
+				timeZone: family.timezone,
+				weekday: 'long',
+				day: 'numeric',
+				month: 'long'
+			}).format(new Date());
+			const [weekday, rest] = text.split(', ');
+			return reply(`Heute ist ${weekday}, der ${rest}.`);
+		}
+
+		case 'weather':
+			return reply(await weatherText(family, intent.day));
+
+		case 'meal':
+			return reply(await mealText(ctx, intent.day, intent.slot));
+
+		case 'agenda': {
+			const date = addDays(today, intent.day);
+			const events = await eventsForDays(family, date, 1);
+			const when = dayWords(intent.day, today);
+			const When = when.charAt(0).toUpperCase() + when.slice(1);
+			if (events.length === 0) return reply(`${When} steht nichts im Kalender.`);
+			const parts = events
+				.slice(0, 5)
+				.map((e) =>
+					e.allDay
+						? `den ganzen Tag ${e.title}`
+						: `um ${timeWords(localTime(e.startAt, family.timezone))} ${e.title}`
+				);
+			const more = events.length > 5 ? ` Und ${events.length - 5} weitere Termine.` : '';
+			return reply(`${When}: ${listJoin(parts)}.${more}`);
+		}
+
+		case 'waste':
+			return reply(await wasteText(ctx, intent.type));
+
+		case 'countdown':
+			return countdownReply(ctx, intent, speaker, reply, askSpeaker);
+
+		case 'points': {
+			const points = await balances(family.id);
+			if (speaker) {
+				return reply(`${speaker.displayName}, du hast ${pointsWords(points[speaker.id] ?? 0)}.`);
+			}
+			const named = ctx.members
+				.filter((m) => points[m.id] !== undefined)
+				.map((m) => `${m.displayName} hat ${pointsWords(points[m.id])}`);
+			return reply(named.length ? `${listJoin(named)}.` : 'Noch hat niemand Punkte gesammelt.');
+		}
+
+		case 'chores.list':
+			return reply(choreListText(ctx, speaker));
+
+		case 'chores.done': {
+			const doer = speaker ?? nameOf(ctx, mentionedIds[0]) ?? ctx.activeMember;
+			const open = ctx.board.filter((c) =>
+				c.slots.some((s) => !s.done && (!doer || s.memberId === null || s.memberId === doer.id))
+			);
+			if (intent.choreIds.length === 0) {
+				return reply(
+					open.length
+						? `Welche Aufgabe meinst du? Heute gibt es noch: ${listJoin(open.slice(0, 5).map((c) => c.title))}.`
+						: 'Ich habe keine passende Aufgabe gefunden.',
+					{ understood: false }
+				);
+			}
+			const candidates = ctx.board.filter((c) => intent.choreIds.includes(c.id));
+			if (candidates.length > 1) {
+				return reply(
+					`Meinst du ${listJoin(
+						candidates.map((c) => c.title),
+						'oder'
+					)}?`,
+					{
+						understood: false
+					}
+				);
+			}
+			if (!doer) return askSpeaker();
+			const chore = candidates[0];
+			if (!chore) return reply('Die Aufgabe gibt es heute nicht.', { understood: false });
+			if (!mayActByVoice(doer, ctx.activeMember)) {
+				return reply(
+					`${doer.displayName}, dafür musst du dich bitte erst unten auf deinem Bild anmelden.`
+				);
+			}
+			try {
+				const result = await completeChore({
+					familyId: family.id,
+					choreId: chore.id,
+					actor: doer,
+					date: today
+				});
+				const points = result.points > 0 ? ` Dafür bekommst du ${pointsWords(result.points)}.` : '';
+				return reply(`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${points}`);
+			} catch (e) {
+				if (e instanceof FormError) {
+					const msg = e.message === 'Schon erledigt.' ? 'Das ist heute schon erledigt.' : e.message;
+					return reply(`${doer.displayName}, ${msg.charAt(0).toLowerCase()}${msg.slice(1)}`);
+				}
+				throw e;
+			}
+		}
+
+		case 'shopping.add': {
+			const list = ctx.lists.find((l) => l.id === intent.listId) ?? ctx.lists[0];
+			if (!list) return reply('Es gibt noch keine Einkaufsliste.');
+			const added: string[] = [];
+			const already: string[] = [];
+			for (const input of intent.items.slice(0, 5)) {
+				try {
+					const { item, merged } = await addItem({
+						familyId: family.id,
+						listId: list.id,
+						input,
+						memberId: speaker?.id ?? ctx.activeMember?.id ?? null
+					});
+					(merged ? already : added).push(item.name);
+				} catch (e) {
+					if (!(e instanceof FormError)) throw e;
+				}
+			}
+			const parts: string[] = [];
+			if (added.length)
+				parts.push(
+					`${listJoin(added)} ${added.length === 1 ? 'steht' : 'stehen'} jetzt auf der Liste ${list.name}.`
+				);
+			if (already.length)
+				parts.push(
+					`${listJoin(already)} ${already.length === 1 ? 'stand' : 'standen'} schon drauf.`
+				);
+			return reply(parts.length ? `Okay. ${parts.join(' ')}` : 'Das konnte ich nicht eintragen.');
+		}
+
+		case 'shopping.read': {
+			const list = ctx.lists.find((l) => l.id === intent.listId) ?? ctx.lists[0];
+			if (!list) return reply('Es gibt noch keine Einkaufsliste.');
+			const open = (await listItems(family.id, list.id)).filter((i) => !i.checked);
+			if (open.length === 0) return reply(`Auf der Liste ${list.name} steht gerade nichts.`);
+			const names = open.slice(0, 6).map((i) => (i.quantity ? `${i.quantity} ${i.name}` : i.name));
+			const more = open.length > 6 ? ` und ${open.length - 6} weitere Sachen` : '';
+			return reply(
+				`Auf der Liste ${list.name} ${open.length === 1 ? 'steht' : 'stehen'}: ${listJoin(names)}${more}.`
+			);
+		}
+
+		case 'unknown':
+			return reply(
+				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
+				{ understood: false }
+			);
+	}
+}
+
+// ---------------------------------------------------------------------------
+
+async function weatherText(family: Family, day: number): Promise<string> {
+	const weather = await getWeather(family.latitude, family.longitude, family.timezone);
+	if (!weather)
+		return 'Ich kenne das Wetter gerade nicht. In der App kann man einen Ort einstellen.';
+	const d = weather.days[day] ?? weather.days[0];
+	const rain = d && d.precipitationProbability !== null && d.precipitationProbability >= 50;
+	if (day === 0) {
+		const now = `Gerade ist es ${weather.current.label.toLowerCase()} bei ${Math.round(weather.current.temperature)} Grad.`;
+		const today = d ? ` Heute werden es bis zu ${Math.round(d.tempMax)} Grad.` : '';
+		const jacket = weather.current.temperature < 12 || rain ? ' Nimm lieber eine Jacke mit.' : '';
+		return `${now}${today}${rain ? ' Es regnet wahrscheinlich.' : ''}${jacket}`;
+	}
+	if (!d) return 'Für diesen Tag habe ich noch keine Vorhersage.';
+	return `${day === 1 ? 'Morgen' : 'Übermorgen'}: ${d.label}, ${Math.round(d.tempMin)} bis ${Math.round(d.tempMax)} Grad.${rain ? ' Wahrscheinlich regnet es.' : ''}`;
+}
+
+async function mealText(ctx: Ctx, day: number, slot: MealSlot | null): Promise<string> {
+	const date = addDays(ctx.today, day);
+	const meals = await mealsOn(ctx.family.id, date);
+	const when = dayWords(day, ctx.today);
+	const When = when.charAt(0).toUpperCase() + when.slice(1);
+	const label = (s: MealSlot) => (s === 'lunch' ? 'Mittag' : 'Abend');
+	if (slot) {
+		const meal = meals.find((m) => m.slot === slot);
+		return meal
+			? `${When} ${label(slot)} gibt es ${meal.title}.`
+			: `Für ${when} ${label(slot)} ist noch nichts geplant.`;
+	}
+	if (day === 0) {
+		const next = nextMeal(meals, currentSlot(hourIn(new Date(), ctx.family.timezone)));
+		return next
+			? `Heute ${label(next.slot)} gibt es ${next.title}.`
+			: 'Für heute ist kein Essen mehr geplant.';
+	}
+	if (meals.length === 0) return `Für ${when} ist noch nichts geplant.`;
+	const parts = meals.map((m) => `${m.slot === 'lunch' ? 'mittags' : 'abends'} ${m.title}`);
+	return `${When} gibt es ${listJoin(parts)}.`;
+}
+
+const WASTE_ARTICLES: Record<string, string> = {
+	rest: 'der Restmüll',
+	bio: 'die Biotonne',
+	paper: 'das Altpapier',
+	plastic: 'der Gelbe Sack',
+	glass: 'das Altglas',
+	bulky: 'der Sperrmüll'
+};
+
+function wasteName(p: Pickup) {
+	return p.type !== 'other' ? WASTE_ARTICLES[p.type] : pickupLabel(p);
+}
+
+async function wasteText(ctx: Ctx, type: Pickup['type'] | null): Promise<string> {
+	const pickups = (await pickupsBetween(ctx.family.id, ctx.today, addDays(ctx.today, 28))).filter(
+		(p) => !type || p.type === type
+	);
+	if (pickups.length === 0) {
+		return type
+			? `In den nächsten vier Wochen ist keine Abholung für ${WASTE_TYPES[type].label} eingetragen.`
+			: 'In den nächsten vier Wochen ist keine Müllabholung eingetragen.';
+	}
+	const first = pickups[0].date;
+	const sameDay = pickups.filter((p) => p.date === first);
+	const days = dayNumber(first) - dayNumber(ctx.today);
+	const when = days <= 6 ? dayWords(days, ctx.today) : `am ${dateWords(first)}`;
+	const When = when.charAt(0).toUpperCase() + when.slice(1);
+	const names = listJoin(sameDay.map(wasteName));
+	const verb = sameDay.length === 1 ? 'kommt' : 'kommen';
+	const tip = days === 1 ? ' Heute Abend also rausstellen!' : '';
+	return `${When} ${verb} ${names}.${tip}`;
+}
+
+function choreListText(ctx: Ctx, speaker: Member | null): string {
+	if (speaker) {
+		const mine = ctx.board.filter((c) =>
+			c.slots.some((s) => !s.done && (s.memberId === speaker.id || s.memberId === null))
+		);
+		if (mine.length === 0) return `Super, ${speaker.displayName}! Du hast heute alles erledigt.`;
+		return `${speaker.displayName}, heute ist noch offen: ${listJoin(mine.slice(0, 6).map((c) => c.title))}.`;
+	}
+	const counts = new Map<string, number>();
+	let anyone = 0;
+	for (const c of ctx.board)
+		for (const s of c.slots) {
+			if (s.done) continue;
+			if (s.memberId) counts.set(s.memberId, (counts.get(s.memberId) ?? 0) + 1);
+			else anyone++;
+		}
+	if (counts.size === 0 && anyone === 0) return 'Heute sind alle Aufgaben erledigt. Super!';
+	const parts = [...counts].map(([id, n]) => {
+		const name = nameOf(ctx, id)?.displayName ?? 'Jemand';
+		return `${name} hat noch ${n === 1 ? 'eine Aufgabe' : `${n} Aufgaben`}`;
+	});
+	if (anyone)
+		parts.push(`${anyone === 1 ? 'eine Aufgabe kann' : `${anyone} Aufgaben kann`} jeder machen`);
+	return `${listJoin(parts)}.`;
+}
+
+async function countdownReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'countdown' }>,
+	speaker: Member | null,
+	reply: (say: string, extra?: Partial<VoiceReply>) => VoiceReply,
+	askSpeaker: () => VoiceReply
+): Promise<VoiceReply> {
+	const { target } = intent;
+	const today = ctx.today;
+	const days = (date: string) => dayNumber(date) - dayNumber(today);
+
+	if (target.kind === 'birthday') {
+		const person = target.memberId ? nameOf(ctx, target.memberId) : speaker;
+		if (!person) return askSpeaker();
+		const self = person.id === speaker?.id;
+		if (!person.birthday) {
+			return reply(
+				self
+					? 'Deinen Geburtstag kenne ich noch nicht. Mama oder Papa können ihn in der App eintragen.'
+					: `${person.displayName}s Geburtstag kenne ich noch nicht.`
+			);
+		}
+		const on = nextOccurrence({ date: person.birthday, kind: 'birthday' }, today)!;
+		const n = days(on);
+		const years = Number(on.slice(0, 4)) - Number(person.birthday.slice(0, 4));
+		if (n === 0)
+			return reply(
+				self
+					? `Heute ist dein Geburtstag! Herzlichen Glückwunsch, ${person.displayName}!`
+					: `Heute hat ${person.displayName} Geburtstag!`
+			);
+		const title = self ? 'zu deinem Geburtstag' : `zu ${person.displayName}s Geburtstag`;
+		const age =
+			years > 0 && years < 120
+				? ` Dann ${self ? 'wirst du' : `wird ${person.displayName}`} ${years}.`
+				: '';
+		if (n === 1) return reply(`Morgen! Nur noch einmal schlafen ${title}.${age}`);
+		return reply(`Noch ${n}-mal schlafen ${title}. Das ist am ${dateWords(on)}.${age}`);
+	}
+
+	if (target.kind === 'special') {
+		const c = (await listCountdowns(ctx.family.id)).find((x) => `countdown:${x.id}` === target.key);
+		if (!c) return reply('Diesen Countdown gibt es nicht mehr.');
+		const on = nextOccurrence(c, today);
+		if (!on) return reply(`${c.title} ist schon vorbei.`);
+		return reply(sleepsUntil(days(on), c.title, on));
+	}
+
+	if (target.kind === 'holiday') {
+		const h = HOLIDAYS.find((x) => x.title === target.title)!;
+		const on = nextHoliday(h, today);
+		return reply(sleepsUntil(days(on), h.title, on));
+	}
+
+	// Was kommt als Nächstes?
+	const upcoming = upcomingDays(await specialSources(ctx.family.id), today, 400);
+	const holidays = HOLIDAYS.map((h) => ({ title: h.title, on: nextHoliday(h, today) }));
+	const next = [
+		...upcoming.map((u) => ({
+			title: u.kind === 'birthday' ? `${u.title}s Geburtstag` : u.title,
+			on: u.on
+		})),
+		...holidays
+	].sort((a, b) => a.on.localeCompare(b.on))[0];
+	return reply(sleepsUntil(days(next.on), next.title, next.on));
+}

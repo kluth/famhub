@@ -32,3 +32,6 @@ project.inlang/cache/
 
 # Datenbank-Backups
 /backups
+
+# Sprachmodell (scripts/fetch-voice-model.sh)
+/static/voice/*.tar.gz

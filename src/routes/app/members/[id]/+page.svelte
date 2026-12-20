@@ -128,6 +128,36 @@
 	</section>
 {/if}
 
+{#if data.can.edit}
+	<section class="card">
+		<form method="POST" action="?/voice" {@attach enhanced()} class="space-y-3">
+			<h2 class="text-lg font-semibold">Sprachsteuerung</h2>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="voiceByName"
+					class="mt-1 size-5 rounded"
+					checked={data.voiceByName || (data.target.role === 'child' && !data.target.hasPin)}
+					disabled={data.target.role === 'child' && !data.target.hasPin}
+					data-testid="voice-by-name"
+				/>
+				<span>
+					Darf am Tablet per Sprache Aufgaben abhaken, wenn {data.target.displayName} den eigenen Namen
+					sagt („Ich bin {data.target.displayName}, ich habe Zähne geputzt“) – ohne PIN.
+					{#if data.target.role === 'child' && !data.target.hasPin}
+						<span class="block text-sm text-stone-500">
+							Gilt automatisch, weil {data.target.displayName} keine PIN hat.
+						</span>
+					{/if}
+				</span>
+			</label>
+			{#if !(data.target.role === 'child' && !data.target.hasPin)}
+				<button class="btn-secondary">Speichern</button>
+			{/if}
+		</form>
+	</section>
+{/if}
+
 {#if data.can.remove}
 	<section class="space-y-3 card">
 		<h2 class="text-lg font-semibold">Aus der Familie entfernen</h2>

@@ -13,13 +13,19 @@ import { FormError, formFail, optionalNumber, password, str, raw } from '#lib/se
 import { publish } from '#lib/server/events.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { searchLocation } from '#lib/server/weather.js';
+import { sttStatus } from '#lib/server/voice/stt.js';
+import { isWakeWord } from '#lib/voice/intents.js';
 
 const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
 const searchLimiter = new RateLimiter(30, 5 * 60 * 1000);
 
-export const load: PageServerLoad = (event) => {
-	requireFamilyMember(event);
-	return { timezones: [...TIMEZONES] };
+export const load: PageServerLoad = async (event) => {
+	const { member } = requireFamilyMember(event);
+	return {
+		timezones: [...TIMEZONES],
+		/** Whisper-Dienst für die Sprachsteuerung (nur für Eltern interessant) */
+		stt: member.role === 'parent' ? await sttStatus() : null
+	};
 };
 
 export const actions: Actions = {
@@ -88,6 +94,28 @@ export const actions: Actions = {
 				.where(eq(families.id, family.id));
 			publish(family.id, 'family');
 			return { saved: `Standort „${locationName}“ gespeichert.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	voice: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const wakeWord = raw(form, 'wakeWord');
+			if (!isWakeWord(wakeWord)) throw new FormError('Unbekanntes Aktivierungswort.');
+			const enabled = form.get('enabled') === 'on';
+			await db
+				.update(families)
+				.set({ voiceEnabled: enabled, voiceWakeWord: wakeWord })
+				.where(eq(families.id, family.id));
+			publish(family.id, 'family');
+			return {
+				saved: enabled
+					? 'Sprachsteuerung eingeschaltet. Das Tablet fragt gleich nach dem Mikrofon.'
+					: 'Sprachsteuerung ausgeschaltet.'
+			};
 		} catch (e) {
 			return formFail(e);
 		}

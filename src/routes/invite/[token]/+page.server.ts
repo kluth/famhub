@@ -49,7 +49,8 @@ export const actions: Actions = {
 	register: async (event) => {
 		const form = await event.request.formData();
 		try {
-			if (!authLimiter.consume(`invite:${clientAddress(event)}`)) {
+			const key = `invite:${clientAddress(event)}`;
+			if (!authLimiter.consume(key)) {
 				throw new FormError('Zu viele Versuche. Bitte später erneut versuchen.');
 			}
 			const found = await findValidInvite(event.params.token);
@@ -70,6 +71,7 @@ export const actions: Actions = {
 				);
 			}
 			const { user } = await redeemInvite({ invite: found.invite, familyName, newUser });
+			authLimiter.refund(key);
 			// Die neue Sitzung findet ihre Familie über resolveActiveFamily (einzige Mitgliedschaft).
 			await startSession(event, user.id);
 		} catch (e) {

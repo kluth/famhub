@@ -7,6 +7,7 @@ import { balances, choreBoard } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { liveKey } from '#lib/live-topics.js';
 import { upcomingFor } from '#lib/server/special-days.js';
+import { sttConfigured } from '#lib/server/voice/stt.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -38,6 +39,12 @@ export const load: LayoutServerLoad = async (event) => {
 		points,
 		/** Die nächsten besonderen Tage für die Kopfzeile */
 		special: special.slice(0, 2),
+		voice: {
+			enabled: family.voiceEnabled,
+			wakeWord: family.voiceWakeWord,
+			server: sttConfigured(),
+			modelUrl: '/voice/vosk-model-small-de-0.15.tar.gz'
+		},
 		badges: {
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
 			chores: board.reduce((sum, c) => sum + c.slots.filter((s) => !s.done).length, 0)

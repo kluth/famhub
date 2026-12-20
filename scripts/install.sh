@@ -16,6 +16,7 @@
 #   FAMHUB_PORT     Port auf dem Server            (Standard: 3000)
 #   FAMHUB_BIND     127.0.0.1 oder 0.0.0.0         (Standard: je nach Adresse)
 #   CLOUDFLARE_TUNNEL_TOKEN  startet zusätzlich den Cloudflare Tunnel
+#   FAMHUB_VOICE=1  Sprachsteuerung einrichten (Whisper-Dienst, ~3 GB), =0 nicht (Standard: nachfragen, sonst nein)
 #   FAMHUB_INSTALL_DOCKER=0  Docker nie selbst installieren (Standard: nachfragen bzw. mit FAMHUB_YES=1 ja)
 #   FAMHUB_REGISTRY_USER, FAMHUB_REGISTRY_TOKEN
 #                   Anmeldung an ghcr.io für private Images (Token mit „read:packages“)
@@ -51,6 +52,32 @@ confirm() {
 	local answer
 	answer="$(ask "$1 (J/n)" J)"
 	[[ "$answer" =~ ^[JjYy]$ ]]
+}
+
+# Ja/Nein-Frage, Standard „Nein“. Ohne Terminal oder mit FAMHUB_YES=1: Nein.
+confirm_no() {
+	local answer
+	answer="$(ask "$1 (j/N)" N)"
+	[[ "$answer" =~ ^[JjYy]$ ]]
+}
+
+# Wert in .env setzen (vorhandene Zeile ersetzen oder anhängen)
+set_env() {
+	local key="$1" value="$2"
+	if grep -q "^$key=" .env; then
+		sed -i.bak "s|^$key=.*|$key=$value|" .env && rm -f .env.bak
+	else
+		echo "$key=$value" >>.env
+	fi
+}
+
+# Sprachsteuerung: Whisper-Dienst (Profil voice) zuschalten
+enable_voice() {
+	local profiles
+	profiles="$(grep '^COMPOSE_PROFILES=' .env | cut -d= -f2- || true)"
+	[[ ",$profiles," == *,voice,* ]] || profiles="${profiles:+$profiles,}voice"
+	set_env COMPOSE_PROFILES "$profiles"
+	set_env VOICE_STT_URL "http://whisper:8000"
 }
 
 # Geheime Eingabe (Token) ohne Echo
@@ -265,11 +292,11 @@ if [[ -f .env ]]; then
 	say ".env vorhanden – Einstellungen bleiben, wie sie sind."
 	# Bei einer anderen Image-Angabe diese übernehmen
 	if [[ -n "${FAMHUB_IMAGE:-}" ]]; then
-		if grep -q '^FAMHUB_IMAGE=' .env; then
-			sed -i.bak "s|^FAMHUB_IMAGE=.*|FAMHUB_IMAGE=$IMAGE|" .env && rm -f .env.bak
-		else
-			echo "FAMHUB_IMAGE=$IMAGE" >>.env
-		fi
+		set_env FAMHUB_IMAGE "$IMAGE"
+	fi
+	if [[ "${FAMHUB_VOICE:-}" == "1" ]] && ! grep -q '^VOICE_STT_URL=.' .env; then
+		enable_voice
+		say "Sprachsteuerung zugeschaltet (Whisper-Dienst)."
 	fi
 else
 	default_origin="http://$(lan_ip):$PORT"
@@ -280,6 +307,12 @@ else
 	tunnel="${CLOUDFLARE_TUNNEL_TOKEN-}"
 	if [[ -z "$tunnel" && "$origin" == https://* && -z "${FAMHUB_ORIGIN:-}" ]]; then
 		tunnel="$(ask 'Cloudflare-Tunnel-Token (leer lassen, wenn ihr keinen Tunnel nutzt)' '')"
+	fi
+
+	voice="${FAMHUB_VOICE:-}"
+	if [[ -z "$voice" ]]; then
+		voice=0
+		confirm_no 'Sprachsteuerung am Tablet einrichten? (lädt ~3 GB, braucht ~1,5 GB RAM)' && voice=1
 	fi
 
 	if [[ -n "${FAMHUB_BIND:-}" ]]; then
@@ -305,6 +338,7 @@ else
 		echo "BACKUP_KEEP_DAYS=14"
 	} >.env
 	umask 022
+	if [[ "$voice" == "1" ]]; then enable_voice; fi
 	say ".env angelegt (Datenbank-Passwort zufällig erzeugt)."
 	if [[ "$origin" == http://* && "$origin" != http://localhost* ]]; then
 		warn "Ohne https funktionieren Push-Mitteilungen und „Als App installieren“ nicht. Für alles andere reicht es."
@@ -349,3 +383,7 @@ cat <<EOF
   Backups:      $DIR/backups (täglich)
 
 EOF
+if grep -q '^VOICE_STT_URL=.' .env; then
+	say "Sprachsteuerung: in FamHub unter Einstellungen einschalten. Beim ersten Sprachbefehl lädt"
+	say "der Whisper-Dienst sein Modell (~500 MB) – die erste Antwort kann ein paar Minuten dauern."
+fi
