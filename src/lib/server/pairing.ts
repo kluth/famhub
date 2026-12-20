@@ -1,0 +1,88 @@
+import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import type { Cookies } from '@sveltejs/kit';
+import { db } from './db';
+import { devicePairings, devices } from './db/schema';
+import { generatePairingCode, generateToken, hashToken, normalizePairingCode } from './crypto';
+import { PAIRING_COOKIE, findPendingPairing, setDeviceCookie } from './auth';
+
+export const PAIRING_TTL_MS = 10 * 60 * 1000;
+
+export type PairingState =
+	{ status: 'paired' } | { status: 'pending'; code: string; expiresAt: Date };
+
+/**
+ * Kopplungszustand des Tablets ermitteln:
+ * - bestätigt → Gerät anlegen, Geräte-Cookie setzen
+ * - offen → bestehenden Code zurückgeben
+ * - nichts/abgelaufen → neuen Code erzeugen (nur wenn create=true)
+ */
+export async function getOrAdvancePairing(
+	cookies: Cookies,
+	create = true
+): Promise<PairingState | null> {
+	const secret = cookies.get(PAIRING_COOKIE);
+	const pairing = secret ? await findPendingPairing(secret) : null;
+
+	if (pairing?.familyId) {
+		const token = generateToken();
+		await db.transaction(async (tx) => {
+			await tx.insert(devices).values({
+				familyId: pairing.familyId!,
+				name: pairing.deviceName || 'Tablet',
+				tokenHash: hashToken(token)
+			});
+			await tx.delete(devicePairings).where(eq(devicePairings.id, pairing.id));
+		});
+		setDeviceCookie(cookies, token);
+		cookies.delete(PAIRING_COOKIE, { path: '/' });
+		return { status: 'paired' };
+	}
+
+	if (pairing) return { status: 'pending', code: pairing.code, expiresAt: pairing.expiresAt };
+	if (!create) return null;
+
+	// Abgelaufene Kopplungen aufräumen
+	await db.delete(devicePairings).where(lt(devicePairings.expiresAt, new Date()));
+
+	const newSecret = generateToken();
+	const expiresAt = new Date(Date.now() + PAIRING_TTL_MS);
+	for (let attempt = 0; attempt < 5; attempt++) {
+		const code = generatePairingCode();
+		const inserted = await db
+			.insert(devicePairings)
+			.values({ code, secretHash: hashToken(newSecret), expiresAt })
+			.onConflictDoNothing({ target: devicePairings.code })
+			.returning({ id: devicePairings.id });
+		if (inserted.length) {
+			cookies.set(PAIRING_COOKIE, newSecret, {
+				path: '/',
+				httpOnly: true,
+				sameSite: 'lax',
+				maxAge: PAIRING_TTL_MS / 1000
+			});
+			return { status: 'pending', code, expiresAt };
+		}
+	}
+	throw new Error('Konnte keinen eindeutigen Kopplungscode erzeugen');
+}
+
+/** Ein Elternteil bestätigt den am Tablet angezeigten Code. */
+export async function approvePairing(opts: {
+	code: string;
+	familyId: string;
+	userId: string;
+	deviceName: string;
+}): Promise<boolean> {
+	const updated = await db
+		.update(devicePairings)
+		.set({ familyId: opts.familyId, approvedByUserId: opts.userId, deviceName: opts.deviceName })
+		.where(
+			and(
+				eq(devicePairings.code, normalizePairingCode(opts.code)),
+				isNull(devicePairings.familyId),
+				gt(devicePairings.expiresAt, new Date())
+			)
+		)
+		.returning({ id: devicePairings.id });
+	return updated.length === 1;
+}

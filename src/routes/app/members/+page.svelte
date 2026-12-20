@@ -1,0 +1,130 @@
+<script lang="ts">
+	import { enhanced } from '#lib/forms.js';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import CopyLink from '#lib/components/CopyLink.svelte';
+	import FormError from '#lib/components/FormError.svelte';
+	import ProfilePicker from '#lib/components/ProfilePicker.svelte';
+	import { PIN_HTML_PATTERN } from '#lib/profile.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	const isParent = $derived(data.member?.role === 'parent');
+	const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' });
+	let showAddChild = $state(false);
+</script>
+
+<h1 class="text-2xl font-bold">Mitglieder</h1>
+
+<FormError {form} />
+{#if form && 'added' in form}
+	<p class="alert-success">{form.added} wurde hinzugefügt.</p>
+{/if}
+
+<section class="card">
+	<ul class="divide-y divide-stone-200">
+		{#each data.members as m (m.id)}
+			<li>
+				<a href="/app/members/{m.id}" class="flex items-center gap-4 py-3 hover:bg-stone-50">
+					<Avatar member={m} />
+					<div class="grow">
+						<p class="font-semibold">{m.displayName}{m.id === data.member?.id ? ' (du)' : ''}</p>
+						<p class="text-sm text-stone-500">
+							{m.role === 'parent' ? 'Elternteil' : 'Kind'} ·
+							{m.hasPin
+								? 'PIN gesetzt'
+								: m.role === 'parent'
+									? 'keine PIN – Tablet-Anmeldung nicht möglich'
+									: 'ohne PIN'}
+						</p>
+					</div>
+					<span class="text-stone-400">›</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+</section>
+
+{#if isParent}
+	<section class="space-y-4 card">
+		<div class="flex items-center justify-between">
+			<h2 class="text-lg font-semibold">Kind hinzufügen</h2>
+			{#if !showAddChild}
+				<button class="btn-primary" onclick={() => (showAddChild = true)}>+ Kind</button>
+			{/if}
+		</div>
+		{#if showAddChild}
+			<form
+				method="POST"
+				action="?/addChild"
+				class="space-y-4"
+				{@attach enhanced(() => async ({ result, update }) => {
+					await update();
+					if (result.type === 'success') showAddChild = false;
+				})}
+			>
+				<div>
+					<label class="label" for="displayName">Name</label>
+					<input class="input" id="displayName" name="displayName" required maxlength="40" />
+				</div>
+				<ProfilePicker avatar={data.suggested.avatar} color={data.suggested.color} />
+				<div>
+					<label class="label" for="pin">PIN (optional, 4–6 Ziffern)</label>
+					<input
+						class="input w-40"
+						id="pin"
+						name="pin"
+						inputmode="numeric"
+						pattern={PIN_HTML_PATTERN}
+						maxlength="6"
+						autocomplete="off"
+					/>
+					<p class="mt-1 text-xs text-stone-500">
+						Ohne PIN tippt das Kind am Tablet einfach auf seinen Avatar – praktisch für Kleinkinder.
+					</p>
+				</div>
+				<div class="flex gap-2">
+					<button class="btn-primary">Hinzufügen</button>
+					<button type="button" class="btn-secondary" onclick={() => (showAddChild = false)}>
+						Abbrechen
+					</button>
+				</div>
+			</form>
+		{/if}
+	</section>
+
+	<section class="space-y-4 card">
+		<h2 class="text-lg font-semibold">Weiteren Erwachsenen einladen</h2>
+		<p class="text-sm text-stone-600">
+			Erzeuge einen Einladungslink (7 Tage gültig, einmal verwendbar) und schicke ihn z. B. per
+			Messenger.
+		</p>
+		{#if form && 'inviteUrl' in form && form.inviteUrl}
+			<CopyLink url={form.inviteUrl} />
+		{/if}
+		<form
+			method="POST"
+			action="?/inviteAdult"
+			{@attach enhanced()}
+			class="flex flex-wrap items-end gap-3"
+		>
+			<div class="grow">
+				<label class="label" for="label">Für wen? (optional)</label>
+				<input class="input" id="label" name="label" placeholder="z. B. Papa" />
+			</div>
+			<button class="btn-primary">Einladungslink erstellen</button>
+		</form>
+		{#if data.invites.length}
+			<ul class="divide-y divide-stone-200">
+				{#each data.invites as invite (invite.id)}
+					<li class="flex items-center justify-between py-2 text-sm">
+						<span>{invite.label || 'Einladung'} · gültig bis {fmt.format(invite.expiresAt)}</span>
+						<form method="POST" action="?/revokeInvite" {@attach enhanced()}>
+							<input type="hidden" name="id" value={invite.id} />
+							<button class="btn-danger">Widerrufen</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+{/if}

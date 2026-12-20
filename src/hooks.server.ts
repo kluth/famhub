@@ -1,0 +1,79 @@
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { sequence } from '@sveltejs/kit/hooks';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { MIGRATIONS_DIR } from '$app/env/private';
+import { getTextDirection } from '#lib/paraglide/runtime.js';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
+import { db } from '#lib/server/db/index.js';
+import {
+	DEVICE_COOKIE,
+	SESSION_COOKIE,
+	resolveActiveFamily,
+	setSessionCookie,
+	validateDeviceToken,
+	validateSessionToken
+} from '#lib/server/auth.js';
+import { initSetupToken } from '#lib/server/setup.js';
+
+export const init: ServerInit = async () => {
+	await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+	await initSetupToken();
+};
+
+const handleParaglide: Handle = ({ event, resolve }) =>
+	paraglideMiddleware(event.request, ({ request, locale }) => {
+		return resolve(
+			{ ...event, request },
+			{
+				transformPageChunk: ({ html }) =>
+					html
+						.replace('%paraglide.lang%', locale)
+						.replace('%paraglide.dir%', getTextDirection(locale))
+			}
+		);
+	});
+
+const handleAuth: Handle = async ({ event, resolve }) => {
+	event.locals.user = null;
+	event.locals.session = null;
+	event.locals.family = null;
+	event.locals.member = null;
+	event.locals.device = null;
+	event.locals.deviceFamily = null;
+
+	const sessionToken = event.cookies.get(SESSION_COOKIE);
+	if (sessionToken) {
+		const result = await validateSessionToken(sessionToken);
+		if (result) {
+			event.locals.user = result.user;
+			event.locals.session = result.session;
+			setSessionCookie(event.cookies, sessionToken, result.session.expiresAt);
+			const active = await resolveActiveFamily(result.session, result.user);
+			if (active) {
+				event.locals.family = active.family;
+				event.locals.member = active.member;
+			}
+		} else {
+			event.cookies.delete(SESSION_COOKIE, { path: '/' });
+		}
+	}
+
+	const deviceToken = event.cookies.get(DEVICE_COOKIE);
+	if (deviceToken) {
+		const result = await validateDeviceToken(deviceToken);
+		if (result) {
+			event.locals.device = result.device;
+			event.locals.deviceFamily = result.family;
+		} else {
+			event.cookies.delete(DEVICE_COOKIE, { path: '/' });
+		}
+	}
+
+	const response = await resolve(event);
+	// Keine Seite darf in fremde Frames eingebettet werden (Clickjacking-Schutz)
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('Referrer-Policy', 'same-origin');
+	return response;
+};
+
+export const handle: Handle = sequence(handleParaglide, handleAuth);

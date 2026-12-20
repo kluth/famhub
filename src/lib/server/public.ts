@@ -1,0 +1,35 @@
+import type { Family, Member, User } from './db/schema';
+
+/** Nur unkritische Felder an den Browser geben – niemals Hashes. */
+export function publicUser(user: User) {
+	return {
+		id: user.id,
+		email: user.email,
+		displayName: user.displayName,
+		isServerAdmin: user.isServerAdmin
+	};
+}
+
+export function publicMember(member: Member) {
+	return {
+		id: member.id,
+		displayName: member.displayName,
+		avatar: member.avatar,
+		color: member.color,
+		role: member.role,
+		userId: member.userId,
+		hasPin: !!member.pinHash
+	};
+}
+
+export function publicFamily(family: Family) {
+	return {
+		id: family.id,
+		name: family.name,
+		timezone: family.timezone,
+		latitude: family.latitude,
+		longitude: family.longitude
+	};
+}
+
+export type PublicMember = ReturnType<typeof publicMember>;
