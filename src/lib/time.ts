@@ -15,3 +15,47 @@ export function greetingFor(hour: number): string {
 	if (hour < 22) return 'Guten Abend';
 	return 'Gute Nacht';
 }
+
+/** Versatz der Zeitzone zu UTC in Millisekunden zu einem Zeitpunkt (z. B. +1 h für Berlin im Winter). */
+export function tzOffsetMs(date: Date, timeZone: string): number {
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		hourCycle: 'h23',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		minute: '2-digit',
+		second: '2-digit'
+	}).formatToParts(date);
+	const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+	const wall = Date.UTC(
+		get('year'),
+		get('month') - 1,
+		get('day'),
+		get('hour'),
+		get('minute'),
+		get('second')
+	);
+	return wall - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+/** Datum (YYYY-MM-DD) eines Zeitpunkts in einer Zeitzone. */
+export function localDate(date: Date, timeZone: string): string {
+	return new Intl.DateTimeFormat('en-CA', {
+		timeZone,
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).format(date);
+}
+
+/** Nächste lokale Mitternacht nach `date` in der Zeitzone (= Ende des heutigen Tages). */
+export function endOfLocalDay(date: Date, timeZone: string): Date {
+	const [y, m, d] = localDate(date, timeZone).split('-').map(Number);
+	const wallMidnight = Date.UTC(y, m - 1, d + 1, 0, 0, 0);
+	// Zweimal anpassen, damit Sommerzeitwechsel korrekt behandelt werden
+	let guess = wallMidnight - tzOffsetMs(new Date(wallMidnight), timeZone);
+	guess = wallMidnight - tzOffsetMs(new Date(guess), timeZone);
+	return new Date(guess);
+}

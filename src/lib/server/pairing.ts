@@ -4,6 +4,7 @@ import { db } from './db';
 import { devicePairings, devices } from './db/schema';
 import { generatePairingCode, generateToken, hashToken, normalizePairingCode } from './crypto';
 import { PAIRING_COOKIE, findPendingPairing, setDeviceCookie } from './auth';
+import { publish } from './events';
 
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 
@@ -33,6 +34,7 @@ export async function getOrAdvancePairing(
 			});
 			await tx.delete(devicePairings).where(eq(devicePairings.id, pairing.id));
 		});
+		publish(pairing.familyId, 'devices');
 		setDeviceCookie(cookies, token);
 		cookies.delete(PAIRING_COOKIE, { path: '/' });
 		return { status: 'paired' };

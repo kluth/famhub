@@ -91,7 +91,7 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 - **Frontend und Backend**: SvelteKit 3 / Svelte 5 (TypeScript, adapter-node) als eine App, auch als PWA für die Handys. Gründe: leichtgewichtig und flüssig auf dem Mid-Range-Tablet, wenig Boilerplate.
 - **Datenbank**: PostgreSQL mit dem ORM Drizzle
 - **Auth**: eigene, schlanke Umsetzung (Sitzungen in Postgres, Argon2id, Tokens nur als SHA-256 gespeichert). Better Auth wurde verworfen: Geräte-Kopplung, PIN-Profile für Kinder ohne Konto und die Mandantentrennung wären ohnehin Eigenbau gewesen. Google-OAuth folgt in M4 für den Kalender, optional auch als Login.
-- **Echtzeit**: Server-Sent Events (oder WebSocket) für Live-Updates
+- **Echtzeit**: Server-Sent Events (`/events`), Event-Bus im Prozess. Der Client lädt bei einer Änderung nur die betroffenen Daten neu.
 - **Push**: Web Push (VAPID) über die PWA; funktioniert auf Android und auf iOS ab 16.4 bei installierter PWA
 - **Hintergrundjobs**: Kalender-Sync, Erinnerungen, wiederkehrende Aufgaben (z. B. pg-boss)
 - **i18n**: Paraglide ist eingerichtet. Die Texte stehen in M0 noch direkt im Code und werden ausgelagert, sobald eine zweite Sprache dazukommt.
@@ -104,7 +104,7 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 ## 7. Meilensteine
 
 1. ✅ **M0 Fundament**: Projektgerüst, Docker Compose, Datenbank, Auth, Mandanten, Einladungen, Geräte-Kopplung, PIN-Profile
-2. **M1 Startbildschirm**: Kiosk-Layout, Uhr/Wetter, Pinnwand, Echtzeit
+2. ✅ **M1 Startbildschirm**: Kiosk-Layout, Uhr/Wetter, Pinnwand, Echtzeit (SSE)
 3. **M2 Einkaufslisten**
 4. **M3 Aufgaben, Punkte, Belohnungen**
 5. **M4 Google Kalender** (Zwei-Wege-Sync)

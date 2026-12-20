@@ -4,6 +4,7 @@ const TEST_DB =
 	process.env.TEST_DATABASE_URL ?? 'postgres://famhub:famhub@localhost:5432/famhub_test';
 export const SETUP_TOKEN = 'e2e-setup-token';
 const PORT = 4174;
+export const MOCK_PORT = 4199;
 
 export default defineConfig({
 	testDir: 'tests/e2e',
@@ -15,16 +16,26 @@ export default defineConfig({
 		trace: 'off'
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-	webServer: {
-		// Erwartet einen vorherigen `npm run build`
-		command: 'node scripts/reset-test-db.mjs && node build',
-		port: PORT,
-		reuseExistingServer: false,
-		env: {
-			DATABASE_URL: TEST_DB,
-			SETUP_TOKEN,
-			PORT: String(PORT),
-			ORIGIN: `http://localhost:${PORT}`
+	webServer: [
+		{
+			command: 'node tests/e2e/mock-open-meteo.mjs',
+			port: MOCK_PORT,
+			reuseExistingServer: false,
+			env: { MOCK_PORT: String(MOCK_PORT) }
+		},
+		{
+			// Erwartet einen vorherigen `npm run build`
+			command: 'node scripts/reset-test-db.mjs && node build',
+			port: PORT,
+			reuseExistingServer: false,
+			env: {
+				DATABASE_URL: TEST_DB,
+				SETUP_TOKEN,
+				PORT: String(PORT),
+				ORIGIN: `http://localhost:${PORT}`,
+				WEATHER_API_URL: `http://localhost:${MOCK_PORT}/v1/forecast`,
+				GEOCODING_API_URL: `http://localhost:${MOCK_PORT}/v1/search`
+			}
 		}
-	}
+	]
 });

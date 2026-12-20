@@ -3,6 +3,7 @@ import { db } from './db';
 import { families, invites, members, users, type Invite, type User } from './db/schema';
 import { generateToken, hashSecret, hashToken } from './crypto';
 import { suggestProfile } from '#lib/profile.js';
+import { publish } from './events.js';
 
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -85,7 +86,7 @@ export async function redeemInvite(opts: {
 }): Promise<{ user: User; familyId: string }> {
 	const newPasswordHash = opts.newUser ? await hashSecret(opts.newUser.password) : null;
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		let user = opts.existingUser;
 		if (!user) {
 			if (!opts.newUser || !newPasswordHash) throw new Error('Kein Benutzer angegeben');
@@ -131,6 +132,8 @@ export async function redeemInvite(opts: {
 		});
 		return { user, familyId };
 	});
+	publish(result.familyId, 'members');
+	return result;
 }
 
 export async function listFamilyMembers(familyId: string) {

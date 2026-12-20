@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import Note from '#lib/components/Note.svelte';
+	import WeatherCard from '#lib/components/WeatherCard.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -53,6 +55,31 @@
 	{/if}
 </section>
 
+<section class="card">
+	<WeatherCard weather={data.weather} locationName={data.family?.locationName ?? null} />
+	{#if !data.family?.locationName && data.member?.role === 'parent'}
+		<a href="/app/settings" class="mt-2 inline-block text-sm font-semibold text-teal-700">
+			Standort festlegen ›
+		</a>
+	{/if}
+</section>
+
+<section class="space-y-3">
+	<div class="flex items-center justify-between">
+		<h2 class="text-lg font-semibold">Pinnwand</h2>
+		<a href="/app/board" class="text-sm font-semibold text-teal-700">Alle & neue Nachricht ›</a>
+	</div>
+	{#if data.posts.length === 0}
+		<p class="text-sm text-stone-500">Noch keine Nachrichten.</p>
+	{:else}
+		<div class="grid gap-3 sm:grid-cols-3">
+			{#each data.posts as post (post.id)}
+				<Note {post} timezone={data.family?.timezone ?? 'Europe/Berlin'} />
+			{/each}
+		</div>
+	{/if}
+</section>
+
 <section class="card text-sm text-stone-600">
-	<p>Kalender, Aufgaben, Einkaufslisten und Pinnwand folgen in den nächsten Meilensteinen.</p>
+	<p>Kalender, Aufgaben und Einkaufslisten folgen in den nächsten Meilensteinen.</p>
 </section>

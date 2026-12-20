@@ -1,0 +1,89 @@
+import { expect, type Browser, type Page } from '@playwright/test';
+
+export const SETUP_TOKEN = 'e2e-setup-token';
+export const ADMIN = { name: 'Mama', email: 'mama@example.test', password: 'sehr-geheim-123' };
+export const TABLET = { width: 1280, height: 800 };
+export const MOCK_URL = 'http://localhost:4199';
+
+export async function newPage(browser: Browser, viewport?: { width: number; height: number }) {
+	const context = await browser.newContext(viewport ? { viewport } : {});
+	return context.newPage();
+}
+
+/** Meldet den Server-Admin an; legt ihn an, falls der Server noch frisch ist. */
+export async function loginAdmin(page: Page) {
+	await page.goto('/login');
+	if (await page.getByText('Dieser Server ist noch nicht eingerichtet').isVisible()) {
+		await page.goto(`/setup?token=${SETUP_TOKEN}`);
+		await page.getByLabel('Dein Name').fill(ADMIN.name);
+		await page.getByLabel('E-Mail').fill(ADMIN.email);
+		await page.getByLabel('Passwort').fill(ADMIN.password);
+		await page.getByRole('button', { name: 'Konto anlegen' }).click();
+		await expect(page).toHaveURL(/\/admin$/);
+		return;
+	}
+	await page.getByLabel('E-Mail').fill(ADMIN.email);
+	await page.getByLabel('Passwort').fill(ADMIN.password);
+	await page.getByRole('button', { name: 'Anmelden' }).click();
+	await expect(page).not.toHaveURL(/\/login/);
+}
+
+/** Admin erzeugt eine Familien-Einladung, ein neuer Benutzer legt damit Konto und Familie an. */
+export async function createFamily(
+	browser: Browser,
+	user: { name: string; email: string; password: string; family: string }
+): Promise<Page> {
+	const admin = await newPage(browser);
+	await loginAdmin(admin);
+	await admin.goto('/admin');
+	await admin.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+	const inviteUrl = await admin.getByTestId('invite-url').inputValue();
+	await admin.context().close();
+
+	const page = await newPage(browser);
+	await page.goto(inviteUrl);
+	await page.getByLabel('Name eurer Familie').fill(user.family);
+	await page.getByLabel('Dein Name').fill(user.name);
+	await page.getByLabel('E-Mail').fill(user.email);
+	await page.getByLabel('Passwort').fill(user.password);
+	await page.getByRole('button', { name: 'Konto & Familie anlegen' }).click();
+	await expect(page).toHaveURL(/\/app$/);
+	return page;
+}
+
+export async function addChild(parent: Page, name: string, pin?: string) {
+	await parent.goto('/app/members');
+	await parent.getByRole('button', { name: '+ Kind' }).click();
+	await parent.getByLabel('Name', { exact: true }).fill(name);
+	if (pin) await parent.getByLabel('PIN (optional, 4–6 Ziffern)').fill(pin);
+	await parent.getByRole('button', { name: 'Hinzufügen' }).click();
+	await expect(parent.getByText(`${name} wurde hinzugefügt.`)).toBeVisible();
+}
+
+export async function setOwnPin(parent: Page, ownName: string, pin: string) {
+	await parent.goto('/app/members');
+	await parent.getByRole('link', { name: new RegExp(`${ownName} \\(du\\)`) }).click();
+	await parent.getByLabel('Neue PIN').fill(pin);
+	await parent.getByLabel('Wiederholen').fill(pin);
+	await parent.getByRole('button', { name: 'PIN speichern' }).click();
+	await expect(parent.getByText('PIN gespeichert.')).toBeVisible();
+}
+
+export async function pairTablet(parent: Page, tablet: Page, name = 'Küche') {
+	await tablet.goto('/kiosk');
+	await expect(tablet).toHaveURL(/\/kiosk\/pair$/);
+	const code = (await tablet.getByTestId('pairing-code').textContent())!.replace(/\s/g, '');
+	await parent.goto('/app/devices');
+	await parent.getByLabel('Code vom Tablet').fill(code);
+	await parent.getByLabel('Name (optional)').fill(name);
+	await parent.getByRole('button', { name: 'Koppeln' }).click();
+	await expect(parent.getByText(`„${name}“ wurde gekoppelt.`)).toBeVisible();
+	await expect(tablet).toHaveURL(/\/kiosk$/, { timeout: 10_000 });
+}
+
+export async function enterPin(tablet: Page, pin: string) {
+	const dialog = tablet.getByRole('dialog', { name: 'PIN eingeben' });
+	for (const d of pin) await dialog.getByRole('button', { name: d, exact: true }).click();
+	await dialog.getByRole('button', { name: 'OK' }).click();
+	await expect(dialog).toBeHidden();
+}

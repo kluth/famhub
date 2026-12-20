@@ -6,6 +6,7 @@ import { devices, families, invites, members } from '#lib/server/db/schema.js';
 import { requireServerAdmin } from '#lib/server/auth.js';
 import { createInvite } from '#lib/server/families.js';
 import { formFail, str, raw } from '#lib/server/validation.js';
+import { publish } from '#lib/server/events.js';
 
 export const load: PageServerLoad = async (event) => {
 	requireServerAdmin(event);
@@ -74,6 +75,8 @@ export const actions: Actions = {
 			.update(families)
 			.set({ disabledAt: family.disabledAt ? null : new Date() })
 			.where(eq(families.id, id));
+		publish(id, 'devices');
+		publish(id, 'family');
 		return { toggled: true };
 	}
 };

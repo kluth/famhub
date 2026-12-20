@@ -1,0 +1,81 @@
+import { dailyHint, describeWeather } from '#lib/weather-codes.js';
+
+export type Weather = {
+	current: {
+		temperature: number;
+		apparentTemperature: number;
+		code: number;
+		isDay: boolean;
+		windSpeed: number;
+		label: string;
+		icon: string;
+	};
+	days: {
+		date: string;
+		code: number;
+		tempMax: number;
+		tempMin: number;
+		precipitationProbability: number | null;
+		label: string;
+		icon: string;
+	}[];
+	hint: string | null;
+	fetchedAt: string;
+};
+
+export type ForecastResponse = {
+	current?: {
+		temperature_2m: number;
+		apparent_temperature: number;
+		weather_code: number;
+		is_day: number;
+		wind_speed_10m: number;
+	};
+	daily?: {
+		time: string[];
+		weather_code: number[];
+		temperature_2m_max: number[];
+		temperature_2m_min: number[];
+		precipitation_probability_max?: (number | null)[];
+	};
+};
+
+/** Kaufmännisch runden, auch bei negativen Werten (-3,5 → -4) */
+function round(n: number): number {
+	return Math.sign(n) * Math.round(Math.abs(n));
+}
+
+/** Wandelt die Open-Meteo-Antwort in unser Format um. */
+export function parseForecast(json: ForecastResponse, now = new Date()): Weather {
+	if (!json.current || !json.daily) throw new Error('Unerwartete Wetterdaten');
+	const c = json.current;
+	const d = json.daily;
+	const days = d.time.map((date, i) => {
+		const code = d.weather_code[i];
+		const { label, icon } = describeWeather(code, true);
+		return {
+			date,
+			code,
+			tempMax: round(d.temperature_2m_max[i]),
+			tempMin: round(d.temperature_2m_min[i]),
+			precipitationProbability: d.precipitation_probability_max?.[i] ?? null,
+			label,
+			icon
+		};
+	});
+	const current = describeWeather(c.weather_code, c.is_day === 1);
+	return {
+		current: {
+			temperature: round(c.temperature_2m),
+			apparentTemperature: round(c.apparent_temperature),
+			code: c.weather_code,
+			isDay: c.is_day === 1,
+			windSpeed: round(c.wind_speed_10m),
+			label: current.label,
+			icon: current.icon
+		},
+		days,
+		hint: days[0] ? dailyHint(days[0]) : null,
+		fetchedAt: now.toISOString()
+	};
+}

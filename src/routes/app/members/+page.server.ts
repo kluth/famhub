@@ -8,9 +8,12 @@ import { createInvite, listFamilyMembers } from '#lib/server/families.js';
 import { publicMember } from '#lib/server/public.js';
 import { FormError, formFail, str, raw } from '#lib/server/validation.js';
 import { PIN_PATTERN, isValidAvatar, isValidColor, suggestProfile } from '#lib/profile.js';
+import { publish } from '#lib/server/events.js';
+import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
+	event.depends(liveKey('members'));
 	const [familyMembers, openInvites] = await Promise.all([
 		listFamilyMembers(family.id),
 		db
@@ -54,6 +57,7 @@ export const actions: Actions = {
 				color,
 				pinHash: pin ? await hashSecret(pin) : null
 			});
+			publish(family.id, 'members');
 			return { added: displayName };
 		} catch (e) {
 			return formFail(e);

@@ -5,7 +5,19 @@ Selbst gehostet, mehrere Familien pro Server, Zugang nur per Einladung.
 
 Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
-## Stand: Meilenstein 0 – Fundament ✅
+## Stand
+
+### Meilenstein 1 – Startbildschirm, Wetter, Pinnwand, Live-Updates ✅
+
+- **Tablet-Startbildschirm**: Begrüßung und Uhr, „Heute“ mit Wetter und einem Tipp für den Tag (z. B. „Regenjacke mitnehmen ☔“), große Pinnwand, Avatar-Leiste
+- **Wetter** von Open-Meteo (kein API-Schlüssel nötig): 15 Minuten Cache pro Standort, bei Ausfall bis zu 6 Stunden alte Daten, danach ein Hinweis
+- **Ortssuche** in den Einstellungen statt Koordinaten; die Zeitzone wird dabei mit übernommen
+- **Pinnwand**: Notizen in 4 Farben, Schnell-Emojis für Kinder, Ablauf (bleibt / nur heute / 3 Tage / 1 Woche), Anheften durch Eltern. Löschen dürfen Autor und Eltern.
+- **Notizen am Tablet**: „+ Notiz“ fragt erst „Wer schreibt?“ und öffnet nach der Anmeldung den Editor
+- **Live-Updates** per Server-Sent Events: Änderungen erscheinen sofort auf allen Geräten der Familie. Ein entkoppeltes Tablet springt direkt zur Kopplung zurück.
+- Abgelaufene Notizen werden ausgeblendet und nach 7 Tagen automatisch gelöscht
+
+### Meilenstein 0 – Fundament ✅
 
 - **Ersteinrichtung** über ein Einmal-Token aus dem Server-Log → Server-Admin-Konto
 - **Server-Admin**: lädt neue Familien per Einladungslink ein, kann Familien sperren
@@ -59,6 +71,17 @@ docker compose logs app  # Einrichtungslink für das erste Konto
 Die App ist auf dem Server nur über `127.0.0.1:3000` erreichbar. Tablet und Handys nutzen immer die HTTPS-Adresse:
 Die Cookies sind `Secure`, eine Anmeldung über `http://` im LAN funktioniert deshalb nicht.
 
+### Live-Updates hinter Cloudflare
+
+Die Live-Updates laufen über `GET /events` (Server-Sent Events) und funktionieren durch den Cloudflare Tunnel ohne weitere Einstellungen.
+Alle 25 Sekunden geht ein Keepalive über die Leitung, damit Cloudflare die Verbindung nicht wegen Inaktivität schließt (Grenze dort: 100 s).
+Der Event-Bus läuft im Prozess, für den Heimserver mit einer Instanz genügt das.
+
+### Wetter
+
+Die Wetterdaten kommen von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, kostenlos für nicht-kommerzielle Nutzung).
+Über `WEATHER_API_URL` und `GEOCODING_API_URL` lässt sich ein eigener Open-Meteo-Server eintragen.
+
 ### Backups
 
 Der Dienst `backup` legt täglich einen Dump unter `./backups/` ab und behält ihn `BACKUP_KEEP_DAYS` Tage (Standard: 14).
@@ -90,11 +113,12 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -U famh
 ## Projektstruktur
 
 ```
-src/lib/server/      Datenbank, Auth, Kopplung, PIN, Validierung (nur Server)
+src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Wetter, Live-Events (nur Server)
 src/lib/components/  UI-Bausteine (Avatar, PinPad, Clock, …)
 src/routes/admin     Server-Administration
 src/routes/app       Eltern-App (Handy/PC)
+src/routes/events    Live-Updates (Server-Sent Events)
 src/routes/kiosk     Tablet-Oberfläche + Kopplung
 drizzle/             SQL-Migrationen
-tests/e2e/           Playwright-Tests
+tests/e2e/           Playwright-Tests (inkl. Mock für Open-Meteo)
 ```

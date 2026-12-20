@@ -4,7 +4,9 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { MIGRATIONS_DIR } from '$app/env/private';
 import { getTextDirection } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
-import { db } from '#lib/server/db/index.js';
+import { client, db } from '#lib/server/db/index.js';
+import { closeAllStreams } from '#lib/server/events.js';
+import { startMaintenance } from '#lib/server/maintenance.js';
 import {
 	DEVICE_COOKIE,
 	SESSION_COOKIE,
@@ -18,6 +20,13 @@ import { initSetupToken } from '#lib/server/setup.js';
 export const init: ServerInit = async () => {
 	await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
 	await initSetupToken();
+	startMaintenance();
+
+	// Offene Live-Streams sofort schließen, sonst wartet der Server bis SHUTDOWN_TIMEOUT
+	process.once('SIGTERM', closeAllStreams);
+	process.once('SIGINT', closeAllStreams);
+	// Nach dem Schließen des HTTP-Servers die DB-Verbindungen beenden, damit der Prozess endet
+	process.once('sveltekit:shutdown', () => void client.end({ timeout: 5 }));
 };
 
 const handleParaglide: Handle = ({ event, resolve }) =>

@@ -16,6 +16,7 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true });
 
 export const memberRole = pgEnum('member_role', ['parent', 'child']);
 export const inviteKind = pgEnum('invite_kind', ['family', 'member']);
+export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green']);
 
 /** Login-fähige Konten (Erwachsene). Kinder haben kein Konto, nur ein Mitgliedsprofil. */
 export const users = pgTable('users', {
@@ -32,6 +33,8 @@ export const families = pgTable('families', {
 	id: uuid('id').primaryKey().defaultRandom(),
 	name: text('name').notNull(),
 	timezone: text('timezone').notNull().default('Europe/Berlin'),
+	/** Anzeigename des Wetterstandorts, z. B. „Bad Homburg, Hessen“ */
+	locationName: text('location_name'),
 	latitude: doublePrecision('latitude'),
 	longitude: doublePrecision('longitude'),
 	disabledAt: tstz('disabled_at'),
@@ -135,6 +138,26 @@ export const devicePairings = pgTable('device_pairings', {
 	createdAt: createdAt()
 });
 
+/** Pinnwand-Nachricht einer Familie */
+export const posts = pgTable(
+	'posts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		authorMemberId: uuid('author_member_id').references(() => members.id, {
+			onDelete: 'set null'
+		}),
+		text: text('text').notNull(),
+		color: noteColor('color').notNull().default('yellow'),
+		pinned: boolean('pinned').notNull().default(false),
+		expiresAt: tstz('expires_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('posts_family_idx').on(t.familyId, t.createdAt)]
+);
+
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Family = typeof families.$inferSelect;
@@ -142,3 +165,5 @@ export type Member = typeof members.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type Device = typeof devices.$inferSelect;
 export type DevicePairing = typeof devicePairings.$inferSelect;
+export type Post = typeof posts.$inferSelect;
+export type NoteColor = Post['color'];

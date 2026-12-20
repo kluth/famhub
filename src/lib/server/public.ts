@@ -27,6 +27,7 @@ export function publicFamily(family: Family) {
 		id: family.id,
 		name: family.name,
 		timezone: family.timezone,
+		locationName: family.locationName,
 		latitude: family.latitude,
 		longitude: family.longitude
 	};

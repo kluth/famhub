@@ -10,8 +10,12 @@ import {
 } from '#lib/server/auth.js';
 import { hashSecret, verifySecret } from '#lib/server/crypto.js';
 import { FormError, formFail, optionalNumber, password, str, raw } from '#lib/server/validation.js';
+import { publish } from '#lib/server/events.js';
+import { RateLimiter } from '#lib/server/rate-limit.js';
+import { searchLocation } from '#lib/server/weather.js';
 
 const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
+const searchLimiter = new RateLimiter(30, 5 * 60 * 1000);
 
 export const load: PageServerLoad = (event) => {
 	requireFamilyMember(event);
@@ -26,6 +30,41 @@ export const actions: Actions = {
 			const name = str(form, 'name', { label: 'Familienname', max: 60 });
 			const timezone = str(form, 'timezone', { label: 'Zeitzone' });
 			if (!TIMEZONES.has(timezone)) throw new FormError('Unbekannte Zeitzone.');
+			await db.update(families).set({ name, timezone }).where(eq(families.id, family.id));
+			publish(family.id, 'family');
+			return { saved: 'Familieneinstellungen gespeichert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	searchLocation: async (event) => {
+		requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const query = str(form, 'query', { label: 'Ort', min: 2, max: 80 });
+			if (!searchLimiter.consume(`geo:${event.locals.user?.id}`)) {
+				throw new FormError('Zu viele Suchanfragen. Bitte kurz warten.');
+			}
+			let results;
+			try {
+				results = await searchLocation(query);
+			} catch {
+				throw new FormError(
+					'Die Ortssuche ist gerade nicht erreichbar. Bitte später erneut versuchen.'
+				);
+			}
+			return { query, results };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	setLocation: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const locationName = str(form, 'locationName', { label: 'Ort', max: 120 });
 			const latitude = optionalNumber(form, 'latitude', {
 				min: -90,
 				max: 90,
@@ -36,17 +75,32 @@ export const actions: Actions = {
 				max: 180,
 				label: 'Längengrad'
 			});
-			if ((latitude === null) !== (longitude === null)) {
-				throw new FormError('Bitte Breiten- und Längengrad gemeinsam angeben.');
-			}
+			if (latitude === null || longitude === null) throw new FormError('Koordinaten fehlen.');
+			const tz = raw(form, 'timezone');
 			await db
 				.update(families)
-				.set({ name, timezone, latitude, longitude })
+				.set({
+					locationName,
+					latitude,
+					longitude,
+					...(TIMEZONES.has(tz) ? { timezone: tz } : {})
+				})
 				.where(eq(families.id, family.id));
-			return { saved: 'Familieneinstellungen gespeichert.' };
+			publish(family.id, 'family');
+			return { saved: `Standort „${locationName}“ gespeichert.` };
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	clearLocation: async (event) => {
+		const { family } = requireParent(event);
+		await db
+			.update(families)
+			.set({ locationName: null, latitude: null, longitude: null })
+			.where(eq(families.id, family.id));
+		publish(family.id, 'family');
+		return { saved: 'Standort entfernt.' };
 	},
 
 	account: async (event) => {

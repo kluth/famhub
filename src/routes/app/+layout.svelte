@@ -1,11 +1,16 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { LiveConnection } from '#lib/live.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
+	const live = new LiveConnection();
+	$effect(() => live.start());
+
 	const nav = [
 		{ href: '/app', label: 'Übersicht', icon: '🏠' },
+		{ href: '/app/board', label: 'Pinnwand', icon: '📌' },
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧' },
 		{ href: '/app/devices', label: 'Tablets', icon: '📱' },
 		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️' }
@@ -74,7 +79,7 @@
 	{#if data.family}
 		<!-- Untere Navigation für Handys -->
 		<nav
-			class="fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-stone-200 bg-white md:hidden"
+			class="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-stone-200 bg-white md:hidden"
 		>
 			{#each nav as item (item.href)}
 				<a

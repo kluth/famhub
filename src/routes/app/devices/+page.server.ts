@@ -7,9 +7,12 @@ import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import { approvePairing } from '#lib/server/pairing.js';
 import { pairingLimiter } from '#lib/server/rate-limit.js';
 import { FormError, formFail, str, raw } from '#lib/server/validation.js';
+import { publish } from '#lib/server/events.js';
+import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
+	event.depends(liveKey('devices'));
 	const rows = await db
 		.select({
 			id: devices.id,
@@ -37,6 +40,7 @@ export const actions: Actions = {
 			const ok = await approvePairing({ code, familyId: family.id, userId: user.id, deviceName });
 			if (!ok)
 				throw new FormError('Code unbekannt oder abgelaufen. Bitte den Code am Tablet prüfen.');
+			publish(family.id, 'devices');
 			return { paired: deviceName };
 		} catch (e) {
 			return formFail(e, { code: raw(form, 'code'), name: raw(form, 'name') });
@@ -52,6 +56,7 @@ export const actions: Actions = {
 			.where(and(eq(devices.id, id), eq(devices.familyId, family.id)))
 			.returning({ id: devices.id });
 		if (!updated.length) return fail(404, { error: 'Gerät nicht gefunden.' });
+		publish(family.id, 'devices');
 		return { revoked: true };
 	}
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greetingFor, hourIn } from './time';
+import { endOfLocalDay, greetingFor, hourIn, localDate, tzOffsetMs } from './time';
 
 describe('Zeit-Helfer', () => {
 	it('berechnet die Stunde in der Zeitzone der Familie', () => {
@@ -13,5 +13,30 @@ describe('Zeit-Helfer', () => {
 		expect(greetingFor(13)).toBe('Hallo');
 		expect(greetingFor(19)).toBe('Guten Abend');
 		expect(greetingFor(23)).toBe('Gute Nacht');
+	});
+});
+
+describe('Zeitzonen', () => {
+	it('berechnet Versatz und lokales Datum', () => {
+		expect(tzOffsetMs(new Date('2026-01-15T12:00:00Z'), 'Europe/Berlin')).toBe(3600_000);
+		expect(tzOffsetMs(new Date('2026-07-15T12:00:00Z'), 'Europe/Berlin')).toBe(7200_000);
+		expect(localDate(new Date('2026-12-20T23:30:00Z'), 'Europe/Berlin')).toBe('2026-12-21');
+	});
+
+	it('findet das Ende des lokalen Tages', () => {
+		expect(endOfLocalDay(new Date('2026-12-20T10:00:00Z'), 'Europe/Berlin').toISOString()).toBe(
+			'2026-12-20T23:00:00.000Z'
+		);
+		// Abends nach 23 Uhr UTC ist in Berlin schon der nächste Tag
+		expect(endOfLocalDay(new Date('2026-12-20T23:30:00Z'), 'Europe/Berlin').toISOString()).toBe(
+			'2026-12-21T23:00:00.000Z'
+		);
+		// Tag der Zeitumstellung (29.03.2026: 02:00 → 03:00)
+		expect(endOfLocalDay(new Date('2026-03-29T08:00:00Z'), 'Europe/Berlin').toISOString()).toBe(
+			'2026-03-29T22:00:00.000Z'
+		);
+		expect(endOfLocalDay(new Date('2026-06-01T12:00:00Z'), 'America/New_York').toISOString()).toBe(
+			'2026-06-02T04:00:00.000Z'
+		);
 	});
 });
