@@ -1,11 +1,18 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { restoreEarlyInput } from '#lib/hydration-guard.js';
 	import { locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import './layout.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	// Die ganze Seite ist hydriert: Eingaben von vorher zurückholen.
+	onMount(() => {
+		restoreEarlyInput();
+	});
 </script>
 
 <svelte:head>
