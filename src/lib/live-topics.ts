@@ -2,7 +2,15 @@
  * Themen für Live-Updates. Der Server meldet nur „Thema X hat sich geändert“,
  * der Client lädt daraufhin die passenden Daten neu (SvelteKit `invalidate`).
  */
-export const LIVE_TOPICS = ['posts', 'members', 'family', 'devices'] as const;
+export const LIVE_TOPICS = [
+	'posts',
+	'members',
+	'family',
+	'devices',
+	'shopping',
+	'chores',
+	'calendar'
+] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 /** Schlüssel für `depends()` / `invalidate()` */

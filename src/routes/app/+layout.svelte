@@ -8,12 +8,18 @@
 	const live = new LiveConnection();
 	$effect(() => live.start());
 
+	/** primary: erscheint auf dem Handy in der unteren Leiste, der Rest unter „Mehr“. */
 	const nav = [
-		{ href: '/app', label: 'Übersicht', icon: '🏠' },
-		{ href: '/app/board', label: 'Pinnwand', icon: '📌' },
-		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧' },
-		{ href: '/app/devices', label: 'Tablets', icon: '📱' },
-		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️' }
+		{ href: '/app', label: 'Übersicht', icon: '🏠', primary: true },
+		{ href: '/app/shopping', label: 'Einkauf', icon: '🛒', primary: true },
+		{ href: '/app/board', label: 'Pinnwand', icon: '📌', primary: true },
+		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', primary: false },
+		{ href: '/app/devices', label: 'Tablets', icon: '📱', primary: false },
+		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️', primary: false }
+	];
+	const mobileNav = [
+		...nav.filter((item) => item.primary),
+		{ href: '/app/more', label: 'Mehr', icon: '☰', primary: true }
 	];
 
 	function isActive(href: string) {
@@ -79,12 +85,13 @@
 	{#if data.family}
 		<!-- Untere Navigation für Handys -->
 		<nav
-			class="fixed inset-x-0 bottom-0 grid grid-cols-5 border-t border-stone-200 bg-white md:hidden"
+			class="fixed inset-x-0 bottom-0 flex border-t border-stone-200 bg-white md:hidden"
+			aria-label="Hauptnavigation"
 		>
-			{#each nav as item (item.href)}
+			{#each mobileNav as item (item.href)}
 				<a
 					href={item.href}
-					class="flex flex-col items-center py-2 text-xs {isActive(item.href)
+					class="flex flex-1 flex-col items-center py-2 text-xs {isActive(item.href)
 						? 'text-teal-800'
 						: 'text-stone-500'}"
 				>

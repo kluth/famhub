@@ -1,0 +1,22 @@
+import type { Actions, PageServerLoad } from './$types';
+import { getKioskMember, requireDevice } from '#lib/server/auth.js';
+import { loadShopping, shoppingActions } from '#lib/server/shopping-actions.js';
+import { liveKey } from '#lib/live-topics.js';
+
+export const load: PageServerLoad = async (event) => {
+	const { family } = requireDevice(event);
+	event.depends(liveKey('shopping'));
+	return loadShopping(family.id, event.params.list ?? null);
+};
+
+/**
+ * Einkaufen geht am Tablet ohne Anmeldung (schnell etwas notieren oder abhaken).
+ * Ist jemand angemeldet, wird er als Ersteller vermerkt. Listen verwalten nur Eltern in der App.
+ */
+const { add, toggle, update, remove, clearChecked } = shoppingActions(async (event) => {
+	const { device, family } = requireDevice(event);
+	const member = await getKioskMember(device);
+	return { familyId: family.id, memberId: member?.id ?? null, canManage: false };
+});
+
+export const actions: Actions = { add, toggle, update, remove, clearChecked };

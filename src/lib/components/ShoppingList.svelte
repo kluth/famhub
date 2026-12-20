@@ -1,0 +1,297 @@
+<script lang="ts">
+	import type { SubmitFunction } from '$app/forms';
+	import { enhanced } from '#lib/forms.js';
+	import { CATEGORIES, categoryInfo } from '#lib/shopping/categories.js';
+	import { groupItems } from '#lib/shopping/group.js';
+
+	type Item = {
+		id: string;
+		name: string;
+		quantity: string | null;
+		category: string;
+		checked: boolean;
+		checkedAt: Date | null;
+	};
+
+	let {
+		list,
+		items,
+		suggestions,
+		large = false,
+		submit
+	}: {
+		list: { id: string; categoryOrder: string[] };
+		items: Item[];
+		suggestions: { key: string; name: string; category: string }[];
+		/** Große Bedienelemente fürs Tablet */
+		large?: boolean;
+		/** Liefert den Submit-Handler; `onSuccess` erhält die Antwortdaten. */
+		submit: (onSuccess?: (data: Record<string, unknown> | undefined) => void) => SubmitFunction;
+	} = $props();
+
+	let input = $state('');
+	let inputEl: HTMLInputElement | undefined = $state();
+	let editId = $state<string | null>(null);
+	let feedback = $state<string | null>(null);
+	let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
+	let showAllSuggestions = $state(false);
+
+	const grouped = $derived(groupItems(items, list.categoryOrder));
+	const editItem = $derived(items.find((i) => i.id === editId) ?? null);
+	const visibleSuggestions = $derived(
+		showAllSuggestions ? suggestions : suggestions.slice(0, large ? 10 : 8)
+	);
+
+	function flash(text: string) {
+		feedback = text;
+		clearTimeout(feedbackTimer);
+		feedbackTimer = setTimeout(() => (feedback = null), 3000);
+	}
+
+	function afterAdd(data: Record<string, unknown> | undefined) {
+		input = '';
+		if (data?.merged) flash(`„${String(data.added)}“ steht schon auf der Liste.`);
+		inputEl?.focus();
+	}
+
+	const sizes = $derived(
+		large
+			? {
+					text: 'text-2xl',
+					row: 'min-h-16 gap-4 px-4 py-3',
+					box: 'size-10 text-2xl',
+					chip: 'px-5 py-3 text-xl',
+					heading: 'text-lg'
+				}
+			: {
+					text: 'text-base',
+					row: 'min-h-12 gap-3 px-3 py-2',
+					box: 'size-7 text-base',
+					chip: 'px-3 py-1.5 text-sm',
+					heading: 'text-xs'
+				}
+	);
+</script>
+
+{#snippet row(item: Item)}
+	<li class="flex items-center {sizes.row} {item.checked ? 'opacity-60' : ''}">
+		<form method="POST" action="?/toggle" class="flex grow" {@attach enhanced(submit())}>
+			<input type="hidden" name="id" value={item.id} />
+			<input type="hidden" name="checked" value={String(!item.checked)} />
+			<button
+				class="flex grow items-center gap-3 text-left {sizes.text}"
+				aria-pressed={item.checked}
+				aria-label="{item.name}{item.quantity ? ` (${item.quantity})` : ''} {item.checked
+					? 'wieder auf die Liste'
+					: 'abhaken'}"
+				data-testid="item"
+			>
+				<span
+					class="flex shrink-0 items-center justify-center rounded-lg border-2 {sizes.box} {item.checked
+						? 'border-teal-700 bg-teal-700 text-white'
+						: 'border-stone-300 bg-white'}"
+					aria-hidden="true"
+				>
+					{item.checked ? '✓' : ''}
+				</span>
+				<span class={item.checked ? 'line-through' : ''}>
+					{item.name}
+					{#if item.quantity}
+						<span class="text-stone-500">· {item.quantity}</span>
+					{/if}
+				</span>
+			</button>
+		</form>
+		<button
+			type="button"
+			class="shrink-0 rounded-full px-2 text-stone-400 {large ? 'text-2xl' : 'text-lg'}"
+			onclick={() => (editId = item.id)}
+			aria-label="{item.name} bearbeiten"
+		>
+			✏️
+		</button>
+	</li>
+{/snippet}
+
+<div
+	class={large
+		? 'grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6'
+		: 'flex min-h-0 flex-col gap-4'}
+>
+	<div class="flex flex-col gap-4">
+		<form
+			method="POST"
+			action="?/add"
+			class="flex gap-2 {large ? 'flex-col' : ''}"
+			{@attach enhanced(submit(afterAdd))}
+		>
+			<input type="hidden" name="listId" value={list.id} />
+			<input
+				bind:this={inputEl}
+				bind:value={input}
+				name="item"
+				class="input grow {large ? 'rounded-2xl px-5 py-4 text-2xl' : ''}"
+				placeholder="z. B. 2 Liter Milch"
+				aria-label="Artikel hinzufügen"
+				autocomplete="off"
+				enterkeyhint="done"
+				maxlength="80"
+				list="shopping-catalog-{list.id}"
+			/>
+			<datalist id="shopping-catalog-{list.id}">
+				{#each suggestions as s (s.key)}
+					<option value={s.name}></option>
+				{/each}
+			</datalist>
+			<button
+				class="btn-primary shrink-0 {large ? 'rounded-2xl px-8 py-4 text-2xl' : ''}"
+				disabled={!input.trim()}
+			>
+				Hinzufügen
+			</button>
+		</form>
+
+		{#if feedback}
+			<p class="rounded-xl bg-amber-100 px-4 py-2 text-amber-900" role="status">{feedback}</p>
+		{/if}
+
+		{#if suggestions.length > 0}
+			<div>
+				<p class="mb-2 font-semibold text-stone-500 {sizes.heading} tracking-wide uppercase">
+					Oft gekauft
+				</p>
+				<div class="flex flex-wrap gap-2" data-testid="suggestions">
+					{#each visibleSuggestions as s (s.key)}
+						<form method="POST" action="?/add" {@attach enhanced(submit())}>
+							<input type="hidden" name="listId" value={list.id} />
+							<input type="hidden" name="item" value={s.name} />
+							<button
+								class="rounded-full bg-white ring-1 ring-stone-200 active:bg-teal-50 {sizes.chip}"
+								aria-label="{s.name} hinzufügen"
+							>
+								{categoryInfo(s.category).icon}
+								{s.name}
+							</button>
+						</form>
+					{/each}
+					{#if suggestions.length > visibleSuggestions.length}
+						<button
+							type="button"
+							class="rounded-full text-teal-800 underline {sizes.chip}"
+							onclick={() => (showAllSuggestions = true)}
+						>
+							Mehr …
+						</button>
+					{/if}
+				</div>
+			</div>
+		{/if}
+	</div>
+
+	<div class="min-h-0 space-y-4 overflow-y-auto">
+		{#if grouped.groups.length === 0}
+			<p class="py-6 text-center text-stone-500 {sizes.text}">
+				{grouped.checked.length ? 'Alles im Wagen! 🎉' : 'Die Liste ist leer.'}
+			</p>
+		{/if}
+		{#each grouped.groups as group (group.key)}
+			<section aria-label={group.label} data-testid="category-{group.key}">
+				<h3 class="mb-1 font-semibold text-stone-500 {sizes.heading} tracking-wide uppercase">
+					<span aria-hidden="true">{group.icon}</span>
+					{group.label}
+				</h3>
+				<ul class="divide-y divide-stone-100 rounded-2xl bg-white ring-1 ring-stone-200">
+					{#each group.items as item (item.id)}
+						{@render row(item)}
+					{/each}
+				</ul>
+			</section>
+		{/each}
+
+		{#if grouped.checked.length > 0}
+			<section aria-label="Im Wagen">
+				<div class="mb-1 flex items-center justify-between">
+					<h3 class="font-semibold text-stone-500 {sizes.heading} tracking-wide uppercase">
+						🛒 Im Wagen ({grouped.checked.length})
+					</h3>
+					<form method="POST" action="?/clearChecked" {@attach enhanced(submit())}>
+						<input type="hidden" name="listId" value={list.id} />
+						<button class="text-teal-800 underline {large ? 'text-xl' : 'text-sm'}">
+							Erledigte entfernen
+						</button>
+					</form>
+				</div>
+				<ul class="divide-y divide-stone-100 rounded-2xl bg-stone-50 ring-1 ring-stone-200">
+					{#each grouped.checked as item (item.id)}
+						{@render row(item)}
+					{/each}
+				</ul>
+			</section>
+		{/if}
+	</div>
+</div>
+
+{#if editItem}
+	<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-label="Artikel bearbeiten"
+	>
+		<form
+			method="POST"
+			action="?/update"
+			class="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl"
+			{@attach enhanced(submit(() => (editId = null)))}
+		>
+			<input type="hidden" name="id" value={editItem.id} />
+			<h2 class="font-bold {large ? 'text-2xl' : 'text-xl'}">Artikel bearbeiten</h2>
+			<div class="grid grid-cols-3 gap-3">
+				<label class="col-span-2 block">
+					<span class="label">Name</span>
+					<input class="input" name="name" value={editItem.name} maxlength="80" required />
+				</label>
+				<label class="block">
+					<span class="label">Menge</span>
+					<input class="input" name="quantity" value={editItem.quantity ?? ''} maxlength="30" />
+				</label>
+			</div>
+			<fieldset>
+				<legend class="label">Kategorie (wird für nächstes Mal gemerkt)</legend>
+				<div class="grid grid-cols-2 gap-2">
+					{#each CATEGORIES as c (c.key)}
+						<label
+							class="flex items-center gap-2 rounded-xl px-3 py-2 ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-teal-600"
+						>
+							<input
+								type="radio"
+								name="category"
+								value={c.key}
+								checked={editItem.category === c.key}
+								class="sr-only"
+							/>
+							<span aria-hidden="true">{c.icon}</span>
+							<span class="text-sm">{c.label}</span>
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+			<div class="flex flex-wrap justify-between gap-2">
+				<button
+					class="btn-danger"
+					formaction="?/remove"
+					formnovalidate
+					aria-label="Artikel löschen"
+				>
+					🗑️ Löschen
+				</button>
+				<div class="flex gap-2">
+					<button type="button" class="btn-secondary" onclick={() => (editId = null)}>
+						Abbrechen
+					</button>
+					<button class="btn-primary">Speichern</button>
+				</div>
+			</div>
+		</form>
+	</div>
+{/if}

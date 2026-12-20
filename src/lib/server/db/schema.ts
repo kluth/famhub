@@ -158,6 +158,63 @@ export const posts = pgTable(
 	(t) => [index('posts_family_idx').on(t.familyId, t.createdAt)]
 );
 
+/** Einkaufsliste (z. B. Supermarkt, Drogerie). categoryOrder = Gang-Reihenfolge des Ladens. */
+export const shoppingLists = pgTable(
+	'shopping_lists',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		icon: text('icon').notNull().default('🛒'),
+		categoryOrder: text('category_order').array(),
+		position: integer('position').notNull().default(0),
+		createdAt: createdAt()
+	},
+	(t) => [index('shopping_lists_family_idx').on(t.familyId)]
+);
+
+export const shoppingItems = pgTable(
+	'shopping_items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		listId: uuid('list_id')
+			.notNull()
+			.references(() => shoppingLists.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		quantity: text('quantity'),
+		category: text('category').notNull(),
+		checked: boolean('checked').notNull().default(false),
+		checkedAt: tstz('checked_at'),
+		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
+			onDelete: 'set null'
+		}),
+		createdAt: createdAt()
+	},
+	(t) => [index('shopping_items_list_idx').on(t.listId)]
+);
+
+/** Gelernter Artikelkatalog pro Familie: Kategorie-Zuordnung und Kaufhäufigkeit für Vorschläge. */
+export const shoppingCatalog = pgTable(
+	'shopping_catalog',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		name: text('name').notNull(),
+		category: text('category').notNull(),
+		timesUsed: integer('times_used').notNull().default(0),
+		lastUsedAt: tstz('last_used_at').notNull().defaultNow()
+	},
+	(t) => [uniqueIndex('shopping_catalog_family_key_uq').on(t.familyId, t.key)]
+);
+
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Family = typeof families.$inferSelect;
@@ -167,3 +224,5 @@ export type Device = typeof devices.$inferSelect;
 export type DevicePairing = typeof devicePairings.$inferSelect;
 export type Post = typeof posts.$inferSelect;
 export type NoteColor = Post['color'];
+export type ShoppingList = typeof shoppingLists.$inferSelect;
+export type ShoppingItem = typeof shoppingItems.$inferSelect;

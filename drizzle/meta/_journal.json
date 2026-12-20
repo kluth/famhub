@@ -15,6 +15,13 @@
       "when": 1797758399986,
       "tag": "0001_pinboard_location",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797762202628,
+      "tag": "0002_shopping",
+      "breakpoints": true
     }
   ]
 }

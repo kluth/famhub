@@ -1,0 +1,78 @@
+import { error, json } from '@sveltejs/kit';
+import type { RequestEvent, RequestHandler } from './$types';
+import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
+import { getFamilyMember } from '#lib/server/families.js';
+import { checkMemberPin } from '#lib/server/pin.js';
+import { RateLimiter } from '#lib/server/rate-limit.js';
+
+/** Zusätzlich zur Sperre pro Mitglied: max. 30 PIN-Versuche je Tablet in 15 Minuten. */
+const devicePinLimiter = new RateLimiter(30, 15 * 60 * 1000);
+const timeFmt = new Intl.DateTimeFormat('de-DE', { timeStyle: 'short' });
+
+/**
+ * JSON statt Formular: Browser senden `application/json` cross-origin nie ohne
+ * CORS-Preflight, damit ist der Endpunkt ohne CSRF-Token sicher.
+ */
+function requireJson(event: RequestEvent) {
+	const type = event.request.headers.get('content-type') ?? '';
+	if (!type.startsWith('application/json')) error(415, 'JSON erwartet');
+}
+
+/** Anmelden am Tablet: Avatar antippen, ggf. PIN. */
+export const POST: RequestHandler = async (event) => {
+	requireJson(event);
+	const { device, family } = requireDevice(event);
+	const body = (await event.request.json().catch(() => ({}))) as {
+		memberId?: unknown;
+		pin?: unknown;
+	};
+	const memberId = typeof body.memberId === 'string' ? body.memberId : '';
+	const pin = typeof body.pin === 'string' ? body.pin : '';
+
+	const member = await getFamilyMember(family.id, memberId);
+	if (!member) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
+
+	if (!member.pinHash) {
+		if (member.role === 'parent') {
+			return json(
+				{ ok: false, error: 'Bitte lege zuerst in der App eine PIN fest.' },
+				{ status: 400 }
+			);
+		}
+		await setKioskMember(device.id, member.id);
+		return json({ ok: true });
+	}
+
+	if (!devicePinLimiter.consume(device.id)) {
+		return json(
+			{ ok: false, error: 'Zu viele Versuche. Bitte später erneut versuchen.' },
+			{ status: 429 }
+		);
+	}
+	const result = await checkMemberPin(member, pin);
+	if (!result.ok) {
+		const message =
+			result.reason === 'locked'
+				? `Zu viele Fehlversuche – gesperrt bis ${timeFmt.format(result.retryAt)} Uhr.`
+				: 'Falsche PIN.';
+		return json({ ok: false, error: message }, { status: 400 });
+	}
+	await setKioskMember(device.id, member.id);
+	return json({ ok: true });
+};
+
+/** Hält die Anmeldung aktiv, solange am Tablet etwas passiert. */
+export const PUT: RequestHandler = async (event) => {
+	requireJson(event);
+	const { device } = requireDevice(event);
+	const member = await getKioskMember(device);
+	if (member) await setKioskMember(device.id, member.id);
+	return json({ ok: true, active: !!member });
+};
+
+export const DELETE: RequestHandler = async (event) => {
+	requireJson(event);
+	const { device } = requireDevice(event);
+	await setKioskMember(device.id, null);
+	return json({ ok: true });
+};

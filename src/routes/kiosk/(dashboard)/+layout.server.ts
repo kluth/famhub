@@ -1,24 +1,17 @@
 import type { LayoutServerLoad } from './$types';
-import {
-	KIOSK_MEMBER_TTL_MS,
-	getKioskMember,
-	requireDevice,
-	setKioskMember
-} from '#lib/server/auth.js';
+import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicFamily, publicMember } from '#lib/server/public.js';
-import { listPosts } from '#lib/server/posts.js';
-import { getWeather } from '#lib/server/weather.js';
-import { LIVE_TOPICS, liveKey } from '#lib/live-topics.js';
+import { listLists } from '#lib/server/shopping.js';
+import { liveKey } from '#lib/live-topics.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
-	event.depends(...LIVE_TOPICS.map(liveKey));
-	const [familyMembers, activeMember, posts, weather] = await Promise.all([
+	event.depends(liveKey('members'), liveKey('family'), liveKey('devices'), liveKey('shopping'));
+	const [familyMembers, activeMember, lists] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
-		listPosts(family.id, 24),
-		getWeather(family.latitude, family.longitude, family.timezone)
+		listLists(family.id)
 	]);
 	// Aktivität verlängert die PIN-Anmeldung
 	if (activeMember) await setKioskMember(device.id, activeMember.id);
@@ -28,8 +21,6 @@ export const load: LayoutServerLoad = async (event) => {
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
 		activeMemberId: activeMember?.id ?? null,
-		posts,
-		weather,
-		kioskMemberTtlMs: KIOSK_MEMBER_TTL_MS
+		badges: { shopping: lists.reduce((sum, l) => sum + l.openCount, 0) }
 	};
 };

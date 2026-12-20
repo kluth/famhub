@@ -9,6 +9,17 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 2 – Einkaufslisten ✅
+
+- **Mehrere Listen** (Start: Supermarkt und Drogerie); Eltern legen in der App weitere an, benennen sie um und wählen ein Symbol
+- **Schnell eintippen**: „2 Liter Milch“ oder „Eier x6“. Menge und Artikel werden getrennt, doppelte Einträge zusammengeführt.
+- **Automatische Kategorie** aus einem deutschen Grundwortschatz (rund 300 Begriffe, Teilwörter wie „Hafermilch“ werden erkannt). Wer eine Kategorie korrigiert, bringt sie FamHub für die ganze Familie bei.
+- **Gang-Sortierung**: Die Kategorien folgen dem Weg durch den Laden. Die Reihenfolge lässt sich pro Liste anpassen.
+- **Vorschläge** aus dem Verlauf („Oft gekauft“) mit einem Tipp hinzufügen, dazu Autovervollständigung beim Tippen
+- **Tablet**: eigene Seite „🛒 Einkauf“ mit großen Bedienelementen. Abhaken und Hinzufügen gehen ohne Anmeldung, damit es schnell geht.
+- **Live** zwischen Tablet und Handys: Wer im Laden abhakt, sieht seine Änderungen sofort auch auf den anderen Geräten.
+- Das Tablet hat jetzt links eine **Bereichsleiste** (🏠 Start, 🛒 Einkauf, …). Nach 2 Minuten ohne Bedienung kehrt es zur Startseite zurück.
+
 ### Meilenstein 1 – Startbildschirm, Wetter, Pinnwand, Live-Updates ✅
 
 - **Tablet-Startbildschirm**: Begrüßung und Uhr, „Heute“ mit Wetter und einem Tipp für den Tag (z. B. „Regenjacke mitnehmen ☔“), große Pinnwand, Avatar-Leiste
@@ -115,7 +126,8 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -U famh
 ## Projektstruktur
 
 ```
-src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Wetter, Live-Events (nur Server)
+src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Einkauf, Wetter, Live-Events (nur Server)
+src/lib/shopping/    Kategorien, Mengen-Erkennung, Grundwortschatz (auch im Browser nutzbar)
 src/lib/components/  UI-Bausteine (Avatar, PinPad, Clock, …)
 src/routes/admin     Server-Administration
 src/routes/app       Eltern-App (Handy/PC)

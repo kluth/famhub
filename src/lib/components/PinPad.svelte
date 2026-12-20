@@ -1,7 +1,6 @@
 <script lang="ts">
-	import { enhanced } from '#lib/forms.js';
+	import { kioskSession, type SessionResult } from '#lib/kiosk.js';
 	import Avatar from './Avatar.svelte';
-	import type { SubmitFunction } from '$app/forms';
 
 	let {
 		member,
@@ -14,7 +13,7 @@
 		error?: string | null;
 		shake?: boolean;
 		onclose: () => void;
-		onresult: (result: { type: string }) => void;
+		onresult: (result: SessionResult) => void;
 	} = $props();
 
 	let pin = $state('');
@@ -24,15 +23,15 @@
 		if (pin.length < 6) pin += digit;
 	}
 
-	const handleSubmit: SubmitFunction = () => {
+	async function submit(e: SubmitEvent) {
+		e.preventDefault();
+		if (pin.length < 4 || submitting) return;
 		submitting = true;
-		return async ({ result, update }) => {
-			submitting = false;
-			pin = '';
-			await update({ reset: false });
-			onresult(result);
-		};
-	};
+		const result = await kioskSession('POST', { memberId: member.id, pin });
+		submitting = false;
+		pin = '';
+		onresult(result);
+	}
 </script>
 
 <div
@@ -54,9 +53,7 @@
 			<p class="h-6 text-center text-rose-700" role="alert">{error ?? ''}</p>
 		</div>
 
-		<form method="POST" action="?/signIn" {@attach enhanced(handleSubmit)}>
-			<input type="hidden" name="memberId" value={member.id} />
-			<input type="hidden" name="pin" value={pin} />
+		<form onsubmit={submit}>
 			<div class="mt-4 grid grid-cols-3 gap-3">
 				{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d (d)}
 					<button
