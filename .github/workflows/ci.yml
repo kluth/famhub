@@ -34,6 +34,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Generierte Übersetzungsdateien (nicht im Repo) werden für Lint und Typprüfung gebraucht
+      - run: npx paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
       - run: npm run lint
       - run: npm run check
       - run: npm test
