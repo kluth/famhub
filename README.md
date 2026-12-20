@@ -42,7 +42,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
   - ⭐ **Belohnungen**: Eltern erfahren, wenn ein Kind Punkte einlöst. Wer selbst einlöst, erfährt, wenn die Belohnung erfüllt oder zurückgenommen ist.
   - 📌 **Pinnwand**: neue Nachrichten, außer den eigenen.
   - Die Mitteilungen gehen an Erwachsene mit Konto. Kinder sehen alles am Tablet.
-- **Eigene Web-Push-Umsetzung** ohne Fremddienst: Verschlüsselung nach RFC 8291, Absenderkennung VAPID nach RFC 8292. Die VAPID-Schlüssel erzeugt der Server beim ersten Start und speichert sie in der Datenbank. Abgelaufene Abos räumt er selbst auf.
+- **Eigene Web-Push-Umsetzung** ohne Zusatzbibliothek (zugestellt wird über die Push-Dienste der Browser): Verschlüsselung nach RFC 8291, Absenderkennung VAPID nach RFC 8292. Die VAPID-Schlüssel erzeugt der Server beim ersten Start und speichert sie in der Datenbank. Abgelaufene Abos räumt er selbst auf.
 - **Übersicht in der App**: Termine heute und morgen, offene Aufgaben pro Person und offene Einkaufslisten auf einen Blick.
 - **Nachtmodus am Tablet**: Von 22 bis 6 Uhr wird der Bildschirm nach 30 Sekunden ohne Berührung abgedunkelt. Das erste Antippen hellt nur auf und löst nichts aus.
 
