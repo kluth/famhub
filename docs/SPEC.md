@@ -1,0 +1,107 @@
+# FamHub – Spezifikation (MVP)
+
+Stand: 2026-12-20 · Ergebnis des Anforderungs-Interviews
+
+## 1. Vision
+
+Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (11", 1920×1200, Querformat) an zentraler Stelle hängt. Die Eltern pflegen es zusätzlich per Handy (PWA). Ein selbst gehosteter Server kann **mehrere Familien** bedienen, die nur auf Einladung dazukommen.
+
+## 2. Getroffene Entscheidungen
+
+| Thema | Entscheidung |
+|---|---|
+| Hosting | Hybrid: selbst gehostet auf **Mini-PC/Heimserver** (Docker), von außen erreichbar |
+| Externer Zugang | **Eigene Domain + Cloudflare Tunnel** (HTTPS, keine Portfreigabe) |
+| Mandanten | **Echte Multi-Familie**: mehrere Familien, strikt getrennte Daten |
+| Onboarding Familien | **Nur auf Einladung** durch den Server-Admin |
+| Auth | **Eltern:** E-Mail/Passwort (optional Google) · **Am Tablet:** Avatar + **PIN** · **Kinder:** ohne E-Mail |
+| Kalender | **Google Kalender, Zwei-Wege-Sync** |
+| Aufgaben | **Punkte + Belohnungen** (Eltern legen Belohnungen fest, Kinder lösen ein) |
+| Einkaufsliste | **Mehrere Listen, Kategorien/Gang-Sortierung, Vorschläge/Verlauf** |
+| Push (Handys) | **Termin-Erinnerungen, Aufgaben/Belohnungen, Pinnwand** |
+| Kinder-UI | **Gemischt**: auch für Kleinkinder, also Icons und Bilder, wenig Text |
+| Ruhemodus | **Aufwachen bei Bewegung** (Frontkamera über Fully Kiosk) |
+| Sprache | **Deutsch**, i18n-fähig |
+| Tech-Stack | von Claude gewählt (siehe Abschnitt 6) |
+
+## 3. Rollen und Authentifizierung
+
+### Rollen
+- **Server-Admin**: verwaltet die Instanz, erzeugt Einladungen für neue Familien und kann Familien sperren.
+- **Elternteil (Familien-Admin)**: verwaltet Mitglieder, Geräte, Belohnungen und Kalenderverknüpfungen.
+- **Kind**: hakt Aufgaben ab, löst Belohnungen ein, schreibt auf die Pinnwand und in die Einkaufsliste. Termine darf es nicht löschen.
+
+### Abläufe
+1. **Familie anlegen**: Der Server-Admin erzeugt einen Einladungslink. Das erste Elternteil registriert sich damit und legt die Familie an.
+2. **Mitglieder**: Eltern laden weitere Erwachsene per E-Mail-Link ein. Kinder werden als **Profil ohne Login** angelegt (Name, Avatar, Farbe, PIN).
+3. **Tablet koppeln**: Das Tablet zeigt einen Kopplungscode (bzw. QR-Code). Ein Elternteil bestätigt ihn am Handy. Das Tablet erhält dann ein langlebiges, widerrufbares **Geräte-Token**, das an die Familie gebunden ist. Ein Benutzerlogin auf dem Tablet gibt es nicht.
+4. **Am Tablet handeln**: Die Ansicht ist familienweit lesbar. Für schreibende oder persönliche Aktionen tippt man den Avatar an und gibt die PIN ein. Nach Inaktivität fällt die Sitzung automatisch auf die Familienansicht zurück.
+5. **Sicherheit**: PIN-Versuche werden begrenzt (Rate-Limit), Passwörter mit Argon2 gehasht, Geräte und Sitzungen lassen sich widerrufen. Jede Abfrage ist auf die Familie (`family_id`) beschränkt.
+
+## 4. MVP-Funktionen
+
+### 4.1 Startbildschirm (Kiosk)
+- Große Uhr, Datum, **Wetter** (Open-Meteo, Standort pro Familie)
+- „Heute“: Termine des Tages, offene Aufgaben pro Person, neueste Pinnwand-Nachrichten
+- Personenleiste mit Avataren und Punkteständen
+- Navigation: Kalender · Aufgaben · Einkauf · Pinnwand
+
+### 4.2 Familienkalender
+- Tages-, Wochen- und Monatsansicht, eine **Farbe pro Person**
+- **Zwei-Wege-Sync mit Google**: Jedes Elternteil verknüpft sein Google-Konto per OAuth und ordnet seine Kalender Personen zu (z. B. „Fußball Ben“ → Ben).
+- Inkrementeller Sync über `syncToken`, Push-Kanäle von Google (Webhook über die öffentliche Domain) und Polling als Rückfall
+- Termine am Tablet oder Handy anlegen und bearbeiten; sie werden in den zugeordneten Google-Kalender geschrieben.
+- Erinnerungen per Push
+
+### 4.3 Aufgaben/Ämtli mit Punkten
+- Aufgaben einmalig oder wiederkehrend (täglich, an bestimmten Wochentagen, wöchentlich), pro Person oder rotierend
+- **Icon bzw. Bild pro Aufgabe** (für Kleinkinder), Punktwert pro Aufgabe
+- Abhaken am Tablet nach Avatar und PIN, mit kurzer Animation als Belohnung
+- **Punktekonto** als Buchungsjournal (Ledger), damit Änderungen nachvollziehbar sind
+- **Belohnungen**: Eltern legen fest, was es gibt und was es kostet (z. B. „30 min Tablet = 50 Punkte“). Das Kind löst ein, und die Eltern bekommen eine Push-Nachricht.
+
+### 4.4 Einkaufslisten
+- **Mehrere Listen** (Supermarkt, Drogerie, …)
+- **Kategorien/Gang-Sortierung** mit automatischer Zuordnung über einen Artikelkatalog, der dazulernt
+- **Vorschläge/Verlauf**: Häufig gekaufte Artikel lassen sich mit einem Tipp wieder hinzufügen.
+- Echtzeit-Abgleich zwischen Tablet und Handys (die Liste wird beim Einkaufen am Handy genutzt)
+
+### 4.5 Pinnwand
+- Kurze Nachrichten an die Familie, optional mit Ablaufdatum und anheftbar
+- Push an die Eltern-Handys
+
+### 4.6 Kiosk-Betrieb
+- **Fully Kiosk Browser (Plus-Lizenz)** auf dem Tab A11+: Autostart, Display bleibt an, Kioskmodus gesperrt, **Bewegungserkennung weckt das Display**, Fernverwaltung
+- Die App ist touch-optimiert (große Touch-Ziele, kein Hover) und läuft dauerhaft ohne Speicherlecks. Reißt die Verbindung ab, verbindet sie sich selbst neu.
+
+## 5. Bewusst nicht im MVP (später)
+Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuhrkalender · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
+
+## 6. Technische Architektur (Vorschlag)
+
+- **Frontend und Backend**: SvelteKit (TypeScript) als eine App, auch als PWA für die Handys. Gründe: leichtgewichtig und flüssig auf dem Mid-Range-Tablet, wenig Boilerplate.
+- **Datenbank**: PostgreSQL mit dem ORM Drizzle
+- **Auth**: Better Auth (E-Mail/Passwort, Google OAuth, Organisationen bzw. Mandanten, Einladungen), ergänzt um eigene Geräte- und PIN-Sitzungen
+- **Echtzeit**: Server-Sent Events (oder WebSocket) für Live-Updates
+- **Push**: Web Push (VAPID) über die PWA; funktioniert auf Android und auf iOS ab 16.4 bei installierter PWA
+- **Hintergrundjobs**: Kalender-Sync, Erinnerungen, wiederkehrende Aufgaben (z. B. pg-boss)
+- **i18n**: Paraglide (zunächst nur Deutsch)
+- **Betrieb**: Docker Compose (App, Postgres, cloudflared) auf dem Mini-PC; tägliche Backups mit `pg_dump`
+
+### Datenmodell (Skizze)
+`families`, `users`, `memberships(role)`, `member_profiles(avatar, color, pin_hash)`, `invites`, `devices`, `google_accounts`, `calendar_links(calendar → member)`, `events` (Cache), `chores`, `chore_occurrences`, `points_ledger`, `rewards`, `redemptions`, `shopping_lists`, `shopping_items`, `item_catalog(category, frequency)`, `posts`, `push_subscriptions`
+
+## 7. Meilensteine
+
+1. **M0 Fundament**: Projektgerüst, Docker Compose, Datenbank, Auth, Mandanten, Einladungen, Geräte-Kopplung, PIN-Profile
+2. **M1 Startbildschirm**: Kiosk-Layout, Uhr/Wetter, Pinnwand, Echtzeit
+3. **M2 Einkaufslisten**
+4. **M3 Aufgaben, Punkte, Belohnungen**
+5. **M4 Google Kalender** (Zwei-Wege-Sync)
+6. **M5 Push und Kiosk-Feinschliff** (Fully-Kiosk-Konfiguration, Bewegungserkennung)
+7. **M6 Deployment** (Cloudflare Tunnel, Backups, Doku)
+
+## 8. Offene Punkte / Risiken
+- **Google OAuth**: Der Kalender-Scope ist „sensibel“. Solange die App im Testmodus ist, laufen die Refresh-Tokens nach **7 Tagen ab** (maximal 100 Testnutzer). Für den Dauerbetrieb mit mehreren Familien muss die Google-Verifizierung durchlaufen werden.
+- Domain-Name und Google-Cloud-Projekt müssen noch angelegt werden.
+- Bewegungserkennung braucht eine Fully-Kiosk-Plus-Lizenz pro Tablet.
