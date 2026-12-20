@@ -2,8 +2,10 @@
 # Deutsche Anführungszeichen „…“ in Texten sind gewollt; Backticks im sed-Muster sind wörtlich gemeint.
 # shellcheck disable=SC1111,SC2016
 # FamHub installieren oder aktualisieren – mit Docker, ohne den Quellcode.
+# Fehlt Docker (Linux), wird es auf Nachfrage installiert (offizielles Skript von get.docker.com).
 #
-#   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+#   Docker schon da:   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+#   Frischer Server:   curl -fsSL <Adresse dieses Skripts> | bash      (siehe README)
 #
 # Erneut ausführen = aktualisieren (neues Image ziehen, .env bleibt erhalten).
 #
@@ -14,7 +16,11 @@
 #   FAMHUB_PORT     Port auf dem Server            (Standard: 3000)
 #   FAMHUB_BIND     127.0.0.1 oder 0.0.0.0         (Standard: je nach Adresse)
 #   CLOUDFLARE_TUNNEL_TOKEN  startet zusätzlich den Cloudflare Tunnel
-#   FAMHUB_SOURCE   Ordner mit docker-compose.yml statt der Kopie aus dem Image (Entwicklung/CI)
+#   FAMHUB_INSTALL_DOCKER=0  Docker nie selbst installieren (Standard: nachfragen bzw. mit FAMHUB_YES=1 ja)
+#   FAMHUB_REGISTRY_USER, FAMHUB_REGISTRY_TOKEN
+#                   Anmeldung an ghcr.io für private Images (Token mit „read:packages“)
+#   FAMHUB_SOURCE   Ordner mit docker-compose.yml statt der Kopie aus dem Image (Entwicklung/CI);
+#                   liegt dort famhub-image.tar, wird das Image daraus geladen
 #   FAMHUB_YES=1    keine Rückfragen, Standardwerte nehmen
 set -euo pipefail
 
@@ -40,6 +46,27 @@ ask() {
 	printf '%s' "${answer:-$default}"
 }
 
+# Ja/Nein-Frage, Standard „Ja“. Ohne Terminal oder mit FAMHUB_YES=1: Ja.
+confirm() {
+	local answer
+	answer="$(ask "$1 (J/n)" J)"
+	[[ "$answer" =~ ^[JjYy]$ ]]
+}
+
+# Geheime Eingabe (Token) ohne Echo
+ask_secret() {
+	local prompt="$1" answer=""
+	if { exec 3</dev/tty; } 2>/dev/null; then
+		printf '%s: ' "$prompt" >/dev/tty
+		IFS= read -rs answer <&3 || true
+		printf '\n' >/dev/tty
+		exec 3<&-
+	fi
+	printf '%s' "$answer"
+}
+
+has_tty() { [[ "${FAMHUB_YES:-}" != "1" ]] && { : </dev/tty; } 2>/dev/null; }
+
 random_secret() {
 	if command -v openssl >/dev/null 2>&1; then
 		openssl rand -hex 24
@@ -57,10 +84,118 @@ lan_ip() {
 	printf '%s' "${ip:-localhost}"
 }
 
-# --- Voraussetzungen ---------------------------------------------------------
-command -v docker >/dev/null 2>&1 || die "Docker fehlt. Anleitung: https://docs.docker.com/engine/install/"
-docker compose version >/dev/null 2>&1 || die "Docker Compose (Plugin) fehlt: https://docs.docker.com/compose/install/"
-docker info >/dev/null 2>&1 || die "Kein Zugriff auf Docker. Läuft der Dienst? Darf dein Benutzer Docker nutzen (Gruppe „docker“)?"
+# --- Docker ------------------------------------------------------------------
+SUDO=""
+if [[ $EUID -ne 0 ]] && command -v sudo >/dev/null 2>&1; then SUDO="sudo"; fi
+
+need_root() {
+	[[ $EUID -eq 0 || -n "$SUDO" ]] || die "Dafür werden Root-Rechte gebraucht, aber sudo fehlt. Skript als root ausführen."
+}
+
+may_install_docker() {
+	[[ "${FAMHUB_INSTALL_DOCKER:-}" != "0" ]] || die "$1 fehlt (FAMHUB_INSTALL_DOCKER=0). Anleitung: https://docs.docker.com/engine/install/"
+	[[ "$(uname -s)" == "Linux" ]] || die "$1 fehlt. Bitte Docker Desktop installieren: https://docs.docker.com/get-docker/"
+	confirm "$1 fehlt. Jetzt installieren?" || die "Ohne $1 geht es nicht. Anleitung: https://docs.docker.com/engine/install/"
+	need_root
+}
+
+download() {
+	if command -v curl >/dev/null 2>&1; then
+		curl -fsSL "$1" -o "$2"
+	elif command -v wget >/dev/null 2>&1; then
+		wget -qO "$2" "$1"
+	else
+		die "Zum Herunterladen wird curl oder wget gebraucht."
+	fi
+}
+
+install_docker() {
+	local script
+	script="$(mktemp)"
+	say "Installiere Docker Engine, CLI und Compose-Plugin (get.docker.com) …"
+	download https://get.docker.com "$script"
+	$SUDO sh "$script"
+	rm -f "$script"
+}
+
+install_compose_plugin() {
+	say "Installiere das Docker-Compose-Plugin …"
+	if command -v apt-get >/dev/null 2>&1; then
+		$SUDO apt-get update -qq
+		$SUDO apt-get install -y -qq docker-compose-plugin || $SUDO apt-get install -y -qq docker-compose-v2
+	elif command -v dnf >/dev/null 2>&1; then
+		$SUDO dnf install -y docker-compose-plugin
+	elif command -v yum >/dev/null 2>&1; then
+		$SUDO yum install -y docker-compose-plugin
+	elif command -v zypper >/dev/null 2>&1; then
+		$SUDO zypper --non-interactive install docker-compose
+	elif command -v pacman >/dev/null 2>&1; then
+		$SUDO pacman -S --noconfirm docker-compose
+	elif command -v apk >/dev/null 2>&1; then
+		$SUDO apk add docker-cli-compose
+	else
+		die "Compose-Plugin bitte von Hand installieren: https://docs.docker.com/compose/install/linux/"
+	fi
+}
+
+start_docker() {
+	say "Starte den Docker-Dienst …"
+	if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+		$SUDO systemctl enable --now docker
+	elif command -v service >/dev/null 2>&1; then
+		$SUDO service docker start
+	elif command -v rc-service >/dev/null 2>&1; then
+		$SUDO rc-update add docker default >/dev/null 2>&1 || true
+		$SUDO rc-service docker start
+	fi
+	for _ in $(seq 1 30); do
+		$SUDO docker info >/dev/null 2>&1 && return 0
+		sleep 1
+	done
+	return 1
+}
+
+if ! command -v docker >/dev/null 2>&1; then
+	may_install_docker "Docker"
+	install_docker
+	command -v docker >/dev/null 2>&1 || die "Docker-Installation fehlgeschlagen."
+fi
+if ! docker compose version >/dev/null 2>&1; then
+	may_install_docker "Das Docker-Compose-Plugin"
+	install_compose_plugin
+	docker compose version >/dev/null 2>&1 || die "Compose-Plugin-Installation fehlgeschlagen."
+fi
+
+# Läuft der Dienst, und dürfen wir ihn nutzen? Notfalls über sudo.
+if ! docker info >/dev/null 2>&1; then
+	if ! { [[ -n "$SUDO" ]] && $SUDO docker info >/dev/null 2>&1; }; then
+		need_root
+		start_docker || die "Der Docker-Dienst startet nicht. Prüfen mit: sudo systemctl status docker (bzw. /var/log/docker.log)"
+	fi
+	if ! docker info >/dev/null 2>&1; then
+		# Eigener Benutzer darf (noch) nicht: für diesen Lauf sudo nehmen, für später die Gruppe „docker“
+		DOCKER_BIN="$(command -v docker)"
+		docker() { sudo -- "$DOCKER_BIN" "$@"; }
+		user="${SUDO_USER:-${USER:-$(id -un)}}"
+		if [[ "$user" != "root" ]] && ! grep -qw docker <<<"$(id -nG "$user")"; then
+			$SUDO usermod -aG docker "$user" &&
+				warn "$user ist jetzt in der Gruppe „docker“. Nach dem nächsten Anmelden geht docker ohne sudo."
+		fi
+	fi
+fi
+say "Docker $(docker version --format '{{.Server.Version}}' 2>/dev/null || echo '?'), Compose $(docker compose version --short 2>/dev/null || echo '?')"
+
+registry_login() {
+	local registry="${IMAGE%%/*}" user="${FAMHUB_REGISTRY_USER:-}" token="${FAMHUB_REGISTRY_TOKEN:-}"
+	if [[ -z "$token" ]]; then
+		has_tty || return 1
+		warn "Das Image ist privat. Anmeldung an $registry (GitHub-Token mit „read:packages“):"
+		user="$(ask 'GitHub-Benutzername' "${user:-}")"
+		token="$(ask_secret 'Token')"
+	fi
+	[[ -n "$user" && -n "$token" ]] || return 1
+	docker login "$registry" -u "$user" --password-stdin <<<"$token"
+}
 
 mkdir -p "$DIR"
 cd "$DIR"
@@ -69,15 +204,18 @@ say "Installationsordner: $DIR"
 # --- Image und Compose-Datei -------------------------------------------------
 if [[ -n "${FAMHUB_SOURCE:-}" ]]; then
 	say "Nutze lokales Image $IMAGE und Dateien aus $FAMHUB_SOURCE"
+	if [[ -f "$FAMHUB_SOURCE/famhub-image.tar" ]]; then docker load -i "$FAMHUB_SOURCE/famhub-image.tar"; fi
 	docker image inspect "$IMAGE" >/dev/null 2>&1 || die "Image $IMAGE gibt es lokal nicht."
 	cp "$FAMHUB_SOURCE/docker-compose.yml" docker-compose.yml.new
 	cp "$FAMHUB_SOURCE/.env.example" .env.example
 else
 	say "Lade $IMAGE …"
 	if ! docker pull "$IMAGE"; then
-		die "Image nicht ladbar. Bei einem privaten Repository vorher anmelden:
+		if ! { registry_login && docker pull "$IMAGE"; }; then
+			die "Image nicht ladbar. Bei einem privaten Repository vorher anmelden:
   echo <TOKEN> | docker login ghcr.io -u <github-name> --password-stdin
 (Token mit dem Recht „read:packages“ unter GitHub → Settings → Developer settings → Tokens)"
+		fi
 	fi
 	docker run --rm "$IMAGE" cat /app/deploy/docker-compose.yml >docker-compose.yml.new
 	docker run --rm "$IMAGE" cat /app/deploy/.env.example >.env.example

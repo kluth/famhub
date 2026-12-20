@@ -155,18 +155,37 @@ Die E2E-Tests setzen die Datenbank aus `TEST_DATABASE_URL` zurück
 
 ### Installation mit einem Befehl
 
-Voraussetzung ist Docker mit Compose-Plugin (Linux, x86-64 oder ARM wie Raspberry Pi 4/5):
+Läuft auf Linux, x86-64 oder ARM (z. B. Raspberry Pi 4/5).
+
+**Frischer Server ohne Docker**: Das Skript installiert Docker Engine, CLI und Compose-Plugin nach einer Rückfrage über das offizielle Skript von get.docker.com und startet den Dienst:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kluth/famhub/main/scripts/install.sh | bash
+```
+
+Solange das Repository privat ist, braucht schon dieser Download ein Token (Personal Access Token mit `repo` bzw. „Contents: read“):
+
+```sh
+curl -fsSL -H "Authorization: Bearer <TOKEN>" -H "Accept: application/vnd.github.raw" \
+  "https://api.github.com/repos/kluth/famhub/contents/scripts/install.sh?ref=main" | bash
+```
+
+Bis der Branch nach `main` gemergt ist, `main` durch `claude/laughing-mayer-83e8p2` ersetzen.
+
+**Docker ist schon da**: Das Skript liegt auch im Image:
 
 ```sh
 docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 ```
+
+Ohne root-Rechte nutzt das Skript `sudo` und nimmt deinen Benutzer in die Gruppe `docker` auf. Nach dem nächsten Anmelden geht `docker` dann ohne `sudo`. Mit `FAMHUB_INSTALL_DOCKER=0` installiert es nie selbst, sondern bricht mit einem Hinweis ab. Auf macOS und Windows bitte Docker Desktop installieren.
 
 Das Skript holt das fertige Image aus der GitHub-Registry, fragt nach der Adresse und optional nach dem Cloudflare-Tunnel-Token, legt `~/famhub/.env` mit zufälligem Datenbank-Passwort an, startet App, Datenbank und Backup und zeigt den **Einrichtungslink für das erste Konto**.
 
 - **Aktualisieren**: denselben Befehl erneut ausführen. Die `.env` bleibt, Migrationen laufen beim Start.
 - **Feste Version** statt `latest`: z. B. `ghcr.io/kluth/famhub:1.0.0` im Befehl verwenden. Das Skript installiert dann genau diese Version.
 - **Ohne Rückfragen**: `FAMHUB_ORIGIN=https://famhub.example.de CLOUDFLARE_TUNNEL_TOKEN=… FAMHUB_YES=1` vor `bash` setzen (alle Optionen stehen oben im Skript, `scripts/install.sh`).
-- **Privates Repository**: Dann ist auch das Image privat. Einmal anmelden: `echo <TOKEN> | docker login ghcr.io -u <github-name> --password-stdin` (Personal Access Token mit `read:packages`). Alternativ das Paket unter _GitHub → Packages → famhub → Package settings_ öffentlich schalten.
+- **Privates Repository**: Dann ist auch das Image privat. Schlägt der Download fehl, fragt das Skript nach GitHub-Name und Token (Personal Access Token mit `read:packages`). Ohne Rückfragen geht das über `FAMHUB_REGISTRY_USER=… FAMHUB_REGISTRY_TOKEN=…`. Alternativ das Paket unter _GitHub → Packages → famhub → Package settings_ öffentlich schalten.
 
 Ohne Cloudflare läuft FamHub auch direkt im Heimnetz, z. B. unter `http://192.168.1.10:3000`. Push-Mitteilungen und „Als App installieren“ brauchen allerdings https.
 
@@ -183,7 +202,7 @@ docker compose logs app  # Einrichtungslink für das erste Konto
 Der Workflow `.github/workflows/ci.yml` testet jeden Push vollständig und veröffentlicht erst danach:
 
 1. **Tests**: Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres.
-2. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung.
+2. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung, außerdem eine Installation auf frischem Ubuntu, bei der das Skript Docker selbst installiert.
 3. **Veröffentlichen** nach `ghcr.io/kluth/famhub` (nicht bei Pull Requests):
    - `main` → `latest` und `main`
    - andere Branches → Branch-Name, z. B. `claude-laughing-mayer-83e8p2`

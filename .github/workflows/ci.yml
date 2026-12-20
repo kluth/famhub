@@ -3,7 +3,8 @@ name: CI & Release
 # Ablauf:
 #   test     – Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres
 #   image    – Docker-Image bauen (amd64 + arm64), mit install.sh wie ein Nutzer installieren,
-#              Rauchtest im Browser, Update, Backup und Wiederherstellung prüfen
+#              Rauchtest im Browser, Update, Backup und Wiederherstellung prüfen,
+#              Installation auf frischem Ubuntu inkl. Docker
 #   publish  – nur wenn beides grün ist: Image nach ghcr.io (nicht bei Pull Requests)
 #   release  – bei einem Versions-Tag (v1.2.3): GitHub-Release mit Installationsdateien
 on:
@@ -166,6 +167,23 @@ jobs:
           [ "$status" = healthy ]
           cd "$GITHUB_WORKSPACE" && npx playwright test -c playwright.smoke.config.ts --trace off
 
+      - name: Frischer Server ohne Docker (install.sh installiert Docker selbst)
+        run: |
+          src="$RUNNER_TEMP/fresh"
+          mkdir -p "$src"
+          cp docker-compose.yml .env.example "$src/"
+          docker save famhub:ci postgres:16-alpine -o "$src/famhub-image.tar"
+          docker run --rm --privileged -v famhub-fresh-docker:/var/lib/docker \
+            -v "$src:/src:ro" -v "$PWD/scripts/install.sh:/install.sh:ro" ubuntu:24.04 bash -euo pipefail -c '
+              apt-get update -qq
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq curl ca-certificates > /dev/null
+              if command -v docker; then echo "Docker darf vorher nicht installiert sein"; exit 1; fi
+              export FAMHUB_YES=1 FAMHUB_SOURCE=/src FAMHUB_IMAGE=famhub:ci FAMHUB_DIR=/opt/famhub
+              bash /install.sh | tee /tmp/install.log
+              grep -q "setup?token=" /tmp/install.log
+              docker compose --project-directory /opt/famhub ps
+            '
+
       - name: Logs bei Fehlern
         if: failure()
         working-directory: ${{ env.FAMHUB_DIR }}
@@ -174,7 +192,9 @@ jobs:
       - name: Aufräumen
         if: always()
         working-directory: ${{ env.FAMHUB_DIR }}
-        run: docker compose down -v || true
+        run: |
+          docker compose down -v || true
+          docker volume rm famhub-fresh-docker || true
 
   publish:
     name: Image veröffentlichen
