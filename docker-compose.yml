@@ -57,7 +57,8 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     depends_on:
-      db:
+      # Erst nach dem Start der App, damit schon der erste Dump das Schema enthält
+      app:
         condition: service_healthy
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
@@ -71,7 +72,7 @@ services:
       - |
         while true; do
           file=/backups/famhub-$$(date +%Y-%m-%d_%H%M).sql.gz
-          pg_dump -h db -U famhub famhub | gzip > "$$file" && echo "Backup: $$file"
+          pg_dump --clean --if-exists -h db -U famhub famhub | gzip > "$$file" && echo "Backup: $$file"
           find /backups -name 'famhub-*.sql.gz' -mtime +$$BACKUP_KEEP_DAYS -delete
           sleep 86400
         done

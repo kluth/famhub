@@ -193,7 +193,7 @@ test('Übersicht auf dem Handy', async () => {
 	await parent.setViewportSize({ width: 390, height: 844 });
 	await parent.goto('/app');
 	await expect(parent.getByRole('region', { name: '📅 Termine' })).toContainText('Zahnarzt');
-	await parent.screenshot({ path: 'test-results/app-start-handy.png', fullPage: true });
+	await parent.screenshot({ path: 'test-results/app-start-handy.png' });
 	await parent.goto('/app/notifications');
 	await parent.screenshot({ path: 'test-results/app-mitteilungen.png', fullPage: true });
 	await parent.setViewportSize({ width: 1280, height: 720 });

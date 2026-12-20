@@ -7,7 +7,7 @@ import { hashSecret, verifySecret } from '#lib/server/crypto.js';
 import { startSession } from '#lib/server/auth.js';
 import { needsSetup } from '#lib/server/setup.js';
 import { FormError, formFail, safeRedirectTarget, raw } from '#lib/server/validation.js';
-import { authLimiter } from '#lib/server/rate-limit.js';
+import { authLimiter, clientAddress } from '#lib/server/rate-limit.js';
 
 // Wird geprüft, wenn es die E-Mail nicht gibt – damit die Antwortzeit nichts verrät.
 let dummyHash: Promise<string> | null = null;
@@ -23,7 +23,7 @@ export const actions: Actions = {
 		const emailValue = raw(form, 'email').trim().toLowerCase();
 		const passwordValue = raw(form, 'password');
 		try {
-			if (!authLimiter.consume(`login:${event.getClientAddress()}`)) {
+			if (!authLimiter.consume(`login:${clientAddress(event)}`)) {
 				throw new FormError('Zu viele Anmeldeversuche. Bitte in 15 Minuten erneut versuchen.');
 			}
 			const [user] = emailValue

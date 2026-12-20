@@ -36,3 +36,16 @@ export class RateLimiter {
 export const authLimiter = new RateLimiter(10, 15 * 60 * 1000);
 /** Eingabe von Kopplungscodes: 20 pro 15 Minuten je Benutzer. */
 export const pairingLimiter = new RateLimiter(20, 15 * 60 * 1000);
+
+/**
+ * IP-Adresse für Rate-Limits. Hinter Cloudflare kommt sie aus `ADDRESS_HEADER`.
+ * Fehlt der Header (Zugriff direkt im Heimnetz), teilen sich diese Anfragen einen
+ * gemeinsamen Zähler, statt mit einem Fehler abzubrechen.
+ */
+export function clientAddress(event: { getClientAddress(): string }): string {
+	try {
+		return event.getClientAddress();
+	} catch {
+		return 'ohne-adresse';
+	}
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RateLimiter } from './rate-limit';
+import { RateLimiter, clientAddress } from './rate-limit';
 
 describe('RateLimiter', () => {
 	it('blockiert nach max Versuchen im Zeitfenster und gibt danach wieder frei', () => {
@@ -10,5 +10,18 @@ describe('RateLimiter', () => {
 		expect(limiter.consume('ip', 30)).toBe(false);
 		expect(limiter.consume('andere-ip', 30)).toBe(true);
 		expect(limiter.consume('ip', 1001)).toBe(true);
+	});
+});
+
+describe('clientAddress', () => {
+	it('fällt ohne Proxy-Header auf einen gemeinsamen Zähler zurück', () => {
+		expect(clientAddress({ getClientAddress: () => '203.0.113.5' })).toBe('203.0.113.5');
+		expect(
+			clientAddress({
+				getClientAddress: () => {
+					throw new Error('Address header was specified but is absent');
+				}
+			})
+		).toBe('ohne-adresse');
 	});
 });

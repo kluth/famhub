@@ -7,7 +7,32 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ![Tablet-Startbildschirm](docs/screenshots/kiosk-startbildschirm.png)
 
+## Auf einen Blick
+
+| Bereich      | Tablet (Kiosk)                                       | Handy/PC (App)                                         |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
+| Kalender     | Woche und Monat, Farbe pro Person                    | Terminliste, Google-Konten verbinden                   |
+| Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                | Aufgaben, Belohnungen und Punkte verwalten             |
+| Einkauf      | Listen nach Gängen sortiert, Vorschläge              | Dieselben Listen live beim Einkaufen                   |
+| Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                  | Nachrichten schreiben, anheften                        |
+| Mitteilungen | –                                                    | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
+| Anmeldung    | Avatar antippen, bei Bedarf PIN                      | E-Mail und Passwort                                    |
+
+![Kalender am Tablet](docs/screenshots/kiosk-kalender.png)
+
+| Aufgaben am Tablet                               | Einkauf am Tablet                              | App auf dem Handy                                     |
+| ------------------------------------------------ | ---------------------------------------------- | ----------------------------------------------------- |
+| ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
+
 ## Stand
+
+### Meilenstein 6 – Betrieb ✅
+
+- **Docker-Image** im echten Build geprüft: App, Datenbank und Backup starten per Compose, Migrationen laufen beim Start, der Healthcheck greift.
+- **Backups**: Die Dumps lassen sich direkt in die laufende Datenbank zurückspielen (`--clean`). Der erste Dump entsteht erst, wenn die App gestartet ist.
+- **Zugriff ohne Cloudflare** (direkt im Heimnetz) bricht Anmeldung und Einrichtung nicht mehr ab.
+- **CI** (GitHub Actions): Lint, Typprüfung, Unit- und E2E-Tests gegen Postgres, dazu der Bau des Docker-Images
 
 ### Meilenstein 5 – Mitteilungen aufs Handy, App-Übersicht, Nachtmodus ✅
 
@@ -156,12 +181,39 @@ Die Wetterdaten kommen von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, kos
 
 ### Backups
 
-Der Dienst `backup` legt täglich einen Dump unter `./backups/` ab und behält ihn `BACKUP_KEEP_DAYS` Tage (Standard: 14).
-Wiederherstellen:
+Der Dienst `backup` legt beim Start und danach täglich einen Dump unter `./backups/` ab und behält die Dumps `BACKUP_KEEP_DAYS` Tage (Standard: 14).
+Ein zusätzliches Backup, z. B. vor einem Update: `docker compose restart backup`.
+
+Der Ordner `./backups/` liegt auf demselben Rechner. Kopiere ihn regelmäßig woandershin, z. B. auf ein NAS oder in einen Cloud-Speicher.
+
+Wiederherstellen (überschreibt den aktuellen Stand):
 
 ```sh
-gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -U famhub famhub
+docker compose stop app
+gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U famhub famhub
+docker compose start app
 ```
+
+Im Dump stecken auch die VAPID-Schlüssel und die verschlüsselten Google-Tokens.
+Die Google-Tokens lassen sich nur mit demselben `GOOGLE_CLIENT_SECRET` wieder entschlüsseln. Bewahre die `.env` deshalb zusätzlich sicher auf, z. B. im Passwortmanager.
+
+### Aktualisieren
+
+```sh
+docker compose restart backup                        # Sicherheitskopie
+git pull
+docker compose --profile tunnel up -d --build
+```
+
+Neue Datenbank-Migrationen laufen beim Start der App automatisch.
+Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lang niemand daran war. Die App lädt beim nächsten Seitenwechsel neu.
+
+### Fehlersuche
+
+- `docker compose ps`: Die App sollte `healthy` sein (`/healthz` prüft die Datenbank).
+- `docker compose logs -f app` zeigt Fehler beim Kalender-Abgleich oder beim Push-Versand.
+- **Anmeldung klappt nicht**: `FAMHUB_ORIGIN` muss genau der Adresse im Browser entsprechen (mit `https://`, ohne `/` am Ende).
+- **Tablet zeigt „offline“**: Die Live-Verbindung wird automatisch wiederhergestellt. Bleibt der Hinweis, die Internetverbindung des Tablets prüfen.
 
 ## Tablet einrichten (Fully Kiosk Browser)
 

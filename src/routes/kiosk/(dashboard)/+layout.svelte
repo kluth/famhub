@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Clock from '#lib/components/Clock.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
@@ -88,6 +88,11 @@
 				}
 			}
 			dimmed = idle > NIGHT_DIM_AFTER_MS && isNightHour(hourIn(now, data.family.timezone));
+			// Neue Version auf dem Server: neu laden, sobald niemand am Tablet ist
+			if (updated.current && idle > IDLE_LOGOUT_MS && !activeMember) {
+				location.reload();
+				return;
+			}
 			if (idle > IDLE_HOME_MS && page.url.pathname !== '/kiosk') {
 				lastActivity = t;
 				void goto('/kiosk');
@@ -222,7 +227,17 @@
 						onclick={() => void selectMember(member)}
 						data-testid="member-{member.displayName}"
 					>
-						<Avatar {member} size="lg" />
+						<span class="relative">
+							<Avatar {member} size="lg" />
+							{#if data.points[member.id] !== undefined}
+								<span
+									class="absolute -right-3 -bottom-1 rounded-full bg-amber-100 px-1.5 text-sm font-bold text-amber-800 ring-2 ring-white"
+									data-testid="footer-points-{member.displayName}"
+								>
+									⭐ {data.points[member.id]}
+								</span>
+							{/if}
+						</span>
 						<span class="w-full truncate text-base leading-tight font-semibold">
 							{member.displayName}
 						</span>

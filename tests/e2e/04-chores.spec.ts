@@ -78,6 +78,7 @@ test('Kind hakt am Tablet ab und bekommt Punkte – live in der App', async () =
 	await tablet.getByRole('button', { name: 'Schließen' }).click();
 	await expect(lina.getByRole('button', { name: 'Zähne putzen: erledigt von Lina' })).toBeVisible();
 	await expect(lina).toContainText('⭐ 5');
+	await expect(tablet.getByTestId('footer-points-Lina')).toHaveText('⭐ 5');
 	await expect(tablet.getByTestId('badge-chores')).toHaveText('2');
 
 	await parent.goto('/app/chores');

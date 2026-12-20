@@ -5,7 +5,7 @@ import { startSession } from '#lib/server/auth.js';
 import { createUser } from '#lib/server/families.js';
 import { checkSetupToken, clearSetupToken, needsSetup } from '#lib/server/setup.js';
 import { FormError, email, formFail, password, str, raw } from '#lib/server/validation.js';
-import { authLimiter } from '#lib/server/rate-limit.js';
+import { authLimiter, clientAddress } from '#lib/server/rate-limit.js';
 
 export const load: PageServerLoad = async ({ url }) => {
 	if (!(await needsSetup())) redirect(303, '/login');
@@ -16,7 +16,7 @@ export const actions: Actions = {
 	default: async (event) => {
 		const form = await event.request.formData();
 		try {
-			if (!authLimiter.consume(`setup:${event.getClientAddress()}`)) {
+			if (!authLimiter.consume(`setup:${clientAddress(event)}`)) {
 				throw new FormError('Zu viele Versuche. Bitte später erneut versuchen.');
 			}
 			if (!(await needsSetup())) redirect(303, '/login');

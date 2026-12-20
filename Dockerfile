@@ -4,7 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --omit=dev
+# SvelteKit prüft die Umgebungsvariablen schon beim Build; die echte Adresse kommt zur Laufzeit.
+# Beim Build wird keine Verbindung aufgebaut.
+RUN DATABASE_URL=postgres://build:build@localhost:5432/build npm run build && npm prune --omit=dev
 
 # --- Laufzeit ---
 FROM node:22-alpine

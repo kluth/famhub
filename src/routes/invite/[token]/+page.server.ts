@@ -11,7 +11,7 @@ import {
 	redeemInvite
 } from '#lib/server/families.js';
 import { FormError, email, formFail, password, str, raw } from '#lib/server/validation.js';
-import { authLimiter } from '#lib/server/rate-limit.js';
+import { authLimiter, clientAddress } from '#lib/server/rate-limit.js';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const found = await findValidInvite(params.token);
@@ -49,7 +49,7 @@ export const actions: Actions = {
 	register: async (event) => {
 		const form = await event.request.formData();
 		try {
-			if (!authLimiter.consume(`invite:${event.getClientAddress()}`)) {
+			if (!authLimiter.consume(`invite:${clientAddress(event)}`)) {
 				throw new FormError('Zu viele Versuche. Bitte später erneut versuchen.');
 			}
 			const found = await findValidInvite(event.params.token);

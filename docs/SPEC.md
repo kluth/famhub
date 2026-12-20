@@ -53,9 +53,10 @@ Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (
 
 - Tages-, Wochen- und Monatsansicht, eine **Farbe pro Person**
 - **Zwei-Wege-Sync mit Google**: Jedes Elternteil verknüpft sein Google-Konto per OAuth und ordnet seine Kalender Personen zu (z. B. „Fußball Ben“ → Ben).
-- Inkrementeller Sync über `syncToken`, Push-Kanäle von Google (Webhook über die öffentliche Domain) und Polling als Rückfall
+- Abgleich: Lokale Änderungen gehen sofort zu Google. Änderungen aus Google holt FamHub alle 5 Minuten für das Fenster von 30 Tagen zurück bis ein Jahr voraus. Abgeglichen wird über `etag`, und was bei Google gelöscht wurde, verschwindet auch lokal.
+  _Umgesetzt ist Polling statt `syncToken` und Push-Kanälen. Das ist für eine Familie schnell genug und braucht keinen öffentlich erreichbaren Webhook._
 - Termine am Tablet oder Handy anlegen und bearbeiten; sie werden in den zugeordneten Google-Kalender geschrieben.
-- Erinnerungen per Push
+- Erinnerungen per Push (30 Minuten vorher, ganztägige Termine um 7 Uhr)
 
 ### 4.3 Aufgaben/Ämtli mit Punkten
 
@@ -75,7 +76,7 @@ Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (
 ### 4.5 Pinnwand
 
 - Kurze Nachrichten an die Familie, optional mit Ablaufdatum und anheftbar
-- Push an die Eltern-Handys
+- Push an die Handys der Erwachsenen (außer an den Absender)
 
 ### 4.6 Kiosk-Betrieb
 
@@ -84,7 +85,7 @@ Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (
 
 ## 5. Bewusst nicht im MVP (später)
 
-Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuhrkalender · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
+Essensplan · Foto-Diashow · Geburtstage/Countdowns · Müllabfuhrkalender · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
 
 ## 6. Technische Architektur (Vorschlag)
 
@@ -99,7 +100,9 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 
 ### Datenmodell (Skizze)
 
-`families`, `users`, `memberships(role)`, `member_profiles(avatar, color, pin_hash)`, `invites`, `devices`, `google_accounts`, `calendar_links(calendar → member)`, `events` (Cache), `chores`, `chore_occurrences`, `points_ledger`, `rewards`, `redemptions`, `shopping_lists`, `shopping_items`, `item_catalog(category, frequency)`, `posts`, `push_subscriptions`
+`users` · `families` · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` · `shopping_catalog` (gelernte Kategorien, Häufigkeit) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel)
+
+Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vorab erzeugt, sondern aus der Regel berechnet. Gespeichert wird nur, was erledigt ist.
 
 ## 7. Meilensteine
 
@@ -109,7 +112,7 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 4. ✅ **M3 Aufgaben, Punkte, Belohnungen**
 5. ✅ **M4 Google Kalender** (Zwei-Wege-Sync)
 6. ✅ **M5 Push und Kiosk-Feinschliff** (Web Push, PWA, Erinnerungen, Nachtmodus, Fully-Kiosk-Konfiguration)
-7. **M6 Deployment** (Cloudflare Tunnel, Backups, Doku)
+7. ✅ **M6 Deployment** (Docker-Image geprüft, Backups mit Wiederherstellung, CI, Doku)
 
 ## 8. Offene Punkte / Risiken
 
