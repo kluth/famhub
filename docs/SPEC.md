@@ -108,7 +108,7 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 3. ✅ **M2 Einkaufslisten**
 4. ✅ **M3 Aufgaben, Punkte, Belohnungen**
 5. ✅ **M4 Google Kalender** (Zwei-Wege-Sync)
-6. **M5 Push und Kiosk-Feinschliff** (Fully-Kiosk-Konfiguration, Bewegungserkennung)
+6. ✅ **M5 Push und Kiosk-Feinschliff** (Web Push, PWA, Erinnerungen, Nachtmodus, Fully-Kiosk-Konfiguration)
 7. **M6 Deployment** (Cloudflare Tunnel, Backups, Doku)
 
 ## 8. Offene Punkte / Risiken

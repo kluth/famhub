@@ -13,7 +13,13 @@ export type Notice = {
 	kind: 'calendar' | 'chores' | 'board';
 };
 
-export type Audience = { familyId: string; onlyParents?: boolean; exceptMemberId?: string | null };
+export type Audience = {
+	familyId: string;
+	onlyParents?: boolean;
+	exceptMemberId?: string | null;
+	/** Nur an diese Mitglieder (leer oder weggelassen: alle) */
+	memberIds?: string[];
+};
 
 type Sender = (audience: Audience, notice: Notice) => Promise<void>;
 let sender: Sender | null = null;

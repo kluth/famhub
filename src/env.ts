@@ -48,6 +48,32 @@ export const variables = defineEnvVars({
 			return Number.isFinite(n) && n >= 1 ? n : 5;
 		}
 	},
+	VAPID_PUBLIC_KEY: {
+		description:
+			'Optional: öffentlicher VAPID-Schlüssel für Web Push (sonst wird ein Paar erzeugt und in der Datenbank gespeichert)',
+		schema: (value) => value || undefined
+	},
+	VAPID_PRIVATE_KEY: {
+		description: 'Optional: privater VAPID-Schlüssel (gehört zum öffentlichen)',
+		schema: (value) => value || undefined
+	},
+	VAPID_SUBJECT: {
+		description:
+			'Kontakt für Push-Dienste: mailto:-Adresse oder https-URL (Standard: ORIGIN der App)',
+		schema: (value) => value || undefined
+	},
+	PUSH_ALLOW_ANY_ENDPOINT: {
+		description:
+			'Nur für Tests: Push-Abos an beliebige Adressen erlauben (sonst nur bekannte Push-Dienste per https)',
+		schema: (value) => value === 'true'
+	},
+	REMINDER_INTERVAL_SECONDS: {
+		description: 'Wie oft nach fälligen Termin-Erinnerungen geschaut wird (Standard: 60)',
+		schema: (value) => {
+			const n = Number(value || 60);
+			return Number.isFinite(n) && n >= 1 ? n : 60;
+		}
+	},
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den SQL-Migrationen (Standard: ./drizzle)',
 		schema: (value) => value || 'drizzle'

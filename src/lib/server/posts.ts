@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { members, posts, type Member, type NoteColor } from './db/schema.js';
 import { publish } from './events.js';
+import { notify } from './notify.js';
 import { FormError, raw, str } from './validation.js';
 import { endOfLocalDay } from '#lib/time.js';
 import { NOTE_COLORS, POST_MAX_LENGTH, type ExpiryOption, EXPIRY_OPTIONS } from '#lib/notes.js';
@@ -70,6 +71,20 @@ export async function createPost(input: {
 }) {
 	const [post] = await db.insert(posts).values(input).returning();
 	publish(input.familyId, 'posts');
+	const [author] = await db
+		.select({ displayName: members.displayName })
+		.from(members)
+		.where(eq(members.id, input.authorMemberId));
+	notify(
+		{ familyId: input.familyId, exceptMemberId: input.authorMemberId },
+		{
+			kind: 'board',
+			title: `📌 ${author?.displayName ?? 'Pinnwand'}`,
+			body: input.text.length > 140 ? `${input.text.slice(0, 139)}…` : input.text,
+			url: '/app/board',
+			tag: `post-${post.id}`
+		}
+	);
 	return post;
 }
 

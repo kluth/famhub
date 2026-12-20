@@ -17,6 +17,7 @@
 		{ href: '/app/board', label: 'Pinnwand', icon: '📌', primary: true },
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', primary: false },
 		{ href: '/app/devices', label: 'Tablets', icon: '📱', primary: false },
+		{ href: '/app/notifications', label: 'Mitteilungen', icon: '🔔', primary: false },
 		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️', primary: false }
 	];
 	const mobileNav = [

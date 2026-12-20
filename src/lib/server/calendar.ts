@@ -212,7 +212,15 @@ export async function updateEvent(family: Pick<Family, 'id'>, id: string, input:
 	void _ignored;
 	await db
 		.update(events)
-		.set({ ...fields, dirty: !!found.calendar.accountId, updatedAt: new Date() })
+		.set({
+			...fields,
+			dirty: !!found.calendar.accountId,
+			updatedAt: new Date(),
+			// Verschobene Termine werden erneut erinnert
+			...(found.event.startAt.getTime() !== fields.startAt.getTime()
+				? { reminderSentAt: null }
+				: {})
+		})
 		.where(eq(events.id, found.event.id));
 	publish(family.id, 'calendar');
 	pushSoon(found.calendar.accountId);

@@ -2,13 +2,29 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Note from '#lib/components/Note.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
+	import EventRow from '#lib/components/EventRow.svelte';
+	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
+	import { addDays } from '#lib/chores/schedule.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	const parentsWithoutPin = $derived(data.members.filter((m) => m.role === 'parent' && !m.hasPin));
 	const meWithoutPin = $derived(data.member && !data.member.hasPin);
+	const days = $derived([data.today, addDays(data.today, 1)]);
+	const byDay = $derived(groupByDay(data.events, days, data.timezone));
+
+	function memberOf(id: string | null) {
+		return id ? data.members.find((m) => m.id === id) : undefined;
+	}
 </script>
+
+{#snippet openEntry(count: number, m: (typeof data.members)[number] | undefined)}
+	<li class="flex items-center gap-2 rounded-full bg-stone-100 py-1 pr-3 pl-1 text-sm">
+		{#if m}<Avatar member={m} size="sm" />{:else}<span class="px-1">🙋</span>{/if}
+		<span>{m?.displayName ?? 'Wer mag?'}: <strong>{count}</strong> offen</span>
+	</li>
+{/snippet}
 
 <h1 class="text-2xl font-bold">Hallo {data.user.displayName} 👋</h1>
 
@@ -32,6 +48,75 @@
 		</ol>
 	</section>
 {/if}
+
+<div class="grid gap-4 md:grid-cols-2">
+	<section class="space-y-3 card" aria-labelledby="agenda-heading">
+		<div class="flex items-center justify-between">
+			<h2 id="agenda-heading" class="text-lg font-semibold">📅 Termine</h2>
+			<a href="/app/calendar/new" class="text-sm font-semibold text-teal-700">+ Neu</a>
+		</div>
+		{#each days as day (day)}
+			<div aria-label={dayLabel(day, data.today)}>
+				<h3 class="mb-1 text-sm font-semibold text-stone-500">{dayLabel(day, data.today)}</h3>
+				{#if (byDay.get(day) ?? []).length === 0}
+					<p class="text-sm text-stone-400">Keine Termine</p>
+				{:else}
+					<div class="space-y-2">
+						{#each byDay.get(day) ?? [] as event (event.id)}
+							<EventRow
+								{event}
+								{day}
+								timezone={data.timezone}
+								members={data.members}
+								href="/app/calendar/{event.id}"
+							/>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/each}
+		<a href="/app/calendar" class="inline-block text-sm font-semibold text-teal-700">
+			Alle Termine ›
+		</a>
+	</section>
+
+	<div class="space-y-4">
+		<a href="/app/chores" class="block card hover:bg-stone-50" data-testid="app-chores">
+			<h2 class="mb-2 text-lg font-semibold">✅ Aufgaben heute</h2>
+			{#if data.chores.total === 0}
+				<p class="text-sm text-stone-500">Heute nichts zu tun.</p>
+			{:else if data.chores.open.length === 0}
+				<p class="text-teal-800">Alles erledigt! 🎉</p>
+			{:else}
+				<ul class="flex flex-wrap gap-3">
+					{#each data.chores.open as entry (entry.memberId)}
+						{@render openEntry(entry.count, memberOf(entry.memberId))}
+					{/each}
+				</ul>
+			{/if}
+		</a>
+
+		<a href="/app/shopping" class="block card hover:bg-stone-50" data-testid="app-shopping">
+			<h2 class="mb-2 text-lg font-semibold">🛒 Einkauf</h2>
+			{#if data.lists.length === 0}
+				<p class="text-sm text-stone-500">Alle Listen sind leer.</p>
+			{:else}
+				<ul class="space-y-1 text-sm">
+					{#each data.lists as list (list.id)}
+						<li>{list.icon} {list.name}: <strong>{list.openCount}</strong> offen</li>
+					{/each}
+				</ul>
+			{/if}
+		</a>
+
+		{#if !data.pushEnabled}
+			<a href="/app/notifications" class="block card text-sm hover:bg-stone-50">
+				🔔 <strong>Mitteilungen aktivieren</strong> – Erinnerungen an Termine und neue Nachrichten aufs
+				Handy ›
+			</a>
+		{/if}
+	</div>
+</div>
 
 <section class="card">
 	<h2 class="mb-4 text-lg font-semibold">{data.family?.name}</h2>
@@ -78,8 +163,4 @@
 			{/each}
 		</div>
 	{/if}
-</section>
-
-<section class="card text-sm text-stone-600">
-	<p>Kalender, Aufgaben und Einkaufslisten folgen in den nächsten Meilensteinen.</p>
 </section>

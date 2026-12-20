@@ -10,6 +10,10 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
+	<link rel="manifest" href="/manifest.webmanifest" />
+	<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+	<meta name="theme-color" content="#0f766e" />
+	<meta name="apple-mobile-web-app-title" content="FamHub" />
 	<title>FamHub</title>
 </svelte:head>
 

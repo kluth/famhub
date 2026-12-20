@@ -2,6 +2,12 @@
 	const links = [
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', hint: 'Kinder, Eltern, Einladungen' },
 		{ href: '/app/devices', label: 'Tablets', icon: '📱', hint: 'Kiosk-Tablets koppeln' },
+		{
+			href: '/app/notifications',
+			label: 'Mitteilungen',
+			icon: '🔔',
+			hint: 'Push auf Handy oder PC, Erinnerungen'
+		},
 		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️', hint: 'Familie, Ort, Konto' }
 	];
 </script>

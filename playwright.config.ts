@@ -40,7 +40,10 @@ export default defineConfig({
 				GOOGLE_AUTH_URL: `http://localhost:${MOCK_PORT}/o/oauth2/v2/auth`,
 				GOOGLE_TOKEN_URL: `http://localhost:${MOCK_PORT}/token`,
 				GOOGLE_REVOKE_URL: `http://localhost:${MOCK_PORT}/revoke`,
-				GOOGLE_CALENDAR_API_URL: `http://localhost:${MOCK_PORT}/calendar/v3`
+				GOOGLE_CALENDAR_API_URL: `http://localhost:${MOCK_PORT}/calendar/v3`,
+				PUSH_ALLOW_ANY_ENDPOINT: 'true',
+				VAPID_SUBJECT: 'mailto:e2e@example.test',
+				REMINDER_INTERVAL_SECONDS: '2'
 			}
 		}
 	]

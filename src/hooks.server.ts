@@ -1,4 +1,6 @@
 import { startCalendarSync } from '#lib/server/calendar-sync.js';
+import { startPush } from '#lib/server/push/index.js';
+import { startReminders } from '#lib/server/reminders.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -23,6 +25,8 @@ export const init: ServerInit = async () => {
 	await initSetupToken();
 	startMaintenance();
 	startCalendarSync();
+	startPush();
+	startReminders();
 
 	// Offene Live-Streams sofort schließen, sonst wartet der Server bis SHUTDOWN_TIMEOUT
 	process.once('SIGTERM', closeAllStreams);

@@ -143,7 +143,13 @@ async function pullWindow(client: GoogleClient, cal: Calendar, familyId: string,
 			if (row.dirty || row.deletedAt || (row.etag && row.etag === g.etag)) continue;
 			await db
 				.update(events)
-				.set({ ...fields, etag: g.etag ?? null, updatedAt: new Date() })
+				.set({
+					...fields,
+					etag: g.etag ?? null,
+					updatedAt: new Date(),
+					// Verschobene Termine werden erneut erinnert
+					...(row.startAt.getTime() !== fields.startAt.getTime() ? { reminderSentAt: null } : {})
+				})
 				.where(eq(events.id, row.id));
 		} else {
 			await db

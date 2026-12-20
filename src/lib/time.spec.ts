@@ -3,6 +3,7 @@ import {
 	endOfLocalDay,
 	greetingFor,
 	hourIn,
+	isNightHour,
 	localDate,
 	localTime,
 	startOfLocalDay,
@@ -77,5 +78,11 @@ describe('zonedToUtc / localTime', () => {
 		const d = zonedToUtc('2026-12-24', '07:05', 'America/New_York');
 		expect(localTime(d, 'America/New_York')).toBe('07:05');
 		expect(localDate(d, 'America/New_York')).toBe('2026-12-24');
+	});
+});
+
+describe('isNightHour', () => {
+	it('dunkelt von 22 bis 6 Uhr ab', () => {
+		expect([21, 22, 23, 0, 5, 6].map(isNightHour)).toEqual([false, true, true, true, true, false]);
 	});
 });

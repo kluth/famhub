@@ -11,7 +11,7 @@
 		type SessionResult
 	} from '#lib/kiosk.js';
 	import { LiveConnection } from '#lib/live.svelte.js';
-	import { greetingFor, hourIn } from '#lib/time.js';
+	import { greetingFor, hourIn, isNightHour } from '#lib/time.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -21,6 +21,8 @@
 	/** …und das Tablet kehrt zur Startseite zurück. */
 	const IDLE_HOME_MS = 120_000;
 	const PING_EVERY_MS = 45_000;
+	/** Nachts wird nach so viel Ruhe abgedunkelt */
+	const NIGHT_DIM_AFTER_MS = 30_000;
 	/** Sicherheitsnetz, falls Live-Updates ausfallen */
 	const REFRESH_EVERY_MS = 5 * 60_000;
 
@@ -37,6 +39,7 @@
 	let pinAttempt = $state(0);
 	let pinError = $state<string | null>(null);
 	let notice = $state<string | null>(null);
+	let dimmed = $state(false);
 	let afterSignIn: (() => void) | null = null;
 	let lastActivity = Date.now();
 	let lastPing = Date.now();
@@ -84,6 +87,7 @@
 					void kioskSession('PUT');
 				}
 			}
+			dimmed = idle > NIGHT_DIM_AFTER_MS && isNightHour(hourIn(now, data.family.timezone));
 			if (idle > IDLE_HOME_MS && page.url.pathname !== '/kiosk') {
 				lastActivity = t;
 				void goto('/kiosk');
@@ -98,6 +102,7 @@
 
 	function onActivity() {
 		lastActivity = Date.now();
+		dimmed = false;
 	}
 
 	async function signedIn() {
@@ -236,6 +241,20 @@
 		</footer>
 	</div>
 </div>
+
+{#if dimmed}
+	<!-- Nachtmodus: Uhr bleibt lesbar, das erste Antippen weckt nur auf -->
+	<div
+		class="fixed inset-0 z-[80] bg-black/75 transition-opacity duration-1000"
+		data-testid="night-dim"
+		aria-hidden="true"
+		onpointerdown={(e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			onActivity();
+		}}
+	></div>
+{/if}
 
 {#if notice}
 	<div

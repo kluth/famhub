@@ -480,7 +480,7 @@ export async function listRedemptions(familyId: string, limit = 30) {
 
 export async function fulfillRedemption(familyId: string, id: string) {
 	if (!UUID.test(id)) throw new FormError('Nicht gefunden.');
-	await db
+	const [r] = await db
 		.update(redemptions)
 		.set({ fulfilledAt: new Date() })
 		.where(
@@ -489,14 +489,27 @@ export async function fulfillRedemption(familyId: string, id: string) {
 				eq(redemptions.familyId, familyId),
 				isNull(redemptions.fulfilledAt)
 			)
-		);
+		)
+		.returning();
 	publish(familyId, 'chores');
+	if (r) {
+		notify(
+			{ familyId, memberIds: [r.memberId] },
+			{
+				kind: 'chores',
+				title: `${r.icon} ${r.title}`,
+				body: 'Deine Belohnung ist erfüllt – viel Spaß!',
+				url: '/app/chores/rewards',
+				tag: `redemption-${r.id}`
+			}
+		);
+	}
 }
 
 /** Einlösung zurücknehmen: Punkte gehen zurück aufs Konto. */
 export async function cancelRedemption(familyId: string, id: string, actor: Actor) {
 	if (!UUID.test(id)) throw new FormError('Nicht gefunden.');
-	await db.transaction(async (tx) => {
+	const refunded = await db.transaction(async (tx) => {
 		const [r] = await tx
 			.delete(redemptions)
 			.where(
@@ -516,6 +529,17 @@ export async function cancelRedemption(familyId: string, id: string, actor: Acto
 			reason: `↩️ ${r.icon} ${r.title} zurückgenommen`,
 			byMemberId: actor.id
 		});
+		return r;
 	});
 	publish(familyId, 'chores');
+	notify(
+		{ familyId, memberIds: [refunded.memberId], exceptMemberId: actor.id },
+		{
+			kind: 'chores',
+			title: `${refunded.icon} ${refunded.title}`,
+			body: `Zurückgenommen – die ${refunded.cost} Punkte sind wieder auf dem Konto.`,
+			url: '/app/chores/rewards',
+			tag: `redemption-${refunded.id}`
+		}
+	);
 }

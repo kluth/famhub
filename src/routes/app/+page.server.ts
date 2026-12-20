@@ -8,24 +8,56 @@ import { publicMember } from '#lib/server/public.js';
 import { liveKey } from '#lib/live-topics.js';
 import { listPosts } from '#lib/server/posts.js';
 import { getWeather } from '#lib/server/weather.js';
+import { eventsForDays } from '#lib/server/calendar.js';
+import { choreBoard } from '#lib/server/chores.js';
+import { listLists } from '#lib/server/shopping.js';
+import { todayFor } from '#lib/server/today.js';
+import { listSubscriptions } from '#lib/server/push/index.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, user } = requireFamilyMember(event);
 	event.depends(liveKey('posts'), liveKey('devices'), liveKey('members'));
-	event.depends(liveKey('family'));
-	const [familyMembers, activeDevices, posts, weather] = await Promise.all([
-		listFamilyMembers(family.id),
-		db
-			.select({ id: devices.id })
-			.from(devices)
-			.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt))),
-		listPosts(family.id, 3),
-		getWeather(family.latitude, family.longitude, family.timezone)
-	]);
+	event.depends(liveKey('family'), liveKey('calendar'), liveKey('chores'), liveKey('shopping'));
+	const today = todayFor(family);
+	const [familyMembers, activeDevices, posts, weather, events, board, lists, subscriptions] =
+		await Promise.all([
+			listFamilyMembers(family.id),
+			db
+				.select({ id: devices.id })
+				.from(devices)
+				.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt))),
+			listPosts(family.id, 3),
+			getWeather(family.latitude, family.longitude, family.timezone),
+			eventsForDays(family, today, 2),
+			choreBoard(family.id, today),
+			listLists(family.id),
+			listSubscriptions(user.id)
+		]);
+	// Offene Aufgaben heute pro Person (null = „wer mag“)
+	const open: Record<string, number> = {};
+	let choreSlots = 0;
+	for (const chore of board) {
+		for (const slot of chore.slots) {
+			choreSlots++;
+			if (!slot.done) open[slot.memberId ?? ''] = (open[slot.memberId ?? ''] ?? 0) + 1;
+		}
+	}
 	return {
 		members: familyMembers.map(publicMember),
 		deviceCount: activeDevices.length,
 		posts,
-		weather
+		weather,
+		today,
+		timezone: family.timezone,
+		events,
+		chores: {
+			total: choreSlots,
+			open: Object.entries(open).map(([memberId, count]) => ({
+				memberId: memberId || null,
+				count
+			}))
+		},
+		lists: lists.filter((l) => l.openCount > 0),
+		pushEnabled: subscriptions.length > 0
 	};
 };

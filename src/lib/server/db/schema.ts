@@ -77,6 +77,10 @@ export const members = pgTable(
 		pinHash: text('pin_hash'),
 		pinFailedAttempts: integer('pin_failed_attempts').notNull().default(0),
 		pinLockedUntil: tstz('pin_locked_until'),
+		/** Push-Benachrichtigungen je Art (nur für Mitglieder mit Konto relevant) */
+		notifyCalendar: boolean('notify_calendar').notNull().default(true),
+		notifyChores: boolean('notify_chores').notNull().default(true),
+		notifyBoard: boolean('notify_board').notNull().default(true),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -410,6 +414,33 @@ export const events = pgTable(
 	]
 );
 
+/** Serverweite Einstellungen, z. B. automatisch erzeugte VAPID-Schlüssel. */
+export const serverSettings = pgTable('server_settings', {
+	key: text('key').primaryKey(),
+	value: text('value').notNull(),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});
+
+/** Web-Push-Abo eines Browsers (Handy/PC) eines Kontos. */
+export const pushSubscriptions = pgTable(
+	'push_subscriptions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		userId: uuid('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull().unique(),
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		/** Kurzer Gerätename für die Übersicht, z. B. „Android · Chrome“ */
+		label: text('label').notNull(),
+		failures: integer('failures').notNull().default(0),
+		lastSuccessAt: tstz('last_success_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
+);
+
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Family = typeof families.$inferSelect;
@@ -426,3 +457,4 @@ export type Reward = typeof rewards.$inferSelect;
 export type GoogleAccount = typeof googleAccounts.$inferSelect;
 export type Calendar = typeof calendars.$inferSelect;
 export type CalendarEvent = typeof events.$inferSelect;
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

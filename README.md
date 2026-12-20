@@ -9,6 +9,18 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 5 – Mitteilungen aufs Handy, App-Übersicht, Nachtmodus ✅
+
+- **Als App installierbar** (PWA): Manifest, eigene Icons und ein Service Worker. Auf Android „Zum Startbildschirm hinzufügen“, auf dem iPhone _Teilen → Zum Home-Bildschirm_.
+- **Push-Mitteilungen** (Web Push) unter _Mehr → Mitteilungen_: Pro Gerät aktivieren. Was gemeldet wird, stellt jede Person selbst ein:
+  - 📅 **Termine** 30 Minuten vorher, ganztägige morgens um 7 Uhr. Benachrichtigt werden die eingetragenen Personen, sonst die Person, der der Kalender gehört, sonst alle.
+  - ⭐ **Belohnungen**: Eltern erfahren, wenn ein Kind Punkte einlöst. Wer selbst einlöst, erfährt, wenn die Belohnung erfüllt oder zurückgenommen ist.
+  - 📌 **Pinnwand**: neue Nachrichten, außer den eigenen.
+  - Die Mitteilungen gehen an Erwachsene mit Konto. Kinder sehen alles am Tablet.
+- **Eigene Web-Push-Umsetzung** ohne Fremddienst: Verschlüsselung nach RFC 8291, Absenderkennung VAPID nach RFC 8292. Die VAPID-Schlüssel erzeugt der Server beim ersten Start und speichert sie in der Datenbank. Abgelaufene Abos räumt er selbst auf.
+- **Übersicht in der App**: Termine heute und morgen, offene Aufgaben pro Person und offene Einkaufslisten auf einen Blick.
+- **Nachtmodus am Tablet**: Von 22 bis 6 Uhr wird der Bildschirm nach 30 Sekunden ohne Berührung abgedunkelt. Das erste Antippen hellt nur auf und löst nichts aus.
+
 ### Meilenstein 4 – Familienkalender mit Google-Abgleich ✅
 
 - **Familienkalender** auch ohne Google: Termine mit Uhrzeit oder ganztägig (auch über mehrere Tage), Ort, Notiz und beteiligten Personen
@@ -126,6 +138,17 @@ Einmal pro Server, durch den Server-Admin:
 
 Das Client-Secret dient gleichzeitig als Schlüssel für die gespeicherten Tokens. Wird es geändert, müssen alle Konten neu verbunden werden.
 
+### Push-Mitteilungen
+
+Funktionieren ohne weitere Einrichtung, sobald FamHub per HTTPS erreichbar ist.
+Beim ersten Start erzeugt der Server ein VAPID-Schlüsselpaar und speichert es in der Datenbank. Es ist damit auch im Backup enthalten.
+Wer die Schlüssel selbst verwalten will, setzt `VAPID_PUBLIC_KEY` und `VAPID_PRIVATE_KEY` (base64url, P-256).
+Ändern sich die Schlüssel, müssen alle Geräte die Mitteilungen neu aktivieren.
+`VAPID_SUBJECT` ist die Kontaktadresse für die Push-Dienste (Standard: `FAMHUB_ORIGIN`).
+
+Zugestellt wird nur an die Push-Dienste der Browser-Hersteller (Google, Mozilla, Apple, Microsoft), und nur per HTTPS.
+Auf iPhone und iPad gibt es Mitteilungen erst, wenn FamHub auf dem Home-Bildschirm liegt (ab iOS 16.4).
+
 ### Wetter
 
 Die Wetterdaten kommen von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, kostenlos für nicht-kommerzielle Nutzung).
@@ -148,8 +171,13 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -U famh
 4. Empfohlene Einstellungen in Fully:
    - _Kiosk Mode_ aktivieren (PIN für das Verlassen setzen)
    - _Keep Screen On_, _Launch on Boot_
-   - _Motion Detection_: Display bei Bewegung einschalten, nach einigen Minuten ohne Bewegung ausschalten
+   - _Motion Detection_ (Plus): Bewegungserkennung über die Frontkamera einschalten und das Display bei Bewegung einschalten lassen. Dazu einen Bildschirm-Aus-Timer von z. B. 5 Minuten setzen, dann geht das Display aus, wenn niemand in der Nähe ist.
+   - _Pull to Refresh_ ausschalten, damit beim Wischen nichts aus Versehen neu lädt.
+   - Benachrichtigungen braucht das Tablet nicht, die gehen an die Handys.
 5. In den Android-Einstellungen die Akku-Optimierung für Fully deaktivieren.
+
+Unabhängig von Fully dunkelt FamHub den Bildschirm nachts selbst ab (22 bis 6 Uhr, nach 30 Sekunden ohne Berührung).
+Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerung von Fully (Plus) zum Aus- und Einschalten des Bildschirms.
 
 ## Sicherheit (Überblick)
 
@@ -158,18 +186,24 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -U famh
 - Jede `load`-Funktion und jede Form-Action prüft Berechtigung und Familienzugehörigkeit selbst. Layouts schützen Actions nicht.
 - CSRF-Schutz durch SvelteKits Origin-Prüfung, `SameSite=Lax`-Cookies, `X-Frame-Options: DENY`.
 - Ein Tablet kann jederzeit unter _Tablets_ entkoppelt werden.
+- Push-Abos werden nur für bekannte Push-Dienste per HTTPS angenommen. So kann niemand den Server Anfragen an beliebige Adressen im Heimnetz schicken lassen.
+- Der Service Worker speichert keine Seiten zwischen. Auf einem verlorenen Handy liegen also keine Familiendaten im Cache.
 
 ## Projektstruktur
 
 ```
-src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Einkauf, Wetter, Live-Events (nur Server)
+src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Einkauf, Aufgaben, Kalender, Wetter, Live-Events (nur Server)
 src/lib/shopping/    Kategorien, Mengen-Erkennung, Grundwortschatz (auch im Browser nutzbar)
 src/lib/chores/      Wiederholung und Reihum-Logik der Aufgaben, Bildsymbole
+src/lib/calendar/    Kalender-Ansichten, Formular-Werte, Erinnerungsregeln
+src/lib/server/google/  Google-OAuth, Calendar-API, Abbildung der Termine
+src/lib/server/push/    Web Push (Verschlüsselung, VAPID, Abos)
+src/service-worker/  Service Worker (Push-Mitteilungen, Installierbarkeit)
 src/lib/components/  UI-Bausteine (Avatar, PinPad, Clock, …)
 src/routes/admin     Server-Administration
 src/routes/app       Eltern-App (Handy/PC)
 src/routes/events    Live-Updates (Server-Sent Events)
 src/routes/kiosk     Tablet-Oberfläche + Kopplung
 drizzle/             SQL-Migrationen
-tests/e2e/           Playwright-Tests (inkl. Mock für Open-Meteo)
+tests/e2e/           Playwright-Tests (inkl. Nachbildungen von Open-Meteo, Google und einem Push-Dienst)
 ```
