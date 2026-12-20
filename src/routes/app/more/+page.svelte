@@ -15,6 +15,12 @@
 			hint: 'Geburtstage, Urlaub, Countdowns'
 		},
 		{
+			href: '/app/waste',
+			label: 'Müllabfuhr',
+			icon: '🗑️',
+			hint: 'Abfuhrkalender, welche Tonne wann raus muss'
+		},
+		{
 			href: '/app/notifications',
 			label: 'Mitteilungen',
 			icon: '🔔',

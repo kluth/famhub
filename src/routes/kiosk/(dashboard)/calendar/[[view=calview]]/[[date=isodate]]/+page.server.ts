@@ -16,6 +16,7 @@ import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { monthGrid, weekDays } from '#lib/calendar/view.js';
 import { liveKey } from '#lib/live-topics.js';
+import { pickupsBetween } from '#lib/server/waste.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
@@ -24,9 +25,10 @@ export const load: PageServerLoad = async (event) => {
 	const view = event.params.view ?? 'week';
 	const date = event.params.date ?? today;
 	const days = view === 'week' ? weekDays(date) : monthGrid(date).flat();
-	const [events, calendars] = await Promise.all([
+	const [events, calendars, pickups] = await Promise.all([
 		eventsForDays(family, days[0], days.length),
-		listCalendars(family.id)
+		listCalendars(family.id),
+		pickupsBetween(family.id, days[0], days[days.length - 1])
 	]);
 	return {
 		view,
@@ -34,6 +36,7 @@ export const load: PageServerLoad = async (event) => {
 		today,
 		days,
 		events,
+		pickups,
 		calendars: calendars.filter((c) => c.writable && c.syncEnabled)
 	};
 };

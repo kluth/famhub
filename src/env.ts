@@ -67,6 +67,11 @@ export const variables = defineEnvVars({
 			'Nur für Tests: Push-Abos an beliebige Adressen erlauben (sonst nur bekannte Push-Dienste per https)',
 		schema: (value) => value === 'true'
 	},
+	ALLOW_PRIVATE_FETCH: {
+		description:
+			'Nur für Tests: Abfuhrkalender auch per http und aus dem lokalen Netz laden (sonst nur öffentliche https-Adressen)',
+		schema: (value) => value === 'true'
+	},
 	REMINDER_INTERVAL_SECONDS: {
 		description: 'Wie oft nach fälligen Termin-Erinnerungen geschaut wird (Standard: 60)',
 		schema: (value) => {

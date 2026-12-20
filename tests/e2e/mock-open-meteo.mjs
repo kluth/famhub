@@ -1,7 +1,9 @@
-// Minimaler Ersatz für Open-Meteo, Google (mock-google.mjs) und Web Push (mock-push.mjs) in E2E-Tests.
+// Minimaler Ersatz für Open-Meteo, Google (mock-google.mjs), Web Push (mock-push.mjs) und
+// Abfuhrkalender (mock-waste.mjs) in E2E-Tests.
 import { createServer } from 'node:http';
 import { handleGoogle } from './mock-google.mjs';
 import { handlePush } from './mock-push.mjs';
+import { handleWaste } from './mock-waste.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
 const stats = { forecast: 0, search: 0 };
@@ -34,6 +36,7 @@ async function handle(req, res) {
 		res.end(body === undefined ? '' : JSON.stringify(body));
 	};
 	if (await handlePush(url, req, send)) return;
+	if (handleWaste(url, res)) return;
 	const readBody = async () => {
 		const chunks = [];
 		for await (const chunk of req) chunks.push(chunk);

@@ -19,6 +19,7 @@
 		{ href: '/app/devices', label: 'Tablets', icon: '📱', primary: false },
 		{ href: '/app/meals', label: 'Essensplan', icon: '🍽️', primary: false },
 		{ href: '/app/countdowns', label: 'Besondere Tage', icon: '🎂', primary: false },
+		{ href: '/app/waste', label: 'Müllabfuhr', icon: '🗑️', primary: false },
 		{ href: '/app/notifications', label: 'Mitteilungen', icon: '🔔', primary: false },
 		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️', primary: false }
 	];

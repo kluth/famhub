@@ -42,6 +42,7 @@ export default defineConfig({
 				GOOGLE_REVOKE_URL: `http://localhost:${MOCK_PORT}/revoke`,
 				GOOGLE_CALENDAR_API_URL: `http://localhost:${MOCK_PORT}/calendar/v3`,
 				PUSH_ALLOW_ANY_ENDPOINT: 'true',
+				ALLOW_PRIVATE_FETCH: 'true',
 				VAPID_SUBJECT: 'mailto:e2e@example.test',
 				REMINDER_INTERVAL_SECONDS: '2',
 				DAILY_NOTICE_HOUR: '0'

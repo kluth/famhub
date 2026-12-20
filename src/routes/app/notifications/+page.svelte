@@ -24,7 +24,8 @@
 			hint: '30 Minuten vorher, ganztägige morgens um 7 Uhr'
 		},
 		{ key: 'chores', label: '⭐ Aufgaben & Belohnungen', hint: 'Wenn jemand Punkte einlöst' },
-		{ key: 'board', label: '📌 Pinnwand', hint: 'Neue Nachrichten der Familie' }
+		{ key: 'board', label: '📌 Pinnwand', hint: 'Neue Nachrichten der Familie' },
+		{ key: 'waste', label: '🗑️ Müllabfuhr', hint: 'Am Vorabend: was morgen abgeholt wird' }
 	] as const;
 
 	function keyBytes(base64url: string) {

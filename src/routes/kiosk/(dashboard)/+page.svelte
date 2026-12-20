@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { sleepLabel, specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
+	import { WASTE_TYPES, pickupLabel } from '#lib/waste.js';
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -54,6 +55,24 @@
 				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
 			{/each}
 		</a>
+		{#if data.waste}
+			<p
+				class="flex shrink-0 items-center gap-3 rounded-2xl bg-lime-50 px-3 py-1.5 ring-1 ring-lime-200"
+				data-testid="waste-hint"
+			>
+				<span class="shrink-0 text-2xl whitespace-nowrap" aria-hidden="true">
+					{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
+				</span>
+				<span class="min-w-0 grow leading-tight">
+					<span class="block text-sm font-semibold text-lime-800">
+						{data.waste.when === 'Morgen' ? 'Morgen rausstellen:' : 'Heute Müllabfuhr:'}
+					</span>
+					<span class="block text-lg font-semibold">
+						{data.waste.pickups.map(pickupLabel).join(', ')}
+					</span>
+				</span>
+			</p>
+		{/if}
 		{#if data.meal}
 			<a
 				href="/kiosk/meals"

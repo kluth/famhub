@@ -85,7 +85,7 @@ Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (
 
 ## 5. Bewusst nicht im MVP (später)
 
-Foto-Diashow · Müllabfuhrkalender · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
+Foto-Diashow · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
 
 ## 6. Technische Architektur (Vorschlag)
 
@@ -100,7 +100,7 @@ Foto-Diashow · Müllabfuhrkalender · Home-Assistant-Integration · weitere Spr
 
 ### Datenmodell (Skizze)
 
-`users` · `families` · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` · `shopping_catalog` (gelernte Kategorien, Häufigkeit) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `countdowns` · `notice_log` (verschickte Tages-Hinweise) · `dishes` (Lieblingsgerichte mit Zutaten) · `meals` (Essensplan je Tag und Mahlzeit) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel)
+`users` · `families` · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` · `shopping_catalog` (gelernte Kategorien, Häufigkeit) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `countdowns` · `notice_log` (verschickte Tages-Hinweise) · `dishes` (Lieblingsgerichte mit Zutaten) · `meals` (Essensplan je Tag und Mahlzeit) · `waste_rules` (feste Abfuhr-Rhythmen) · `waste_pickups` (Termine aus dem iCal-Abfuhrkalender) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel)
 
 Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vorab erzeugt, sondern aus der Regel berechnet. Gespeichert wird nur, was erledigt ist.
 
@@ -115,6 +115,7 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 7. ✅ **M6 Deployment** (Docker-Image geprüft, Backups mit Wiederherstellung, CI, Doku)
 8. ✅ **M7 Geburtstage & Countdowns**
 9. ✅ **M8 Essensplan** (Woche mittags/abends, Lieblingsgerichte, Zutaten auf die Einkaufsliste)
+10. ✅ **M9 Müllabfuhrkalender** (iCal der Stadt oder fester Rhythmus, Hinweis am Tablet, Mitteilung am Vorabend)
 
 ## 8. Offene Punkte / Risiken
 

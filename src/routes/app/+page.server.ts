@@ -15,6 +15,9 @@ import { todayFor } from '#lib/server/today.js';
 import { listSubscriptions } from '#lib/server/push/index.js';
 import { upcomingFor } from '#lib/server/special-days.js';
 import { mealsOn } from '#lib/server/meals.js';
+import { pickupsBetween } from '#lib/server/waste.js';
+import { pickupHint } from '#lib/waste.js';
+import { addDays } from '#lib/chores/schedule.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, user } = requireFamilyMember(event);
@@ -32,7 +35,8 @@ export const load: PageServerLoad = async (event) => {
 		lists,
 		subscriptions,
 		special,
-		todayMeals
+		todayMeals,
+		pickups
 	] = await Promise.all([
 		listFamilyMembers(family.id),
 		db
@@ -46,7 +50,8 @@ export const load: PageServerLoad = async (event) => {
 		listLists(family.id),
 		listSubscriptions(user.id),
 		upcomingFor(family, 14),
-		mealsOn(family.id, today)
+		mealsOn(family.id, today),
+		pickupsBetween(family.id, today, addDays(today, 1))
 	]);
 	// Offene Aufgaben heute pro Person (null = „wer mag“)
 	const open: Record<string, number> = {};
@@ -75,6 +80,7 @@ export const load: PageServerLoad = async (event) => {
 		lists: lists.filter((l) => l.openCount > 0),
 		pushEnabled: subscriptions.length > 0,
 		special,
-		meals: todayMeals
+		meals: todayMeals,
+		waste: pickupHint(pickups, today)
 	};
 };

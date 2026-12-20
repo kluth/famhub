@@ -24,6 +24,15 @@ export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', '
 export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust']);
 export const countdownKind = pgEnum('countdown_kind', ['once', 'yearly', 'birthday']);
 export const mealSlot = pgEnum('meal_slot', ['lunch', 'dinner']);
+export const wasteType = pgEnum('waste_type', [
+	'rest',
+	'bio',
+	'paper',
+	'plastic',
+	'glass',
+	'bulky',
+	'other'
+]);
 
 /** Login-fähige Konten (Erwachsene). Kinder haben kein Konto, nur ein Mitgliedsprofil. */
 export const users = pgTable('users', {
@@ -44,6 +53,11 @@ export const families = pgTable('families', {
 	locationName: text('location_name'),
 	latitude: doublePrecision('latitude'),
 	longitude: doublePrecision('longitude'),
+	/** Abfuhrkalender als iCal-Adresse (https) */
+	wasteIcalUrl: text('waste_ical_url'),
+	/** Letzter Abruf des Abfuhrkalenders (auch wenn er fehlschlug) */
+	wasteSyncedAt: tstz('waste_synced_at'),
+	wasteError: text('waste_error'),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -87,6 +101,7 @@ export const members = pgTable(
 		notifyCalendar: boolean('notify_calendar').notNull().default(true),
 		notifyChores: boolean('notify_chores').notNull().default(true),
 		notifyBoard: boolean('notify_board').notNull().default(true),
+		notifyWaste: boolean('notify_waste').notNull().default(true),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -480,6 +495,38 @@ export const meals = pgTable(
 	(t) => [uniqueIndex('meals_family_day_slot_idx').on(t.familyId, t.date, t.slot)]
 );
 
+/** Fester Abfuhr-Rhythmus, z. B. „Restmüll ab 6.1. alle 2 Wochen“ (ohne iCal). */
+export const wasteRules = pgTable(
+	'waste_rules',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		type: wasteType('type').notNull(),
+		/** Erster Abholtag (YYYY-MM-DD) */
+		startDate: text('start_date').notNull(),
+		intervalWeeks: integer('interval_weeks').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('waste_rules_family_idx').on(t.familyId)]
+);
+
+/** Abholtermine aus dem iCal-Abfuhrkalender (bei jedem Abruf neu geschrieben). */
+export const wastePickups = pgTable(
+	'waste_pickups',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		date: text('date').notNull(),
+		type: wasteType('type').notNull(),
+		/** Bezeichnung aus dem Kalender, z. B. „Restabfall 80l“ */
+		label: text('label').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.date, t.type] })]
+);
+
 /** Merkt sich verschickte Tages-Hinweise (z. B. „Morgen hat Lina Geburtstag“), damit sie nur einmal kommen. */
 export const noticeLog = pgTable(
 	'notice_log',
@@ -540,3 +587,4 @@ export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type Countdown = typeof countdowns.$inferSelect;
 export type Dish = typeof dishes.$inferSelect;
 export type Meal = typeof meals.$inferSelect;
+export type WasteRuleRow = typeof wasteRules.$inferSelect;

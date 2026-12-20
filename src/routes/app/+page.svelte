@@ -7,6 +7,7 @@
 	import { addDays } from '#lib/chores/schedule.js';
 	import { specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
+	import { WASTE_TYPES, pickupLabel } from '#lib/waste.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -110,6 +111,18 @@
 				</ul>
 			{/if}
 		</a>
+
+		{#if data.waste}
+			<a href="/app/waste" class="block card hover:bg-stone-50" data-testid="app-waste">
+				<h2 class="text-lg font-semibold">
+					{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
+					{data.waste.when}: {data.waste.pickups.map(pickupLabel).join(', ')}
+				</h2>
+				{#if data.waste.when === 'Morgen'}
+					<p class="text-sm text-stone-500">Heute Abend rausstellen.</p>
+				{/if}
+			</a>
+		{/if}
 
 		<a href="/app/meals" class="block card hover:bg-stone-50" data-testid="app-meals">
 			<h2 class="mb-2 text-lg font-semibold">🍽️ Heute gibt's</h2>

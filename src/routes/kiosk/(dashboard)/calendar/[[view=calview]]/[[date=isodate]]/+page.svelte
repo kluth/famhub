@@ -18,6 +18,7 @@
 		WEEKDAY_SHORT
 	} from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
+	import { WASTE_TYPES, pickupLabel, pickupsByDay } from '#lib/waste.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -34,6 +35,7 @@
 	const byDay = $derived(groupByDay(data.events, data.days, tz));
 	const openEvent = $derived(data.events.find((e) => e.id === openId) ?? null);
 	const isParent = $derived(ctx.activeMember?.role === 'parent');
+	const wasteByDay = $derived(pickupsByDay(data.pickups));
 	const month = $derived(data.date.slice(0, 7));
 	const weeks = $derived(
 		Array.from({ length: data.days.length / 7 }, (_, i) => data.days.slice(i * 7, i * 7 + 7))
@@ -154,6 +156,7 @@
 					>
 						<span class="text-lg font-semibold text-stone-500">{weekdayShort(day)}</span>
 						<span class="text-2xl font-bold">{dayOfMonth(day)}.</span>
+						{@render wasteIcons(day)}
 					</button>
 					<div class="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
 						{#each byDay.get(day) ?? [] as e (e.id)}
@@ -190,6 +193,24 @@
 	{/if}
 </div>
 
+{#snippet wasteIcons(day: string)}
+	{#if wasteByDay.has(day)}
+		{@render wasteBadge(wasteByDay.get(day) ?? [])}
+	{/if}
+{/snippet}
+
+{#snippet wasteBadge(list: typeof data.pickups)}
+	<span
+		class="ml-auto shrink-0 text-base leading-none"
+		role="img"
+		aria-label="Müllabfuhr: {list.map(pickupLabel).join(', ')}"
+		title={list.map(pickupLabel).join(', ')}
+		data-testid="waste-icons"
+	>
+		{list.map((p) => WASTE_TYPES[p.type].icon).join('')}
+	</span>
+{/snippet}
+
 {#snippet monthCell(day: string, list: Event[])}
 	<button
 		type="button"
@@ -202,7 +223,10 @@
 		onclick={() => (openDay = day)}
 		aria-label="{dayLabel(day, data.today)}: {list.length} Termine"
 	>
-		<span class="text-lg font-bold">{dayOfMonth(day)}</span>
+		<span class="flex items-baseline justify-between gap-1">
+			<span class="text-lg font-bold">{dayOfMonth(day)}</span>
+			{@render wasteIcons(day)}
+		</span>
 		{#each list.slice(0, 3) as e (e.id)}
 			<span class="flex items-center gap-1 truncate text-sm leading-tight">
 				<span class="size-2.5 shrink-0 rounded-full" style="background: {color(e)}"></span>

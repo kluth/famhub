@@ -147,7 +147,8 @@ export async function sendToUsers(userIds: string[], notice: Payload): Promise<n
 const PREF_COLUMN = {
 	calendar: members.notifyCalendar,
 	chores: members.notifyChores,
-	board: members.notifyBoard
+	board: members.notifyBoard,
+	waste: members.notifyWaste
 } as const;
 
 /** Welche Konten bekommen eine Benachrichtigung? Berücksichtigt die Einstellungen pro Mitglied. */

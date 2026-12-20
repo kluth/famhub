@@ -5,6 +5,7 @@ import { db } from './db/index.js';
 import { calendars, events, families } from './db/schema.js';
 import { notify } from './notify.js';
 import { sendEveningNotices } from './special-days.js';
+import { sendWasteNotices } from './waste.js';
 import { REMINDER_LEAD_MINUTES, reminderDue, reminderText } from '#lib/calendar/reminders.js';
 
 const MINUTE = 60_000;
@@ -78,6 +79,7 @@ export function startReminders() {
 	timer = setInterval(() => {
 		sendDueReminders().catch((e: unknown) => console.error('Erinnerungen fehlgeschlagen', e));
 		sendEveningNotices().catch((e: unknown) => console.error('Tages-Hinweise fehlgeschlagen', e));
+		sendWasteNotices().catch((e: unknown) => console.error('Müll-Hinweise fehlgeschlagen', e));
 	}, REMINDER_INTERVAL_SECONDS * 1000);
 	timer.unref();
 }
