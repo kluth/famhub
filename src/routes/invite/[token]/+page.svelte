@@ -46,7 +46,7 @@
 							id="familyName"
 							name="familyName"
 							placeholder="z. B. Familie Müller"
-							value={form?.values?.familyName ?? ''}
+							defaultValue={form?.values?.familyName ?? ''}
 							required
 						/>
 					</div>
@@ -65,7 +65,7 @@
 							id="familyName"
 							name="familyName"
 							placeholder="z. B. Familie Müller"
-							value={form?.values?.familyName ?? ''}
+							defaultValue={form?.values?.familyName ?? ''}
 							required
 						/>
 					</div>
@@ -76,7 +76,7 @@
 						class="input"
 						id="displayName"
 						name="displayName"
-						value={form?.values?.displayName ?? ''}
+						defaultValue={form?.values?.displayName ?? ''}
 						required
 						autocomplete="given-name"
 					/>
@@ -88,7 +88,7 @@
 						id="email"
 						name="email"
 						type="email"
-						value={form?.values?.email ?? ''}
+						defaultValue={form?.values?.email ?? ''}
 						required
 						autocomplete="email"
 					/>

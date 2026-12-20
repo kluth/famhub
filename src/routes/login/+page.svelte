@@ -21,7 +21,7 @@
 				id="email"
 				name="email"
 				type="email"
-				value={form?.values?.email ?? ''}
+				defaultValue={form?.values?.email ?? ''}
 				required
 				autocomplete="email"
 			/>

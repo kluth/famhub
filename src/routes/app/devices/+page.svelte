@@ -34,7 +34,7 @@
 					class="input w-40 font-mono text-lg tracking-widest uppercase"
 					id="code"
 					name="code"
-					value={form?.values?.code ?? ''}
+					defaultValue={form?.values?.code ?? ''}
 					required
 					maxlength="12"
 					autocomplete="off"
@@ -48,7 +48,7 @@
 					id="name"
 					name="name"
 					placeholder="z. B. Küche"
-					value={form?.values?.name ?? ''}
+					defaultValue={form?.values?.name ?? ''}
 					maxlength="40"
 				/>
 			</div>

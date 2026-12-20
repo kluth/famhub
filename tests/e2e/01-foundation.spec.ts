@@ -37,6 +37,26 @@ test('Ersteinrichtung mit falschem Token schlägt fehl', async () => {
 	await expect(parent.getByRole('alert')).toContainText('Einrichtungs-Token ist ungültig');
 });
 
+test('Eingaben vor dem Laden des Skripts bleiben erhalten', async ({ browser }) => {
+	// Langsames Tablet: Man tippt, bevor das JavaScript da ist. Die Hydration
+	// darf das Getippte nicht wieder leeren.
+	const page = await newPage(browser);
+	let release!: () => void;
+	const scriptsHeld = new Promise<void>((resolve) => (release = resolve));
+	await page.route('**/_app/immutable/**/*.js', async (route) => {
+		await scriptsHeld;
+		await route.continue();
+	});
+	await page.goto('/setup?token=falsch', { waitUntil: 'domcontentloaded' });
+	await page.getByLabel('Dein Name').fill(ADMIN.name);
+	await page.getByLabel('E-Mail').fill(ADMIN.email);
+	release();
+	await page.waitForLoadState('networkidle');
+	await expect(page.getByLabel('Dein Name')).toHaveValue(ADMIN.name);
+	await expect(page.getByLabel('E-Mail')).toHaveValue(ADMIN.email);
+	await page.context().close();
+});
+
 test('Ersteinrichtung legt den Server-Admin an', async () => {
 	await parent.goto(`/setup?token=${SETUP_TOKEN}`);
 	await parent.getByLabel('Dein Name').fill(ADMIN.name);

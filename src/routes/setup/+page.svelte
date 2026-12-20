@@ -19,7 +19,7 @@
 				class="input"
 				id="displayName"
 				name="displayName"
-				value={form?.values?.displayName ?? ''}
+				defaultValue={form?.values?.displayName ?? ''}
 				required
 				autocomplete="name"
 			/>
@@ -31,7 +31,7 @@
 				id="email"
 				name="email"
 				type="email"
-				value={form?.values?.email ?? ''}
+				defaultValue={form?.values?.email ?? ''}
 				required
 				autocomplete="email"
 			/>
