@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { sleepLabel, specialTitle } from '#lib/special-days.js';
+	import { SLOT_LABELS } from '#lib/meals.js';
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -53,6 +54,21 @@
 				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
 			{/each}
 		</a>
+		{#if data.meal}
+			<a
+				href="/kiosk/meals"
+				class="flex shrink-0 items-center gap-3 rounded-2xl bg-orange-50 px-3 py-1.5 ring-1 ring-orange-100 active:bg-orange-100"
+				data-testid="today-meal"
+			>
+				<span class="text-2xl" aria-hidden="true">{data.meal.icon}</span>
+				<span class="min-w-0 grow truncate">
+					<span class="text-sm font-semibold text-orange-800">
+						Heute {SLOT_LABELS[data.meal.slot]}:
+					</span>
+					<span class="text-lg font-semibold">{data.meal.title}</span>
+				</span>
+			</a>
+		{/if}
 		{#if data.special.length > 0}
 			<ul class="shrink-0 space-y-2" aria-label="Bald">
 				{#each data.special as day (day.key)}

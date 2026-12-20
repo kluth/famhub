@@ -6,6 +6,7 @@
 	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
 	import { specialTitle } from '#lib/special-days.js';
+	import { SLOT_LABELS } from '#lib/meals.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -105,6 +106,23 @@
 				<ul class="space-y-1 text-sm">
 					{#each data.lists as list (list.id)}
 						<li>{list.icon} {list.name}: <strong>{list.openCount}</strong> offen</li>
+					{/each}
+				</ul>
+			{/if}
+		</a>
+
+		<a href="/app/meals" class="block card hover:bg-stone-50" data-testid="app-meals">
+			<h2 class="mb-2 text-lg font-semibold">🍽️ Heute gibt's</h2>
+			{#if data.meals.length === 0}
+				<p class="text-sm text-stone-500">Noch nichts geplant ›</p>
+			{:else}
+				<ul class="space-y-1 text-sm">
+					{#each data.meals as meal (meal.slot)}
+						<li>
+							<span class="text-stone-500">{SLOT_LABELS[meal.slot]}:</span>
+							{meal.icon}
+							<strong>{meal.title}</strong>
+						</li>
 					{/each}
 				</ul>
 			{/if}

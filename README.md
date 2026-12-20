@@ -9,15 +9,16 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Auf einen Blick
 
-| Bereich      | Tablet (Kiosk)                                       | Handy/PC (App)                                         |
-| ------------ | ---------------------------------------------------- | ------------------------------------------------------ |
-| Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
-| Kalender     | Woche und Monat, Farbe pro Person                    | Terminliste, Google-Konten verbinden                   |
-| Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                | Aufgaben, Belohnungen und Punkte verwalten             |
-| Einkauf      | Listen nach Gängen sortiert, Vorschläge              | Dieselben Listen live beim Einkaufen                   |
-| Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                  | Nachrichten schreiben, anheften                        |
-| Mitteilungen | –                                                    | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
-| Anmeldung    | Avatar antippen, bei Bedarf PIN                      | E-Mail und Passwort                                    |
+| Bereich      | Tablet (Kiosk)                                        | Handy/PC (App)                                         |
+| ------------ | ----------------------------------------------------- | ------------------------------------------------------ |
+| Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen  | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
+| Kalender     | Woche und Monat, Farbe pro Person                     | Terminliste, Google-Konten verbinden                   |
+| Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                 | Aufgaben, Belohnungen und Punkte verwalten             |
+| Einkauf      | Listen nach Gängen sortiert, Vorschläge               | Dieselben Listen live beim Einkaufen                   |
+| Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
+| Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                   | Nachrichten schreiben, anheften                        |
+| Mitteilungen | –                                                     | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
+| Anmeldung    | Avatar antippen, bei Bedarf PIN                       | E-Mail und Passwort                                    |
 
 ![Kalender am Tablet](docs/screenshots/kiosk-kalender.png)
 
@@ -26,6 +27,14 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 8 – Essensplan ✅
+
+- **Wochenplan** mit Mittag- und Abendessen, am Tablet unter _🍽️ Essen_ mit großen Bildern für die nächsten sieben Tage, in der App unter _Mehr → Essensplan_ Woche für Woche.
+- **Lieblingsgerichte** mit Zutaten (eine pro Zeile). Am Tablet tippt ein Elternteil nach der PIN einfach auf das Gericht. Frei eingetippte Gerichte bekommen automatisch ein passendes Bild (Spaghetti → 🍝, Fischstäbchen → 🐟).
+- **Zutaten auf die Einkaufsliste**: Ein Knopf setzt die Zutaten aller geplanten Gerichte der Woche (ab heute) auf eine Liste. Was dort schon offen steht, kommt nicht doppelt.
+- **Heute gibt's** auf der Startseite des Tablets (bis 14 Uhr das Mittagessen, danach das Abendessen) und in der App-Übersicht.
+- Planen dürfen nur Eltern. Kinder bekommen am Tablet einen freundlichen Hinweis.
 
 ### Meilenstein 7 – Geburtstage & Countdowns ✅
 

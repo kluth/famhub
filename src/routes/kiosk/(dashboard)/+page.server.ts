@@ -8,17 +8,22 @@ import { getWeather } from '#lib/server/weather.js';
 import { choreBoard } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { eventsForDays } from '#lib/server/calendar.js';
+import { mealsOn } from '#lib/server/meals.js';
+import { currentSlot, nextMeal } from '#lib/meals.js';
+import { hourIn } from '#lib/time.js';
 import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
+	event.depends(liveKey('meals'));
 	const today = todayFor(family);
-	const [posts, weather, board, events] = await Promise.all([
+	const [posts, weather, board, events, todayMeals] = await Promise.all([
 		listPosts(family.id, 24),
 		getWeather(family.latitude, family.longitude, family.timezone),
 		choreBoard(family.id, today),
-		eventsForDays(family, today, 2)
+		eventsForDays(family, today, 2),
+		mealsOn(family.id, today)
 	]);
 	// Offene Aufgaben pro Person (null = „wer mag“)
 	const open = new Map<string | null, number>();
@@ -32,6 +37,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		today,
 		events,
+		meal: nextMeal(todayMeals, currentSlot(hourIn(new Date(), family.timezone))),
 		posts,
 		weather,
 		chores: {

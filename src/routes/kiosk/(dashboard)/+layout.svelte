@@ -31,7 +31,8 @@
 		{ href: '/kiosk/calendar', label: 'Kalender', icon: '📅' },
 		{ href: '/kiosk/chores', label: 'Aufgaben', icon: '✅', badge: 'chores' as const },
 		{ href: '/kiosk/rewards', label: 'Belohnung', icon: '🎁' },
-		{ href: '/kiosk/shopping', label: 'Einkauf', icon: '🛒', badge: 'shopping' as const }
+		{ href: '/kiosk/shopping', label: 'Einkauf', icon: '🛒', badge: 'shopping' as const },
+		{ href: '/kiosk/meals', label: 'Essen', icon: '🍽️' }
 	];
 
 	let now = $state(new Date());

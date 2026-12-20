@@ -3,6 +3,12 @@
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', hint: 'Kinder, Eltern, Einladungen' },
 		{ href: '/app/devices', label: 'Tablets', icon: '📱', hint: 'Kiosk-Tablets koppeln' },
 		{
+			href: '/app/meals',
+			label: 'Essensplan',
+			icon: '🍽️',
+			hint: 'Was gibt es diese Woche?'
+		},
+		{
 			href: '/app/countdowns',
 			label: 'Besondere Tage',
 			icon: '🎂',

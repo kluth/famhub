@@ -11,6 +11,7 @@ import {
 	index,
 	primaryKey
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
@@ -22,6 +23,7 @@ export const choreRecurrence = pgEnum('chore_recurrence', ['once', 'daily', 'wee
 export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
 export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust']);
 export const countdownKind = pgEnum('countdown_kind', ['once', 'yearly', 'birthday']);
+export const mealSlot = pgEnum('meal_slot', ['lunch', 'dinner']);
 
 /** Login-fähige Konten (Erwachsene). Kinder haben kein Konto, nur ein Mitgliedsprofil. */
 export const users = pgTable('users', {
@@ -439,6 +441,45 @@ export const countdowns = pgTable(
 	(t) => [index('countdowns_family_idx').on(t.familyId)]
 );
 
+/** Lieblingsgerichte mit Zutaten – Vorlage für den Essensplan und die Einkaufsliste. */
+export const dishes = pgTable(
+	'dishes',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		icon: text('icon').notNull(),
+		/** Eine Zutat je Eintrag, gern mit Menge („500 g Hackfleisch“) */
+		ingredients: text('ingredients')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('dishes_family_name_idx').on(t.familyId, sql`lower(${t.name})`)]
+);
+
+/** Ein Eintrag im Essensplan: was es an einem Tag mittags bzw. abends gibt. */
+export const meals = pgTable(
+	'meals',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** YYYY-MM-DD */
+		date: text('date').notNull(),
+		slot: mealSlot('slot').notNull(),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		dishId: uuid('dish_id').references(() => dishes.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('meals_family_day_slot_idx').on(t.familyId, t.date, t.slot)]
+);
+
 /** Merkt sich verschickte Tages-Hinweise (z. B. „Morgen hat Lina Geburtstag“), damit sie nur einmal kommen. */
 export const noticeLog = pgTable(
 	'notice_log',
@@ -497,3 +538,5 @@ export type Calendar = typeof calendars.$inferSelect;
 export type CalendarEvent = typeof events.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type Countdown = typeof countdowns.$inferSelect;
+export type Dish = typeof dishes.$inferSelect;
+export type Meal = typeof meals.$inferSelect;

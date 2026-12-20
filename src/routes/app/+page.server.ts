@@ -14,11 +14,13 @@ import { listLists } from '#lib/server/shopping.js';
 import { todayFor } from '#lib/server/today.js';
 import { listSubscriptions } from '#lib/server/push/index.js';
 import { upcomingFor } from '#lib/server/special-days.js';
+import { mealsOn } from '#lib/server/meals.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, user } = requireFamilyMember(event);
 	event.depends(liveKey('posts'), liveKey('devices'), liveKey('members'));
 	event.depends(liveKey('family'), liveKey('calendar'), liveKey('chores'), liveKey('shopping'));
+	event.depends(liveKey('meals'));
 	const today = todayFor(family);
 	const [
 		familyMembers,
@@ -29,7 +31,8 @@ export const load: PageServerLoad = async (event) => {
 		board,
 		lists,
 		subscriptions,
-		special
+		special,
+		todayMeals
 	] = await Promise.all([
 		listFamilyMembers(family.id),
 		db
@@ -42,7 +45,8 @@ export const load: PageServerLoad = async (event) => {
 		choreBoard(family.id, today),
 		listLists(family.id),
 		listSubscriptions(user.id),
-		upcomingFor(family, 14)
+		upcomingFor(family, 14),
+		mealsOn(family.id, today)
 	]);
 	// Offene Aufgaben heute pro Person (null = „wer mag“)
 	const open: Record<string, number> = {};
@@ -70,6 +74,7 @@ export const load: PageServerLoad = async (event) => {
 		},
 		lists: lists.filter((l) => l.openCount > 0),
 		pushEnabled: subscriptions.length > 0,
-		special
+		special,
+		meals: todayMeals
 	};
 };
