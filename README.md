@@ -1,5 +1,7 @@
 # FamHub 🏡
 
+[![CI & Release](https://github.com/kluth/famhub/actions/workflows/ci.yml/badge.svg)](https://github.com/kluth/famhub/actions/workflows/ci.yml)
+
 Familiendashboard für ein Tablet im Kioskmodus (Samsung Galaxy Tab A11+) und die Handys der Eltern.
 Selbst gehostet, mehrere Familien pro Server, Zugang nur per Einladung.
 
@@ -163,11 +165,11 @@ Läuft auf Linux, x86-64 oder ARM (z. B. Raspberry Pi 4/5).
 curl -fsSL https://raw.githubusercontent.com/kluth/famhub/main/scripts/install.sh | bash
 ```
 
-Solange das Repository privat ist, braucht schon dieser Download ein Token (Personal Access Token mit `repo` bzw. „Contents: read“):
+Wer ein Skript nicht ungelesen ausführen will, lädt es erst herunter und sieht es sich an:
 
 ```sh
-curl -fsSL -H "Authorization: Bearer <TOKEN>" -H "Accept: application/vnd.github.raw" \
-  "https://api.github.com/repos/kluth/famhub/contents/scripts/install.sh?ref=main" | bash
+curl -fsSLO https://raw.githubusercontent.com/kluth/famhub/main/scripts/install.sh
+less install.sh && bash install.sh
 ```
 
 **Docker ist schon da**: Das Skript liegt auch im Image:
@@ -183,7 +185,7 @@ Das Skript holt das fertige Image aus der GitHub-Registry, fragt nach der Adress
 - **Aktualisieren**: denselben Befehl erneut ausführen. Die `.env` bleibt, Migrationen laufen beim Start.
 - **Feste Version** statt `latest`: z. B. `ghcr.io/kluth/famhub:1.0.0` im Befehl verwenden. Das Skript installiert dann genau diese Version.
 - **Ohne Rückfragen**: `FAMHUB_ORIGIN=https://famhub.example.de CLOUDFLARE_TUNNEL_TOKEN=… FAMHUB_YES=1` vor `bash` setzen (alle Optionen stehen oben im Skript, `scripts/install.sh`).
-- **Privates Repository**: Dann ist auch das Image privat. Schlägt der Download fehl, fragt das Skript nach GitHub-Name und Token (Personal Access Token mit `read:packages`). Ohne Rückfragen geht das über `FAMHUB_REGISTRY_USER=… FAMHUB_REGISTRY_TOKEN=…`. Alternativ das Paket unter _GitHub → Packages → famhub → Package settings_ öffentlich schalten.
+- **Eigenes, privates Image** (z. B. aus einem privaten Fork, per `FAMHUB_IMAGE=ghcr.io/<name>/famhub:latest`): Schlägt der Download fehl, fragt das Skript nach GitHub-Name und Token (Personal Access Token mit `read:packages`). Ohne Rückfragen geht das über `FAMHUB_REGISTRY_USER=… FAMHUB_REGISTRY_TOKEN=…`. Das offizielle Image `ghcr.io/kluth/famhub` ist öffentlich und braucht keine Anmeldung.
 
 Ohne Cloudflare läuft FamHub auch direkt im Heimnetz, z. B. unter `http://192.168.1.10:3000`. Push-Mitteilungen und „Als App installieren“ brauchen allerdings https.
 
