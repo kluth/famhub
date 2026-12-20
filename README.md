@@ -5,6 +5,8 @@ Selbst gehostet, mehrere Familien pro Server, Zugang nur per Einladung.
 
 Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
+![Tablet-Startbildschirm](docs/screenshots/kiosk-startbildschirm.png)
+
 ## Stand
 
 ### Meilenstein 1 – Startbildschirm, Wetter, Pinnwand, Live-Updates ✅
