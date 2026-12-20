@@ -8,7 +8,8 @@ import {
 	doublePrecision,
 	timestamp,
 	uniqueIndex,
-	index
+	index,
+	primaryKey
 } from 'drizzle-orm/pg-core';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -20,6 +21,7 @@ export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green'
 export const choreRecurrence = pgEnum('chore_recurrence', ['once', 'daily', 'weekdays', 'weekly']);
 export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
 export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust']);
+export const countdownKind = pgEnum('countdown_kind', ['once', 'yearly', 'birthday']);
 
 /** Login-fähige Konten (Erwachsene). Kinder haben kein Konto, nur ein Mitgliedsprofil. */
 export const users = pgTable('users', {
@@ -77,6 +79,8 @@ export const members = pgTable(
 		pinHash: text('pin_hash'),
 		pinFailedAttempts: integer('pin_failed_attempts').notNull().default(0),
 		pinLockedUntil: tstz('pin_locked_until'),
+		/** Geburtstag (YYYY-MM-DD) */
+		birthday: text('birthday'),
 		/** Push-Benachrichtigungen je Art (nur für Mitglieder mit Konto relevant) */
 		notifyCalendar: boolean('notify_calendar').notNull().default(true),
 		notifyChores: boolean('notify_chores').notNull().default(true),
@@ -414,6 +418,40 @@ export const events = pgTable(
 	]
 );
 
+/**
+ * Besondere Tage: einmalig (Urlaub), jährlich (Hochzeitstag) oder Geburtstag
+ * von jemandem außerhalb der Familie (Oma). Geburtstage der Mitglieder stehen am Profil.
+ */
+export const countdowns = pgTable(
+	'countdowns',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		/** YYYY-MM-DD; bei Geburtstagen mit Geburtsjahr */
+		date: text('date').notNull(),
+		kind: countdownKind('kind').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('countdowns_family_idx').on(t.familyId)]
+);
+
+/** Merkt sich verschickte Tages-Hinweise (z. B. „Morgen hat Lina Geburtstag“), damit sie nur einmal kommen. */
+export const noticeLog = pgTable(
+	'notice_log',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
+);
+
 /** Serverweite Einstellungen, z. B. automatisch erzeugte VAPID-Schlüssel. */
 export const serverSettings = pgTable('server_settings', {
 	key: text('key').primaryKey(),
@@ -458,3 +496,4 @@ export type GoogleAccount = typeof googleAccounts.$inferSelect;
 export type Calendar = typeof calendars.$inferSelect;
 export type CalendarEvent = typeof events.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type Countdown = typeof countdowns.$inferSelect;

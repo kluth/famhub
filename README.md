@@ -27,6 +27,13 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 7 – Geburtstage & Countdowns ✅
+
+- **Geburtstag im Profil** jedes Familienmitglieds. Am Geburtstag begrüßt das Tablet das Geburtstagskind mit „🎂 Alles Gute, Lina!“.
+- **Besondere Tage** unter _Mehr → Besondere Tage_: einmalig (🏖️ Urlaub), jedes Jahr (💍 Hochzeitstag, mit Jahrestag) oder Geburtstage von Menschen außerhalb der Familie.
+- **Am Tablet** stehen die nächsten zwei besonderen Tage auf der Startseite, kindgerecht als „Noch 5× schlafen“. In der App-Übersicht stehen die nächsten zwei Wochen.
+- **Mitteilung am Vorabend** um 18 Uhr (`DAILY_NOTICE_HOUR`), z. B. „🎂 Morgen hat Lina Geburtstag“. Das Geburtstagskind selbst bekommt sie nicht.
+
 ### Meilenstein 6 – Betrieb ✅
 
 - **Docker-Image** im echten Build geprüft: App, Datenbank und Backup starten per Compose, Migrationen laufen beim Start, der Healthcheck greift.

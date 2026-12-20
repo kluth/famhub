@@ -13,26 +13,37 @@ import { choreBoard } from '#lib/server/chores.js';
 import { listLists } from '#lib/server/shopping.js';
 import { todayFor } from '#lib/server/today.js';
 import { listSubscriptions } from '#lib/server/push/index.js';
+import { upcomingFor } from '#lib/server/special-days.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, user } = requireFamilyMember(event);
 	event.depends(liveKey('posts'), liveKey('devices'), liveKey('members'));
 	event.depends(liveKey('family'), liveKey('calendar'), liveKey('chores'), liveKey('shopping'));
 	const today = todayFor(family);
-	const [familyMembers, activeDevices, posts, weather, events, board, lists, subscriptions] =
-		await Promise.all([
-			listFamilyMembers(family.id),
-			db
-				.select({ id: devices.id })
-				.from(devices)
-				.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt))),
-			listPosts(family.id, 3),
-			getWeather(family.latitude, family.longitude, family.timezone),
-			eventsForDays(family, today, 2),
-			choreBoard(family.id, today),
-			listLists(family.id),
-			listSubscriptions(user.id)
-		]);
+	const [
+		familyMembers,
+		activeDevices,
+		posts,
+		weather,
+		events,
+		board,
+		lists,
+		subscriptions,
+		special
+	] = await Promise.all([
+		listFamilyMembers(family.id),
+		db
+			.select({ id: devices.id })
+			.from(devices)
+			.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt))),
+		listPosts(family.id, 3),
+		getWeather(family.latitude, family.longitude, family.timezone),
+		eventsForDays(family, today, 2),
+		choreBoard(family.id, today),
+		listLists(family.id),
+		listSubscriptions(user.id),
+		upcomingFor(family, 14)
+	]);
 	// Offene Aufgaben heute pro Person (null = „wer mag“)
 	const open: Record<string, number> = {};
 	let choreSlots = 0;
@@ -58,6 +69,7 @@ export const load: PageServerLoad = async (event) => {
 			}))
 		},
 		lists: lists.filter((l) => l.openCount > 0),
-		pushEnabled: subscriptions.length > 0
+		pushEnabled: subscriptions.length > 0,
+		special
 	};
 };

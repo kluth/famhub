@@ -6,6 +6,7 @@ import { listLists } from '#lib/server/shopping.js';
 import { balances, choreBoard } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { liveKey } from '#lib/live-topics.js';
+import { upcomingFor } from '#lib/server/special-days.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -14,14 +15,16 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('family'),
 		liveKey('devices'),
 		liveKey('shopping'),
-		liveKey('chores')
+		liveKey('chores'),
+		liveKey('calendar')
 	);
-	const [familyMembers, activeMember, lists, board, points] = await Promise.all([
+	const [familyMembers, activeMember, lists, board, points, special] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
 		listLists(family.id),
 		choreBoard(family.id, todayFor(family)),
-		balances(family.id)
+		balances(family.id),
+		upcomingFor(family, 30)
 	]);
 	// Aktivität verlängert die PIN-Anmeldung
 	if (activeMember) await setKioskMember(device.id, activeMember.id);
@@ -33,6 +36,8 @@ export const load: LayoutServerLoad = async (event) => {
 		activeMemberId: activeMember?.id ?? null,
 		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat) */
 		points,
+		/** Die nächsten besonderen Tage für die Kopfzeile */
+		special: special.slice(0, 2),
 		badges: {
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
 			chores: board.reduce((sum, c) => sum + c.slots.filter((s) => !s.done).length, 0)

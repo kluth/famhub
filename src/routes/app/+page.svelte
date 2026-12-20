@@ -5,6 +5,7 @@
 	import EventRow from '#lib/components/EventRow.svelte';
 	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
+	import { specialTitle } from '#lib/special-days.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -108,6 +109,23 @@
 				</ul>
 			{/if}
 		</a>
+
+		{#if data.special.length > 0}
+			<a href="/app/countdowns" class="block card hover:bg-stone-50" data-testid="app-special">
+				<h2 class="mb-2 text-lg font-semibold">🎂 Bald</h2>
+				<ul class="space-y-1 text-sm">
+					{#each data.special as day (day.key)}
+						<li>
+							{day.icon}
+							{specialTitle(day)} ·
+							<strong>
+								{day.days === 0 ? 'heute' : day.days === 1 ? 'morgen' : `in ${day.days} Tagen`}
+							</strong>
+						</li>
+					{/each}
+				</ul>
+			</a>
+		{/if}
 
 		{#if !data.pushEnabled}
 			<a href="/app/notifications" class="block card text-sm hover:bg-stone-50">

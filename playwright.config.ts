@@ -43,7 +43,8 @@ export default defineConfig({
 				GOOGLE_CALENDAR_API_URL: `http://localhost:${MOCK_PORT}/calendar/v3`,
 				PUSH_ALLOW_ANY_ENDPOINT: 'true',
 				VAPID_SUBJECT: 'mailto:e2e@example.test',
-				REMINDER_INTERVAL_SECONDS: '2'
+				REMINDER_INTERVAL_SECONDS: '2',
+				DAILY_NOTICE_HOUR: '0'
 			}
 		}
 	]

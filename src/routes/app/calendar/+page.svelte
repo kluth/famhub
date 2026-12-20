@@ -16,6 +16,7 @@
 <div class="flex flex-wrap items-center justify-between gap-2">
 	<h1 class="text-2xl font-bold">Kalender</h1>
 	<div class="flex gap-2">
+		<a href="/app/countdowns" class="btn-secondary">🎂 Besondere Tage</a>
 		<a href="/app/calendar/settings" class="btn-secondary">Kalender & Google</a>
 		<a href="/app/calendar/new" class="btn-primary">+ Termin</a>
 	</div>

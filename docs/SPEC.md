@@ -85,7 +85,7 @@ Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (
 
 ## 5. Bewusst nicht im MVP (später)
 
-Essensplan · Foto-Diashow · Geburtstage/Countdowns · Müllabfuhrkalender · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
+Essensplan · Foto-Diashow · Müllabfuhrkalender · Home-Assistant-Integration · weitere Sprachen · Taschengeld · Bestätigung erledigter Aufgaben durch Eltern
 
 ## 6. Technische Architektur (Vorschlag)
 
@@ -113,6 +113,7 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 5. ✅ **M4 Google Kalender** (Zwei-Wege-Sync)
 6. ✅ **M5 Push und Kiosk-Feinschliff** (Web Push, PWA, Erinnerungen, Nachtmodus, Fully-Kiosk-Konfiguration)
 7. ✅ **M6 Deployment** (Docker-Image geprüft, Backups mit Wiederherstellung, CI, Doku)
+8. ✅ **M7 Geburtstage & Countdowns**
 
 ## 8. Offene Punkte / Risiken
 

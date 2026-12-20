@@ -74,6 +74,14 @@ export const variables = defineEnvVars({
 			return Number.isFinite(n) && n >= 1 ? n : 60;
 		}
 	},
+	DAILY_NOTICE_HOUR: {
+		description:
+			'Ab dieser Stunde (Ortszeit der Familie) kommen Hinweise für morgen, z. B. Geburtstage (Standard: 18)',
+		schema: (value) => {
+			const n = Number(value || 18);
+			return Number.isInteger(n) && n >= 0 && n <= 23 ? n : 18;
+		}
+	},
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den SQL-Migrationen (Standard: ./drizzle)',
 		schema: (value) => value || 'drizzle'

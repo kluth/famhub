@@ -11,6 +11,7 @@ import { FormError, formFail, str, raw } from '#lib/server/validation.js';
 import { PIN_PATTERN, isValidAvatar, isValidColor } from '#lib/profile.js';
 import { publish } from '#lib/server/events.js';
 import { liveKey } from '#lib/live-topics.js';
+import { parseBirthday } from '#lib/server/special-days.js';
 
 async function loadTarget(event: RequestEvent, familyId: string) {
 	const target = await getFamilyMember(familyId, event.params.id);
@@ -47,7 +48,11 @@ export const actions: Actions = {
 			const color = str(form, 'color', { label: 'Farbe' });
 			if (!isValidAvatar(avatar)) throw new FormError('Bitte einen Avatar auswählen.');
 			if (!isValidColor(color)) throw new FormError('Bitte eine Farbe auswählen.');
-			await db.update(members).set({ displayName, avatar, color }).where(eq(members.id, target.id));
+			const birthday = parseBirthday(form);
+			await db
+				.update(members)
+				.set({ displayName, avatar, color, birthday })
+				.where(eq(members.id, target.id));
 			publish(family.id, 'members');
 			return { saved: 'Profil gespeichert.' };
 		} catch (e) {

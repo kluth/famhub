@@ -16,5 +16,5 @@
 
 <div class="text-right">
 	<p class="text-7xl font-bold tracking-tight tabular-nums">{timeFmt.format(now)}</p>
-	<p class="mt-1 text-2xl text-stone-600">{dateFmt.format(now)}</p>
+	<p class="mt-1 text-2xl whitespace-nowrap text-stone-600">{dateFmt.format(now)}</p>
 </div>

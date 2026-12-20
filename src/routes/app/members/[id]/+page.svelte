@@ -53,6 +53,16 @@
 					maxlength="40"
 				/>
 			</div>
+			<div>
+				<label class="label" for="birthday">Geburtstag (optional)</label>
+				<input
+					class="input max-w-xs"
+					id="birthday"
+					name="birthday"
+					type="date"
+					value={data.target.birthday ?? ''}
+				/>
+			</div>
 			<ProfilePicker bind:avatar bind:color />
 			<button class="btn-primary">Speichern</button>
 		</form>

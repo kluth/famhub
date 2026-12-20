@@ -1,6 +1,6 @@
 import { and, isNotNull, lt } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { posts } from './db/schema.js';
+import { noticeLog, posts } from './db/schema.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
@@ -13,11 +13,19 @@ export async function cleanupExpiredPosts(now = new Date()) {
 	await db.delete(posts).where(and(isNotNull(posts.expiresAt), lt(posts.expiresAt, cutoff)));
 }
 
+/** Verschickte Tages-Hinweise werden nach 60 Tagen vergessen. */
+export async function cleanupNoticeLog(now = new Date()) {
+	await db
+		.delete(noticeLog)
+		.where(lt(noticeLog.createdAt, new Date(now.getTime() - 60 * 24 * HOUR)));
+}
+
 /** Stündliche Aufräumarbeiten im Hintergrund. */
 export function startMaintenance() {
 	if (timer) return;
 	timer = setInterval(() => {
 		cleanupExpiredPosts().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		cleanupNoticeLog().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 	}, HOUR);
 	timer.unref();
 }

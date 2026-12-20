@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sleepLabel, specialTitle } from '#lib/special-days.js';
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -43,7 +44,7 @@
 	}
 </script>
 
-<div class="grid min-h-0 grow grid-cols-3 gap-5">
+<div class="grid min-h-0 grow grid-cols-3 grid-rows-[minmax(0,1fr)] gap-5">
 	<section class="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
 		<h2 class="text-2xl font-bold">Heute</h2>
 		<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
@@ -52,9 +53,25 @@
 				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
 			{/each}
 		</a>
+		{#if data.special.length > 0}
+			<ul class="shrink-0 space-y-2" aria-label="Bald">
+				{#each data.special as day (day.key)}
+					<li
+						class="flex items-center gap-3 rounded-2xl px-3 py-1.5 ring-1 {day.days === 0
+							? 'bg-amber-200 ring-amber-300'
+							: 'bg-amber-50 ring-amber-100'}"
+						data-testid="special-chip"
+					>
+						<span class="text-2xl" aria-hidden="true">{day.icon}</span>
+						<span class="min-w-0 grow truncate font-semibold">{specialTitle(day)}</span>
+						<span class="shrink-0 text-stone-600">{sleepLabel(day.days)}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		<a
 			href="/kiosk/chores"
-			class="mt-auto block rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200 active:bg-stone-100"
+			class="mt-auto block shrink-0 rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200 active:bg-stone-100"
 			data-testid="chores-summary"
 		>
 			<p class="mb-2 text-lg font-semibold">✅ Aufgaben</p>

@@ -17,6 +17,7 @@
 		{ href: '/app/board', label: 'Pinnwand', icon: '📌', primary: true },
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', primary: false },
 		{ href: '/app/devices', label: 'Tablets', icon: '📱', primary: false },
+		{ href: '/app/countdowns', label: 'Besondere Tage', icon: '🎂', primary: false },
 		{ href: '/app/notifications', label: 'Mitteilungen', icon: '🔔', primary: false },
 		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️', primary: false }
 	];
@@ -26,7 +27,15 @@
 	];
 
 	function isActive(href: string) {
-		return href === '/app' ? page.url.pathname === '/app' : page.url.pathname.startsWith(href);
+		if (href === '/app') return page.url.pathname === '/app';
+		// „Mehr“ steht für alle Bereiche, die nicht in der Hauptleiste sind
+		if (href === '/app/more') {
+			return (
+				nav.some((item) => !item.primary && page.url.pathname.startsWith(item.href)) ||
+				page.url.pathname.startsWith(href)
+			);
+		}
+		return page.url.pathname.startsWith(href);
 	}
 </script>
 
@@ -67,7 +76,7 @@
 		</div>
 		{#if data.family}
 			<nav class="mx-auto hidden max-w-4xl gap-1 px-4 md:flex">
-				{#each nav as item (item.href)}
+				{#each mobileNav as item (item.href)}
 					<a
 						href={item.href}
 						class="border-b-2 px-3 py-2 text-sm font-medium {isActive(item.href)

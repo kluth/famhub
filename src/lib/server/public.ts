@@ -18,6 +18,7 @@ export function publicMember(member: Member) {
 		color: member.color,
 		role: member.role,
 		userId: member.userId,
+		birthday: member.birthday,
 		hasPin: !!member.pinHash
 	};
 }

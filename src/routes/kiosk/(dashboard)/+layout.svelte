@@ -52,6 +52,13 @@
 	);
 	const pinMember = $derived(data.members.find((m) => m.id === pinFor) ?? null);
 	const greeting = $derived(greetingFor(hourIn(now, data.family.timezone)));
+	/** Hat die angemeldete Person heute Geburtstag? */
+	const birthdayToday = $derived(
+		!!activeMember &&
+			data.special.some(
+				(d) => d.days === 0 && d.kind === 'birthday' && d.memberId === activeMember.id
+			)
+	);
 
 	function notify(text: string) {
 		notice = text;
@@ -188,8 +195,8 @@
 	</nav>
 
 	<div class="flex min-w-0 grow flex-col gap-5 p-6">
-		<header class="flex items-start justify-between">
-			<div>
+		<header class="flex items-start justify-between gap-4">
+			<div class="shrink-0">
 				<p class="text-xl font-semibold text-teal-800">
 					{data.family.name}
 					{#if !live.connected}
@@ -201,11 +208,19 @@
 						</span>
 					{/if}
 				</p>
-				<h1 class="mt-1 font-bold {page.url.pathname === '/kiosk' ? 'text-5xl' : 'text-3xl'}">
-					{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
+				<h1
+					class="mt-1 font-bold whitespace-nowrap {page.url.pathname === '/kiosk'
+						? 'text-5xl'
+						: 'text-3xl'}"
+				>
+					{#if birthdayToday && activeMember}
+						🎂 Alles Gute, {activeMember.displayName}!
+					{:else}
+						{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
+					{/if}
 				</h1>
 			</div>
-			<Clock timezone={data.family.timezone} {now} />
+			<div class="shrink-0"><Clock timezone={data.family.timezone} {now} /></div>
 		</header>
 
 		<main class="flex min-h-0 grow flex-col">
