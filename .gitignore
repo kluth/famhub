@@ -35,3 +35,7 @@ project.inlang/cache/
 
 # Sprachmodell (scripts/fetch-voice-model.sh)
 /static/voice/*.tar.gz
+
+# Mutationstests
+/reports/
+.stryker-tmp/

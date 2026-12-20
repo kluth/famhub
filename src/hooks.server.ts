@@ -94,6 +94,21 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 	// Keine Seite darf in fremde Frames eingebettet werden (Clickjacking-Schutz)
 	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('Referrer-Policy', 'same-origin');
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	// Das Offline-Sprachmodell (Emscripten im Blob-Worker, erbt die CSP der Seite) wertet
+	// intern Code aus. Nur die Tablet-Seiten brauchen das; die Eltern-App bleibt streng.
+	const csp = response.headers.get('content-security-policy');
+	if (csp && event.url.pathname.startsWith('/kiosk')) {
+		response.headers.set(
+			'content-security-policy',
+			csp.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")
+		);
+	}
+	// Mikrofon nur für die eigene Seite (Sprachsteuerung), alles andere aus
+	response.headers.set(
+		'Permissions-Policy',
+		'microphone=(self), camera=(), geolocation=(), payment=(), usb=()'
+	);
 	return response;
 };
 

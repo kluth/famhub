@@ -162,6 +162,7 @@ Danach: Im Admin-Bereich einen Einladungslink erzeugen und öffnen, um die eigen
 | `npm run lint`                      | Prettier + ESLint                                               |
 | `npm test`                          | Unit-Tests (Vitest)                                             |
 | `npm run build && npm run test:e2e` | End-to-End-Tests (Playwright) gegen die Datenbank `famhub_test` |
+| `npm run test:mutation`             | Mutationstests (Stryker), Bericht in `reports/mutation/`        |
 | `npm run db:generate`               | Neue SQL-Migration nach einer Schemaänderung erzeugen           |
 
 Die E2E-Tests setzen die Datenbank aus `TEST_DATABASE_URL` zurück
@@ -215,9 +216,10 @@ docker compose logs app  # Einrichtungslink für das erste Konto
 
 Der Workflow `.github/workflows/ci.yml` testet jeden Push vollständig und veröffentlicht erst danach:
 
-1. **Tests**: Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres.
-2. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung, außerdem Installationen auf frischem Ubuntu und Arch Linux, bei denen das Skript Docker selbst installiert.
-3. **Veröffentlichen** nach `ghcr.io/kluth/famhub` (nicht bei Pull Requests):
+1. **Tests**: Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres, darunter Angriffs-Tests (`tests/e2e/12-security.spec.ts`): Eine Familie versucht über jede Action, die Daten einer anderen zu lesen, zu ändern oder zu löschen. Dazu kommen PIN-Raten mit gleichzeitigen Anfragen, XSS, CSRF, offene Weiterleitungen und die Sicherheits-Header.
+2. **Mutationstests** mit [Stryker](https://stryker-mutator.io): verändert die Logik gezielt (z. B. `<` statt `<=`) und prüft, ob die Unit-Tests das bemerken. Unter 70 % bricht der Lauf ab. Dank Cache wird nur geänderter Code neu mutiert. Den Bericht gibt es als Artefakt `mutation-report`.
+3. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung, außerdem Installationen auf frischem Ubuntu und Arch Linux, bei denen das Skript Docker selbst installiert.
+4. **Veröffentlichen** nach `ghcr.io/kluth/famhub` (nicht bei Pull Requests):
    - `main` → `latest` und `main`
    - andere Branches → Branch-Name, z. B. `claude-laughing-mayer-83e8p2`
    - Tag `v1.2.3` → `1.2.3`, `1.2`, `1`, dazu ein GitHub-Release mit `install.sh`, `docker-compose.yml` und `env.example`
@@ -350,12 +352,16 @@ Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerun
 ## Sicherheit (Überblick)
 
 - Passwörter und PINs: Argon2id. Sitzungs-, Geräte- und Einladungs-Tokens werden nur als SHA-256 gespeichert.
-- Rate-Limits für Login, Registrierung, Kopplung und PIN-Eingabe. PIN-Sperre pro Profil, die sich mit jedem weiteren Fehlversuch verlängert.
+- Rate-Limits für Login, Registrierung (es zählen nur Fehlversuche), Kopplung und PIN-Eingabe. PIN-Sperre pro Profil, die sich mit jedem weiteren Fehlversuch verlängert.
 - Jede `load`-Funktion und jede Form-Action prüft Berechtigung und Familienzugehörigkeit selbst. Layouts schützen Actions nicht.
 - CSRF-Schutz durch SvelteKits Origin-Prüfung, `SameSite=Lax`-Cookies, `X-Frame-Options: DENY`.
+- Content-Security-Policy mit Nonces: nur eigene Skripte, keine fremden Frames, keine Plugins. Nur die Tablet-Seiten erlauben zusätzlich `unsafe-eval`, weil das Offline-Sprachmodell (WebAssembly) es braucht. Dazu kommen `X-Content-Type-Options: nosniff` und eine `Permissions-Policy`, die nur das Mikrofon erlaubt.
+- PIN-Fehlversuche werden atomar gezählt, bevor die PIN geprüft wird. Auch gleichzeitig abgeschickte Versuche umgehen die Sperre nicht.
+- Abfuhrkalender (vom Server geladene Adressen): nur `https`, keine Adressen im Heimnetz. Das gilt auch für IPv4-in-IPv6-Schreibweisen, nach Weiterleitungen und bei DNS-Rebinding, denn geprüft wird genau die Adresse, zu der verbunden wird. Höchstens 2 MB, 5000 Termine und 15 Sekunden.
 - Ein Tablet kann jederzeit unter _Tablets_ entkoppelt werden.
 - Push-Abos werden nur für bekannte Push-Dienste per HTTPS angenommen. So kann niemand den Server Anfragen an beliebige Adressen im Heimnetz schicken lassen.
 - Der Service Worker speichert keine Seiten zwischen. Auf einem verlorenen Handy liegen also keine Familiendaten im Cache.
+- Ergebnisse des letzten Sicherheits-Checks: [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md).
 - Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst und wird nicht gespeichert. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
 
 ## Projektstruktur

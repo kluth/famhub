@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIcs } from './ical';
+import { MAX_EVENTS, MAX_OCCURRENCES, parseIcs } from './ical';
 import { classifyWaste, mergePickups, pickupHint, ruleDates, wasteNotice } from './waste';
 
 describe('classifyWaste', () => {
@@ -120,5 +120,59 @@ describe('parseIcs', () => {
 				(o) => o.date
 			)
 		).toEqual(['2026-12-15']);
+	});
+});
+
+describe('parseIcs gegen präparierte Kalender', () => {
+	const event = (start: string, rule: string, uid = 'x') =>
+		`BEGIN:VEVENT\r\nUID:${uid}\r\nDTSTART;VALUE=DATE:${start}\r\nRRULE:${rule}\r\nSUMMARY:Restmüll\r\nEND:VEVENT\r\n`;
+	const window = { from: '2026-12-01', to: '2026-12-31', timeZone: 'Europe/Berlin' };
+
+	it('springt bei alten Serien direkt in den Zeitraum – mit den richtigen Tagen', () => {
+		const daily = parseIcs(
+			`BEGIN:VCALENDAR\r\n${event('19000101', 'FREQ=DAILY')}END:VCALENDAR`,
+			window
+		);
+		expect(daily).toHaveLength(31);
+		expect(daily[0].date).toBe('2026-12-01');
+		expect(daily.at(-1)!.date).toBe('2026-12-31');
+
+		// 01.01.1900 war ein Montag: alle zwei Wochen montags
+		const biweekly = parseIcs(
+			`BEGIN:VCALENDAR\r\n${event('19000101', 'FREQ=WEEKLY;INTERVAL=2')}END:VCALENDAR`,
+			window
+		);
+		expect(biweekly.map((o) => o.date)).toEqual(['2026-12-14', '2026-12-28']);
+
+		// COUNT zählt ab dem Start, auch wenn vorgesprungen wird
+		const counted = parseIcs(
+			`BEGIN:VCALENDAR\r\n${event('20261125', 'FREQ=DAILY;COUNT=10')}END:VCALENDAR`,
+			window
+		);
+		expect(counted.map((o) => o.date)).toEqual([
+			'2026-12-01',
+			'2026-12-02',
+			'2026-12-03',
+			'2026-12-04'
+		]);
+	});
+
+	it('2 MB voller Endlos-Serien blockieren den Server nicht', () => {
+		let body = 'BEGIN:VCALENDAR\r\n';
+		for (let i = 0; body.length < 2 * 1024 * 1024; i++)
+			body += event('19000101', 'FREQ=DAILY', `e${i}`);
+		body += 'END:VCALENDAR\r\n';
+		const started = performance.now();
+		const result = parseIcs(body, { ...window, to: '2027-12-31' });
+		expect(performance.now() - started).toBeLessThan(2000);
+		expect(result.length).toBeLessThanOrEqual(MAX_OCCURRENCES + 400);
+	});
+
+	it('liest höchstens MAX_EVENTS Termine', () => {
+		let body = 'BEGIN:VCALENDAR\r\n';
+		for (let i = 0; i < MAX_EVENTS + 50; i++) {
+			body += `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART;VALUE=DATE:20261215\r\nSUMMARY:Bio ${i}\r\nEND:VEVENT\r\n`;
+		}
+		expect(parseIcs(`${body}END:VCALENDAR`, window)).toHaveLength(MAX_EVENTS);
 	});
 });

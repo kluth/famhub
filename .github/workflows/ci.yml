@@ -1,11 +1,12 @@
 name: CI & Release
 
 # Ablauf:
-#   test     – Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres
+#   test     – Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests (inkl. Angriffs-Tests) gegen Postgres
+#   mutation – Mutationstests (Stryker): merken die Unit-Tests, wenn die Logik kaputtgeht?
 #   image    – Docker-Image bauen (amd64 + arm64), mit install.sh wie ein Nutzer installieren,
 #              Rauchtest im Browser, Update, Backup und Wiederherstellung prüfen,
 #              Installation auf frischem Ubuntu und Arch Linux inkl. Docker
-#   publish  – nur wenn beides grün ist: Image nach ghcr.io (nicht bei Pull Requests)
+#   publish  – nur wenn alles grün ist: Image nach ghcr.io (nicht bei Pull Requests)
 #   release  – bei einem Versions-Tag (v1.2.3): GitHub-Release mit Installationsdateien
 on:
   push:
@@ -70,6 +71,48 @@ jobs:
           name: test-results
           path: test-results/
           retention-days: 7
+
+  mutation:
+    name: Mutationstests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
+      # Ergebnisse des letzten Laufs: nur geänderter Code und betroffene Tests werden neu mutiert
+      - uses: actions/cache@v4
+        with:
+          path: reports/stryker-incremental.json
+          key: stryker-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            stryker-${{ github.ref_name }}-
+            stryker-main-
+      - name: Stryker (bricht unter 70 % ab, siehe stryker.config.json)
+        run: |
+          set -o pipefail
+          npx stryker run | tee "$RUNNER_TEMP/stryker.log"
+      - name: Zusammenfassung
+        if: always()
+        run: |
+          {
+            echo "## 🧬 Mutationstests"
+            echo
+            echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/stryker.log" | grep -E '^(All files|-{5,}|File | *\| % Mutation| [a-z])' | head -60 || true
+            echo '```'
+            grep -o 'Final mutation score of [0-9.]*' "$RUNNER_TEMP/stryker.log" || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          retention-days: 14
 
   image:
     name: Docker-Image & Installation
@@ -217,7 +260,7 @@ jobs:
 
   publish:
     name: Image veröffentlichen
-    needs: [test, image]
+    needs: [test, mutation, image]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30

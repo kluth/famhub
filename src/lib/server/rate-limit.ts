@@ -22,6 +22,11 @@ export class RateLimiter {
 		return entry.count <= this.max;
 	}
 
+	/** Anzahl gemerkter Schlüssel (für Tests und Überwachung) */
+	get size() {
+		return this.hits.size;
+	}
+
 	reset(key: string) {
 		this.hits.delete(key);
 	}

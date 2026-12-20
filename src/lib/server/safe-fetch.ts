@@ -1,48 +1,60 @@
 /**
  * Holt Text von einer Adresse, die Nutzer eingegeben haben (z. B. Abfuhrkalender).
  * Schutz gegen Missbrauch als Proxy ins Heimnetz (SSRF): nur https, keine privaten,
- * lokalen oder reservierten Adressen – auch nicht nach Weiterleitungen –, Größen- und Zeitlimit.
+ * lokalen oder reservierten Adressen – auch nicht nach Weiterleitungen und auch nicht,
+ * wenn ein DNS-Server beim Verbindungsaufbau plötzlich eine andere Adresse liefert
+ * (DNS-Rebinding: geprüft wird genau die Adresse, zu der verbunden wird) –, Größen- und Zeitlimit.
  */
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { BlockList, isIP } from 'node:net';
 import { ALLOW_PRIVATE_FETCH } from '$app/env/private';
 import { FormError } from './validation.js';
 
 const MAX_REDIRECTS = 3;
 
-function ipv4Blocked(ip: string): boolean {
-	const [a, b] = ip.split('.').map(Number);
-	return (
-		a === 0 ||
-		a === 10 ||
-		a === 127 ||
-		(a === 100 && b >= 64 && b <= 127) ||
-		(a === 169 && b === 254) ||
-		(a === 172 && b >= 16 && b <= 31) ||
-		(a === 192 && b === 168) ||
-		(a === 192 && b === 0) ||
-		(a === 198 && (b === 18 || b === 19)) ||
-		a >= 224
-	);
+const blocked = new BlockList();
+for (const [net, prefix] of [
+	['0.0.0.0', 8], // „dieses Netz“
+	['10.0.0.0', 8],
+	['100.64.0.0', 10], // Carrier-Grade NAT
+	['127.0.0.0', 8],
+	['169.254.0.0', 16], // Link-local, Cloud-Metadaten
+	['172.16.0.0', 12],
+	['192.0.0.0', 24],
+	['192.0.2.0', 24],
+	['192.168.0.0', 16],
+	['198.18.0.0', 15],
+	['198.51.100.0', 24],
+	['203.0.113.0', 24],
+	['224.0.0.0', 4], // Multicast
+	['240.0.0.0', 4] // reserviert, inkl. Broadcast
+] as const) {
+	blocked.addSubnet(net, prefix, 'ipv4');
+}
+for (const [net, prefix] of [
+	['::', 96], // ::, ::1 und veraltete IPv4-kompatible Adressen (::a.b.c.d)
+	['64:ff9b::', 96], // NAT64
+	['64:ff9b:1::', 48],
+	['100::', 64], // Discard
+	['2001::', 32], // Teredo
+	['2001:db8::', 32], // Dokumentation
+	['2002::', 16], // 6to4 (bettet IPv4-Adressen ein)
+	['fc00::', 7], // Unique local
+	['fe80::', 10], // Link-local
+	['fec0::', 10], // Site-local (veraltet)
+	['ff00::', 8] // Multicast
+] as const) {
+	blocked.addSubnet(net, prefix, 'ipv6');
 }
 
-/** Private, lokale und reservierte Adressen (IPv4 und IPv6). */
+/** Private, lokale und reservierte Adressen (IPv4, IPv6 und IPv4 in IPv6). */
 export function isBlockedAddress(ip: string): boolean {
 	const kind = isIP(ip);
-	if (kind === 4) return ipv4Blocked(ip);
-	if (kind !== 6) return true;
-	const lower = ip.toLowerCase();
-	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-	if (mapped) return ipv4Blocked(mapped[1]);
-	return (
-		lower === '::' ||
-		lower === '::1' ||
-		/^f[cd]/.test(lower) ||
-		/^fe[89ab]/.test(lower) ||
-		lower.startsWith('ff') ||
-		lower.startsWith('64:ff9b:') ||
-		lower.startsWith('2001:db8')
-	);
+	if (kind === 0) return true;
+	// BlockList prüft bei ::ffff:… (auch hexadezimal) die eingebettete IPv4-Adresse
+	return blocked.check(ip, kind === 4 ? 'ipv4' : 'ipv6');
 }
 
 /** Prüft eine eingegebene Kalender-Adresse; `webcal://` wird zu `https://`. */
@@ -62,17 +74,55 @@ export function normalizeFeedUrl(input: string): URL {
 	return url;
 }
 
-async function assertPublicHost(url: URL) {
-	if (ALLOW_PRIVATE_FETCH) return;
+const LOCAL_NETWORK = 'Diese Adresse zeigt ins lokale Netz und ist nicht erlaubt.';
+
+class BlockedHostError extends Error {}
+
+type LookupCallback = (
+	err: NodeJS.ErrnoException | null,
+	address: string | LookupAddress[],
+	family?: number
+) => void;
+
+/**
+ * DNS-Auflösung für den Verbindungsaufbau: Liefert der Name auch nur eine gesperrte
+ * Adresse, wird gar nicht verbunden.
+ */
+export function guardedLookup(
+	hostname: string,
+	options: { all?: boolean; family?: number | string },
+	callback: LookupCallback
+) {
+	dnsLookup(hostname, { ...options, all: true } as { all: true }, (err, addresses) => {
+		if (err) return callback(err, []);
+		if (addresses.length === 0 || addresses.some((a) => isBlockedAddress(a.address))) {
+			return callback(new BlockedHostError(LOCAL_NETWORK), []);
+		}
+		if (options.all) return callback(null, addresses);
+		callback(null, addresses[0].address, addresses[0].family);
+	});
+}
+
+function get(url: URL, opts: { accept: string; signal: AbortSignal }): Promise<IncomingMessage> {
 	const host = url.hostname.replace(/^\[|\]$/g, '');
-	const addresses = isIP(host)
-		? [{ address: host }]
-		: await lookup(host, { all: true }).catch(() => {
-				throw new FormError(`Der Server „${host}“ ist nicht erreichbar.`);
-			});
-	if (addresses.length === 0 || addresses.some((a) => isBlockedAddress(a.address))) {
-		throw new FormError('Diese Adresse zeigt ins lokale Netz und ist nicht erlaubt.');
+	if (!ALLOW_PRIVATE_FETCH && isIP(host) && isBlockedAddress(host)) {
+		return Promise.reject(new BlockedHostError(LOCAL_NETWORK));
 	}
+	const request = url.protocol === 'http:' ? httpRequest : httpsRequest;
+	return new Promise((resolve, reject) => {
+		const req = request(
+			url,
+			{
+				method: 'GET',
+				signal: opts.signal,
+				headers: { accept: opts.accept, 'user-agent': 'FamHub' },
+				...(ALLOW_PRIVATE_FETCH ? {} : { lookup: guardedLookup })
+			},
+			resolve
+		);
+		req.on('error', reject);
+		req.end();
+	});
 }
 
 export async function fetchPublicText(
@@ -83,40 +133,48 @@ export async function fetchPublicText(
 	let url = normalizeFeedUrl(input);
 	const signal = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
 	for (let hop = 0; ; hop++) {
-		await assertPublicHost(url);
-		let res: Response;
+		let res: IncomingMessage;
 		try {
-			res = await fetch(url, {
-				redirect: 'manual',
-				signal,
-				headers: { accept: opts.accept ?? '*/*', 'user-agent': 'FamHub' }
-			});
-		} catch {
+			res = await get(url, { accept: opts.accept ?? '*/*', signal });
+		} catch (e) {
+			if (e instanceof BlockedHostError) throw new FormError(e.message);
+			if ((e as NodeJS.ErrnoException).code === 'ENOTFOUND') {
+				throw new FormError(`Der Server „${url.hostname}“ ist nicht erreichbar.`);
+			}
 			throw new FormError('Der Kalender konnte nicht geladen werden (keine Antwort).');
 		}
-		if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+		const status = res.statusCode ?? 0;
+		const location = res.headers.location;
+		if (status >= 300 && status < 400 && location) {
+			res.resume();
 			if (hop >= MAX_REDIRECTS) throw new FormError('Zu viele Weiterleitungen.');
-			url = normalizeFeedUrl(new URL(res.headers.get('location')!, url).href);
+			url = normalizeFeedUrl(new URL(location, url).href);
 			continue;
 		}
-		if (!res.ok) throw new FormError(`Der Kalender konnte nicht geladen werden (${res.status}).`);
-		if (Number(res.headers.get('content-length') ?? 0) > maxBytes) {
+		if (status < 200 || status >= 300) {
+			res.resume();
+			throw new FormError(`Der Kalender konnte nicht geladen werden (${status}).`);
+		}
+		if (Number(res.headers['content-length'] ?? 0) > maxBytes) {
+			res.destroy();
 			throw new FormError('Der Kalender ist zu groß.');
 		}
-		const reader = res.body?.getReader();
-		if (!reader) return '';
-		const chunks: Uint8Array[] = [];
+		const chunks: Buffer[] = [];
 		let size = 0;
-		for (;;) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			size += value.byteLength;
-			if (size > maxBytes) {
-				await reader.cancel();
-				throw new FormError('Der Kalender ist zu groß.');
+		try {
+			for await (const chunk of res) {
+				const buf = chunk as Buffer;
+				size += buf.byteLength;
+				if (size > maxBytes) {
+					res.destroy();
+					throw new FormError('Der Kalender ist zu groß.');
+				}
+				chunks.push(buf);
 			}
-			chunks.push(value);
+		} catch (e) {
+			if (e instanceof FormError) throw e;
+			throw new FormError('Der Kalender konnte nicht geladen werden (keine Antwort).');
 		}
-		return new TextDecoder().decode(Buffer.concat(chunks));
+		return Buffer.concat(chunks).toString('utf8');
 	}
 }

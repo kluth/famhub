@@ -11,6 +11,9 @@ export type IcsOccurrence = { date: string; summary: string };
 type Prop = { name: string; params: Record<string, string>; value: string };
 
 const MAX_OCCURRENCES_PER_EVENT = 1000;
+/** Schutz vor präparierten Kalendern: echte Abfuhrkalender haben ein paar hundert Termine. */
+export const MAX_EVENTS = 5000;
+export const MAX_OCCURRENCES = 5000;
 
 function unfold(text: string): string[] {
 	return text
@@ -89,7 +92,17 @@ function expand(
 	const until = parts.UNTIL ? toDate(parts.UNTIL, timeZone) : null;
 	const end = until && until < to ? until : to;
 	const dates: string[] = [];
-	for (let i = 0, n = 0; n < count && i < MAX_OCCURRENCES_PER_EVENT * 4; i++) {
+	// Tägliche und wöchentliche Serien springen direkt in den Zeitraum, statt ab einem
+	// (womöglich jahrzehntealten) Startdatum jeden Termin durchzuzählen.
+	const stepDays = freq === 'DAILY' ? interval : freq === 'WEEKLY' ? 7 * interval : 0;
+	const skipped = stepDays
+		? Math.max(0, Math.floor((dayNumber(from) - dayNumber(start)) / stepDays))
+		: 0;
+	for (
+		let i = skipped, n = skipped;
+		n < count && i < skipped + MAX_OCCURRENCES_PER_EVENT * 4;
+		i++
+	) {
 		let date: string | null;
 		if (freq === 'DAILY') date = addDays(start, i * interval);
 		else if (freq === 'WEEKLY') date = addDays(start, i * 7 * interval);
@@ -125,6 +138,7 @@ export function parseIcs(
 		const prop = parseLine(line);
 		if (!prop) continue;
 		if (prop.name === 'BEGIN' && prop.value.toUpperCase() === 'VEVENT') {
+			if (events.length >= MAX_EVENTS) break;
 			current = {
 				uid: '',
 				summary: '',
@@ -192,6 +206,7 @@ export function parseIcs(
 			if (date < opts.from || date > opts.to || skip.has(date)) continue;
 			result.push({ date, summary: e.summary });
 		}
+		if (result.length >= MAX_OCCURRENCES) break;
 	}
 	return result.sort((a, b) => dayNumber(a.date) - dayNumber(b.date));
 }

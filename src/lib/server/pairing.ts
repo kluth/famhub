@@ -27,14 +27,21 @@ export async function getOrAdvancePairing(
 
 	if (pairing?.familyId) {
 		const token = generateToken();
-		await db.transaction(async (tx) => {
+		// Erst die Kopplung verbrauchen: Nur eine von mehreren gleichzeitigen Anfragen legt ein Gerät an
+		const claimed = await db.transaction(async (tx) => {
+			const deleted = await tx
+				.delete(devicePairings)
+				.where(eq(devicePairings.id, pairing.id))
+				.returning({ id: devicePairings.id });
+			if (deleted.length === 0) return false;
 			await tx.insert(devices).values({
 				familyId: pairing.familyId!,
 				name: pairing.deviceName || 'Tablet',
 				tokenHash: hashToken(token)
 			});
-			await tx.delete(devicePairings).where(eq(devicePairings.id, pairing.id));
+			return true;
 		});
+		if (!claimed) return null;
 		publish(pairing.familyId, 'devices');
 		setDeviceCookie(cookies, token, secure);
 		cookies.delete(PAIRING_COOKIE, { path: '/', secure });
