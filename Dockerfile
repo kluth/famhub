@@ -1,23 +1,43 @@
-# --- Build ---
-FROM node:22-alpine AS build
+# --- Build (läuft auf der Plattform des Build-Rechners, das Ergebnis ist reines JavaScript) ---
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 # SvelteKit prüft die Umgebungsvariablen schon beim Build; die echte Adresse kommt zur Laufzeit.
 # Beim Build wird keine Verbindung aufgebaut.
-RUN DATABASE_URL=postgres://build:build@localhost:5432/build npm run build && npm prune --omit=dev
+RUN DATABASE_URL=postgres://build:build@localhost:5432/build npm run build
+
+# --- Laufzeit-Abhängigkeiten (je Zielplattform, z. B. argon2 für arm64) ---
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 # --- Laufzeit ---
 FROM node:22-alpine
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="FamHub" \
+      org.opencontainers.image.description="Familiendashboard für Kiosk-Tablet und Handy" \
+      org.opencontainers.image.version="${VERSION}"
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
-    MIGRATIONS_DIR=/app/drizzle
+    MIGRATIONS_DIR=/app/drizzle \
+    FAMHUB_VERSION=${VERSION}
+COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY --from=build /app/drizzle ./drizzle
+# Installationsskript und Compose-Datei reisen im Image mit:
+#   docker run --rm ghcr.io/kluth/famhub cat /app/deploy/install.sh | bash
+COPY docker-compose.yml .env.example scripts/install.sh ./deploy/
+# Beim Veröffentlichen: das Skript installiert genau dieses Image (z. B. ghcr.io/kluth/famhub:1.2.0)
+ARG IMAGE_REF=
+RUN if [ -n "$IMAGE_REF" ]; then \
+      sed -i "s|ghcr.io/kluth/famhub:latest|$IMAGE_REF|g" \
+        deploy/install.sh deploy/docker-compose.yml deploy/.env.example; \
+    fi
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

@@ -38,18 +38,32 @@ export async function createSession(userId: string, activeFamilyId: string | nul
 	return { token, expiresAt };
 }
 
-export function setSessionCookie(cookies: Cookies, token: string, expiresAt: Date) {
+/**
+ * Cookies nur dann als `Secure` markieren, wenn FamHub per https läuft. So klappt die Anmeldung
+ * auch im Heimnetz ohne Zertifikat (z. B. http://192.168.1.10:3000).
+ */
+export function secureCookies(url: URL): boolean {
+	return url.protocol === 'https:';
+}
+
+export function setSessionCookie(
+	cookies: Cookies,
+	token: string,
+	expiresAt: Date,
+	secure: boolean
+) {
 	cookies.set(SESSION_COOKIE, token, {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
+		secure,
 		expires: expiresAt
 	});
 }
 
 export async function startSession(event: RequestEvent, userId: string) {
 	const { token, expiresAt } = await createSession(userId);
-	setSessionCookie(event.cookies, token, expiresAt);
+	setSessionCookie(event.cookies, token, expiresAt, secureCookies(event.url));
 }
 
 /** Validiert ein Sitzungs-Token und verlängert die Sitzung, wenn sie zur Hälfte abgelaufen ist. */
@@ -118,11 +132,12 @@ export async function resolveActiveFamily(
 // Kiosk-Geräte
 // ---------------------------------------------------------------------------
 
-export function setDeviceCookie(cookies: Cookies, token: string) {
+export function setDeviceCookie(cookies: Cookies, token: string, secure: boolean) {
 	cookies.set(DEVICE_COOKIE, token, {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax',
+		secure,
 		maxAge: DEVICE_COOKIE_MAX_AGE_S
 	});
 }

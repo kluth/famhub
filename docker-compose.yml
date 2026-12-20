@@ -1,7 +1,13 @@
 # FamHub auf dem Heimserver
+#
+# Am einfachsten mit dem Installationsskript (legt .env an, startet alles, zeigt den Einrichtungslink):
+#   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+#
+# Von Hand:
 #   1. cp .env.example .env  und Werte anpassen
-#   2. docker compose up -d --build                    (nur lokal)
-#      docker compose --profile tunnel up -d --build   (mit Cloudflare Tunnel)
+#   2. docker compose pull && docker compose up -d   (fertiges Image aus der GitHub-Registry)
+#      docker compose up -d --build                   (selbst aus dem Quellcode bauen)
+#      Mit Cloudflare Tunnel: COMPOSE_PROFILES=tunnel in .env setzen
 #   3. docker compose logs app  → Einrichtungslink für das erste Konto
 
 services:
@@ -21,6 +27,8 @@ services:
       retries: 5
 
   app:
+    image: ${FAMHUB_IMAGE:-ghcr.io/kluth/famhub:latest}
+    # Nur für `docker compose up --build` im Quellcode-Ordner
     build: .
     restart: unless-stopped
     depends_on:
@@ -30,8 +38,8 @@ services:
       DATABASE_URL: postgres://famhub:${POSTGRES_PASSWORD}@db:5432/famhub
       # Öffentliche Adresse, z. B. https://famhub.deinedomain.de
       ORIGIN: ${FAMHUB_ORIGIN:?FAMHUB_ORIGIN in .env setzen}
-      # Echte Client-IP hinter Cloudflare (wichtig für das Rate-Limiting)
-      ADDRESS_HEADER: ${ADDRESS_HEADER:-CF-Connecting-IP}
+      # Echte Client-IP hinter Cloudflare (wichtig für das Rate-Limiting); leer = ohne Cloudflare
+      ADDRESS_HEADER: ${ADDRESS_HEADER-CF-Connecting-IP}
       BODY_SIZE_LIMIT: 1M
       # Optional: Google Kalender
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -40,8 +48,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     ports:
-      # Nur auf dem Server selbst erreichbar; von außen geht es über den Tunnel.
-      - '127.0.0.1:${FAMHUB_PORT:-3000}:3000'
+      # Standard: nur auf dem Server selbst erreichbar, von außen über den Tunnel.
+      # FAMHUB_BIND=0.0.0.0 macht FamHub im Heimnetz erreichbar.
+      - '${FAMHUB_BIND:-127.0.0.1}:${FAMHUB_PORT:-3000}:3000'
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -49,7 +58,8 @@ services:
     profiles: ['tunnel']
     command: tunnel --no-autoupdate run
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN in .env setzen}
+      # Nur mit COMPOSE_PROFILES=tunnel
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       - app
 

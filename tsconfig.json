@@ -11,6 +11,7 @@
 		"eslint.config.js",
 		"drizzle.config.ts",
 		"playwright.config.ts",
+		"playwright.smoke.config.ts",
 		"tests",
 		"scripts"
 	],

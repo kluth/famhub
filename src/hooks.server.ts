@@ -14,6 +14,7 @@ import {
 	DEVICE_COOKIE,
 	SESSION_COOKIE,
 	resolveActiveFamily,
+	secureCookies,
 	setSessionCookie,
 	validateDeviceToken,
 	validateSessionToken
@@ -62,14 +63,19 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 		if (result) {
 			event.locals.user = result.user;
 			event.locals.session = result.session;
-			setSessionCookie(event.cookies, sessionToken, result.session.expiresAt);
+			setSessionCookie(
+				event.cookies,
+				sessionToken,
+				result.session.expiresAt,
+				secureCookies(event.url)
+			);
 			const active = await resolveActiveFamily(result.session, result.user);
 			if (active) {
 				event.locals.family = active.family;
 				event.locals.member = active.member;
 			}
 		} else {
-			event.cookies.delete(SESSION_COOKIE, { path: '/' });
+			event.cookies.delete(SESSION_COOKIE, { path: '/', secure: secureCookies(event.url) });
 		}
 	}
 
@@ -80,7 +86,7 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 			event.locals.device = result.device;
 			event.locals.deviceFamily = result.family;
 		} else {
-			event.cookies.delete(DEVICE_COOKIE, { path: '/' });
+			event.cookies.delete(DEVICE_COOKIE, { path: '/', secure: secureCookies(event.url) });
 		}
 	}
 

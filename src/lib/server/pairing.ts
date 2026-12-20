@@ -1,9 +1,9 @@
 import { and, eq, gt, isNull, lt } from 'drizzle-orm';
-import type { Cookies } from '@sveltejs/kit';
+import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { devicePairings, devices } from './db/schema';
 import { generatePairingCode, generateToken, hashToken, normalizePairingCode } from './crypto';
-import { PAIRING_COOKIE, findPendingPairing, setDeviceCookie } from './auth';
+import { PAIRING_COOKIE, findPendingPairing, secureCookies, setDeviceCookie } from './auth';
 import { publish } from './events';
 
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
@@ -18,9 +18,10 @@ export type PairingState =
  * - nichts/abgelaufen → neuen Code erzeugen (nur wenn create=true)
  */
 export async function getOrAdvancePairing(
-	cookies: Cookies,
+	{ cookies, url }: Pick<RequestEvent, 'cookies' | 'url'>,
 	create = true
 ): Promise<PairingState | null> {
+	const secure = secureCookies(url);
 	const secret = cookies.get(PAIRING_COOKIE);
 	const pairing = secret ? await findPendingPairing(secret) : null;
 
@@ -35,8 +36,8 @@ export async function getOrAdvancePairing(
 			await tx.delete(devicePairings).where(eq(devicePairings.id, pairing.id));
 		});
 		publish(pairing.familyId, 'devices');
-		setDeviceCookie(cookies, token);
-		cookies.delete(PAIRING_COOKIE, { path: '/' });
+		setDeviceCookie(cookies, token, secure);
+		cookies.delete(PAIRING_COOKIE, { path: '/', secure });
 		return { status: 'paired' };
 	}
 
@@ -60,6 +61,7 @@ export async function getOrAdvancePairing(
 				path: '/',
 				httpOnly: true,
 				sameSite: 'lax',
+				secure,
 				maxAge: PAIRING_TTL_MS / 1000
 			});
 			return { status: 'pending', code, expiresAt };

@@ -16,7 +16,10 @@ function back(error?: string): never {
 export const GET: RequestHandler = async (event) => {
 	const { family, member } = requireParent(event);
 	const cookie = event.cookies.get(OAUTH_COOKIE) ?? '';
-	event.cookies.delete(OAUTH_COOKIE, { path: '/app/calendar/google' });
+	event.cookies.delete(OAUTH_COOKIE, {
+		path: '/app/calendar/google',
+		secure: event.url.protocol === 'https:'
+	});
 	const [state, verifier] = cookie.split('.');
 	const params = event.url.searchParams;
 

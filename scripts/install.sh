@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Deutsche Anführungszeichen „…“ in Texten sind gewollt; Backticks im sed-Muster sind wörtlich gemeint.
+# shellcheck disable=SC1111,SC2016
+# FamHub installieren oder aktualisieren – mit Docker, ohne den Quellcode.
+#
+#   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+#
+# Erneut ausführen = aktualisieren (neues Image ziehen, .env bleibt erhalten).
+#
+# Ohne Rückfragen (z. B. für Skripte), alles über Umgebungsvariablen:
+#   FAMHUB_DIR      Installationsordner            (Standard: ~/famhub)
+#   FAMHUB_IMAGE    Docker-Image                   (Standard: ghcr.io/kluth/famhub:latest)
+#   FAMHUB_ORIGIN   Adresse, unter der FamHub läuft (z. B. https://famhub.example.de)
+#   FAMHUB_PORT     Port auf dem Server            (Standard: 3000)
+#   FAMHUB_BIND     127.0.0.1 oder 0.0.0.0         (Standard: je nach Adresse)
+#   CLOUDFLARE_TUNNEL_TOKEN  startet zusätzlich den Cloudflare Tunnel
+#   FAMHUB_SOURCE   Ordner mit docker-compose.yml statt der Kopie aus dem Image (Entwicklung/CI)
+#   FAMHUB_YES=1    keine Rückfragen, Standardwerte nehmen
+set -euo pipefail
+
+IMAGE="${FAMHUB_IMAGE:-ghcr.io/kluth/famhub:latest}"
+DIR="${FAMHUB_DIR:-$HOME/famhub}"
+PORT="${FAMHUB_PORT:-3000}"
+
+say() { printf '\033[1;32m▸\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!\033[0m %s\n' "$*" >&2; }
+die() {
+	printf '\033[1;31m✗\033[0m %s\n' "$*" >&2
+	exit 1
+}
+
+# Fragen gehen ans Terminal, auch wenn das Skript per Pipe kommt
+ask() {
+	local prompt="$1" default="$2" answer=""
+	if [[ "${FAMHUB_YES:-}" != "1" ]] && { exec 3</dev/tty; } 2>/dev/null; then
+		printf '%s [%s]: ' "$prompt" "$default" >/dev/tty
+		IFS= read -r answer <&3 || true
+		exec 3<&-
+	fi
+	printf '%s' "${answer:-$default}"
+}
+
+random_secret() {
+	if command -v openssl >/dev/null 2>&1; then
+		openssl rand -hex 24
+	else
+		LC_ALL=C tr -dc 'a-zA-Z0-9' </dev/urandom | head -c 48
+	fi
+}
+
+lan_ip() {
+	local ip=""
+	if command -v hostname >/dev/null 2>&1; then ip="$(hostname -I 2>/dev/null | awk '{print $1}')"; fi
+	if [[ -z "$ip" ]] && command -v ip >/dev/null 2>&1; then
+		ip="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')"
+	fi
+	printf '%s' "${ip:-localhost}"
+}
+
+# --- Voraussetzungen ---------------------------------------------------------
+command -v docker >/dev/null 2>&1 || die "Docker fehlt. Anleitung: https://docs.docker.com/engine/install/"
+docker compose version >/dev/null 2>&1 || die "Docker Compose (Plugin) fehlt: https://docs.docker.com/compose/install/"
+docker info >/dev/null 2>&1 || die "Kein Zugriff auf Docker. Läuft der Dienst? Darf dein Benutzer Docker nutzen (Gruppe „docker“)?"
+
+mkdir -p "$DIR"
+cd "$DIR"
+say "Installationsordner: $DIR"
+
+# --- Image und Compose-Datei -------------------------------------------------
+if [[ -n "${FAMHUB_SOURCE:-}" ]]; then
+	say "Nutze lokales Image $IMAGE und Dateien aus $FAMHUB_SOURCE"
+	docker image inspect "$IMAGE" >/dev/null 2>&1 || die "Image $IMAGE gibt es lokal nicht."
+	cp "$FAMHUB_SOURCE/docker-compose.yml" docker-compose.yml.new
+	cp "$FAMHUB_SOURCE/.env.example" .env.example
+else
+	say "Lade $IMAGE …"
+	if ! docker pull "$IMAGE"; then
+		die "Image nicht ladbar. Bei einem privaten Repository vorher anmelden:
+  echo <TOKEN> | docker login ghcr.io -u <github-name> --password-stdin
+(Token mit dem Recht „read:packages“ unter GitHub → Settings → Developer settings → Tokens)"
+	fi
+	docker run --rm "$IMAGE" cat /app/deploy/docker-compose.yml >docker-compose.yml.new
+	docker run --rm "$IMAGE" cat /app/deploy/.env.example >.env.example
+fi
+
+# Ohne Quellcode gibt es nichts zu bauen: `build:` aus der Kopie entfernen
+sed -i.bak -e '/^    build: \.$/d' -e '/Nur für `docker compose up --build`/d' docker-compose.yml.new
+rm -f docker-compose.yml.new.bak
+
+if [[ -f docker-compose.yml ]] && ! cmp -s docker-compose.yml docker-compose.yml.new; then
+	cp docker-compose.yml "docker-compose.yml.bak-$(date +%Y%m%d%H%M%S)"
+	warn "docker-compose.yml wurde aktualisiert, die alte Fassung liegt daneben (.bak-…)."
+fi
+mv docker-compose.yml.new docker-compose.yml
+
+# --- .env beim ersten Mal anlegen -------------------------------------------
+if [[ -f .env ]]; then
+	say ".env vorhanden – Einstellungen bleiben, wie sie sind."
+	# Bei einer anderen Image-Angabe diese übernehmen
+	if [[ -n "${FAMHUB_IMAGE:-}" ]]; then
+		if grep -q '^FAMHUB_IMAGE=' .env; then
+			sed -i.bak "s|^FAMHUB_IMAGE=.*|FAMHUB_IMAGE=$IMAGE|" .env && rm -f .env.bak
+		else
+			echo "FAMHUB_IMAGE=$IMAGE" >>.env
+		fi
+	fi
+else
+	default_origin="http://$(lan_ip):$PORT"
+	origin="${FAMHUB_ORIGIN:-$(ask 'Unter welcher Adresse öffnet ihr FamHub? (https://… mit Cloudflare, sonst http://IP:Port)' "$default_origin")}"
+	origin="${origin%/}"
+	[[ "$origin" =~ ^https?://[^/]+$ ]] || die "Ungültige Adresse: $origin (Beispiel: https://famhub.example.de)"
+
+	tunnel="${CLOUDFLARE_TUNNEL_TOKEN-}"
+	if [[ -z "$tunnel" && "$origin" == https://* && -z "${FAMHUB_ORIGIN:-}" ]]; then
+		tunnel="$(ask 'Cloudflare-Tunnel-Token (leer lassen, wenn ihr keinen Tunnel nutzt)' '')"
+	fi
+
+	if [[ -n "${FAMHUB_BIND:-}" ]]; then
+		bind="$FAMHUB_BIND"
+	elif [[ -n "$tunnel" || "$origin" == http://localhost* || "$origin" == http://127.0.0.1* ]]; then
+		bind="127.0.0.1"
+	else
+		bind="0.0.0.0"
+	fi
+
+	umask 077
+	{
+		echo "# Erzeugt von install.sh am $(date '+%Y-%m-%d %H:%M'). Alle Optionen: siehe .env.example"
+		echo "POSTGRES_PASSWORD=$(random_secret)"
+		echo "FAMHUB_ORIGIN=$origin"
+		echo "FAMHUB_IMAGE=$IMAGE"
+		echo "FAMHUB_PORT=$PORT"
+		echo "FAMHUB_BIND=$bind"
+		echo "CLOUDFLARE_TUNNEL_TOKEN=$tunnel"
+		echo "COMPOSE_PROFILES=$([[ -n "$tunnel" ]] && echo tunnel)"
+		# Ohne Cloudflare gibt es den Header nicht; FamHub nimmt dann die Verbindungsadresse
+		[[ -n "$tunnel" ]] || echo "ADDRESS_HEADER="
+		echo "BACKUP_KEEP_DAYS=14"
+	} >.env
+	umask 022
+	say ".env angelegt (Datenbank-Passwort zufällig erzeugt)."
+	if [[ "$origin" == http://* && "$origin" != http://localhost* ]]; then
+		warn "Ohne https funktionieren Push-Mitteilungen und „Als App installieren“ nicht. Für alles andere reicht es."
+	fi
+fi
+
+# --- Starten -----------------------------------------------------------------
+say "Starte FamHub …"
+docker compose pull --quiet --ignore-pull-failures db backup >/dev/null 2>&1 || true
+docker compose up -d --remove-orphans
+
+say "Warte, bis FamHub bereit ist …"
+cid="$(docker compose ps -q app)"
+for _ in $(seq 1 90); do
+	status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+	[[ "$status" == "healthy" ]] && break
+	sleep 2
+done
+[[ "${status:-}" == "healthy" ]] || {
+	docker compose logs --tail 50 app >&2 || true
+	die "FamHub ist nicht hochgekommen (Status: ${status:-unbekannt}). Logs: docker compose logs app"
+}
+
+origin="$(grep '^FAMHUB_ORIGIN=' .env | cut -d= -f2-)"
+token=""
+# Den Einrichtungslink nur zeigen, solange noch kein Konto existiert
+login_page="$(docker compose exec -T app wget -qO- http://127.0.0.1:3000/login 2>/dev/null || true)"
+if grep -q 'noch nicht eingerichtet' <<<"$login_page"; then
+	token="$(docker compose logs app 2>/dev/null | grep -o 'setup?token=[A-Za-z0-9_-]*' | tail -n 1 || true)"
+fi
+echo
+say "FamHub läuft: $origin"
+if [[ -n "$token" ]]; then
+	say "Erstes Konto anlegen: $origin/$token"
+fi
+cat <<EOF
+
+  Ordner:       $DIR
+  Logs:         cd $DIR && docker compose logs -f app
+  Stoppen:      cd $DIR && docker compose down
+  Aktualisieren: dieses Skript erneut ausführen
+  Backups:      $DIR/backups (täglich)
+
+EOF

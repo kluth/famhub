@@ -58,6 +58,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 - **Backups**: Die Dumps lassen sich direkt in die laufende Datenbank zurückspielen (`--clean`). Der erste Dump entsteht erst, wenn die App gestartet ist.
 - **Zugriff ohne Cloudflare** (direkt im Heimnetz) bricht Anmeldung und Einrichtung nicht mehr ab.
 - **CI** (GitHub Actions): Lint, Typprüfung, Unit- und E2E-Tests gegen Postgres, dazu der Bau des Docker-Images
+- **Fertiges Image** für amd64 und arm64 in der GitHub-Registry, Installation und Update mit einem Befehl (`install.sh`), vor jeder Veröffentlichung als echte Installation getestet
 
 ### Meilenstein 5 – Mitteilungen aufs Handy, App-Übersicht, Nachtmodus ✅
 
@@ -152,11 +153,44 @@ Die E2E-Tests setzen die Datenbank aus `TEST_DATABASE_URL` zurück
 
 ## Betrieb auf dem Heimserver
 
+### Installation mit einem Befehl
+
+Voraussetzung ist Docker mit Compose-Plugin (Linux, x86-64 oder ARM wie Raspberry Pi 4/5):
+
 ```sh
-cp .env.example .env     # POSTGRES_PASSWORD, FAMHUB_ORIGIN, CLOUDFLARE_TUNNEL_TOKEN setzen
-docker compose --profile tunnel up -d --build
+docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+```
+
+Das Skript holt das fertige Image aus der GitHub-Registry, fragt nach der Adresse und optional nach dem Cloudflare-Tunnel-Token, legt `~/famhub/.env` mit zufälligem Datenbank-Passwort an, startet App, Datenbank und Backup und zeigt den **Einrichtungslink für das erste Konto**.
+
+- **Aktualisieren**: denselben Befehl erneut ausführen. Die `.env` bleibt, Migrationen laufen beim Start.
+- **Feste Version** statt `latest`: z. B. `ghcr.io/kluth/famhub:1.0.0` im Befehl verwenden. Das Skript installiert dann genau diese Version.
+- **Ohne Rückfragen**: `FAMHUB_ORIGIN=https://famhub.example.de CLOUDFLARE_TUNNEL_TOKEN=… FAMHUB_YES=1` vor `bash` setzen (alle Optionen stehen oben im Skript, `scripts/install.sh`).
+- **Privates Repository**: Dann ist auch das Image privat. Einmal anmelden: `echo <TOKEN> | docker login ghcr.io -u <github-name> --password-stdin` (Personal Access Token mit `read:packages`). Alternativ das Paket unter _GitHub → Packages → famhub → Package settings_ öffentlich schalten.
+
+Ohne Cloudflare läuft FamHub auch direkt im Heimnetz, z. B. unter `http://192.168.1.10:3000`. Push-Mitteilungen und „Als App installieren“ brauchen allerdings https.
+
+### Von Hand (aus dem Quellcode)
+
+```sh
+cp .env.example .env     # POSTGRES_PASSWORD, FAMHUB_ORIGIN, ggf. CLOUDFLARE_TUNNEL_TOKEN und COMPOSE_PROFILES=tunnel
+docker compose up -d --build
 docker compose logs app  # Einrichtungslink für das erste Konto
 ```
+
+### Veröffentlichte Images
+
+Der Workflow `.github/workflows/ci.yml` testet jeden Push vollständig und veröffentlicht erst danach:
+
+1. **Tests**: Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres.
+2. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung.
+3. **Veröffentlichen** nach `ghcr.io/kluth/famhub` (nicht bei Pull Requests):
+   - `main` → `latest` und `main`
+   - andere Branches → Branch-Name, z. B. `claude-laughing-mayer-83e8p2`
+   - Tag `v1.2.3` → `1.2.3`, `1.2`, `1`, dazu ein GitHub-Release mit `install.sh`, `docker-compose.yml` und `env.example`
+   - jeder Commit zusätzlich als `sha-<kurz>`
+
+Eine neue Version veröffentlichen: `git tag v1.0.0 && git push origin v1.0.0`.
 
 ### Cloudflare Tunnel
 
@@ -164,8 +198,8 @@ docker compose logs app  # Einrichtungslink für das erste Konto
 2. Einen _Public Hostname_ hinzufügen, z. B. `famhub.deinedomain.de` → Service `HTTP`, URL `app:3000`.
 3. `FAMHUB_ORIGIN=https://famhub.deinedomain.de` setzen.
 
-Die App ist auf dem Server nur über `127.0.0.1:3000` erreichbar. Tablet und Handys nutzen immer die HTTPS-Adresse:
-Die Cookies sind `Secure`, eine Anmeldung über `http://` im LAN funktioniert deshalb nicht.
+Mit Tunnel ist die App auf dem Server nur über `127.0.0.1:3000` erreichbar (`FAMHUB_BIND=127.0.0.1`). Tablet und Handys nutzen dann immer die HTTPS-Adresse.
+Läuft FamHub unter `https://`, sind die Cookies `Secure`. Unter `http://` im Heimnetz sind sie es nicht, damit die Anmeldung dort funktioniert.
 
 ### Live-Updates hinter Cloudflare
 
@@ -226,9 +260,10 @@ Die Google-Tokens lassen sich nur mit demselben `GOOGLE_CLIENT_SECRET` wieder en
 
 ```sh
 docker compose restart backup                        # Sicherheitskopie
-git pull
-docker compose --profile tunnel up -d --build
+docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 ```
+
+Aus dem Quellcode: `git pull && docker compose up -d --build`.
 
 Neue Datenbank-Migrationen laufen beim Start der App automatisch.
 Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lang niemand daran war. Die App lädt beim nächsten Seitenwechsel neu.
@@ -237,7 +272,7 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
 
 - `docker compose ps`: Die App sollte `healthy` sein (`/healthz` prüft die Datenbank).
 - `docker compose logs -f app` zeigt Fehler beim Kalender-Abgleich oder beim Push-Versand.
-- **Anmeldung klappt nicht**: `FAMHUB_ORIGIN` muss genau der Adresse im Browser entsprechen (mit `https://`, ohne `/` am Ende).
+- **Anmeldung klappt nicht**: `FAMHUB_ORIGIN` muss genau der Adresse im Browser entsprechen (mit `https://` bzw. `http://` und Port, ohne `/` am Ende). Nach einer Änderung: `docker compose up -d`.
 - **Tablet zeigt „offline“**: Die Live-Verbindung wird automatisch wiederhergestellt. Bleibt der Hinweis, die Internetverbindung des Tablets prüfen.
 
 ## Tablet einrichten (Fully Kiosk Browser)
