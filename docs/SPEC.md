@@ -90,10 +90,10 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 
 - **Frontend und Backend**: SvelteKit 3 / Svelte 5 (TypeScript, adapter-node) als eine App, auch als PWA für die Handys. Gründe: leichtgewichtig und flüssig auf dem Mid-Range-Tablet, wenig Boilerplate.
 - **Datenbank**: PostgreSQL mit dem ORM Drizzle
-- **Auth**: eigene, schlanke Umsetzung (Sitzungen in Postgres, Argon2id, Tokens nur als SHA-256 gespeichert). Better Auth wurde verworfen: Geräte-Kopplung, PIN-Profile für Kinder ohne Konto und die Mandantentrennung wären ohnehin Eigenbau gewesen. Google-OAuth folgt in M4 für den Kalender, optional auch als Login.
+- **Auth**: eigene, schlanke Umsetzung (Sitzungen in Postgres, Argon2id, Tokens nur als SHA-256 gespeichert). Better Auth wurde verworfen: Geräte-Kopplung, PIN-Profile für Kinder ohne Konto und die Mandantentrennung wären ohnehin Eigenbau gewesen. Google-OAuth (mit PKCE) wird nur für den Kalender genutzt, nicht als Login.
 - **Echtzeit**: Server-Sent Events (`/events`), Event-Bus im Prozess. Der Client lädt bei einer Änderung nur die betroffenen Daten neu.
 - **Push**: Web Push (VAPID) über die PWA; funktioniert auf Android und auf iOS ab 16.4 bei installierter PWA
-- **Hintergrundjobs**: Kalender-Sync, Erinnerungen, wiederkehrende Aufgaben (z. B. pg-boss)
+- **Hintergrundjobs**: Kalender-Abgleich, Erinnerungen und Aufräumen laufen als Timer im App-Prozess (eine Instanz pro Server, daher ohne Job-Queue). Wiederkehrende Aufgaben brauchen keinen Job: Sie werden beim Anzeigen aus der Regel berechnet.
 - **i18n**: Paraglide ist eingerichtet. Die Texte stehen in M0 noch direkt im Code und werden ausgelagert, sobald eine zweite Sprache dazukommt.
 - **Betrieb**: Docker Compose (App, Postgres, cloudflared) auf dem Mini-PC; tägliche Backups mit `pg_dump`
 
@@ -107,7 +107,7 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 2. ✅ **M1 Startbildschirm**: Kiosk-Layout, Uhr/Wetter, Pinnwand, Echtzeit (SSE)
 3. ✅ **M2 Einkaufslisten**
 4. ✅ **M3 Aufgaben, Punkte, Belohnungen**
-5. **M4 Google Kalender** (Zwei-Wege-Sync)
+5. ✅ **M4 Google Kalender** (Zwei-Wege-Sync)
 6. **M5 Push und Kiosk-Feinschliff** (Fully-Kiosk-Konfiguration, Bewegungserkennung)
 7. **M6 Deployment** (Cloudflare Tunnel, Backups, Doku)
 

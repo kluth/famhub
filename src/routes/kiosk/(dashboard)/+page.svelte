@@ -5,6 +5,8 @@
 	import Note from '#lib/components/Note.svelte';
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
+	import { addDays } from '#lib/chores/schedule.js';
+	import { eventColor, groupByDay, timeLabel } from '#lib/calendar/view.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -16,6 +18,9 @@
 	let openPostId = $state<string | null>(null);
 
 	const activeMember = $derived(ctx.activeMember);
+	const eventsByDay = $derived(
+		groupByDay(data.events, [data.today, addDays(data.today, 1)], data.family.timezone)
+	);
 	const openPost = $derived(data.posts.find((p) => p.id === openPostId) ?? null);
 
 	// Bei automatischer Abmeldung offene Dialoge schließen
@@ -42,6 +47,11 @@
 	<section class="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
 		<h2 class="text-2xl font-bold">Heute</h2>
 		<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
+		<a href="/kiosk/calendar" class="block min-h-0 overflow-y-auto" data-testid="today-events">
+			{#each [data.today, addDays(data.today, 1)] as day (day)}
+				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
+			{/each}
+		</a>
 		<a
 			href="/kiosk/chores"
 			class="mt-auto block rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200 active:bg-stone-100"
@@ -91,6 +101,28 @@
 		{/if}
 	</section>
 </div>
+
+{#snippet dayEvents(day: string, list: typeof data.events)}
+	<p class="mt-2 mb-1 text-lg font-semibold">{day === data.today ? '📅 Heute' : 'Morgen'}</p>
+	{#if list.length === 0}
+		<p class="text-stone-500">{day === data.today ? 'Keine Termine.' : 'Nichts geplant.'}</p>
+	{:else}
+		<ul class="space-y-1">
+			{#each list.slice(0, day === data.today ? 5 : 3) as e (e.id)}
+				<li class="flex items-center gap-2">
+					<span
+						class="size-3 shrink-0 rounded-full"
+						style="background: {eventColor(e, data.members)}"
+					></span>
+					<span class="w-28 shrink-0 text-sm whitespace-nowrap text-stone-500 tabular-nums">
+						{timeLabel(e, day, data.family.timezone)}
+					</span>
+					<span class="truncate text-lg">{e.title}</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
 
 {#snippet openEntry(count: number, m: ReturnType<typeof memberOf>)}
 	<li class="flex items-center gap-2">

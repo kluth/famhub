@@ -1,0 +1,241 @@
+import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { db } from './db/index.js';
+import { calendars, events, googleAccounts, type Family } from './db/schema.js';
+import { publish } from './events.js';
+import { pushSoon } from './calendar-sync.js';
+import { FormError, raw } from './validation.js';
+import { addDays } from '#lib/chores/schedule.js';
+import { startOfLocalDay, zonedToUtc } from '#lib/time.js';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Jede Familie hat einen lokalen Kalender – auch ganz ohne Google. */
+export async function ensureLocalCalendar(familyId: string) {
+	const [local] = await db
+		.select()
+		.from(calendars)
+		.where(and(eq(calendars.familyId, familyId), isNull(calendars.accountId)));
+	if (local) return local;
+	const [{ count }] = await db
+		.select({ count: sql<number>`count(*)::int` })
+		.from(calendars)
+		.where(and(eq(calendars.familyId, familyId), eq(calendars.isDefault, true)));
+	const [created] = await db
+		.insert(calendars)
+		.values({ familyId, name: 'Familie', color: '#0d9488', isDefault: count === 0 })
+		.returning();
+	return created;
+}
+
+export async function listCalendars(familyId: string) {
+	await ensureLocalCalendar(familyId);
+	return db
+		.select({
+			id: calendars.id,
+			name: calendars.name,
+			color: calendars.color,
+			memberId: calendars.memberId,
+			syncEnabled: calendars.syncEnabled,
+			writable: calendars.writable,
+			isDefault: calendars.isDefault,
+			accountId: calendars.accountId,
+			accountEmail: googleAccounts.email
+		})
+		.from(calendars)
+		.leftJoin(googleAccounts, eq(googleAccounts.id, calendars.accountId))
+		.where(eq(calendars.familyId, familyId))
+		.orderBy(sql`${calendars.accountId} is not null`, asc(calendars.name));
+}
+
+export type CalendarInfo = Awaited<ReturnType<typeof listCalendars>>[number];
+
+/** Termine, die sich mit [from, to) überschneiden. */
+export async function listEvents(familyId: string, from: Date, to: Date) {
+	return db
+		.select({
+			id: events.id,
+			calendarId: events.calendarId,
+			title: events.title,
+			location: events.location,
+			description: events.description,
+			allDay: events.allDay,
+			startDate: events.startDate,
+			endDate: events.endDate,
+			startAt: events.startAt,
+			endAt: events.endAt,
+			memberIds: events.memberIds,
+			recurring: events.recurring,
+			pending: events.dirty,
+			calendarColor: calendars.color,
+			calendarMemberId: calendars.memberId,
+			writable: calendars.writable
+		})
+		.from(events)
+		.innerJoin(calendars, eq(calendars.id, events.calendarId))
+		.where(
+			and(
+				eq(events.familyId, familyId),
+				eq(calendars.syncEnabled, true),
+				isNull(events.deletedAt),
+				lt(events.startAt, to),
+				gt(events.endAt, from)
+			)
+		)
+		.orderBy(asc(events.allDay), asc(events.startAt), asc(events.title));
+}
+
+export type EventItem = Awaited<ReturnType<typeof listEvents>>[number];
+
+export async function getEvent(familyId: string, id: string) {
+	if (!UUID.test(id)) return null;
+	const [row] = await db
+		.select({ event: events, calendar: calendars })
+		.from(events)
+		.innerJoin(calendars, eq(calendars.id, events.calendarId))
+		.where(and(eq(events.id, id), eq(events.familyId, familyId), isNull(events.deletedAt)));
+	return row ?? null;
+}
+
+export type EventInput = {
+	calendarId: string;
+	title: string;
+	location: string | null;
+	description: string | null;
+	allDay: boolean;
+	startDate: string | null;
+	endDate: string | null;
+	startAt: Date;
+	endAt: Date;
+	memberIds: string[];
+};
+
+/** Formular → Termin. Uhrzeiten gelten in der Zeitzone der Familie. */
+export function parseEventForm(
+	form: FormData,
+	timeZone: string,
+	ctx: { calendarIds: string[]; memberIds: string[] }
+): EventInput {
+	const title = raw(form, 'title').trim();
+	if (!title || title.length > 120) {
+		throw new FormError('Bitte einen Titel (max. 120 Zeichen) angeben.', 'title');
+	}
+	const calendarId = raw(form, 'calendarId');
+	if (!ctx.calendarIds.includes(calendarId)) throw new FormError('Bitte einen Kalender wählen.');
+	const date = raw(form, 'date');
+	if (!DATE.test(date)) throw new FormError('Bitte ein Datum angeben.', 'date');
+	const allDay = raw(form, 'allDay') === 'on' || raw(form, 'allDay') === 'true';
+	const memberIds = [...new Set(form.getAll('memberIds').map(String))].filter((id) =>
+		ctx.memberIds.includes(id)
+	);
+	const location = raw(form, 'location').trim().slice(0, 300) || null;
+	const description = raw(form, 'description').trim().slice(0, 4000) || null;
+
+	if (allDay) {
+		const lastDay = raw(form, 'endDate') || date;
+		if (!DATE.test(lastDay) || lastDay < date) {
+			throw new FormError('Das Ende liegt vor dem Beginn.', 'endDate');
+		}
+		const endDate = addDays(lastDay, 1);
+		return {
+			calendarId,
+			title,
+			location,
+			description,
+			allDay: true,
+			startDate: date,
+			endDate,
+			startAt: startOfLocalDay(date, timeZone),
+			endAt: startOfLocalDay(endDate, timeZone),
+			memberIds
+		};
+	}
+
+	const startTime = raw(form, 'startTime');
+	const endTime = raw(form, 'endTime');
+	if (!TIME.test(startTime)) throw new FormError('Bitte eine Uhrzeit angeben.', 'startTime');
+	const startAt = zonedToUtc(date, startTime, timeZone);
+	let endAt = TIME.test(endTime)
+		? zonedToUtc(date, endTime, timeZone)
+		: new Date(startAt.getTime() + 60 * 60_000);
+	// Ende vor Beginn: über Mitternacht
+	if (endAt <= startAt) endAt = zonedToUtc(addDays(date, 1), endTime, timeZone);
+	return {
+		calendarId,
+		title,
+		location,
+		description,
+		allDay: false,
+		startDate: null,
+		endDate: null,
+		startAt,
+		endAt,
+		memberIds
+	};
+}
+
+async function writableCalendar(familyId: string, calendarId: string) {
+	const [cal] = await db
+		.select()
+		.from(calendars)
+		.where(and(eq(calendars.id, calendarId), eq(calendars.familyId, familyId)));
+	if (!cal || !cal.writable || !cal.syncEnabled) {
+		throw new FormError('In diesen Kalender kann nicht geschrieben werden.');
+	}
+	return cal;
+}
+
+export async function writableCalendarIds(familyId: string) {
+	return (await listCalendars(familyId))
+		.filter((c) => c.writable && c.syncEnabled)
+		.map((c) => c.id);
+}
+
+export async function createEvent(family: Pick<Family, 'id'>, input: EventInput) {
+	const cal = await writableCalendar(family.id, input.calendarId);
+	const [created] = await db
+		.insert(events)
+		.values({ familyId: family.id, ...input, dirty: !!cal.accountId })
+		.returning();
+	publish(family.id, 'calendar');
+	pushSoon(cal.accountId);
+	return created;
+}
+
+export async function updateEvent(family: Pick<Family, 'id'>, id: string, input: EventInput) {
+	const found = await getEvent(family.id, id);
+	if (!found) throw new FormError('Termin nicht gefunden.');
+	if (!found.calendar.writable) throw new FormError('Dieser Termin kann nicht geändert werden.');
+	// Kalender wechseln wird nicht unterstützt (bei Google wäre das ein Verschieben)
+	const { calendarId: _ignored, ...fields } = input;
+	void _ignored;
+	await db
+		.update(events)
+		.set({ ...fields, dirty: !!found.calendar.accountId, updatedAt: new Date() })
+		.where(eq(events.id, found.event.id));
+	publish(family.id, 'calendar');
+	pushSoon(found.calendar.accountId);
+}
+
+export async function deleteEvent(familyId: string, id: string) {
+	const found = await getEvent(familyId, id);
+	if (!found) throw new FormError('Termin nicht gefunden.');
+	if (!found.calendar.writable) throw new FormError('Dieser Termin kann nicht gelöscht werden.');
+	if (found.calendar.accountId && found.event.googleEventId) {
+		await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, found.event.id));
+	} else {
+		await db.delete(events).where(eq(events.id, found.event.id));
+	}
+	publish(familyId, 'calendar');
+	pushSoon(found.calendar.accountId);
+}
+
+/** Termine für die Tage [from, from + days) in der Zeitzone der Familie. */
+export function eventsForDays(family: Pick<Family, 'id' | 'timezone'>, from: string, days: number) {
+	return listEvents(
+		family.id,
+		startOfLocalDay(from, family.timezone),
+		startOfLocalDay(addDays(from, days), family.timezone)
+	);
+}

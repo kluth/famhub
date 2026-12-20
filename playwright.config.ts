@@ -34,7 +34,13 @@ export default defineConfig({
 				PORT: String(PORT),
 				ORIGIN: `http://localhost:${PORT}`,
 				WEATHER_API_URL: `http://localhost:${MOCK_PORT}/v1/forecast`,
-				GEOCODING_API_URL: `http://localhost:${MOCK_PORT}/v1/search`
+				GEOCODING_API_URL: `http://localhost:${MOCK_PORT}/v1/search`,
+				GOOGLE_CLIENT_ID: 'mock-client',
+				GOOGLE_CLIENT_SECRET: 'mock-secret',
+				GOOGLE_AUTH_URL: `http://localhost:${MOCK_PORT}/o/oauth2/v2/auth`,
+				GOOGLE_TOKEN_URL: `http://localhost:${MOCK_PORT}/token`,
+				GOOGLE_REVOKE_URL: `http://localhost:${MOCK_PORT}/revoke`,
+				GOOGLE_CALENDAR_API_URL: `http://localhost:${MOCK_PORT}/calendar/v3`
 			}
 		}
 	]

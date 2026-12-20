@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { endOfLocalDay, greetingFor, hourIn, localDate, tzOffsetMs } from './time';
+import {
+	endOfLocalDay,
+	greetingFor,
+	hourIn,
+	localDate,
+	localTime,
+	startOfLocalDay,
+	tzOffsetMs,
+	zonedToUtc
+} from './time';
 
 describe('Zeit-Helfer', () => {
 	it('berechnet die Stunde in der Zeitzone der Familie', () => {
@@ -38,5 +47,35 @@ describe('Zeitzonen', () => {
 		expect(endOfLocalDay(new Date('2026-06-01T12:00:00Z'), 'America/New_York').toISOString()).toBe(
 			'2026-06-02T04:00:00.000Z'
 		);
+	});
+});
+
+describe('zonedToUtc / localTime', () => {
+	it('rechnet Berliner Zeit im Winter und Sommer um', () => {
+		expect(zonedToUtc('2026-12-20', '18:30', 'Europe/Berlin').toISOString()).toBe(
+			'2026-12-20T17:30:00.000Z'
+		);
+		expect(zonedToUtc('2026-07-01', '08:00', 'Europe/Berlin').toISOString()).toBe(
+			'2026-07-01T06:00:00.000Z'
+		);
+	});
+
+	it('überlebt die Zeitumstellung', () => {
+		// 29.03.2026: 02:00 → 03:00
+		expect(zonedToUtc('2026-03-29', '03:30', 'Europe/Berlin').toISOString()).toBe(
+			'2026-03-29T01:30:00.000Z'
+		);
+		expect(zonedToUtc('2026-03-29', '01:30', 'Europe/Berlin').toISOString()).toBe(
+			'2026-03-29T00:30:00.000Z'
+		);
+		expect(startOfLocalDay('2026-10-25', 'Europe/Berlin').toISOString()).toBe(
+			'2026-10-24T22:00:00.000Z'
+		);
+	});
+
+	it('Rundreise', () => {
+		const d = zonedToUtc('2026-12-24', '07:05', 'America/New_York');
+		expect(localTime(d, 'America/New_York')).toBe('07:05');
+		expect(localDate(d, 'America/New_York')).toBe('2026-12-24');
 	});
 });

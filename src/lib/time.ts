@@ -59,3 +59,31 @@ export function endOfLocalDay(date: Date, timeZone: string): Date {
 	guess = wallMidnight - tzOffsetMs(new Date(guess), timeZone);
 	return new Date(guess);
 }
+
+/** Lokale Uhrzeit (HH:MM) eines Zeitpunkts in einer Zeitzone. */
+export function localTime(date: Date, timeZone: string): string {
+	return new Intl.DateTimeFormat('en-GB', {
+		timeZone,
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23'
+	}).format(date);
+}
+
+/**
+ * Wanduhrzeit (Datum + Uhrzeit) in einer Zeitzone → absoluter Zeitpunkt.
+ * Bei der Zeitumstellung nicht existierende Zeiten (z. B. 02:30 im März) rutschen nach vorne.
+ */
+export function zonedToUtc(date: string, time: string, timeZone: string): Date {
+	const [y, m, d] = date.split('-').map(Number);
+	const [hh, mm] = time.split(':').map(Number);
+	const wall = Date.UTC(y, m - 1, d, hh, mm, 0);
+	let guess = wall - tzOffsetMs(new Date(wall), timeZone);
+	guess = wall - tzOffsetMs(new Date(guess), timeZone);
+	return new Date(guess);
+}
+
+/** Beginn eines lokalen Tages als Zeitpunkt. */
+export function startOfLocalDay(date: string, timeZone: string): Date {
+	return zonedToUtc(date, '00:00', timeZone);
+}

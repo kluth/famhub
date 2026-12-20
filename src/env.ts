@@ -17,6 +17,37 @@ export const variables = defineEnvVars({
 		description: 'Open-Meteo-Geocoding-Endpunkt',
 		schema: (value) => value || 'https://geocoding-api.open-meteo.com/v1/search'
 	},
+	GOOGLE_CLIENT_ID: {
+		description: 'Optional: OAuth-Client-ID aus der Google Cloud Console (für den Kalender-Sync)',
+		schema: (value) => value || undefined
+	},
+	GOOGLE_CLIENT_SECRET: {
+		description: 'Optional: OAuth-Client-Secret (gehört zur Client-ID)',
+		schema: (value) => value || undefined
+	},
+	GOOGLE_AUTH_URL: {
+		description: 'Google-OAuth-Endpunkte (nur für Tests überschreiben)',
+		schema: (value) => value || 'https://accounts.google.com/o/oauth2/v2/auth'
+	},
+	GOOGLE_TOKEN_URL: {
+		description: 'Google-Token-Endpunkt',
+		schema: (value) => value || 'https://oauth2.googleapis.com/token'
+	},
+	GOOGLE_REVOKE_URL: {
+		description: 'Google-Endpunkt zum Widerrufen von Tokens',
+		schema: (value) => value || 'https://oauth2.googleapis.com/revoke'
+	},
+	GOOGLE_CALENDAR_API_URL: {
+		description: 'Google-Calendar-API',
+		schema: (value) => value || 'https://www.googleapis.com/calendar/v3'
+	},
+	CALENDAR_SYNC_MINUTES: {
+		description: 'Abstand des Kalender-Abgleichs mit Google in Minuten (Standard: 5)',
+		schema: (value) => {
+			const n = Number(value || 5);
+			return Number.isFinite(n) && n >= 1 ? n : 5;
+		}
+	},
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den SQL-Migrationen (Standard: ./drizzle)',
 		schema: (value) => value || 'drizzle'

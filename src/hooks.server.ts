@@ -1,3 +1,4 @@
+import { startCalendarSync } from '#lib/server/calendar-sync.js';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -21,6 +22,7 @@ export const init: ServerInit = async () => {
 	await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
 	await initSetupToken();
 	startMaintenance();
+	startCalendarSync();
 
 	// Offene Live-Streams sofort schließen, sonst wartet der Server bis SHUTDOWN_TIMEOUT
 	process.once('SIGTERM', closeAllStreams);

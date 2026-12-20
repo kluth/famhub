@@ -33,6 +33,9 @@ services:
       # Echte Client-IP hinter Cloudflare (wichtig für das Rate-Limiting)
       ADDRESS_HEADER: ${ADDRESS_HEADER:-CF-Connecting-IP}
       BODY_SIZE_LIMIT: 1M
+      # Optional: Google Kalender
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports:
       # Nur auf dem Server selbst erreichbar; von außen geht es über den Tunnel.
       - '127.0.0.1:${FAMHUB_PORT:-3000}:3000'

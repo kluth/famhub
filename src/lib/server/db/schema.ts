@@ -324,6 +324,92 @@ export const pointsLedger = pgTable(
 	(t) => [index('points_ledger_member_idx').on(t.familyId, t.memberId)]
 );
 
+/** Verbundenes Google-Konto eines Elternteils. Tokens verschlüsselt (siehe google/crypto.ts). */
+export const googleAccounts = pgTable(
+	'google_accounts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		email: text('email').notNull(),
+		refreshToken: text('refresh_token').notNull(),
+		accessToken: text('access_token'),
+		accessTokenExpiresAt: tstz('access_token_expires_at'),
+		lastSyncAt: tstz('last_sync_at'),
+		lastError: text('last_error'),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('google_accounts_family_email_uq').on(t.familyId, t.email)]
+);
+
+/** Kalender: lokal (ohne Konto) oder ein Google-Kalender. */
+export const calendars = pgTable(
+	'calendars',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		accountId: uuid('account_id').references(() => googleAccounts.id, { onDelete: 'cascade' }),
+		googleCalendarId: text('google_calendar_id'),
+		name: text('name').notNull(),
+		color: text('color').notNull(),
+		/** Wem gehört der Kalender? Bestimmt die Farbe der Termine. */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		syncEnabled: boolean('sync_enabled').notNull().default(true),
+		writable: boolean('writable').notNull().default(true),
+		/** Neue Termine landen hier */
+		isDefault: boolean('is_default').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('calendars_family_idx').on(t.familyId),
+		uniqueIndex('calendars_account_google_uq').on(t.accountId, t.googleCalendarId)
+	]
+);
+
+export const events = pgTable(
+	'events',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		calendarId: uuid('calendar_id')
+			.notNull()
+			.references(() => calendars.id, { onDelete: 'cascade' }),
+		googleEventId: text('google_event_id'),
+		etag: text('etag'),
+		title: text('title').notNull(),
+		description: text('description'),
+		location: text('location'),
+		allDay: boolean('all_day').notNull().default(false),
+		/** Ganztägig: lokale Daten (Ende exklusiv), sonst null */
+		startDate: text('start_date'),
+		endDate: text('end_date'),
+		startAt: tstz('start_at').notNull(),
+		endAt: tstz('end_at').notNull(),
+		memberIds: uuid('member_ids').array().notNull().default([]),
+		/** Teil einer Serie in Google (Bearbeiten ändert nur diesen Termin) */
+		recurring: boolean('recurring').notNull().default(false),
+		/** Lokale Änderung, die noch zu Google muss */
+		dirty: boolean('dirty').notNull().default(false),
+		/** Lokal gelöscht, Löschen bei Google steht noch aus */
+		deletedAt: tstz('deleted_at'),
+		reminderSentAt: tstz('reminder_sent_at'),
+		updatedAt: tstz('updated_at').notNull().defaultNow(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('events_family_range_idx').on(t.familyId, t.startAt),
+		uniqueIndex('events_calendar_google_uq').on(t.calendarId, t.googleEventId)
+	]
+);
+
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Family = typeof families.$inferSelect;
@@ -337,3 +423,6 @@ export type ShoppingList = typeof shoppingLists.$inferSelect;
 export type ShoppingItem = typeof shoppingItems.$inferSelect;
 export type Chore = typeof chores.$inferSelect;
 export type Reward = typeof rewards.$inferSelect;
+export type GoogleAccount = typeof googleAccounts.$inferSelect;
+export type Calendar = typeof calendars.$inferSelect;
+export type CalendarEvent = typeof events.$inferSelect;

@@ -1,0 +1,240 @@
+import { expect, test, type Page } from '@playwright/test';
+import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+
+test.describe.configure({ mode: 'serial' });
+
+const PAPA = {
+	name: 'Papa',
+	email: 'papa.kalender@example.test',
+	password: 'kalender-geheim-123',
+	family: 'Familie Termin'
+};
+const GOOGLE_PRIMARY = 'papa.kalender@gmail.test';
+const GOOGLE_FAMILY = 'familie@group.calendar.google.com';
+
+let parent: Page;
+let tablet: Page;
+
+function berlinDate(offsetDays = 0) {
+	const d = new Date(Date.now() + offsetDays * 86_400_000);
+	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(d);
+}
+const TODAY = berlinDate();
+const TOMORROW = berlinDate(1);
+
+type MockEvent = { id: string; summary: string; start: { dateTime?: string; date?: string } };
+
+async function googleState(page: Page) {
+	const res = await page.request.get(`${MOCK_URL}/mock/google/state`);
+	return (await res.json()) as Record<string, MockEvent[]>;
+}
+
+async function summaries(page: Page, calendar: string) {
+	return (await googleState(page))[calendar].map((e) => e.summary).sort();
+}
+
+async function syncNow(page: Page) {
+	await page.goto('/app/calendar/settings');
+	await page.getByRole('button', { name: 'Jetzt abgleichen' }).click();
+	await expect(page.getByText('Abgleich abgeschlossen.')).toBeVisible();
+}
+
+async function addEvent(
+	page: Page,
+	opts: { title: string; date: string; start: string; end: string; who?: string }
+) {
+	await page.goto('/app/calendar/new');
+	await page.getByLabel('Was?').fill(opts.title);
+	await page.getByLabel('Datum', { exact: true }).fill(opts.date);
+	await page.getByLabel('Beginn', { exact: true }).fill(opts.start);
+	await page.getByLabel('Ende', { exact: true }).fill(opts.end);
+	if (opts.who) await page.locator('form').getByText(opts.who, { exact: true }).click();
+	await page.getByRole('button', { name: 'Termin speichern' }).click();
+	await expect(page).toHaveURL(/\/app\/calendar$/);
+}
+
+test.beforeAll(async ({ browser }) => {
+	parent = await createFamily(browser, PAPA);
+	tablet = await newPage(browser, TABLET);
+	await addChild(parent, 'Lina');
+});
+
+test('Termin in der App anlegen – erscheint live auf dem Tablet', async () => {
+	await pairTablet(parent, tablet);
+	await expect(tablet.getByTestId('today-events')).toContainText('Keine Termine.');
+
+	await addEvent(parent, {
+		title: 'Turnen',
+		date: TOMORROW,
+		start: '16:00',
+		end: '17:00',
+		who: 'Lina'
+	});
+	const morgen = parent.getByRole('region', { name: /^Morgen/ });
+	await expect(morgen.getByTestId('event')).toContainText('16:00–17:00');
+	await expect(morgen.getByTestId('event')).toContainText('Turnen');
+
+	await expect(tablet.getByTestId('today-events')).toContainText('Turnen', { timeout: 10_000 });
+
+	await tablet
+		.getByRole('navigation', { name: 'Bereiche' })
+		.getByRole('link', { name: /Kalender/ })
+		.click();
+	await expect(tablet).toHaveURL(/\/kiosk\/calendar$/);
+	// Morgen kann schon in der nächsten Woche liegen
+	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
+	await expect(tablet.getByTestId('event').filter({ hasText: 'Turnen' })).toBeVisible();
+	await tablet.goto(`/kiosk/calendar/week/${TODAY}`);
+});
+
+test('Kind trägt am Tablet ein, nur Eltern ändern', async () => {
+	await tablet.getByRole('button', { name: '+ Termin' }).click();
+	await expect(tablet.getByText('Wer trägt den Termin ein?')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
+
+	const dialog = tablet.getByRole('dialog', { name: 'Neuer Termin' });
+	await dialog.getByLabel('Was?').fill('Oma kommt');
+	await dialog.getByText('Ganztägig').click();
+	await dialog.getByLabel('Von').fill(TODAY);
+	await dialog.getByRole('button', { name: 'Speichern' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(tablet.getByTestId('event').filter({ hasText: 'Oma kommt' })).toContainText(
+		'ganztägig'
+	);
+
+	await tablet.getByTestId('event').filter({ hasText: 'Oma kommt' }).click();
+	const details = tablet.getByRole('dialog', { name: 'Termin' });
+	await expect(details).toContainText('Lina');
+	await expect(details.getByRole('button', { name: '✏️ Ändern' })).toHaveCount(0);
+	await details.getByRole('button', { name: 'Schließen' }).click();
+
+	// Monatsansicht
+	await tablet.getByRole('link', { name: 'Monat' }).click();
+	await expect(tablet).toHaveURL(/\/kiosk\/calendar\/month\//);
+	await expect(tablet.getByRole('button', { name: /: [12] Termine/ }).first()).toBeVisible();
+
+	await parent.goto('/app/calendar');
+	await expect(parent.getByRole('region', { name: /^Heute/ })).toContainText('Oma kommt');
+});
+
+test('Google verbinden: Kalender werden übernommen, Termine geholt', async () => {
+	// Vorher in Google vorhanden
+	await parent.request.post(`${MOCK_URL}/mock/google/calendars/${GOOGLE_PRIMARY}/events`, {
+		data: {
+			summary: 'Elternabend',
+			start: { dateTime: `${TOMORROW}T19:00:00+01:00` },
+			end: { dateTime: `${TOMORROW}T20:30:00+01:00` }
+		}
+	});
+	await parent.request.post(`${MOCK_URL}/mock/google/calendars/${GOOGLE_FAMILY}/events`, {
+		data: { summary: 'Schulfest', start: { date: TOMORROW }, end: { date: berlinDate(2) } }
+	});
+
+	await parent.goto('/app/calendar/settings');
+	await parent.getByRole('button', { name: 'Mit Google verbinden' }).click();
+	await expect(parent).toHaveURL(/connected=1/);
+	await expect(parent.getByTestId('google-account')).toContainText(GOOGLE_PRIMARY);
+	await expect(parent.getByTestId('google-account')).toContainText('verbunden von Papa');
+
+	const primary = parent.getByTestId(`calendar-${GOOGLE_PRIMARY}`);
+	await expect(primary.getByLabel('In FamHub anzeigen')).toBeChecked();
+	await expect(primary.getByLabel('Gehört zu')).toHaveValue(/.+/);
+	await expect(
+		parent.getByTestId('calendar-Familie Kalender').getByLabel('In FamHub anzeigen')
+	).not.toBeChecked();
+	await expect(parent.getByTestId('calendar-Feiertage')).toContainText('nur lesen');
+
+	await expect(async () => {
+		await parent.goto('/app/calendar');
+		await expect(parent.getByText('Elternabend')).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 10_000 });
+	await expect(parent.getByText('Schulfest')).toHaveCount(0);
+});
+
+test('Weiteren Kalender einschalten und einer Person zuordnen', async () => {
+	await parent.goto('/app/calendar/settings');
+	const fam = parent.getByTestId('calendar-Familie Kalender');
+	await fam.getByLabel('In FamHub anzeigen').check();
+	await fam.getByLabel('Gehört zu').selectOption({ label: 'Lina' });
+	await fam.getByRole('button', { name: 'Speichern' }).click();
+	await expect(async () => {
+		await parent.goto('/app/calendar');
+		await expect(parent.getByText('Schulfest')).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 10_000 });
+	await expect(tablet.getByText('Schulfest').first()).toBeVisible({ timeout: 10_000 });
+});
+
+test('Neue Termine landen in Google – Ändern und Löschen auch', async () => {
+	await parent.goto('/app/calendar/settings');
+	const primary = parent.getByTestId(`calendar-${GOOGLE_PRIMARY}`);
+	await primary.getByLabel('Neue Termine hier').check();
+	await primary.getByRole('button', { name: 'Speichern' }).click();
+	await expect(primary.getByLabel('Neue Termine hier')).toBeChecked();
+
+	await addEvent(parent, { title: 'Zahnarzt', date: TOMORROW, start: '09:00', end: '09:30' });
+	await expect.poll(() => summaries(parent, GOOGLE_PRIMARY)).toContain('Zahnarzt');
+
+	await parent.getByRole('link', { name: /Zahnarzt/ }).click();
+	await parent.getByLabel('Was?').fill('Zahnarzt Lina');
+	await parent.getByLabel('Beginn', { exact: true }).fill('10:00');
+	await parent.getByLabel('Ende', { exact: true }).fill('10:30');
+	await parent.getByRole('button', { name: 'Speichern' }).click();
+	await expect(parent).toHaveURL(/\/app\/calendar$/);
+	await expect.poll(() => summaries(parent, GOOGLE_PRIMARY)).toContain('Zahnarzt Lina');
+	const moved = (await googleState(parent))[GOOGLE_PRIMARY].find(
+		(e) => e.summary === 'Zahnarzt Lina'
+	);
+	expect(new Date(moved!.start.dateTime!).toISOString()).toBe(
+		new Date(`${TOMORROW}T10:00:00+01:00`).toISOString()
+	);
+
+	await parent.getByRole('link', { name: /Zahnarzt Lina/ }).click();
+	parent.once('dialog', (d) => void d.accept());
+	await parent.getByRole('button', { name: 'Löschen' }).click();
+	await expect(parent).toHaveURL(/\/app\/calendar$/);
+	await expect.poll(() => summaries(parent, GOOGLE_PRIMARY)).not.toContain('Zahnarzt Lina');
+});
+
+test('Änderungen in Google kommen beim Abgleich an', async () => {
+	const state = await googleState(parent);
+	const elternabend = state[GOOGLE_PRIMARY].find((e) => e.summary === 'Elternabend')!;
+	await parent.request.patch(
+		`${MOCK_URL}/mock/google/calendars/${GOOGLE_PRIMARY}/events/${elternabend.id}`,
+		{ data: { summary: 'Elternabend (Aula)' } }
+	);
+	const schulfest = state[GOOGLE_FAMILY].find((e) => e.summary === 'Schulfest')!;
+	await parent.request.delete(
+		`${MOCK_URL}/mock/google/calendars/${GOOGLE_FAMILY}/events/${schulfest.id}`
+	);
+
+	await syncNow(parent);
+	await parent.goto('/app/calendar');
+	await expect(parent.getByText('Elternabend (Aula)')).toBeVisible();
+	await expect(parent.getByText('Schulfest')).toHaveCount(0);
+	await expect(tablet.getByText('Elternabend (Aula)').first()).toBeVisible({ timeout: 10_000 });
+	await tablet.screenshot({ path: 'test-results/kiosk-monat.png' });
+	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
+	await tablet.screenshot({ path: 'test-results/kiosk-woche.png' });
+	await tablet.goto('/kiosk');
+	await tablet.screenshot({ path: 'test-results/kiosk-start.png' });
+});
+
+test('Widerrufener Zugriff wird angezeigt, Trennen entfernt die Termine', async () => {
+	await parent.request.post(`${MOCK_URL}/mock/google/revoke-all`);
+	await parent.goto('/app/calendar/settings');
+	await parent.getByRole('button', { name: 'Jetzt abgleichen' }).click();
+	await expect(parent.getByTestId('google-account').getByRole('alert')).toContainText(
+		'bitte neu verbinden'
+	);
+
+	parent.once('dialog', (d) => void d.accept());
+	await parent.getByRole('button', { name: 'Trennen' }).click();
+	await expect(parent.getByTestId('google-account')).toHaveCount(0);
+	await expect(
+		parent.getByTestId('calendar-Familie').getByLabel('Neue Termine hier')
+	).toBeChecked();
+
+	await parent.goto('/app/calendar');
+	await expect(parent.getByText('Elternabend')).toHaveCount(0);
+	await expect(parent.getByText('Turnen')).toBeVisible();
+});

@@ -9,6 +9,17 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 4 – Familienkalender mit Google-Abgleich ✅
+
+- **Familienkalender** auch ohne Google: Termine mit Uhrzeit oder ganztägig (auch über mehrere Tage), Ort, Notiz und beteiligten Personen
+- **Farben pro Person**: Ein Termin bekommt die Farbe der ersten beteiligten Person, sonst die Farbe der Person, der der Kalender gehört.
+- **Tablet**: Wochen- und Monatsansicht. Jedes angemeldete Familienmitglied kann Termine eintragen, ändern und löschen dürfen nur Eltern. Die Startseite zeigt die Termine von heute und morgen.
+- **Google Kalender in beide Richtungen**: Eltern verbinden ihr Google-Konto (OAuth mit PKCE). Danach legen sie fest, welche Kalender angezeigt werden, wem sie gehören und wohin neue Termine kommen.
+  - Was in FamHub angelegt, geändert oder gelöscht wird, geht sofort zu Google. Ist Google nicht erreichbar, wird es später nachgeholt.
+  - Änderungen aus Google kommen alle 5 Minuten (`CALENDAR_SYNC_MINUTES`) oder per „Jetzt abgleichen“. Abgeglichen wird das Fenster von 30 Tagen zurück bis ein Jahr voraus.
+  - Terminserien erscheinen als Einzeltermine. Eine Änderung betrifft nur den jeweiligen Termin.
+  - Refresh-Tokens werden mit AES-256-GCM verschlüsselt gespeichert. Ist der Zugriff widerrufen oder abgelaufen, sehen Eltern einen Hinweis.
+
 ### Meilenstein 3 – Aufgaben, Punkte, Belohnungen ✅
 
 - **Aufgaben mit Bild** (24 Vorlagen wie 🪥 Zähne putzen oder 🗑️ Müll rausbringen), damit auch Kinder sie erkennen, die noch nicht lesen
@@ -99,6 +110,21 @@ Die Cookies sind `Secure`, eine Anmeldung über `http://` im LAN funktioniert de
 Die Live-Updates laufen über `GET /events` (Server-Sent Events) und funktionieren durch den Cloudflare Tunnel ohne weitere Einstellungen.
 Alle 25 Sekunden geht ein Keepalive über die Leitung, damit Cloudflare die Verbindung nicht wegen Inaktivität schließt (Grenze dort: 100 s).
 Der Event-Bus läuft im Prozess, für den Heimserver mit einer Instanz genügt das.
+
+### Google Kalender einrichten
+
+Einmal pro Server, durch den Server-Admin:
+
+1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen und die **Google Calendar API** aktivieren.
+2. _APIs & Dienste → OAuth-Zustimmungsbildschirm_: Typ „Extern“, App-Name „FamHub“, eigene E-Mail. Als Bereiche `…/auth/calendar.events` und `…/auth/calendar.calendarlist.readonly` hinzufügen. Unter _Testnutzer_ die Google-Konten der Eltern eintragen.
+3. _Anmeldedaten → OAuth-Client-ID_: Typ „Webanwendung“. Als autorisierte Weiterleitungs-URI `https://famhub.deinedomain.de/app/calendar/google/callback` eintragen (die genaue Adresse steht auch in FamHub unter _Kalender & Google_).
+4. Client-ID und Client-Secret als `GOOGLE_CLIENT_ID` und `GOOGLE_CLIENT_SECRET` in die `.env` eintragen, dann `docker compose up -d`.
+
+> **Wichtig:** Solange die Google-App im Status „Testen“ ist, laufen die Freigaben nach **7 Tagen** ab, und Eltern müssen das Konto unter _Kalender & Google_ neu verbinden.
+> Für den Dauerbetrieb die App auf „In Produktion“ stellen. Weil der Kalender-Zugriff als „sensibel“ gilt, verlangt Google dafür eine Überprüfung.
+> Bei einer rein privaten Nutzung mit wenigen Konten kann man stattdessen damit leben, ab und zu neu zu verbinden.
+
+Das Client-Secret dient gleichzeitig als Schlüssel für die gespeicherten Tokens. Wird es geändert, müssen alle Konten neu verbunden werden.
 
 ### Wetter
 

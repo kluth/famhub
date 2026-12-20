@@ -1,5 +1,6 @@
-// Minimaler Ersatz für die Open-Meteo-APIs in E2E-Tests.
+// Minimaler Ersatz für Open-Meteo und Google (siehe mock-google.mjs) in E2E-Tests.
 import { createServer } from 'node:http';
+import { handleGoogle } from './mock-google.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
 const stats = { forecast: 0, search: 0 };
@@ -23,13 +24,23 @@ const forecast = {
 	}
 };
 
-createServer((req, res) => {
+/** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
+async function handle(req, res) {
 	const url = new URL(req.url ?? '/', `http://localhost:${port}`);
-	/** @param {number} status @param {unknown} body */
-	const send = (status, body) => {
-		res.writeHead(status, { 'content-type': 'application/json' });
-		res.end(JSON.stringify(body));
+	/** @param {number} status @param {unknown} [body] @param {Record<string, string>} [headers] */
+	const send = (status, body, headers = {}) => {
+		res.writeHead(status, { 'content-type': 'application/json', ...headers });
+		res.end(body === undefined ? '' : JSON.stringify(body));
 	};
+	const readBody = async () => {
+		const chunks = [];
+		for await (const chunk of req) chunks.push(chunk);
+		const text = Buffer.concat(chunks).toString('utf8');
+		if (!(req.headers['content-type'] ?? '').includes('json')) return text;
+		const parsed = /** @type {unknown} */ (JSON.parse(text || '{}'));
+		return parsed;
+	};
+	if (await handleGoogle(url, req, send, readBody)) return;
 	if (url.pathname === '/v1/forecast') {
 		stats.forecast++;
 		return send(200, forecast);
@@ -61,4 +72,8 @@ createServer((req, res) => {
 	}
 	if (url.pathname === '/stats') return send(200, stats);
 	send(404, { error: true });
-}).listen(port, () => console.log(`Mock Open-Meteo auf Port ${port}`));
+}
+
+createServer((req, res) => void handle(req, res)).listen(port, () =>
+	console.log(`Mock Open-Meteo auf Port ${port}`)
+);
