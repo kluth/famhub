@@ -2,7 +2,7 @@
 # Deutsche Anführungszeichen „…“ in Texten sind gewollt; Backticks im sed-Muster sind wörtlich gemeint.
 # shellcheck disable=SC1111,SC2016
 # FamHub installieren oder aktualisieren – mit Docker, ohne den Quellcode.
-# Fehlt Docker (Linux), wird es auf Nachfrage installiert (offizielles Skript von get.docker.com).
+# Fehlt Docker (Linux), wird es auf Nachfrage installiert: get.docker.com bzw. pacman (Arch), apk, zypper.
 #
 #   Docker schon da:   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 #   Frischer Server:   curl -fsSL <Adresse dieses Skripts> | bash      (siehe README)
@@ -109,13 +109,38 @@ download() {
 	fi
 }
 
+# Distribution und ihre Verwandten aus /etc/os-release, z. B. „manjaro arch“
+os_ids() { (
+	# shellcheck disable=SC1091
+	. /etc/os-release 2>/dev/null || true
+	printf '%s %s' "${ID:-}" "${ID_LIKE:-}"
+); }
+
 install_docker() {
 	local script
-	script="$(mktemp)"
-	say "Installiere Docker Engine, CLI und Compose-Plugin (get.docker.com) …"
-	download https://get.docker.com "$script"
-	$SUDO sh "$script"
-	rm -f "$script"
+	case " $(os_ids) " in
+	# get.docker.com kennt nur Debian/Ubuntu/Raspbian/Fedora/CentOS/RHEL – die übrigen über ihre Pakete
+	*" arch "* | *" archarm "*)
+		say "Installiere Docker und das Compose-Plugin mit pacman …"
+		$SUDO pacman -S --needed --noconfirm docker docker-compose ||
+			die "pacman konnte Docker nicht installieren. System erst aktualisieren (sudo pacman -Syu), dann das Skript erneut starten."
+		;;
+	*" alpine "*)
+		say "Installiere Docker und das Compose-Plugin mit apk …"
+		$SUDO apk add docker docker-cli-compose
+		;;
+	*" opensuse"* | *" suse "*)
+		say "Installiere Docker und Compose mit zypper …"
+		$SUDO zypper --non-interactive install docker docker-compose
+		;;
+	*)
+		script="$(mktemp)"
+		say "Installiere Docker Engine, CLI und Compose-Plugin (get.docker.com) …"
+		download https://get.docker.com "$script"
+		$SUDO sh "$script"
+		rm -f "$script"
+		;;
+	esac
 }
 
 install_compose_plugin() {
@@ -147,6 +172,10 @@ start_docker() {
 	elif command -v rc-service >/dev/null 2>&1; then
 		$SUDO rc-update add docker default >/dev/null 2>&1 || true
 		$SUDO rc-service docker start
+	else
+		# Ohne Init-System (Container, WSL ohne systemd): dockerd direkt, läuft bis zum Neustart
+		warn "Kein Init-System gefunden – starte dockerd direkt (Log: /var/log/docker.log)."
+		$SUDO sh -c 'nohup dockerd >/var/log/docker.log 2>&1 &'
 	fi
 	for _ in $(seq 1 30); do
 		$SUDO docker info >/dev/null 2>&1 && return 0

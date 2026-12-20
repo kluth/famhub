@@ -157,7 +157,7 @@ Die E2E-Tests setzen die Datenbank aus `TEST_DATABASE_URL` zurück
 
 Läuft auf Linux, x86-64 oder ARM (z. B. Raspberry Pi 4/5).
 
-**Frischer Server ohne Docker**: Das Skript installiert Docker Engine, CLI und Compose-Plugin nach einer Rückfrage über das offizielle Skript von get.docker.com und startet den Dienst:
+**Frischer Server ohne Docker**: Das Skript installiert Docker Engine, CLI und Compose-Plugin nach einer Rückfrage und startet den Dienst. Auf Debian, Ubuntu, Raspberry Pi OS, Fedora, CentOS und RHEL nimmt es dafür das offizielle Skript von get.docker.com. Auf Arch Linux und Ablegern (Manjaro, EndeavourOS) nimmt es pacman, auf Alpine apk, auf openSUSE zypper. Unter Arch vorher am besten `sudo pacman -Syu`, damit die Paketdatenbank aktuell ist.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/kluth/famhub/main/scripts/install.sh | bash
@@ -202,7 +202,7 @@ docker compose logs app  # Einrichtungslink für das erste Konto
 Der Workflow `.github/workflows/ci.yml` testet jeden Push vollständig und veröffentlicht erst danach:
 
 1. **Tests**: Lint, ShellCheck, Typprüfung, Unit- und E2E-Tests gegen Postgres.
-2. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung, außerdem eine Installation auf frischem Ubuntu, bei der das Skript Docker selbst installiert.
+2. **Image & Installation**: Image für amd64 und arm64 bauen, mit `install.sh` wie auf einem echten Server installieren, Rauchtest im Browser (Einrichtung, Anmeldung über http im Heimnetz, Tablet-Kopplung), Update-Lauf, Backup und Wiederherstellung, außerdem Installationen auf frischem Ubuntu und Arch Linux, bei denen das Skript Docker selbst installiert.
 3. **Veröffentlichen** nach `ghcr.io/kluth/famhub` (nicht bei Pull Requests):
    - `main` → `latest` und `main`
    - andere Branches → Branch-Name, z. B. `claude-laughing-mayer-83e8p2`
