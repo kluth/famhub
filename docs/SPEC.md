@@ -106,7 +106,7 @@ Essensplan · Foto-Diashow · Nachtmodus · Geburtstage/Countdowns · Müllabfuh
 1. ✅ **M0 Fundament**: Projektgerüst, Docker Compose, Datenbank, Auth, Mandanten, Einladungen, Geräte-Kopplung, PIN-Profile
 2. ✅ **M1 Startbildschirm**: Kiosk-Layout, Uhr/Wetter, Pinnwand, Echtzeit (SSE)
 3. ✅ **M2 Einkaufslisten**
-4. **M3 Aufgaben, Punkte, Belohnungen**
+4. ✅ **M3 Aufgaben, Punkte, Belohnungen**
 5. **M4 Google Kalender** (Zwei-Wege-Sync)
 6. **M5 Push und Kiosk-Feinschliff** (Fully-Kiosk-Konfiguration, Bewegungserkennung)
 7. **M6 Deployment** (Cloudflare Tunnel, Backups, Doku)

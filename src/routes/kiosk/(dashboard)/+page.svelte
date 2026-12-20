@@ -27,6 +27,10 @@
 		ctx.withMember(() => (composing = true), 'Wer schreibt? Tippe unten auf dein Bild 👇');
 	}
 
+	function memberOf(id: string | null) {
+		return data.members.find((m) => m.id === id) ?? null;
+	}
+
 	function canDelete(post: Post) {
 		return (
 			!!activeMember && (activeMember.role === 'parent' || post.author?.id === activeMember.id)
@@ -38,9 +42,24 @@
 	<section class="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
 		<h2 class="text-2xl font-bold">Heute</h2>
 		<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
-		<p class="mt-auto rounded-xl bg-stone-50 p-3 text-stone-500">
-			📅 Termine und ✅ Aufgaben erscheinen hier bald.
-		</p>
+		<a
+			href="/kiosk/chores"
+			class="mt-auto block rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200 active:bg-stone-100"
+			data-testid="chores-summary"
+		>
+			<p class="mb-2 text-lg font-semibold">✅ Aufgaben</p>
+			{#if data.chores.total === 0}
+				<p class="text-stone-500">Heute nichts zu tun.</p>
+			{:else if data.chores.open.length === 0}
+				<p class="text-lg text-teal-800">Alles erledigt! 🎉</p>
+			{:else}
+				<ul class="flex flex-wrap gap-3">
+					{#each data.chores.open as entry (entry.memberId)}
+						{@render openEntry(entry.count, memberOf(entry.memberId))}
+					{/each}
+				</ul>
+			{/if}
+		</a>
 	</section>
 
 	<section
@@ -72,6 +91,17 @@
 		{/if}
 	</section>
 </div>
+
+{#snippet openEntry(count: number, m: ReturnType<typeof memberOf>)}
+	<li class="flex items-center gap-2">
+		{#if m}
+			<Avatar member={m} size="sm" />
+		{:else}
+			<span class="text-2xl" aria-hidden="true">🙌</span>
+		{/if}
+		<span class="text-lg">{count} offen</span>
+	</li>
+{/snippet}
 
 {#if composing && activeMember}
 	<div

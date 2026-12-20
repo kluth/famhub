@@ -5,16 +5,35 @@ import { requireKioskMember } from '#lib/server/kiosk.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { createPost, deletePost, listPosts, parsePostForm, setPinned } from '#lib/server/posts.js';
 import { getWeather } from '#lib/server/weather.js';
+import { choreBoard } from '#lib/server/chores.js';
+import { todayFor } from '#lib/server/today.js';
 import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
-	event.depends(liveKey('posts'), liveKey('family'));
-	const [posts, weather] = await Promise.all([
+	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'));
+	const [posts, weather, board] = await Promise.all([
 		listPosts(family.id, 24),
-		getWeather(family.latitude, family.longitude, family.timezone)
+		getWeather(family.latitude, family.longitude, family.timezone),
+		choreBoard(family.id, todayFor(family))
 	]);
-	return { posts, weather };
+	// Offene Aufgaben pro Person (null = „wer mag“)
+	const open = new Map<string | null, number>();
+	let total = 0;
+	for (const chore of board) {
+		for (const slot of chore.slots) {
+			total++;
+			if (!slot.done) open.set(slot.memberId, (open.get(slot.memberId) ?? 0) + 1);
+		}
+	}
+	return {
+		posts,
+		weather,
+		chores: {
+			total,
+			open: [...open].map(([memberId, count]) => ({ memberId, count }))
+		}
+	};
 };
 
 export const actions: Actions = {

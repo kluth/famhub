@@ -17,6 +17,9 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true });
 export const memberRole = pgEnum('member_role', ['parent', 'child']);
 export const inviteKind = pgEnum('invite_kind', ['family', 'member']);
 export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green']);
+export const choreRecurrence = pgEnum('chore_recurrence', ['once', 'daily', 'weekdays', 'weekly']);
+export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
+export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust']);
 
 /** Login-fähige Konten (Erwachsene). Kinder haben kein Konto, nur ein Mitgliedsprofil. */
 export const users = pgTable('users', {
@@ -215,6 +218,112 @@ export const shoppingCatalog = pgTable(
 	(t) => [uniqueIndex('shopping_catalog_family_key_uq').on(t.familyId, t.key)]
 );
 
+/** Aufgabe/Ämtli. Wochentage: 1 = Montag … 7 = Sonntag. */
+export const chores = pgTable(
+	'chores',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		points: integer('points').notNull().default(5),
+		recurrence: choreRecurrence('recurrence').notNull(),
+		weekdays: integer('weekdays').array().notNull().default([]),
+		assignment: choreAssignment('assignment').notNull(),
+		assigneeIds: uuid('assignee_ids').array().notNull().default([]),
+		archivedAt: tstz('archived_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('chores_family_idx').on(t.familyId)]
+);
+
+/** Erledigung einer Aufgabe in einem Zeitraum (Tag, Woche oder einmalig). */
+export const choreCompletions = pgTable(
+	'chore_completions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		choreId: uuid('chore_id')
+			.notNull()
+			.references(() => chores.id, { onDelete: 'cascade' }),
+		/** z. B. 2026-12-20 (Tag), W2026-12-14 (Woche ab Montag) oder once */
+		periodKey: text('period_key').notNull(),
+		/** Mitglied bei „jeder“, sonst „all“: verhindert doppelte Erledigung */
+		slot: text('slot').notNull(),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** Lokales Datum der Erledigung */
+		doneOn: text('done_on').notNull(),
+		points: integer('points').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		uniqueIndex('chore_completions_uq').on(t.choreId, t.periodKey, t.slot),
+		index('chore_completions_family_idx').on(t.familyId, t.doneOn)
+	]
+);
+
+export const rewards = pgTable(
+	'rewards',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		cost: integer('cost').notNull(),
+		archivedAt: tstz('archived_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('rewards_family_idx').on(t.familyId)]
+);
+
+export const redemptions = pgTable(
+	'redemptions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		rewardId: uuid('reward_id').references(() => rewards.id, { onDelete: 'set null' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		cost: integer('cost').notNull(),
+		fulfilledAt: tstz('fulfilled_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('redemptions_family_idx').on(t.familyId)]
+);
+
+/** Punktekonto als Journal: der Stand ist die Summe aller Buchungen eines Mitglieds. */
+export const pointsLedger = pgTable(
+	'points_ledger',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		delta: integer('delta').notNull(),
+		kind: ledgerKind('kind').notNull(),
+		reason: text('reason').notNull(),
+		byMemberId: uuid('by_member_id').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('points_ledger_member_idx').on(t.familyId, t.memberId)]
+);
+
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Family = typeof families.$inferSelect;
@@ -226,3 +335,5 @@ export type Post = typeof posts.$inferSelect;
 export type NoteColor = Post['color'];
 export type ShoppingList = typeof shoppingLists.$inferSelect;
 export type ShoppingItem = typeof shoppingItems.$inferSelect;
+export type Chore = typeof chores.$inferSelect;
+export type Reward = typeof rewards.$inferSelect;

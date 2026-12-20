@@ -1,0 +1,521 @@
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { db } from './db/index.js';
+import {
+	choreCompletions,
+	chores,
+	members,
+	pointsLedger,
+	redemptions,
+	rewards,
+	type Chore,
+	type Member
+} from './db/schema.js';
+import { publish } from './events.js';
+import { notify } from './notify.js';
+import { FormError, raw } from './validation.js';
+import {
+	assigneesFor,
+	canDo,
+	occursOn,
+	periodKey,
+	slotFor,
+	weekStart,
+	type Assignment,
+	type Recurrence
+} from '#lib/chores/schedule.js';
+import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
+
+// ---------------------------------------------------------------------------
+// Aufgaben verwalten
+
+const RECURRENCES: Recurrence[] = ['once', 'daily', 'weekdays', 'weekly'];
+const ASSIGNMENTS: Assignment[] = ['each', 'rotating', 'anyone'];
+
+export type ChoreInput = {
+	title: string;
+	icon: string;
+	points: number;
+	recurrence: Recurrence;
+	weekdays: number[];
+	assignment: Assignment;
+	assigneeIds: string[];
+};
+
+export function parseChoreForm(form: FormData, familyMemberIds: string[]): ChoreInput {
+	const title = raw(form, 'title').trim();
+	if (!title || title.length > 60)
+		throw new FormError('Bitte einen Namen (max. 60 Zeichen) angeben.', 'title');
+	const icon = raw(form, 'icon');
+	const points = Number(raw(form, 'points'));
+	if (!Number.isInteger(points) || points < 0 || points > 1000) {
+		throw new FormError('Punkte: eine ganze Zahl von 0 bis 1000.', 'points');
+	}
+	const recurrence = raw(form, 'recurrence') as Recurrence;
+	if (!RECURRENCES.includes(recurrence)) throw new FormError('Bitte wählen, wie oft.');
+	const weekdays = [...new Set(form.getAll('weekdays').map(Number))]
+		.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+		.sort((a, b) => a - b);
+	if (recurrence === 'weekdays' && weekdays.length === 0) {
+		throw new FormError('Bitte mindestens einen Wochentag auswählen.', 'weekdays');
+	}
+	const assignment = raw(form, 'assignment') as Assignment;
+	if (!ASSIGNMENTS.includes(assignment)) throw new FormError('Bitte wählen, wer zuständig ist.');
+	const assigneeIds = [...new Set(form.getAll('assigneeIds').map(String))].filter((id) =>
+		familyMemberIds.includes(id)
+	);
+	if (assignment !== 'anyone' && assigneeIds.length === 0) {
+		throw new FormError('Bitte mindestens eine Person auswählen.', 'assigneeIds');
+	}
+	return {
+		title,
+		icon: CHORE_ICONS.includes(icon) ? icon : '⭐',
+		points,
+		recurrence,
+		weekdays: recurrence === 'weekdays' ? weekdays : [],
+		assignment,
+		assigneeIds
+	};
+}
+
+export async function listChores(familyId: string) {
+	return db
+		.select()
+		.from(chores)
+		.where(and(eq(chores.familyId, familyId), isNull(chores.archivedAt)))
+		.orderBy(chores.createdAt);
+}
+
+async function getChore(familyId: string, id: string) {
+	if (!UUID.test(id)) return null;
+	const [chore] = await db
+		.select()
+		.from(chores)
+		.where(and(eq(chores.id, id), eq(chores.familyId, familyId), isNull(chores.archivedAt)));
+	return chore ?? null;
+}
+
+export async function createChore(familyId: string, input: ChoreInput) {
+	const [chore] = await db
+		.insert(chores)
+		.values({ familyId, ...input })
+		.returning();
+	publish(familyId, 'chores');
+	return chore;
+}
+
+export async function updateChore(familyId: string, id: string, input: ChoreInput) {
+	const chore = await getChore(familyId, id);
+	if (!chore) throw new FormError('Aufgabe nicht gefunden.');
+	await db.update(chores).set(input).where(eq(chores.id, chore.id));
+	publish(familyId, 'chores');
+}
+
+/** Archivieren statt löschen: Erledigungen und Punkte bleiben nachvollziehbar. */
+export async function archiveChore(familyId: string, id: string) {
+	const chore = await getChore(familyId, id);
+	if (!chore) throw new FormError('Aufgabe nicht gefunden.');
+	await db.update(chores).set({ archivedAt: new Date() }).where(eq(chores.id, chore.id));
+	publish(familyId, 'chores');
+}
+
+// ---------------------------------------------------------------------------
+// Tagesübersicht
+
+export type BoardSlot = {
+	/** null = jeder darf („wer zuerst kommt“) */
+	memberId: string | null;
+	done: { id: string; memberId: string; points: number } | null;
+};
+
+export type BoardChore = {
+	id: string;
+	title: string;
+	icon: string;
+	points: number;
+	recurrence: Recurrence;
+	assignment: Assignment;
+	slots: BoardSlot[];
+};
+
+function rule(chore: Chore) {
+	return {
+		recurrence: chore.recurrence,
+		weekdays: chore.weekdays,
+		assignment: chore.assignment,
+		assigneeIds: chore.assigneeIds
+	};
+}
+
+/** Alle Aufgaben, die am Tag `date` dran sind, mit Erledigungsstand. */
+export async function choreBoard(familyId: string, date: string): Promise<BoardChore[]> {
+	const active = await listChores(familyId);
+	if (active.length === 0) return [];
+	const keys = [date, `W${weekStart(date)}`, 'once'];
+	const completions = await db
+		.select()
+		.from(choreCompletions)
+		.where(
+			and(
+				eq(choreCompletions.familyId, familyId),
+				inArray(
+					choreCompletions.choreId,
+					active.map((c) => c.id)
+				),
+				inArray(choreCompletions.periodKey, keys)
+			)
+		);
+
+	const board: BoardChore[] = [];
+	for (const chore of active) {
+		const r = rule(chore);
+		if (!occursOn(r, date)) continue;
+		const key = periodKey(r, date);
+		const done = completions.filter((c) => c.choreId === chore.id && c.periodKey === key);
+		// Einmalige Aufgaben verschwinden am Tag nach der Erledigung
+		if (chore.recurrence === 'once' && done.length > 0 && done.every((d) => d.doneOn < date)) {
+			continue;
+		}
+		const find = (slot: string) => {
+			const c = done.find((d) => d.slot === slot);
+			return c ? { id: c.id, memberId: c.memberId, points: c.points } : null;
+		};
+		const slots: BoardSlot[] =
+			chore.assignment === 'each'
+				? chore.assigneeIds.map((id) => ({ memberId: id, done: find(id) }))
+				: chore.assignment === 'rotating'
+					? [{ memberId: assigneesFor(r, date)[0] ?? null, done: find('all') }]
+					: [{ memberId: null, done: find('all') }];
+		board.push({
+			id: chore.id,
+			title: chore.title,
+			icon: chore.icon,
+			points: chore.points,
+			recurrence: chore.recurrence,
+			assignment: chore.assignment,
+			slots
+		});
+	}
+	return board;
+}
+
+// ---------------------------------------------------------------------------
+// Erledigen und Punkte
+
+export async function completeChore(opts: {
+	familyId: string;
+	choreId: string;
+	actor: Actor;
+	/** Eltern dürfen für ein Kind abhaken */
+	forMemberId?: string | null;
+	date: string;
+}) {
+	const chore = await getChore(opts.familyId, opts.choreId);
+	if (!chore) throw new FormError('Aufgabe nicht gefunden.');
+	const doerId = opts.forMemberId || opts.actor.id;
+	if (doerId !== opts.actor.id && opts.actor.role !== 'parent') {
+		throw new FormError('Du kannst nur deine eigenen Aufgaben abhaken.');
+	}
+	const [doer] = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(and(eq(members.id, doerId), eq(members.familyId, opts.familyId)));
+	if (!doer) throw new FormError('Mitglied nicht gefunden.');
+
+	const r = rule(chore);
+	if (!occursOn(r, opts.date)) throw new FormError('Diese Aufgabe ist heute nicht dran.');
+	if (!canDo(r, opts.date, doerId)) throw new FormError('Heute ist jemand anderes dran.');
+
+	const done = await db.transaction(async (tx) => {
+		const [completion] = await tx
+			.insert(choreCompletions)
+			.values({
+				familyId: opts.familyId,
+				choreId: chore.id,
+				periodKey: periodKey(r, opts.date),
+				slot: slotFor(r, doerId),
+				memberId: doerId,
+				doneOn: opts.date,
+				points: chore.points
+			})
+			.onConflictDoNothing()
+			.returning();
+		if (!completion) return null;
+		if (chore.points !== 0) {
+			await tx.insert(pointsLedger).values({
+				familyId: opts.familyId,
+				memberId: doerId,
+				delta: chore.points,
+				kind: 'chore',
+				reason: `${chore.icon} ${chore.title}`,
+				byMemberId: opts.actor.id
+			});
+		}
+		return completion;
+	});
+	if (!done) throw new FormError('Schon erledigt.');
+	publish(opts.familyId, 'chores');
+	return { points: chore.points, memberId: doerId };
+}
+
+/** Rückgängig nur am selben Tag, durch die Person selbst oder Eltern. */
+export async function undoCompletion(
+	familyId: string,
+	completionId: string,
+	actor: Actor,
+	date: string
+) {
+	if (!UUID.test(completionId)) throw new FormError('Nicht gefunden.');
+	const [row] = await db
+		.select({ completion: choreCompletions, title: chores.title, icon: chores.icon })
+		.from(choreCompletions)
+		.innerJoin(chores, eq(chores.id, choreCompletions.choreId))
+		.where(and(eq(choreCompletions.id, completionId), eq(choreCompletions.familyId, familyId)));
+	if (!row) throw new FormError('Nicht gefunden.');
+	const { completion } = row;
+	if (completion.memberId !== actor.id && actor.role !== 'parent') {
+		throw new FormError('Nur die Person selbst oder Eltern können das rückgängig machen.');
+	}
+	if (completion.doneOn !== date) throw new FormError('Nur am selben Tag rückgängig machbar.');
+	await db.transaction(async (tx) => {
+		await tx.delete(choreCompletions).where(eq(choreCompletions.id, completion.id));
+		if (completion.points !== 0) {
+			await tx.insert(pointsLedger).values({
+				familyId,
+				memberId: completion.memberId,
+				delta: -completion.points,
+				kind: 'undo',
+				reason: `↩️ ${row.icon} ${row.title}`,
+				byMemberId: actor.id
+			});
+		}
+	});
+	publish(familyId, 'chores');
+}
+
+export async function balances(familyId: string): Promise<Record<string, number>> {
+	const rows = await db
+		.select({
+			memberId: pointsLedger.memberId,
+			total: sql<number>`coalesce(sum(${pointsLedger.delta}), 0)::int`
+		})
+		.from(pointsLedger)
+		.where(eq(pointsLedger.familyId, familyId))
+		.groupBy(pointsLedger.memberId);
+	return Object.fromEntries(rows.map((r) => [r.memberId, r.total]));
+}
+
+export async function ledger(familyId: string, memberId?: string, limit = 30) {
+	return db
+		.select({
+			id: pointsLedger.id,
+			memberId: pointsLedger.memberId,
+			delta: pointsLedger.delta,
+			kind: pointsLedger.kind,
+			reason: pointsLedger.reason,
+			createdAt: pointsLedger.createdAt
+		})
+		.from(pointsLedger)
+		.where(
+			and(
+				eq(pointsLedger.familyId, familyId),
+				memberId ? eq(pointsLedger.memberId, memberId) : undefined
+			)
+		)
+		.orderBy(desc(pointsLedger.createdAt))
+		.limit(limit);
+}
+
+export async function adjustPoints(
+	familyId: string,
+	memberId: string,
+	delta: number,
+	reason: string,
+	actor: Actor
+) {
+	if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 10_000) {
+		throw new FormError('Bitte eine ganze Zahl ungleich 0 eingeben.');
+	}
+	const text = reason.trim().slice(0, 80) || (delta > 0 ? 'Bonus' : 'Abzug');
+	if (!UUID.test(memberId)) throw new FormError('Mitglied nicht gefunden.');
+	const [member] = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(and(eq(members.id, memberId), eq(members.familyId, familyId)));
+	if (!member) throw new FormError('Mitglied nicht gefunden.');
+	await db.insert(pointsLedger).values({
+		familyId,
+		memberId,
+		delta,
+		kind: 'adjust',
+		reason: `${delta > 0 ? '➕' : '➖'} ${text}`,
+		byMemberId: actor.id
+	});
+	publish(familyId, 'chores');
+}
+
+// ---------------------------------------------------------------------------
+// Belohnungen
+
+export function parseRewardForm(form: FormData) {
+	const title = raw(form, 'title').trim();
+	if (!title || title.length > 60)
+		throw new FormError('Bitte einen Namen (max. 60 Zeichen) angeben.', 'title');
+	const cost = Number(raw(form, 'cost'));
+	if (!Number.isInteger(cost) || cost < 1 || cost > 100_000) {
+		throw new FormError('Kosten: eine ganze Zahl ab 1.', 'cost');
+	}
+	const icon = raw(form, 'icon');
+	return { title, cost, icon: REWARD_ICONS.includes(icon) ? icon : '🎁' };
+}
+
+export async function listRewards(familyId: string) {
+	return db
+		.select({ id: rewards.id, title: rewards.title, icon: rewards.icon, cost: rewards.cost })
+		.from(rewards)
+		.where(and(eq(rewards.familyId, familyId), isNull(rewards.archivedAt)))
+		.orderBy(rewards.cost, rewards.title);
+}
+
+export async function createReward(
+	familyId: string,
+	input: { title: string; cost: number; icon: string }
+) {
+	await db.insert(rewards).values({ familyId, ...input });
+	publish(familyId, 'chores');
+}
+
+export async function updateReward(
+	familyId: string,
+	id: string,
+	input: { title: string; cost: number; icon: string }
+) {
+	if (!UUID.test(id)) throw new FormError('Belohnung nicht gefunden.');
+	await db
+		.update(rewards)
+		.set(input)
+		.where(and(eq(rewards.id, id), eq(rewards.familyId, familyId)));
+	publish(familyId, 'chores');
+}
+
+export async function archiveReward(familyId: string, id: string) {
+	if (!UUID.test(id)) throw new FormError('Belohnung nicht gefunden.');
+	await db
+		.update(rewards)
+		.set({ archivedAt: new Date() })
+		.where(and(eq(rewards.id, id), eq(rewards.familyId, familyId)));
+	publish(familyId, 'chores');
+}
+
+/** Belohnung einlösen: Punkte werden sofort abgebucht, Eltern bekommen Bescheid. */
+export async function redeemReward(familyId: string, rewardId: string, member: Actor) {
+	if (!UUID.test(rewardId)) throw new FormError('Belohnung nicht gefunden.');
+	const [reward] = await db
+		.select()
+		.from(rewards)
+		.where(
+			and(eq(rewards.id, rewardId), eq(rewards.familyId, familyId), isNull(rewards.archivedAt))
+		);
+	if (!reward) throw new FormError('Belohnung nicht gefunden.');
+
+	const ok = await db.transaction(async (tx) => {
+		// Gleichzeitiges Einlösen desselben Mitglieds serialisieren
+		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${member.id}))`);
+		const [{ total }] = await tx
+			.select({ total: sql<number>`coalesce(sum(${pointsLedger.delta}), 0)::int` })
+			.from(pointsLedger)
+			.where(and(eq(pointsLedger.familyId, familyId), eq(pointsLedger.memberId, member.id)));
+		if (total < reward.cost) return false;
+		await tx.insert(redemptions).values({
+			familyId,
+			rewardId: reward.id,
+			memberId: member.id,
+			title: reward.title,
+			icon: reward.icon,
+			cost: reward.cost
+		});
+		await tx.insert(pointsLedger).values({
+			familyId,
+			memberId: member.id,
+			delta: -reward.cost,
+			kind: 'reward',
+			reason: `${reward.icon} ${reward.title}`,
+			byMemberId: member.id
+		});
+		return true;
+	});
+	if (!ok) throw new FormError('Dafür reichen die Punkte noch nicht.');
+	publish(familyId, 'chores');
+	notify(
+		{ familyId, onlyParents: true, exceptMemberId: member.id },
+		{
+			kind: 'chores',
+			title: `${reward.icon} ${member.displayName} löst ein`,
+			body: `„${reward.title}“ für ${reward.cost} Punkte`,
+			url: '/app/chores/rewards',
+			tag: 'redemption'
+		}
+	);
+	return reward;
+}
+
+export async function listRedemptions(familyId: string, limit = 30) {
+	return db
+		.select({
+			id: redemptions.id,
+			memberId: redemptions.memberId,
+			title: redemptions.title,
+			icon: redemptions.icon,
+			cost: redemptions.cost,
+			fulfilledAt: redemptions.fulfilledAt,
+			createdAt: redemptions.createdAt
+		})
+		.from(redemptions)
+		.where(eq(redemptions.familyId, familyId))
+		.orderBy(sql`${redemptions.fulfilledAt} is not null`, desc(redemptions.createdAt))
+		.limit(limit);
+}
+
+export async function fulfillRedemption(familyId: string, id: string) {
+	if (!UUID.test(id)) throw new FormError('Nicht gefunden.');
+	await db
+		.update(redemptions)
+		.set({ fulfilledAt: new Date() })
+		.where(
+			and(
+				eq(redemptions.id, id),
+				eq(redemptions.familyId, familyId),
+				isNull(redemptions.fulfilledAt)
+			)
+		);
+	publish(familyId, 'chores');
+}
+
+/** Einlösung zurücknehmen: Punkte gehen zurück aufs Konto. */
+export async function cancelRedemption(familyId: string, id: string, actor: Actor) {
+	if (!UUID.test(id)) throw new FormError('Nicht gefunden.');
+	await db.transaction(async (tx) => {
+		const [r] = await tx
+			.delete(redemptions)
+			.where(
+				and(
+					eq(redemptions.id, id),
+					eq(redemptions.familyId, familyId),
+					isNull(redemptions.fulfilledAt)
+				)
+			)
+			.returning();
+		if (!r) throw new FormError('Nicht gefunden oder schon erfüllt.');
+		await tx.insert(pointsLedger).values({
+			familyId,
+			memberId: r.memberId,
+			delta: r.cost,
+			kind: 'adjust',
+			reason: `↩️ ${r.icon} ${r.title} zurückgenommen`,
+			byMemberId: actor.id
+		});
+	});
+	publish(familyId, 'chores');
+}

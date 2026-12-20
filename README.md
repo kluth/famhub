@@ -9,6 +9,16 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 3 – Aufgaben, Punkte, Belohnungen ✅
+
+- **Aufgaben mit Bild** (24 Vorlagen wie 🪥 Zähne putzen oder 🗑️ Müll rausbringen), damit auch Kinder sie erkennen, die noch nicht lesen
+- **Wiederholung**: täglich, an bestimmten Wochentagen, einmal pro Woche oder einmalig
+- **Zuständigkeit**: _jeder für sich_, _reihum_ (wechselt automatisch pro Termin bzw. Woche) oder _wer zuerst kommt_
+- **Tablet**: eine Spalte pro Kind mit großen Bildkacheln. Antippen, Avatar wählen, abhaken, und es gibt eine kleine Feier mit „+5 ⭐“. Kinder können nur ihre eigenen Aufgaben abhaken, Eltern auch für andere. Rückgängig geht am selben Tag.
+- **Punktekonto als Journal**: Jede Gutschrift, jede Rücknahme und jede Einlösung ist ein eigener Eintrag. Eltern können Bonus oder Abzug mit Grund buchen.
+- **Belohnungen**: Eltern legen fest, was es gibt und was es kostet. Kinder sehen am Tablet ihren Fortschritt und lösen selbst ein. Die Punkte werden sofort abgebucht. Eltern markieren die Belohnung danach als erfüllt oder nehmen sie zurück (die Punkte kommen dann zurück).
+- Die Startseite zeigt, wer heute noch wie viele Aufgaben offen hat. In der Bereichsleiste steht ein Zähler.
+
 ### Meilenstein 2 – Einkaufslisten ✅
 
 - **Mehrere Listen** (Start: Supermarkt und Drogerie); Eltern legen in der App weitere an, benennen sie um und wählen ein Symbol
@@ -128,6 +138,7 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -U famh
 ```
 src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Einkauf, Wetter, Live-Events (nur Server)
 src/lib/shopping/    Kategorien, Mengen-Erkennung, Grundwortschatz (auch im Browser nutzbar)
+src/lib/chores/      Wiederholung und Reihum-Logik der Aufgaben, Bildsymbole
 src/lib/components/  UI-Bausteine (Avatar, PinPad, Clock, …)
 src/routes/admin     Server-Administration
 src/routes/app       Eltern-App (Handy/PC)

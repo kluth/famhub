@@ -1,0 +1,188 @@
+<script lang="ts">
+	import { enhanced } from '#lib/forms.js';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import ChoreForm from '#lib/components/ChoreForm.svelte';
+	import FormError from '#lib/components/FormError.svelte';
+	import { describeAssignment, describeSchedule } from '#lib/chores/schedule.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let creating = $state(false);
+	let formKey = $state(0);
+
+	const isParent = $derived(data.member?.role === 'parent');
+	const memberById = $derived(new Map(data.members.map((m) => [m.id, m])));
+
+	function memberOf(id: string | null) {
+		return id ? (memberById.get(id) ?? null) : null;
+	}
+
+	function membersOf(ids: string[]) {
+		return ids.map(memberOf).filter((m) => m !== null);
+	}
+
+	/** Wer darf bei „wer zuerst kommt“ abhaken? */
+	function eligible(choreId: string) {
+		const chore = data.chores.find((c) => c.id === choreId);
+		const ids = chore?.assigneeIds.length ? chore.assigneeIds : data.members.map((m) => m.id);
+		return membersOf(ids);
+	}
+</script>
+
+<svelte:head><title>Aufgaben · FamHub</title></svelte:head>
+
+<div class="flex items-center justify-between gap-2">
+	<h1 class="text-2xl font-bold">Aufgaben</h1>
+	<a href="/app/chores/rewards" class="btn-secondary">🎁 Belohnungen & Punkte</a>
+</div>
+
+<FormError {form} />
+
+<section class="space-y-3 card">
+	<h2 class="font-semibold">Punktestand</h2>
+	<ul class="flex flex-wrap gap-3">
+		{#each data.members as m (m.id)}
+			<li class="flex items-center gap-2 rounded-full bg-stone-50 py-1 pr-3 pl-1">
+				<Avatar member={m} size="sm" />
+				<span class="text-sm">{m.displayName}</span>
+				<span class="font-semibold text-amber-700" data-testid="points-{m.displayName}">
+					⭐ {data.points[m.id] ?? 0}
+				</span>
+			</li>
+		{/each}
+	</ul>
+</section>
+
+<section class="space-y-3 card">
+	<h2 class="font-semibold">Heute</h2>
+	{#if data.board.length === 0}
+		<p class="text-stone-500">Heute steht nichts an.</p>
+	{:else}
+		<ul class="divide-y divide-stone-100">
+			{#each data.board as chore (chore.id)}
+				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="today-{chore.title}">
+					<span class="text-3xl" aria-hidden="true">{chore.icon}</span>
+					<div class="min-w-0 grow">
+						<p class="font-medium">{chore.title}</p>
+						<p class="text-xs text-stone-500">⭐ {chore.points}</p>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						{#each chore.slots as slot, i (i)}
+							{#if slot.done}
+								{@render doneBadge(slot.done)}
+							{:else if slot.memberId}
+								{@render doButton(chore.id, memberOf(slot.memberId))}
+							{:else}
+								{#each eligible(chore.id) as m (m.id)}
+									{@render doButton(chore.id, m)}
+								{/each}
+							{/if}
+						{/each}
+					</div>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>
+
+{#snippet doButton(choreId: string, m: ReturnType<typeof memberOf>)}
+	{#if m}
+		<form method="POST" action="?/complete" {@attach enhanced()}>
+			<input type="hidden" name="choreId" value={choreId} />
+			<input type="hidden" name="forMemberId" value={m.id} />
+			<button
+				class="flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm ring-1 ring-stone-200 hover:bg-teal-50"
+				aria-label="Erledigt von {m.displayName}"
+			>
+				<Avatar member={m} size="sm" />
+				☐
+			</button>
+		</form>
+	{/if}
+{/snippet}
+
+{#snippet doneBadge(done: { id: string; memberId: string })}
+	{@render undoButton(done.id, memberOf(done.memberId))}
+{/snippet}
+
+{#snippet undoButton(completionId: string, m: ReturnType<typeof memberOf>)}
+	<form method="POST" action="?/undo" {@attach enhanced()}>
+		<input type="hidden" name="completionId" value={completionId} />
+		<button
+			class="flex items-center gap-1.5 rounded-full bg-teal-50 py-1 pr-3 pl-1 text-sm text-teal-800 ring-1 ring-teal-200"
+			aria-label="{m?.displayName ?? 'Jemand'} hat es erledigt – rückgängig machen"
+			title="Rückgängig machen"
+		>
+			{#if m}<Avatar member={m} size="sm" />{/if}
+			✓
+		</button>
+	</form>
+{/snippet}
+
+<section class="space-y-3 card">
+	<div class="flex items-center justify-between">
+		<h2 class="font-semibold">Alle Aufgaben</h2>
+		{#if isParent && !creating}
+			<button type="button" class="btn-primary" onclick={() => (creating = true)}>
+				+ Neue Aufgabe
+			</button>
+		{/if}
+	</div>
+
+	{#if creating}
+		<form
+			method="POST"
+			action="?/create"
+			class="space-y-4 rounded-xl bg-stone-50 p-4"
+			{@attach enhanced(() => async ({ result, update }) => {
+				await update({ reset: false });
+				if (result.type === 'success') {
+					creating = false;
+					formKey++;
+				}
+			})}
+		>
+			{#key formKey}
+				<ChoreForm members={data.members} />
+			{/key}
+			<div class="flex gap-2">
+				<button class="btn-primary">Aufgabe anlegen</button>
+				<button type="button" class="btn-secondary" onclick={() => (creating = false)}>
+					Abbrechen
+				</button>
+			</div>
+		</form>
+	{/if}
+
+	{#if data.chores.length === 0}
+		<p class="text-stone-500">Noch keine Aufgaben angelegt.</p>
+	{:else}
+		<ul class="divide-y divide-stone-100">
+			{#each data.chores as chore (chore.id)}
+				<li class="flex items-center gap-3 py-2">
+					<span class="text-2xl" aria-hidden="true">{chore.icon}</span>
+					<div class="min-w-0 grow">
+						<p class="font-medium">{chore.title}</p>
+						<p class="text-xs text-stone-500">
+							{describeSchedule(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}
+						</p>
+					</div>
+					<div class="flex -space-x-2">
+						{#each membersOf(chore.assigneeIds) as m (m.id)}
+							<Avatar member={m} size="sm" />
+						{/each}
+					</div>
+					{#if isParent}
+						<a
+							href="/app/chores/{chore.id}"
+							class="text-sm text-teal-800 underline"
+							aria-label="{chore.title} bearbeiten"
+						>
+							Bearbeiten
+						</a>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>

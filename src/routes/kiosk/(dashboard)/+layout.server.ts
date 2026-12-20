@@ -3,15 +3,24 @@ import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicFamily, publicMember } from '#lib/server/public.js';
 import { listLists } from '#lib/server/shopping.js';
+import { choreBoard } from '#lib/server/chores.js';
+import { todayFor } from '#lib/server/today.js';
 import { liveKey } from '#lib/live-topics.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
-	event.depends(liveKey('members'), liveKey('family'), liveKey('devices'), liveKey('shopping'));
-	const [familyMembers, activeMember, lists] = await Promise.all([
+	event.depends(
+		liveKey('members'),
+		liveKey('family'),
+		liveKey('devices'),
+		liveKey('shopping'),
+		liveKey('chores')
+	);
+	const [familyMembers, activeMember, lists, board] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
-		listLists(family.id)
+		listLists(family.id),
+		choreBoard(family.id, todayFor(family))
 	]);
 	// Aktivität verlängert die PIN-Anmeldung
 	if (activeMember) await setKioskMember(device.id, activeMember.id);
@@ -21,6 +30,9 @@ export const load: LayoutServerLoad = async (event) => {
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
 		activeMemberId: activeMember?.id ?? null,
-		badges: { shopping: lists.reduce((sum, l) => sum + l.openCount, 0) }
+		badges: {
+			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
+			chores: board.reduce((sum, c) => sum + c.slots.filter((s) => !s.done).length, 0)
+		}
 	};
 };

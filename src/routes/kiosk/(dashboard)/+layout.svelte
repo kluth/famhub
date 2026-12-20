@@ -24,8 +24,10 @@
 	/** Sicherheitsnetz, falls Live-Updates ausfallen */
 	const REFRESH_EVERY_MS = 5 * 60_000;
 
-	const NAV = [
+	const NAV: { href: string; label: string; icon: string; badge?: 'chores' | 'shopping' }[] = [
 		{ href: '/kiosk', label: 'Start', icon: '🏠' },
+		{ href: '/kiosk/chores', label: 'Aufgaben', icon: '✅', badge: 'chores' as const },
+		{ href: '/kiosk/rewards', label: 'Belohnung', icon: '🎁' },
 		{ href: '/kiosk/shopping', label: 'Einkauf', icon: '🛒', badge: 'shopping' as const }
 	];
 

@@ -1,0 +1,74 @@
+import type { Actions, PageServerLoad } from './$types';
+import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { publicMember } from '#lib/server/public.js';
+import {
+	adjustPoints,
+	archiveReward,
+	balances,
+	cancelRedemption,
+	createReward,
+	fulfillRedemption,
+	ledger,
+	listRedemptions,
+	listRewards,
+	parseRewardForm,
+	updateReward
+} from '#lib/server/chores.js';
+import { formFail, raw } from '#lib/server/validation.js';
+import { liveKey } from '#lib/live-topics.js';
+
+export const load: PageServerLoad = async (event) => {
+	const { family } = requireFamilyMember(event);
+	event.depends(liveKey('chores'), liveKey('members'));
+	const [familyMembers, rewardList, redemptionList, points, history] = await Promise.all([
+		listFamilyMembers(family.id),
+		listRewards(family.id),
+		listRedemptions(family.id),
+		balances(family.id),
+		ledger(family.id)
+	]);
+	return {
+		members: familyMembers.map(publicMember),
+		rewards: rewardList,
+		redemptions: redemptionList,
+		points,
+		history
+	};
+};
+
+function parentAction(
+	fn: (ctx: ReturnType<typeof requireParent>, form: FormData) => Promise<unknown>
+) {
+	return async (event: Parameters<typeof requireParent>[0]) => {
+		const ctx = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await fn(ctx, form);
+			return { ok: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	};
+}
+
+export const actions: Actions = {
+	createReward: parentAction(({ family }, form) => createReward(family.id, parseRewardForm(form))),
+	updateReward: parentAction(({ family }, form) =>
+		updateReward(family.id, raw(form, 'id'), parseRewardForm(form))
+	),
+	archiveReward: parentAction(({ family }, form) => archiveReward(family.id, raw(form, 'id'))),
+	fulfill: parentAction(({ family }, form) => fulfillRedemption(family.id, raw(form, 'id'))),
+	cancel: parentAction(({ family, member }, form) =>
+		cancelRedemption(family.id, raw(form, 'id'), member)
+	),
+	adjust: parentAction(({ family, member }, form) =>
+		adjustPoints(
+			family.id,
+			raw(form, 'memberId'),
+			Number(raw(form, 'delta')),
+			raw(form, 'reason'),
+			member
+		)
+	)
+};

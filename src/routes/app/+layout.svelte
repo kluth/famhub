@@ -11,6 +11,7 @@
 	/** primary: erscheint auf dem Handy in der unteren Leiste, der Rest unter „Mehr“. */
 	const nav = [
 		{ href: '/app', label: 'Übersicht', icon: '🏠', primary: true },
+		{ href: '/app/chores', label: 'Aufgaben', icon: '✅', primary: true },
 		{ href: '/app/shopping', label: 'Einkauf', icon: '🛒', primary: true },
 		{ href: '/app/board', label: 'Pinnwand', icon: '📌', primary: true },
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', primary: false },
