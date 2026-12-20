@@ -170,8 +170,6 @@ curl -fsSL -H "Authorization: Bearer <TOKEN>" -H "Accept: application/vnd.github
   "https://api.github.com/repos/kluth/famhub/contents/scripts/install.sh?ref=main" | bash
 ```
 
-Bis der Branch nach `main` gemergt ist, `main` durch `claude/laughing-mayer-83e8p2` ersetzen.
-
 **Docker ist schon da**: Das Skript liegt auch im Image:
 
 ```sh
