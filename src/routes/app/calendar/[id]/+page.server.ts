@@ -12,10 +12,11 @@ import { listFamilyMembers } from '#lib/server/families.js';
 import { publicMember } from '#lib/server/public.js';
 import { formFail } from '#lib/server/validation.js';
 import { eventToValues } from '#lib/calendar/form.js';
+import { memberViewer } from '#lib/calendar/filters.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
-	const found = await getEvent(family.id, event.params.id);
+	const { family, member } = requireFamilyMember(event);
+	const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
 	if (!found) error(404, 'Termin nicht gefunden.');
 	const [calendars, familyMembers] = await Promise.all([
 		listCalendars(family.id),
@@ -36,17 +37,17 @@ export const load: PageServerLoad = async (event) => {
 
 export const actions: Actions = {
 	update: async (event) => {
-		const { family } = requireFamilyMember(event);
+		const { family, member } = requireFamilyMember(event);
 		const form = await event.request.formData();
 		try {
-			const found = await getEvent(family.id, event.params.id);
+			const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
 			if (!found) error(404, 'Termin nicht gefunden.');
 			const familyMembers = await listFamilyMembers(family.id);
 			const input = parseEventForm(form, family.timezone, {
 				calendarIds: [found.calendar.id],
 				memberIds: familyMembers.map((m) => m.id)
 			});
-			await updateEvent(family, found.event.id, input);
+			await updateEvent(family, found.event.id, input, memberViewer(member.id));
 		} catch (e) {
 			return formFail(e);
 		}
@@ -54,9 +55,9 @@ export const actions: Actions = {
 	},
 
 	delete: async (event) => {
-		const { family } = requireFamilyMember(event);
+		const { family, member } = requireFamilyMember(event);
 		try {
-			await deleteEvent(family.id, event.params.id);
+			await deleteEvent(family.id, event.params.id, memberViewer(member.id));
 		} catch (e) {
 			return formFail(e);
 		}

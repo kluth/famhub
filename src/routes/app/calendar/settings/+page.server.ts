@@ -1,7 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
-import { listCalendars } from '#lib/server/calendar.js';
+import { filterPreview, listCalendars } from '#lib/server/calendar.js';
+import { createFilter, deleteFilter, listOwnFilters } from '#lib/server/calendar-filters.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import {
 	disconnectAccount,
@@ -19,15 +20,21 @@ import { liveKey } from '#lib/live-topics.js';
 import { OAUTH_COOKIE, callbackUrl } from '../google/oauth-cookie.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family, user } = requireFamilyMember(event);
+	const { family, user, member } = requireFamilyMember(event);
 	event.depends(liveKey('calendar'), liveKey('members'));
-	const [calendars, accounts, familyMembers, google] = await Promise.all([
+	const [calendars, accounts, familyMembers, google, ownFilters] = await Promise.all([
 		listCalendars(family.id),
 		listAccounts(family.id),
 		listFamilyMembers(family.id),
-		getGoogleConfig()
+		getGoogleConfig(),
+		listOwnFilters(family.id, member.id)
 	]);
+	const preview = await filterPreview(
+		family.id,
+		ownFilters.map((f) => ({ ...f, memberId: member.id }))
+	);
 	return {
+		filters: ownFilters.map((f, i) => ({ ...f, ...preview[i] })),
 		googleConfigured: google !== null,
 		googlePublished: google?.published ?? false,
 		syncMinutes: google?.syncMinutes ?? null,
@@ -87,6 +94,31 @@ export const actions: Actions = {
 		try {
 			await disconnectAccount(family.id, raw(form, 'accountId'));
 			return { disconnected: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	addFilter: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await createFilter(family.id, member.id, {
+				pattern: raw(form, 'pattern'),
+				scope: raw(form, 'scope')
+			});
+			return { filterAdded: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	deleteFilter: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await deleteFilter(family.id, member.id, raw(form, 'filterId'));
+			return { filterDeleted: true };
 		} catch (e) {
 			return formFail(e);
 		}

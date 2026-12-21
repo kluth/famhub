@@ -2,6 +2,8 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Settings from '@lucide/svelte/icons/settings';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -12,6 +14,13 @@
 
 	const isParent = $derived(data.member?.role === 'parent');
 	const dateFmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+
+	const filterField = $derived(
+		form && 'field' in form && (form.field === 'pattern' || form.field === 'scope')
+			? form.field
+			: null
+	);
+	const scopeLabel = { private: 'Nur für mich', kiosk: 'Nur nicht am Tablet' } as const;
 
 	function memberName(id: string) {
 		return data.members.find((m) => m.id === id)?.displayName ?? '–';
@@ -31,7 +40,7 @@
 {#if data.oauthError}
 	<p class="alert-error" role="alert">{data.oauthError}</p>
 {/if}
-<FormError {form} />
+<FormError form={filterField ? null : form} />
 {#if form && 'synced' in form}
 	<p class="alert-success" role="status">Abgleich abgeschlossen.</p>
 {/if}
@@ -215,3 +224,91 @@
 		{/each}
 	</ul>
 </section>
+
+{#if isParent}
+	<section class="space-y-4 card" aria-labelledby="filter-titel" id="ausblenden">
+		<div>
+			<h2 id="filter-titel" class="text-lg font-bold">Termine ausblenden</h2>
+			<p class="text-sm text-muted">
+				Termine, deren Titel einen bestimmten Text enthält, verschwinden vom Tablet – zum Beispiel
+				Lernzeiten oder Erinnerungen, die nur dich betreffen. In Google bleiben sie, wie sie sind.
+			</p>
+		</div>
+
+		{#if data.filters.length > 0}
+			<ul class="divide-y divide-line">
+				{#each data.filters as filter (filter.id)}
+					<li class="flex items-start gap-3 py-3" data-testid="calendar-filter">
+						<EyeOff class="mt-0.5 size-4 shrink-0 text-subtle" aria-hidden="true" />
+						<div class="min-w-0 grow">
+							<p class="font-semibold break-words">„{filter.pattern}“</p>
+							<p class="text-xs text-muted">
+								{scopeLabel[filter.scope]} ·
+								{#if filter.count === 0}
+									in den nächsten 60 Tagen kein Termin
+								{:else}
+									{filter.count === 1 ? '1 Termin' : `${filter.count} Termine`} in den nächsten 60 Tagen,
+									z. B. {filter.examples.map((t) => `„${t}“`).join(', ')}
+								{/if}
+							</p>
+						</div>
+						<form method="POST" action="?/deleteFilter" {@attach enhanced()}>
+							<input type="hidden" name="filterId" value={filter.id} />
+							<button class="btn-ghost p-2" aria-label="Regel „{filter.pattern}“ entfernen">
+								<Trash2 class="size-4" aria-hidden="true" />
+							</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
+		<form method="POST" action="?/addFilter" class="space-y-3" {@attach enhanced()}>
+			<label class="block">
+				<span class="label">Titel enthält</span>
+				<input
+					name="pattern"
+					class="input"
+					placeholder="z. B. Coursera"
+					maxlength="100"
+					required
+					autocomplete="off"
+					aria-invalid={filterField === 'pattern'}
+					aria-describedby={filterField ? 'filter-fehler' : undefined}
+				/>
+			</label>
+			<fieldset class="space-y-2">
+				<legend class="label">Wo soll der Termin fehlen?</legend>
+				<label class="flex items-start gap-2 text-sm">
+					<input type="radio" name="scope" value="private" checked class="mt-1" />
+					<span>
+						<strong>Nur für mich</strong>
+						<span class="block text-muted">
+							Nicht am Tablet und nicht bei den anderen in der App. Gilt für deine eigenen Kalender
+							(dein Google-Konto und Kalender, die dir zugeordnet sind).
+						</span>
+					</span>
+				</label>
+				<label class="flex items-start gap-2 text-sm">
+					<input type="radio" name="scope" value="kiosk" class="mt-1" />
+					<span>
+						<strong>Nur nicht am Tablet</strong>
+						<span class="block text-muted">In der App sehen ihn alle. Gilt für alle Kalender.</span>
+					</span>
+				</label>
+			</fieldset>
+			{#if filterField && form && 'error' in form}
+				<p id="filter-fehler" class="alert-error" role="alert">{form.error}</p>
+			{/if}
+			<div class="flex flex-wrap items-center gap-3">
+				<button class="btn-primary">
+					<EyeOff class="size-4" aria-hidden="true" />Ausblenden
+				</button>
+				<span class="text-sm text-success" role="status">
+					{form && 'filterAdded' in form ? 'Regel gespeichert' : ''}
+					{form && 'filterDeleted' in form ? 'Regel entfernt' : ''}
+				</span>
+			</div>
+		</form>
+	</section>
+{/if}

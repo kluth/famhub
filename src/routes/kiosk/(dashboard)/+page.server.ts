@@ -8,6 +8,7 @@ import { getWeather } from '#lib/server/weather.js';
 import { choreBoard } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { eventsForDays } from '#lib/server/calendar.js';
+import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 import { mealsOn } from '#lib/server/meals.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 import { addDays } from '#lib/chores/schedule.js';
@@ -25,7 +26,7 @@ export const load: PageServerLoad = async (event) => {
 		listPosts(family.id, 24),
 		getWeather(family.latitude, family.longitude, family.timezone),
 		choreBoard(family.id, today),
-		eventsForDays(family, today, 2),
+		eventsForDays(family, today, 2, KIOSK_VIEWER),
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, 1))
 	]);

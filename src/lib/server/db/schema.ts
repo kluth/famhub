@@ -19,6 +19,7 @@ const tstz = (name: string) => timestamp(name, { withTimezone: true });
 export const memberRole = pgEnum('member_role', ['parent', 'child']);
 export const inviteKind = pgEnum('invite_kind', ['family', 'member']);
 export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green']);
+export const calendarFilterScope = pgEnum('calendar_filter_scope', ['private', 'kiosk']);
 export const choreRecurrence = pgEnum('chore_recurrence', ['once', 'daily', 'weekdays', 'weekly']);
 export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
 export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust']);
@@ -441,6 +442,25 @@ export const events = pgTable(
 	]
 );
 
+/** Termine ausblenden: „Titel enthält …“ (Regeln siehe #lib/calendar/filters.ts) */
+export const calendarFilters = pgTable(
+	'calendar_filters',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Wem die Regel gehört */
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		pattern: text('pattern').notNull(),
+		scope: calendarFilterScope('scope').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('calendar_filters_family_idx').on(t.familyId)]
+);
+
 /**
  * Besondere Tage: einmalig (Urlaub), jährlich (Hochzeitstag) oder Geburtstag
  * von jemandem außerhalb der Familie (Oma). Geburtstage der Mitglieder stehen am Profil.
@@ -589,6 +609,7 @@ export type Reward = typeof rewards.$inferSelect;
 export type GoogleAccount = typeof googleAccounts.$inferSelect;
 export type Calendar = typeof calendars.$inferSelect;
 export type CalendarEvent = typeof events.$inferSelect;
+export type CalendarFilterRow = typeof calendarFilters.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type Countdown = typeof countdowns.$inferSelect;
 export type Dish = typeof dishes.$inferSelect;

@@ -2,12 +2,25 @@ import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { calendars, events, googleAccounts, type Family } from './db/schema.js';
 import { publish } from './events.js';
+import { listFilters } from './calendar-filters.js';
 import { pushSoon } from './calendar-sync.js';
 import { FormError, raw } from './validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { startOfLocalDay, zonedToUtc } from '#lib/time.js';
+import {
+	filterApplies,
+	isVisible,
+	privateOwner,
+	type CalendarFilter,
+	type Viewer
+} from '#lib/calendar/filters.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
+
+/** Wem gehört ein Kalender? Wer das Google-Konto verbunden hat, sonst die zugeordnete Person. */
+export const calendarOwner = sql<
+	string | null
+>`coalesce(${googleAccounts.memberId}, ${calendars.memberId})`;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -51,8 +64,34 @@ export async function listCalendars(familyId: string) {
 
 export type CalendarInfo = Awaited<ReturnType<typeof listCalendars>>[number];
 
-/** Termine, die sich mit [from, to) überschneiden. */
-export async function listEvents(familyId: string, from: Date, to: Date) {
+/**
+ * Termine, die sich mit [from, to) überschneiden.
+ * Mit `viewer` fehlen ausgeblendete Termine (Tablet bzw. „nur für …“ eine andere Person).
+ * `onlyFor` nennt die Person, der ein Termin vorbehalten ist.
+ */
+export async function listEvents(familyId: string, from: Date, to: Date, viewer?: Viewer) {
+	const [rows, filters] = await Promise.all([
+		queryEvents(familyId, from, to),
+		listFilters(familyId)
+	]);
+	return rows.flatMap(({ ownerId, ...event }) => {
+		const target = { title: event.title, ownerId };
+		if (viewer && !isVisible(target, filters, viewer)) return [];
+		return [{ ...event, onlyFor: privateOwner(target, filters) }];
+	});
+}
+
+/** Vorschau für Regeln: wie viele Termine der nächsten Wochen trifft jede, mit Beispielen? */
+export async function filterPreview(familyId: string, rules: CalendarFilter[], days = 60) {
+	const from = new Date();
+	const rows = await queryEvents(familyId, from, new Date(from.getTime() + days * 86_400_000));
+	return rules.map((rule) => {
+		const hits = rows.filter((e) => filterApplies(rule, { title: e.title, ownerId: e.ownerId }));
+		return { count: hits.length, examples: [...new Set(hits.map((e) => e.title))].slice(0, 3) };
+	});
+}
+
+function queryEvents(familyId: string, from: Date, to: Date) {
 	return db
 		.select({
 			id: events.id,
@@ -70,10 +109,12 @@ export async function listEvents(familyId: string, from: Date, to: Date) {
 			pending: events.dirty,
 			calendarColor: calendars.color,
 			calendarMemberId: calendars.memberId,
-			writable: calendars.writable
+			writable: calendars.writable,
+			ownerId: calendarOwner
 		})
 		.from(events)
 		.innerJoin(calendars, eq(calendars.id, events.calendarId))
+		.leftJoin(googleAccounts, eq(googleAccounts.id, calendars.accountId))
 		.where(
 			and(
 				eq(events.familyId, familyId),
@@ -88,14 +129,21 @@ export async function listEvents(familyId: string, from: Date, to: Date) {
 
 export type EventItem = Awaited<ReturnType<typeof listEvents>>[number];
 
-export async function getEvent(familyId: string, id: string) {
+/** Ein Termin; mit `viewer` nur, wenn er für diesen Betrachter nicht ausgeblendet ist. */
+export async function getEvent(familyId: string, id: string, viewer?: Viewer) {
 	if (!UUID.test(id)) return null;
 	const [row] = await db
-		.select({ event: events, calendar: calendars })
+		.select({ event: events, calendar: calendars, ownerId: calendarOwner })
 		.from(events)
 		.innerJoin(calendars, eq(calendars.id, events.calendarId))
+		.leftJoin(googleAccounts, eq(googleAccounts.id, calendars.accountId))
 		.where(and(eq(events.id, id), eq(events.familyId, familyId), isNull(events.deletedAt)));
-	return row ?? null;
+	if (!row) return null;
+	if (viewer) {
+		const filters = await listFilters(familyId);
+		if (!isVisible({ title: row.event.title, ownerId: row.ownerId }, filters, viewer)) return null;
+	}
+	return { event: row.event, calendar: row.calendar };
 }
 
 export type EventInput = {
@@ -203,8 +251,13 @@ export async function createEvent(family: Pick<Family, 'id'>, input: EventInput)
 	return created;
 }
 
-export async function updateEvent(family: Pick<Family, 'id'>, id: string, input: EventInput) {
-	const found = await getEvent(family.id, id);
+export async function updateEvent(
+	family: Pick<Family, 'id'>,
+	id: string,
+	input: EventInput,
+	viewer?: Viewer
+) {
+	const found = await getEvent(family.id, id, viewer);
 	if (!found) throw new FormError('Termin nicht gefunden.');
 	if (!found.calendar.writable) throw new FormError('Dieser Termin kann nicht geändert werden.');
 	// Kalender wechseln wird nicht unterstützt (bei Google wäre das ein Verschieben)
@@ -226,8 +279,8 @@ export async function updateEvent(family: Pick<Family, 'id'>, id: string, input:
 	pushSoon(found.calendar.accountId);
 }
 
-export async function deleteEvent(familyId: string, id: string) {
-	const found = await getEvent(familyId, id);
+export async function deleteEvent(familyId: string, id: string, viewer?: Viewer) {
+	const found = await getEvent(familyId, id, viewer);
 	if (!found) throw new FormError('Termin nicht gefunden.');
 	if (!found.calendar.writable) throw new FormError('Dieser Termin kann nicht gelöscht werden.');
 	if (found.calendar.accountId && found.event.googleEventId) {
@@ -240,10 +293,16 @@ export async function deleteEvent(familyId: string, id: string) {
 }
 
 /** Termine für die Tage [from, from + days) in der Zeitzone der Familie. */
-export function eventsForDays(family: Pick<Family, 'id' | 'timezone'>, from: string, days: number) {
+export function eventsForDays(
+	family: Pick<Family, 'id' | 'timezone'>,
+	from: string,
+	days: number,
+	viewer: Viewer
+) {
 	return listEvents(
 		family.id,
 		startOfLocalDay(from, family.timezone),
-		startOfLocalDay(addDays(from, days), family.timezone)
+		startOfLocalDay(addDays(from, days), family.timezone),
+		viewer
 	);
 }

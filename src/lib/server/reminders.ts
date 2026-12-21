@@ -2,7 +2,10 @@
 import { and, eq, gt, inArray, isNull, lt } from 'drizzle-orm';
 import { REMINDER_INTERVAL_SECONDS } from '$app/env/private';
 import { db } from './db/index.js';
-import { calendars, events, families } from './db/schema.js';
+import { calendars, events, families, googleAccounts } from './db/schema.js';
+import { calendarOwner } from './calendar.js';
+import { listFilters } from './calendar-filters.js';
+import { privateOwner, type CalendarFilter } from '#lib/calendar/filters.js';
 import { notify } from './notify.js';
 import { sendEveningNotices } from './special-days.js';
 import { sendWasteNotices } from './waste.js';
@@ -17,10 +20,12 @@ export async function sendDueReminders(now = new Date()) {
 			event: events,
 			calendarMemberId: calendars.memberId,
 			writable: calendars.writable,
+			ownerId: calendarOwner,
 			timezone: families.timezone
 		})
 		.from(events)
 		.innerJoin(calendars, eq(calendars.id, events.calendarId))
+		.leftJoin(googleAccounts, eq(googleAccounts.id, calendars.accountId))
 		.innerJoin(families, eq(families.id, events.familyId))
 		.where(
 			and(
@@ -54,13 +59,25 @@ export async function sendDueReminders(now = new Date()) {
 		.returning({ id: events.id });
 	const claimedIds = new Set(claimed.map((c) => c.id));
 
-	for (const { event, calendarMemberId, writable, timezone } of due) {
+	// Ausblende-Regeln je Familie: „nur für mich“-Termine erinnern nur diese Person
+	const filters = new Map<string, CalendarFilter[]>();
+	for (const familyId of new Set(due.map((r) => r.event.familyId))) {
+		filters.set(familyId, await listFilters(familyId));
+	}
+
+	for (const { event, calendarMemberId, writable, ownerId, timezone } of due) {
 		if (!claimedIds.has(event.id)) continue;
-		const memberIds = event.memberIds.length
-			? event.memberIds
-			: calendarMemberId
-				? [calendarMemberId]
-				: undefined;
+		const onlyFor = privateOwner(
+			{ title: event.title, ownerId },
+			filters.get(event.familyId) ?? []
+		);
+		const memberIds = onlyFor
+			? [onlyFor]
+			: event.memberIds.length
+				? event.memberIds
+				: calendarMemberId
+					? [calendarMemberId]
+					: undefined;
 		notify(
 			{ familyId: event.familyId, memberIds },
 			{

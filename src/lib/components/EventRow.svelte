@@ -1,6 +1,7 @@
 <script lang="ts">
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Lock from '@lucide/svelte/icons/lock';
 	import Avatar from './Avatar.svelte';
 	import { eventColor, eventMemberIds, timeLabel, type ViewEvent } from '#lib/calendar/view.js';
 
@@ -13,7 +14,7 @@
 		onclick,
 		large = false
 	}: {
-		event: ViewEvent & { location?: string | null; pending?: boolean };
+		event: ViewEvent & { location?: string | null; pending?: boolean; onlyFor?: string | null };
 		day: string;
 		timezone: string;
 		members: { id: string; displayName: string; avatar: string; color: string }[];
@@ -46,6 +47,13 @@
 			</span>
 		{/if}
 	</span>
+	{#if event.onlyFor}
+		<span class="text-subtle" title="Nur für dich sichtbar – nicht am Tablet">
+			<Lock class="size-3.5" aria-hidden="true" /><span class="sr-only">
+				Nur für dich sichtbar
+			</span>
+		</span>
+	{/if}
 	{#if event.pending}
 		<span class="text-subtle" title="Wird mit Google abgeglichen">
 			<RefreshCw class="size-3.5" aria-hidden="true" /><span class="sr-only">

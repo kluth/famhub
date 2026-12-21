@@ -8,6 +8,7 @@ import { balances, choreBoard, completeChore, type BoardChore } from '../chores.
 import { addItem, listItems, listLists } from '../shopping.js';
 import { mealsOn } from '../meals.js';
 import { eventsForDays } from '../calendar.js';
+import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 import { pickupsBetween } from '../waste.js';
 import { listCountdowns, specialSources } from '../special-days.js';
 import { getWeather } from '../weather.js';
@@ -206,7 +207,7 @@ async function runIntent(
 
 		case 'agenda': {
 			const date = addDays(today, intent.day);
-			const events = await eventsForDays(family, date, 1);
+			const events = await eventsForDays(family, date, 1, KIOSK_VIEWER);
 			const when = dayWords(intent.day, today);
 			const When = when.charAt(0).toUpperCase() + when.slice(1);
 			if (events.length === 0) return reply(`${When} steht nichts im Kalender.`);

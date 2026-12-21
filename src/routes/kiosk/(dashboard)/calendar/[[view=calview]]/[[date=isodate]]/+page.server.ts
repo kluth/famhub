@@ -16,6 +16,7 @@ import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { monthGrid, weekDays } from '#lib/calendar/view.js';
 import { liveKey } from '#lib/live-topics.js';
+import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 
 export const load: PageServerLoad = async (event) => {
@@ -26,7 +27,7 @@ export const load: PageServerLoad = async (event) => {
 	const date = event.params.date ?? today;
 	const days = view === 'week' ? weekDays(date) : monthGrid(date).flat();
 	const [events, calendars, pickups] = await Promise.all([
-		eventsForDays(family, days[0], days.length),
+		eventsForDays(family, days[0], days.length, KIOSK_VIEWER),
 		listCalendars(family.id),
 		pickupsBetween(family.id, days[0], days[days.length - 1])
 	]);
@@ -69,14 +70,14 @@ export const actions: Actions = {
 		try {
 			const { family, member } = await requireKioskMember(event);
 			if (member.role !== 'parent') throw new FormError('Termine ändern nur Eltern.');
-			const found = await getEvent(family.id, raw(form, 'id'));
+			const found = await getEvent(family.id, raw(form, 'id'), KIOSK_VIEWER);
 			if (!found) throw new FormError('Termin nicht gefunden.');
 			const ctx = await eventContext(family.id);
 			const input = parseEventForm(form, family.timezone, {
 				...ctx,
 				calendarIds: [found.calendar.id]
 			});
-			await updateEvent(family, found.event.id, input);
+			await updateEvent(family, found.event.id, input, KIOSK_VIEWER);
 			return { updated: true };
 		} catch (e) {
 			return formFail(e);
@@ -88,7 +89,7 @@ export const actions: Actions = {
 		try {
 			const { family, member } = await requireKioskMember(event);
 			if (member.role !== 'parent') throw new FormError('Termine löschen nur Eltern.');
-			await deleteEvent(family.id, raw(form, 'id'));
+			await deleteEvent(family.id, raw(form, 'id'), KIOSK_VIEWER);
 			return { deleted: true };
 		} catch (e) {
 			return formFail(e);

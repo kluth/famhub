@@ -638,15 +638,28 @@ tailscale_abort() {
 }
 
 tailscale_origin() {
-	local st="" state="" dns key
+	local st="" state="" dns key waited limit approve_hint=""
 	say "Melde FamHub bei Tailscale an …"
 	docker compose up -d tailscale >/dev/null
 	while :; do
-		for _ in $(seq 1 45); do
+		waited=0
+		while :; do
 			st="$(ts_status)"
 			state="$(json_str BackendState <<<"$st")"
 			[[ "$state" == Running ]] && break 2
+			limit=90
+			if [[ "$state" == NeedsMachineAuth ]]; then
+				# Tailnet mit Geräte-Freigabe: warten, bis jemand das Gerät freigibt
+				limit=600
+				if [[ -z "$approve_hint" ]]; then
+					warn "Das Gerät muss in Tailscale noch freigegeben werden: https://login.tailscale.com/admin/machines"
+					warn "Dort beim Gerät „$(env_get TAILSCALE_HOSTNAME)“ auf „Approve“ klicken – das Skript wartet bis zu 10 Minuten."
+					approve_hint=1
+				fi
+			fi
+			((waited < limit)) || break
 			sleep 2
+			waited=$((waited + 2))
 		done
 		docker compose logs --tail 20 tailscale >&2 || true
 		warn "Die Anmeldung bei Tailscale klappt nicht (Status: ${state:-unbekannt}). Meist ist der Auth-Key abgelaufen oder schon benutzt."

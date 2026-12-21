@@ -252,6 +252,110 @@ test('Weiteren Kalender einschalten und einer Person zuordnen', async () => {
 	await expect(tablet.getByText('Schulfest').first()).toBeVisible({ timeout: 10_000 });
 });
 
+test('Termine ausblenden: nur für mich bzw. nur nicht am Tablet', async ({ browser }) => {
+	// Zweiter Elternteil in derselben Familie
+	await parent.goto('/app/members');
+	await parent.getByLabel('Für wen? (optional)').fill('Mama');
+	await parent.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+	const invite = await parent.getByTestId('invite-url').inputValue();
+	const mama = await newPage(browser);
+	await mama.goto(invite);
+	await mama.getByLabel('Dein Name').fill('Mama');
+	await mama.getByLabel('E-Mail').fill('mama.kalender@example.test');
+	await mama.getByLabel(/^Passwort/).fill('kalender-geheim-456');
+	await mama.getByRole('button', { name: /Konto/ }).click();
+	await expect(mama).toHaveURL(/\/app$/);
+
+	// Papas Lernzeit in seinem Google-Kalender, ein gleichnamiger Termin im Familienkalender von FamHub
+	await parent.request.post(`${MOCK_URL}/mock/google/calendars/${GOOGLE_PRIMARY}/events`, {
+		data: {
+			summary: 'Coursera: Lernzeit',
+			start: { dateTime: `${TOMORROW}T07:00:00+01:00` },
+			end: { dateTime: `${TOMORROW}T08:00:00+01:00` }
+		}
+	});
+	await addEvent(parent, {
+		title: 'Coursera-Treffen der Familie',
+		date: TOMORROW,
+		start: '18:00',
+		end: '19:00'
+	});
+	await syncNow(parent);
+	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
+	const tabletEvent = (title: string) => tablet.getByTestId('event').filter({ hasText: title });
+	await expect(tabletEvent('Coursera: Lernzeit')).toBeVisible();
+
+	// Regel „nur für mich“ – mit Vorschau, welche Termine sie trifft
+	await parent.goto('/app/calendar/settings');
+	const section = parent.getByRole('region', { name: 'Termine ausblenden' });
+	await section.getByLabel('Titel enthält').fill('  COURSERA ');
+	await section.getByRole('button', { name: 'Ausblenden' }).click();
+	await expect(section.getByRole('status')).toHaveText('Regel gespeichert');
+	const rule = section.getByTestId('calendar-filter');
+	await expect(rule).toContainText('„COURSERA“');
+	await expect(rule).toContainText('Nur für mich');
+	// Nur Papas eigener Kalender zählt, nicht der Familienkalender
+	await expect(rule).toContainText('1 Termin in den nächsten 60 Tagen, z. B. „Coursera: Lernzeit“');
+
+	// Dieselbe Regel noch einmal wird abgelehnt
+	await section.getByLabel('Titel enthält').fill('coursera');
+	await section.getByRole('button', { name: 'Ausblenden' }).click();
+	await expect(section.getByRole('alert')).toHaveText('Diese Regel gibt es schon.');
+
+	// Tablet: Lernzeit weg (live), der Familientermin bleibt
+	await expect(tabletEvent('Coursera: Lernzeit')).toHaveCount(0, { timeout: 10_000 });
+	await expect(tabletEvent('Coursera-Treffen der Familie')).toBeVisible();
+
+	// Papa sieht sie mit Schloss, Mama gar nicht – auch nicht über den direkten Link
+	await parent.goto('/app/calendar');
+	const own = parent.getByTestId('event').filter({ hasText: 'Coursera: Lernzeit' });
+	await expect(own).toContainText('Nur für dich sichtbar');
+	const href = await own.getAttribute('href');
+	await mama.goto('/app/calendar');
+	await expect(mama.getByText('Elternabend')).toBeVisible();
+	await expect(mama.getByText('Coursera-Treffen der Familie')).toBeVisible();
+	await expect(mama.getByText('Coursera: Lernzeit')).toHaveCount(0);
+	expect((await mama.goto(href!))?.status()).toBe(404);
+	// Mama sieht Papas Regeln nicht
+	await mama.goto('/app/calendar/settings');
+	await expect(mama.getByTestId('calendar-filter')).toHaveCount(0);
+
+	// Regel „nur nicht am Tablet“: alle sehen den Termin in der App, das Tablet nicht
+	await parent.goto('/app/calendar/settings');
+	await section.getByLabel('Titel enthält').fill('Elternabend');
+	await section.getByText('Nur nicht am Tablet').click();
+	await section.getByRole('button', { name: 'Ausblenden' }).click();
+	await expect(section.getByTestId('calendar-filter')).toHaveCount(2);
+	await expect(tabletEvent('Elternabend')).toHaveCount(0, { timeout: 10_000 });
+	await mama.goto('/app/calendar');
+	await expect(mama.getByTestId('event').filter({ hasText: 'Elternabend' })).not.toContainText(
+		'Nur für dich'
+	);
+
+	// Mama kann Papas Regel nicht löschen
+	const ids = await section
+		.locator('input[name="filterId"]')
+		.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+	const stolen = await mama.request.post('/app/calendar/settings?/deleteFilter', {
+		form: { filterId: ids[1] },
+		headers: { origin: 'http://localhost:4174' }
+	});
+	expect(await stolen.text()).toContain('Regel nicht gefunden.');
+	await expect(section.getByTestId('calendar-filter')).toHaveCount(2);
+
+	// Regel entfernen: Termin ist am Tablet wieder da
+	await section
+		.getByTestId('calendar-filter')
+		.filter({ hasText: 'Elternabend' })
+		.getByRole('button', { name: 'Regel „Elternabend“ entfernen' })
+		.click();
+	await expect(section.getByRole('status')).toHaveText('Regel entfernt');
+	await expect(section.getByTestId('calendar-filter')).toHaveCount(1);
+	await expect(tabletEvent('Elternabend')).toBeVisible({ timeout: 10_000 });
+	await tablet.goto(`/kiosk/calendar/week/${TODAY}`);
+	await mama.context().close();
+});
+
 test('Neue Termine landen in Google – Ändern und Löschen auch', async () => {
 	await parent.goto('/app/calendar/settings');
 	const primary = parent.getByTestId(`calendar-${GOOGLE_PRIMARY}`);

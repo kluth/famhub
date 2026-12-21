@@ -9,6 +9,7 @@ import { liveKey } from '#lib/live-topics.js';
 import { listPosts } from '#lib/server/posts.js';
 import { getWeather } from '#lib/server/weather.js';
 import { eventsForDays } from '#lib/server/calendar.js';
+import { memberViewer } from '#lib/calendar/filters.js';
 import { choreBoard } from '#lib/server/chores.js';
 import { listLists } from '#lib/server/shopping.js';
 import { todayFor } from '#lib/server/today.js';
@@ -20,7 +21,7 @@ import { pickupHint } from '#lib/waste.js';
 import { addDays } from '#lib/chores/schedule.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family, user } = requireFamilyMember(event);
+	const { family, user, member } = requireFamilyMember(event);
 	event.depends(liveKey('posts'), liveKey('devices'), liveKey('members'));
 	event.depends(liveKey('family'), liveKey('calendar'), liveKey('chores'), liveKey('shopping'));
 	event.depends(liveKey('meals'));
@@ -45,7 +46,7 @@ export const load: PageServerLoad = async (event) => {
 			.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt))),
 		listPosts(family.id, 3),
 		getWeather(family.latitude, family.longitude, family.timezone),
-		eventsForDays(family, today, 2),
+		eventsForDays(family, today, 2, memberViewer(member.id)),
 		choreBoard(family.id, today),
 		listLists(family.id),
 		listSubscriptions(user.id),

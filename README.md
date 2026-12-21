@@ -32,6 +32,13 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 15 – Termine ausblenden ✅
+
+- **Regeln „Titel enthält …“** unter _Kalender → Einstellungen → Termine ausblenden_, z. B. für Lernzeiten, die nur einen selbst betreffen. In Google bleibt alles, wie es ist.
+- **Nur für mich**: Der Termin fehlt am Tablet und bei den anderen in der App, auch in der Sprachsteuerung. Erinnerungen bekommt nur man selbst. In der eigenen App trägt er ein Schloss. Die Regel gilt nur für die eigenen Kalender, also das selbst verbundene Google-Konto und zugeordnete Kalender. So kann niemand Termine anderer verstecken.
+- **Nur nicht am Tablet**: Der Termin fehlt nur am Tablet. In der App sehen ihn alle.
+- Groß- und Kleinschreibung ist egal. Eine Vorschau zeigt, wie viele Termine der nächsten 60 Tage eine Regel trifft, mit Beispielen.
+
 ### Meilenstein 14 – Sicherer Zugang von überall ✅
 
 - **Tunnel-Assistent im Installationsskript**: Auswahl zwischen Heimnetz, Cloudflare Tunnel (eigene Domain) und Tailscale Funnel (ohne Domain). Ohne Portfreigabe am Router, auch mit DS-Lite.
