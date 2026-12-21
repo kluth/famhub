@@ -2,6 +2,8 @@
 	import Avatar from './Avatar.svelte';
 	import { NOTE_STYLES, type NoteColorName } from '#lib/notes.js';
 	import type { Snippet } from 'svelte';
+	import Hourglass from '@lucide/svelte/icons/hourglass';
+	import Pin from '@lucide/svelte/icons/pin';
 
 	type Post = {
 		id: string;
@@ -51,20 +53,31 @@
 
 {#snippet content()}
 	{#if post.pinned}
-		<span class="absolute -top-2 right-3 text-2xl" title="Angeheftet" aria-label="Angeheftet">
-			📌
+		<span
+			class="absolute top-3 right-3 flex size-7 items-center justify-center rounded-full bg-canvas/60 text-fg"
+			title="Angeheftet"
+		>
+			<Pin class="size-4" aria-hidden="true" /><span class="sr-only">Angeheftet</span>
 		</span>
 	{/if}
-	<p class="break-words whitespace-pre-line {size === 'lg' ? 'text-xl leading-snug' : ''}">
+	<p
+		class="break-words whitespace-pre-line {post.pinned ? 'pr-8' : ''} {size === 'lg'
+			? 'text-xl leading-snug'
+			: ''}"
+	>
 		{post.text}
 	</p>
-	<div class="mt-auto flex items-center gap-2 text-sm text-stone-600">
+	<div class="mt-auto flex items-center gap-2 text-sm text-muted">
 		{#if post.author}
 			<Avatar member={post.author} size="sm" />
 			<span class="font-semibold">{post.author.displayName}</span>
 		{/if}
-		<span class="ml-auto">
-			{#if post.expiresAt}<span title="Läuft automatisch ab">⏳</span>{/if}
+		<span class="ml-auto inline-flex items-center gap-1">
+			{#if post.expiresAt}<span class="inline-flex" title="Läuft automatisch ab">
+					<Hourglass class="size-3.5" aria-hidden="true" /><span class="sr-only">
+						Läuft automatisch ab,
+					</span>
+				</span>{/if}
 			{when}
 		</span>
 	</div>
@@ -77,7 +90,7 @@
 	<button
 		type="button"
 		{onclick}
-		class="relative flex w-full flex-col gap-3 rounded-2xl p-4 text-left shadow-sm ring-1 active:scale-[0.98] {style.bg} {style.ring}"
+		class="relative flex w-full flex-col gap-3 rounded-card border p-4 text-left transition-transform active:scale-[0.98] {style.bg} {style.ring}"
 		data-testid="note"
 		data-post-id={post.id}
 	>
@@ -85,7 +98,7 @@
 	</button>
 {:else}
 	<article
-		class="relative flex w-full flex-col gap-3 rounded-2xl p-4 shadow-sm ring-1 {style.bg} {style.ring}"
+		class="relative flex w-full flex-col gap-3 rounded-card border p-4 {style.bg} {style.ring}"
 		data-testid="note"
 		data-post-id={post.id}
 	>

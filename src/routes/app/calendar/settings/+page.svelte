@@ -1,6 +1,8 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import { colorName } from '#lib/profile.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -15,7 +17,7 @@
 
 <svelte:head><title>Kalender & Google · FamHub</title></svelte:head>
 
-<a href="/app/calendar" class="text-sm text-teal-800">← Kalender</a>
+<BackLink href="/app/calendar" label="Kalender" />
 <h1 class="text-2xl font-bold">Kalender & Google</h1>
 
 {#if data.connected}
@@ -32,9 +34,9 @@
 {/if}
 
 <section class="space-y-4 card">
-	<h2 class="font-semibold">Google Kalender</h2>
+	<h2 class="text-lg font-bold">Google Kalender</h2>
 	{#if !data.googleConfigured}
-		<div class="space-y-2 text-sm text-stone-600">
+		<div class="space-y-2 text-sm text-muted">
 			<p>
 				Auf diesem Server ist noch kein Google-Zugang eingerichtet. Der Server-Admin trägt dazu
 				<code>GOOGLE_CLIENT_ID</code> und <code>GOOGLE_CLIENT_SECRET</code> ein (siehe README).
@@ -46,24 +48,24 @@
 		</div>
 	{:else}
 		{#if data.accounts.length === 0}
-			<p class="text-sm text-stone-600">
+			<p class="text-sm text-muted">
 				Verbinde dein Google-Konto: Termine erscheinen dann auf dem Tablet, und was ihr in FamHub
 				eintragt, landet auch in Google.
 			</p>
 		{/if}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each data.accounts as account (account.id)}
 				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="google-account">
 					<div class="min-w-0 grow">
-						<p class="font-medium">{account.email}</p>
-						<p class="text-xs text-stone-500">
+						<p class="font-semibold">{account.email}</p>
+						<p class="text-xs text-muted">
 							verbunden von {memberName(account.memberId)} ·
 							{account.lastSyncAt
 								? `zuletzt abgeglichen ${dateFmt.format(account.lastSyncAt)}`
 								: 'noch nicht abgeglichen'}
 						</p>
 						{#if account.lastError}
-							<p class="mt-1 text-sm text-rose-700" role="alert">{account.lastError}</p>
+							<p class="mt-1 text-sm text-danger" role="alert">{account.lastError}</p>
 						{/if}
 					</div>
 					{#if isParent}
@@ -95,7 +97,7 @@
 					{data.accounts.length ? '+ Weiteres Google-Konto' : 'Mit Google verbinden'}
 				</button>
 			</form>
-			<p class="text-xs text-stone-500">
+			<p class="text-xs text-muted">
 				Hinweis: Solange die Google-App des Servers im Testmodus ist, muss die Verbindung alle 7
 				Tage erneuert werden.
 			</p>
@@ -104,13 +106,13 @@
 </section>
 
 <section class="space-y-3 card">
-	<h2 class="font-semibold">Kalender</h2>
-	<p class="text-sm text-stone-600">
+	<h2 class="text-lg font-bold">Kalender</h2>
+	<p class="text-sm text-muted">
 		Ordne Kalender einer Person zu: Ihre Termine erscheinen dann in deren Farbe.
 	</p>
 	<ul class="space-y-3">
 		{#each data.calendars as cal (cal.id)}
-			<li class="rounded-xl ring-1 ring-stone-200" data-testid="calendar-{cal.name}">
+			<li class="rounded-control ring-1 ring-line" data-testid="calendar-{cal.name}">
 				<form
 					method="POST"
 					action="?/updateCalendar"
@@ -124,8 +126,8 @@
 					<input type="hidden" name="calendarId" value={cal.id} />
 					<div class="flex items-center gap-2">
 						<span class="size-4 shrink-0 rounded-full" style="background: {cal.color}"></span>
-						<p class="grow font-medium">{cal.name}</p>
-						<span class="text-xs text-stone-500">
+						<p class="grow font-semibold">{cal.name}</p>
+						<span class="text-xs text-muted">
 							{cal.accountEmail ?? 'nur in FamHub'}{cal.writable ? '' : ' · nur lesen'}
 						</span>
 					</div>
@@ -162,7 +164,7 @@
 					<div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Farbe">
 						{#each data.colors as c (c)}
 							<label
-								class="size-7 rounded-full ring-offset-2 has-checked:ring-2 has-checked:ring-stone-800"
+								class="size-8 cursor-pointer rounded-full ring-offset-4 ring-offset-surface focus-within-ring has-checked:ring-2 has-checked:ring-fg"
 								style="background: {c}"
 							>
 								<input
@@ -173,6 +175,7 @@
 									class="sr-only"
 									disabled={!isParent}
 								/>
+								<span class="sr-only">{colorName(c)}</span>
 							</label>
 						{/each}
 					</div>

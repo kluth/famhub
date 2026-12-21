@@ -12,6 +12,7 @@
 		"drizzle.config.ts",
 		"playwright.config.ts",
 		"playwright.smoke.config.ts",
+		"playwright.shots.config.ts",
 		"tests",
 		"scripts"
 	],

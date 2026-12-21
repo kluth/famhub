@@ -11,18 +11,18 @@
 <FormError {form} />
 
 {#if !data.note}
-	<p class="card text-stone-600">
+	<p class="card text-muted">
 		Hier landet, was du in einer anderen App über <strong>Teilen → FamHub</strong> schickst, zum Beispiel
 		eine Einkaufsliste aus dem Messenger oder ein Link für die Pinnwand.
 	</p>
 {:else}
 	{#if data.items.length > 0}
 		<form method="POST" action="?/shopping" class="space-y-4 card">
-			<h2 class="font-semibold">🛒 Auf die Einkaufsliste</h2>
+			<h2 class="text-lg font-bold">Auf die Einkaufsliste</h2>
 			<ul class="space-y-1" aria-label="Artikel">
 				{#each data.items as item, i (i)}
 					<li>
-						<label class="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-stone-50">
+						<label class="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-raised">
 							<input type="checkbox" name="item" value={item} checked class="size-5 rounded" />
 							{item}
 						</label>
@@ -44,7 +44,7 @@
 	{/if}
 
 	<form method="POST" action="?/board" class="space-y-3 card">
-		<h2 class="font-semibold">📌 An die Pinnwand</h2>
+		<h2 class="text-lg font-bold">An die Pinnwand</h2>
 		<label class="block">
 			<span class="label">Nachricht</span>
 			<textarea name="text" rows="4" maxlength="500" class="input">{data.note}</textarea>

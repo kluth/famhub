@@ -19,11 +19,11 @@
 	<link rel="icon" href={favicon} />
 	<link rel="manifest" href="/manifest.webmanifest" />
 	<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-	<meta name="theme-color" content="#0f766e" />
+	<meta name="theme-color" content="#121312" />
 	<meta name="apple-mobile-web-app-title" content="FamHub" />
 	<meta name="mobile-web-app-capable" content="yes" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
-	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+	<meta name="apple-mobile-web-app-status-bar-style" content="black" />
 	<title>FamHub</title>
 </svelte:head>
 

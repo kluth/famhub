@@ -36,7 +36,7 @@
 	let date = $state(start.date);
 	let endDate = $state(start.endDate || start.date);
 
-	const input = $derived(large ? 'input rounded-2xl px-4 py-3 text-xl' : 'input');
+	const input = $derived(large ? 'input rounded-card px-4 py-3 text-xl' : 'input');
 	const lockedCalendar = $derived(calendars.find((c) => c.id === start.calendarId));
 </script>
 
@@ -97,7 +97,7 @@
 	<div class="flex flex-wrap gap-2">
 		{#each members as m (m.id)}
 			<label
-				class="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-2 has-checked:ring-teal-600"
+				class="flex cursor-pointer items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1 focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				<input
 					type="checkbox"
@@ -116,7 +116,7 @@
 {#if lockCalendar}
 	<input type="hidden" name="calendarId" value={start.calendarId} />
 	{#if lockedCalendar}
-		<p class="text-sm text-stone-500">
+		<p class="text-sm text-muted">
 			Kalender: <span style="color: {lockedCalendar.color}">●</span>
 			{lockedCalendar.name}
 		</p>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AVATARS, COLORS } from '#lib/profile.js';
+	import { AVATARS, COLORS, colorName } from '#lib/profile.js';
 
 	let {
 		avatar = $bindable(AVATARS[0]),
@@ -12,10 +12,10 @@
 	<div class="grid grid-cols-8 gap-2">
 		{#each AVATARS as a (a)}
 			<label
-				class="flex aspect-square cursor-pointer items-center justify-center rounded-xl text-2xl ring-2 transition {avatar ===
+				class="flex aspect-square cursor-pointer items-center justify-center rounded-control text-2xl ring-2 focus-within-ring transition {avatar ===
 				a
-					? 'bg-teal-50 ring-teal-600'
-					: 'ring-transparent hover:bg-stone-100'}"
+					? 'bg-accent-soft ring-accent'
+					: 'ring-transparent hover:bg-raised'}"
 			>
 				<input type="radio" name="avatar" value={a} bind:group={avatar} class="sr-only" />{a}
 			</label>
@@ -28,13 +28,14 @@
 	<div class="flex flex-wrap gap-2">
 		{#each COLORS as c (c)}
 			<label
-				class="size-9 cursor-pointer rounded-full ring-offset-2 transition {color === c
-					? 'ring-2'
+				class="size-10 cursor-pointer rounded-full ring-offset-4 ring-offset-surface focus-within-ring transition {color ===
+				c
+					? 'ring-2 ring-fg'
 					: ''}"
-				style="background-color: {c}; --tw-ring-color: {c};"
+				style="background-color: {c};"
 			>
 				<input type="radio" name="color" value={c} bind:group={color} class="sr-only" />
-				<span class="sr-only">{c}</span>
+				<span class="sr-only">{colorName(c)}</span>
 			</label>
 		{/each}
 	</div>

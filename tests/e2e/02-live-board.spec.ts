@@ -44,7 +44,7 @@ test('Standort per Ortssuche festlegen, Wetter erscheint in der App', async () =
 		.getByRole('button', { name: 'Übernehmen' })
 		.click();
 	await expect(parent.getByText('Standort „Musterstadt, Hessen“ gespeichert.')).toBeVisible();
-	await expect(parent.getByText('📍 Musterstadt, Hessen')).toBeVisible();
+	await expect(parent.getByText('Musterstadt, Hessen', { exact: true })).toBeVisible();
 
 	await parent.goto('/app');
 	const weather = parent.getByTestId('weather');
@@ -60,7 +60,7 @@ test('Tablet zeigt Wetter, Wetter-API wird dank Cache nur einmal gefragt', async
 
 	const weather = tablet.getByTestId('weather');
 	await expect(weather).toContainText('3°');
-	await expect(weather).toContainText('↑ 4° ↓ 0°');
+	await expect(weather).toContainText(/Höchstens\s*4°.*tiefstens\s*0°/);
 	await expect(tablet.getByText('Noch keine Nachrichten – schreib die erste!')).toBeVisible();
 
 	await tablet.reload();
@@ -86,7 +86,7 @@ test('Nachricht vom Handy erscheint ohne Neuladen auf dem Tablet', async () => {
 });
 
 test('Kind schreibt am Tablet eine Notiz (Anmeldung wird abgefragt)', async () => {
-	await tablet.getByRole('button', { name: '+ Notiz' }).click();
+	await tablet.getByRole('button', { name: 'Neue Notiz' }).click();
 	await expect(tablet.getByText('Wer schreibt? Tippe unten auf dein Bild')).toBeVisible();
 
 	await tablet.getByTestId('member-Mia').click();
@@ -139,7 +139,7 @@ test('Server lehnt Löschen fremder Notizen auch bei direktem Aufruf ab', async 
 test('Anheften und Umbenennen kommen live auf dem Tablet an', async () => {
 	await parent.goto('/app/board');
 	await parent.getByRole('button', { name: 'Anheften' }).click();
-	await expect(tablet.getByTestId('note').getByLabel('Angeheftet')).toBeVisible();
+	await expect(tablet.getByTestId('note').getByTitle('Angeheftet')).toBeVisible();
 
 	await parent.goto('/app/members');
 	await parent.getByRole('link', { name: /Mia/ }).click();

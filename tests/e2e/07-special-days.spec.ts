@@ -84,7 +84,7 @@ test('Tablet zählt die Nächte und gratuliert dem Geburtstagskind', async () =>
 	await expect(chips.nth(1)).toContainText('Noch 5× schlafen');
 
 	await tablet.getByTestId('member-Lina').click();
-	await expect(tablet.getByRole('heading', { name: '🎂 Alles Gute, Lina!' })).toBeVisible();
+	await expect(tablet.getByRole('heading', { name: 'Alles Gute, Lina!' })).toBeVisible();
 });
 
 test('Am Vorabend kommt eine Mitteilung – genau einmal', async () => {

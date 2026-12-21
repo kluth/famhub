@@ -51,12 +51,12 @@ test.beforeAll(async ({ browser }) => {
 	await addChild(parent, 'Tom', '4321');
 
 	await parent.goto('/app/chores');
-	await parent.getByRole('button', { name: '+ Neue Aufgabe' }).click();
+	await parent.getByRole('button', { name: 'Neue Aufgabe' }).click();
 	const form = parent.locator('form[action="?/create"]');
 	await form.getByRole('button', { name: '🪥 Zähne putzen' }).click();
 	await form.getByRole('button', { name: '⭐ 5', exact: true }).click();
 	await form.getByRole('button', { name: 'Aufgabe anlegen' }).click();
-	await expect(parent.getByRole('button', { name: '+ Neue Aufgabe' })).toBeVisible();
+	await expect(parent.getByRole('button', { name: 'Neue Aufgabe' })).toBeVisible();
 
 	tablet = await newPage(browser, TABLET);
 	// Sprachausgabe von Fully Kiosk nachbilden und mitschreiben

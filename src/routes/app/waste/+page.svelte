@@ -38,9 +38,9 @@
 <svelte:head><title>Müllabfuhr · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">Müllabfuhr</h1>
-<p class="text-sm text-stone-600">
+<p class="text-sm text-muted">
 	Das Tablet zeigt am Vortag, welche Tonne raus muss, und am Abend kommt eine Mitteilung
-	(einstellbar unter <a class="font-semibold text-teal-700" href="/app/notifications">
+	(einstellbar unter <a class="font-semibold text-accent" href="/app/notifications">
 		Mitteilungen
 	</a>).
 </p>
@@ -52,20 +52,20 @@
 
 <section class="card p-0" aria-label="Nächste Abholungen">
 	{#if byDay.length === 0}
-		<p class="p-4 text-sm text-stone-500">
+		<p class="p-4 text-sm text-muted">
 			Noch keine Abholtermine. {data.isParent
 				? 'Verbinde unten den Abfuhrkalender deiner Stadt oder trag einen Rhythmus ein.'
 				: ''}
 		</p>
 	{:else}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each byDay as [date, list] (date)}
 				<li class="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="pickup-day">
-					<span class="w-44 shrink-0 text-sm font-semibold text-stone-600">
+					<span class="w-44 shrink-0 text-sm font-semibold text-muted">
 						{when(date)}
 					</span>
 					{#each list as p (p.type)}
-						<span class="rounded-full px-3 py-1 text-sm font-medium {WASTE_TYPES[p.type].tone}">
+						<span class="rounded-full px-3 py-1 text-sm font-semibold {WASTE_TYPES[p.type].tone}">
 							{WASTE_TYPES[p.type].icon}
 							{pickupLabel(p)}
 						</span>
@@ -79,8 +79,8 @@
 {#if data.isParent && data.feed}
 	<section class="space-y-4 card">
 		<div>
-			<h2 class="text-lg font-semibold">📅 Abfuhrkalender der Stadt</h2>
-			<p class="text-sm text-stone-600">
+			<h2 class="text-lg font-bold">Abfuhrkalender der Stadt</h2>
+			<p class="text-sm text-muted">
 				Die meisten Städte und Landkreise bieten ihren Abfuhrkalender als iCal/ICS-Link an (oft
 				„Kalender abonnieren“ in der Abfall-App oder auf der Website). Er wird zweimal täglich neu
 				geladen.
@@ -107,10 +107,7 @@
 			</div>
 		</form>
 		{#if data.feed.url && data.feed.syncedAt}
-			<p
-				class="text-sm {data.feed.error ? 'text-rose-700' : 'text-stone-500'}"
-				data-testid="feed-status"
-			>
+			<p class="text-sm {data.feed.error ? 'text-danger' : 'text-muted'}" data-testid="feed-status">
 				{data.feed.error
 					? `Letzter Versuch ${stamp.format(data.feed.syncedAt)}: ${data.feed.error}`
 					: `Zuletzt geladen ${stamp.format(data.feed.syncedAt)}`}
@@ -120,19 +117,19 @@
 
 	<section class="space-y-4 card">
 		<div>
-			<h2 class="text-lg font-semibold">🔁 Fester Rhythmus</h2>
-			<p class="text-sm text-stone-600">
+			<h2 class="text-lg font-bold">Fester Rhythmus</h2>
+			<p class="text-sm text-muted">
 				Ohne Kalender-Link: Abholung ab einem Tag regelmäßig, z. B. Restmüll alle 2 Wochen.
 			</p>
 		</div>
 		{#if data.rules.length > 0}
-			<ul class="divide-y divide-stone-100">
+			<ul class="divide-y divide-line">
 				{#each data.rules as rule (rule.id)}
 					<li class="flex items-center gap-3 py-2" data-testid="waste-rule">
 						<span class="text-xl" aria-hidden="true">{WASTE_TYPES[rule.type].icon}</span>
 						<span class="grow">
-							<span class="font-medium">{WASTE_TYPES[rule.type].label}</span>
-							<span class="text-sm text-stone-500">
+							<span class="font-semibold">{WASTE_TYPES[rule.type].label}</span>
+							<span class="text-sm text-muted">
 								· {interval(rule.intervalWeeks)} ab {shortDate.format(
 									new Date(`${rule.startDate}T00:00:00Z`)
 								)}

@@ -1,4 +1,9 @@
 <script lang="ts">
+	import Circle from '@lucide/svelte/icons/circle';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import Gift from '@lucide/svelte/icons/gift';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ChoreForm from '#lib/components/ChoreForm.svelte';
@@ -33,19 +38,21 @@
 
 <div class="flex items-center justify-between gap-2">
 	<h1 class="text-2xl font-bold">Aufgaben</h1>
-	<a href="/app/chores/rewards" class="btn-secondary">🎁 Belohnungen & Punkte</a>
+	<a href="/app/chores/rewards" class="btn-secondary">
+		<Gift class="size-4 text-star" aria-hidden="true" />Belohnungen & Punkte
+	</a>
 </div>
 
 <FormError {form} />
 
 <section class="space-y-3 card">
-	<h2 class="font-semibold">Punktestand</h2>
+	<h2 class="eyebrow">Punktestand</h2>
 	<ul class="flex flex-wrap gap-3">
 		{#each data.members as m (m.id)}
-			<li class="flex items-center gap-2 rounded-full bg-stone-50 py-1 pr-3 pl-1">
+			<li class="flex items-center gap-2 rounded-full border border-line bg-raised py-1 pr-3 pl-1">
 				<Avatar member={m} size="sm" />
 				<span class="text-sm">{m.displayName}</span>
-				<span class="font-semibold text-amber-700" data-testid="points-{m.displayName}">
+				<span class="font-bold text-star tabular-nums" data-testid="points-{m.displayName}">
 					⭐ {data.points[m.id] ?? 0}
 				</span>
 			</li>
@@ -54,17 +61,17 @@
 </section>
 
 <section class="space-y-3 card">
-	<h2 class="font-semibold">Heute</h2>
+	<h2 class="eyebrow">Heute</h2>
 	{#if data.board.length === 0}
-		<p class="text-stone-500">Heute steht nichts an.</p>
+		<p class="text-muted">Heute steht nichts an.</p>
 	{:else}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each data.board as chore (chore.id)}
 				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="today-{chore.title}">
 					<span class="text-3xl" aria-hidden="true">{chore.icon}</span>
 					<div class="min-w-0 grow">
-						<p class="font-medium">{chore.title}</p>
-						<p class="text-xs text-stone-500">⭐ {chore.points}</p>
+						<p class="font-semibold">{chore.title}</p>
+						<p class="text-xs font-semibold text-star">⭐ {chore.points}</p>
 					</div>
 					<div class="flex flex-wrap gap-2">
 						{#each chore.slots as slot, i (i)}
@@ -91,11 +98,11 @@
 			<input type="hidden" name="choreId" value={choreId} />
 			<input type="hidden" name="forMemberId" value={m.id} />
 			<button
-				class="flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm ring-1 ring-stone-200 hover:bg-teal-50"
+				class="flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong py-1 pr-2.5 pl-1 text-sm transition-colors hover:border-accent hover:bg-accent-soft"
 				aria-label="Erledigt von {m.displayName}"
 			>
 				<Avatar member={m} size="sm" />
-				☐
+				<Circle class="size-5 text-subtle" aria-hidden="true" />
 			</button>
 		</form>
 	{/if}
@@ -109,22 +116,22 @@
 	<form method="POST" action="?/undo" {@attach enhanced()}>
 		<input type="hidden" name="completionId" value={completionId} />
 		<button
-			class="flex items-center gap-1.5 rounded-full bg-teal-50 py-1 pr-3 pl-1 text-sm text-teal-800 ring-1 ring-teal-200"
+			class="flex min-h-11 items-center gap-1.5 rounded-full border border-accent/60 bg-accent-soft py-1 pr-2.5 pl-1 text-sm text-accent"
 			aria-label="{m?.displayName ?? 'Jemand'} hat es erledigt – rückgängig machen"
 			title="Rückgängig machen"
 		>
 			{#if m}<Avatar member={m} size="sm" />{/if}
-			✓
+			<CircleCheck class="size-5" aria-hidden="true" />
 		</button>
 	</form>
 {/snippet}
 
 <section class="space-y-3 card">
 	<div class="flex items-center justify-between">
-		<h2 class="font-semibold">Alle Aufgaben</h2>
+		<h2 class="eyebrow">Alle Aufgaben</h2>
 		{#if isParent && !creating}
 			<button type="button" class="btn-primary" onclick={() => (creating = true)}>
-				+ Neue Aufgabe
+				<Plus class="size-4" aria-hidden="true" />Neue Aufgabe
 			</button>
 		{/if}
 	</div>
@@ -133,7 +140,7 @@
 		<form
 			method="POST"
 			action="?/create"
-			class="space-y-4 rounded-xl bg-stone-50 p-4"
+			class="space-y-4 rounded-control border border-line bg-raised p-4"
 			{@attach enhanced(() => async ({ result, update }) => {
 				await update({ reset: false });
 				if (result.type === 'success') {
@@ -155,15 +162,15 @@
 	{/if}
 
 	{#if data.chores.length === 0}
-		<p class="text-stone-500">Noch keine Aufgaben angelegt.</p>
+		<p class="text-muted">Noch keine Aufgaben angelegt.</p>
 	{:else}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each data.chores as chore (chore.id)}
 				<li class="flex items-center gap-3 py-2">
 					<span class="text-2xl" aria-hidden="true">{chore.icon}</span>
 					<div class="min-w-0 grow">
-						<p class="font-medium">{chore.title}</p>
-						<p class="text-xs text-stone-500">
+						<p class="font-semibold">{chore.title}</p>
+						<p class="text-xs text-muted">
 							{describeSchedule(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}
 						</p>
 					</div>
@@ -175,10 +182,10 @@
 					{#if isParent}
 						<a
 							href="/app/chores/{chore.id}"
-							class="text-sm text-teal-800 underline"
+							class="btn-ghost px-3"
 							aria-label="{chore.title} bearbeiten"
 						>
-							Bearbeiten
+							<Pencil class="size-4" aria-hidden="true" />
 						</a>
 					{/if}
 				</li>

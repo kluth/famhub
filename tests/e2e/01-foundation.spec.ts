@@ -122,12 +122,12 @@ test('Benutzte Einladungen sind ungültig', async ({ browser }) => {
 test('Eltern legen Kinder an und setzen PINs', async () => {
 	await parent.goto('/app/members');
 
-	await parent.getByRole('button', { name: '+ Kind' }).click();
+	await parent.getByRole('button', { name: 'Kind', exact: true }).click();
 	await parent.getByLabel('Name', { exact: true }).fill('Lena');
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();
 	await expect(parent.getByText('Lena wurde hinzugefügt.')).toBeVisible();
 
-	await parent.getByRole('button', { name: '+ Kind' }).click();
+	await parent.getByRole('button', { name: 'Kind', exact: true }).click();
 	await parent.getByLabel('Name', { exact: true }).fill('Ben');
 	await parent.getByText('🐸').click();
 	await parent.getByLabel('PIN (optional, 4–6 Ziffern)').fill('1234');

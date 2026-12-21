@@ -1,1 +1,1 @@
-<p class="p-8 text-stone-500">Weiterleitung …</p>
+<p class="p-8 text-muted">Weiterleitung …</p>

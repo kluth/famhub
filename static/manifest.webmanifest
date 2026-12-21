@@ -8,8 +8,8 @@
 	"start_url": "/app",
 	"scope": "/",
 	"display": "standalone",
-	"background_color": "#fafaf9",
-	"theme_color": "#0f766e",
+	"background_color": "#121312",
+	"theme_color": "#121312",
 	"categories": ["lifestyle", "productivity"],
 	"launch_handler": { "client_mode": ["navigate-existing", "auto"] },
 	"icons": [

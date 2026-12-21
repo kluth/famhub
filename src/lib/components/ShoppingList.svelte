@@ -1,4 +1,8 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
+	import CloudUpload from '@lucide/svelte/icons/cloud-upload';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
 	import { CATEGORIES, categoryInfo } from '#lib/shopping/categories.js';
@@ -94,17 +98,21 @@
 		<li class="flex items-center {sizes.row}" data-testid="item-pending">
 			<span class="flex grow items-center gap-3 {sizes.text}">
 				<span
-					class="flex shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-stone-300 {sizes.box}"
+					class="flex shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-line-strong {sizes.box}"
 					aria-hidden="true"
 				></span>
 				<span>
 					{item.name}
 					{#if item.quantity}
-						<span class="text-stone-500">· {item.quantity}</span>
+						<span class="text-muted">· {item.quantity}</span>
 					{/if}
 				</span>
 			</span>
-			<span class="text-sm text-stone-500" title="Wird gesendet, sobald Netz da ist">⏳</span>
+			<span class="text-info" title="Wird gesendet, sobald Netz da ist">
+				<CloudUpload class="size-4" aria-hidden="true" /><span class="sr-only">
+					Wird gesendet, sobald Netz da ist
+				</span>
+			</span>
 		</li>
 	{:else}
 		<li class="flex items-center {sizes.row} {item.checked ? 'opacity-60' : ''}">
@@ -114,37 +122,43 @@
 				<button
 					class="flex grow items-center gap-3 text-left {sizes.text}"
 					aria-pressed={item.checked}
-					aria-label="{item.name}{item.quantity ? ` (${item.quantity})` : ''} {item.checked
+					aria-label="{item.name}{item.quantity ? ` ${item.quantity}` : ''} {item.checked
 						? 'wieder auf die Liste'
 						: 'abhaken'}"
 					data-testid="item"
 				>
 					<span
-						class="flex shrink-0 items-center justify-center rounded-lg border-2 {sizes.box} {item.checked
-							? 'border-teal-700 bg-teal-700 text-white'
-							: 'border-stone-300 bg-white'}"
+						class="flex shrink-0 items-center justify-center rounded-md border-2 {sizes.box} {item.checked
+							? 'border-accent bg-accent text-on-accent'
+							: 'border-line-strong bg-raised'}"
 						aria-hidden="true"
 					>
-						{item.checked ? '✓' : ''}
+						{#if item.checked}<Check class="size-4/5" strokeWidth={3} />{/if}
 					</span>
 					<span class={item.checked ? 'line-through' : ''}>
 						{item.name}
 						{#if item.quantity}
-							<span class="text-stone-500">· {item.quantity}</span>
+							<span class="text-muted">· {item.quantity}</span>
 						{/if}
 					</span>
 				</button>
 			</form>
 			<button
 				type="button"
-				class="shrink-0 rounded-full px-2 text-stone-400 {large ? 'text-2xl' : 'text-lg'}"
+				class="flex shrink-0 items-center justify-center rounded-full text-subtle transition-colors hover:bg-overlay hover:text-fg {large
+					? 'size-14'
+					: 'size-11'}"
 				onclick={() => (editId = item.id)}
 				aria-label="{item.name} bearbeiten"
 			>
-				✏️
+				<Pencil class={large ? 'size-6' : 'size-4'} aria-hidden="true" />
 			</button>
 			{#if item.pending}
-				<span class="text-sm text-stone-500" title="Wird gesendet, sobald Netz da ist">⏳</span>
+				<span class="text-info" title="Wird gesendet, sobald Netz da ist">
+					<CloudUpload class="size-4" aria-hidden="true" /><span class="sr-only">
+						Wird gesendet, sobald Netz da ist
+					</span>
+				</span>
 			{/if}
 		</li>
 	{/if}
@@ -167,7 +181,7 @@
 				bind:this={inputEl}
 				bind:value={input}
 				name="item"
-				class="input grow {large ? 'rounded-2xl px-5 py-4 text-2xl' : ''}"
+				class="input grow {large ? 'min-h-16 px-5 text-2xl' : ''}"
 				placeholder="z. B. 2 Liter Milch"
 				aria-label="Artikel hinzufügen"
 				autocomplete="off"
@@ -181,7 +195,7 @@
 				{/each}
 			</datalist>
 			<button
-				class="btn-primary shrink-0 {large ? 'rounded-2xl px-8 py-4 text-2xl' : ''}"
+				class="btn-primary shrink-0 {large ? 'min-h-16 px-8 text-2xl' : ''}"
 				disabled={!input.trim()}
 			>
 				Hinzufügen
@@ -189,8 +203,12 @@
 		</form>
 
 		{#if pwa.pending.length > 0}
-			<p class="rounded-xl bg-sky-50 px-4 py-2 text-sky-900 ring-1 ring-sky-200" role="status">
-				⏳ {pwa.pending.length === 1
+			<p
+				class="flex items-center gap-2 rounded-control border border-info/30 bg-info-soft px-4 py-2 text-info"
+				role="status"
+			>
+				<CloudUpload class="size-4 shrink-0" aria-hidden="true" />
+				{pwa.pending.length === 1
 					? 'Eine Änderung wird'
 					: `${pwa.pending.length} Änderungen werden`}
 				gesendet, sobald wieder Netz da ist.
@@ -198,21 +216,24 @@
 		{/if}
 
 		{#if feedback}
-			<p class="rounded-xl bg-amber-100 px-4 py-2 text-amber-900" role="status">{feedback}</p>
+			<p
+				class="rounded-control border border-warn/30 bg-warn-soft px-4 py-2 text-warn"
+				role="status"
+			>
+				{feedback}
+			</p>
 		{/if}
 
 		{#if suggestions.length > 0}
 			<div>
-				<p class="mb-2 font-semibold text-stone-500 {sizes.heading} tracking-wide uppercase">
-					Oft gekauft
-				</p>
+				<p class="mb-2 eyebrow {sizes.heading}">Oft gekauft</p>
 				<div class="flex flex-wrap gap-2" data-testid="suggestions">
 					{#each visibleSuggestions as s (s.key)}
 						<form method="POST" action="?/add" {@attach enhanced(submit())}>
 							<input type="hidden" name="listId" value={list.id} />
 							<input type="hidden" name="item" value={s.name} />
 							<button
-								class="rounded-full bg-white ring-1 ring-stone-200 active:bg-teal-50 {sizes.chip}"
+								class="rounded-full border border-line bg-raised transition-colors hover:border-line-strong active:bg-accent-soft {sizes.chip}"
 								aria-label="{s.name} hinzufügen"
 							>
 								{categoryInfo(s.category).icon}
@@ -223,7 +244,7 @@
 					{#if suggestions.length > visibleSuggestions.length}
 						<button
 							type="button"
-							class="rounded-full text-teal-800 underline {sizes.chip}"
+							class="rounded-full font-semibold text-accent underline {sizes.chip}"
 							onclick={() => (showAllSuggestions = true)}
 						>
 							Mehr …
@@ -236,17 +257,17 @@
 
 	<div class="min-h-0 space-y-4 overflow-y-auto">
 		{#if grouped.groups.length === 0}
-			<p class="py-6 text-center text-stone-500 {sizes.text}">
-				{grouped.checked.length ? 'Alles im Wagen! 🎉' : 'Die Liste ist leer.'}
+			<p class="py-6 text-center text-muted {sizes.text}">
+				{grouped.checked.length ? 'Alles im Wagen!' : 'Die Liste ist leer.'}
 			</p>
 		{/if}
 		{#each grouped.groups as group (group.key)}
 			<section aria-label={group.label} data-testid="category-{group.key}">
-				<h3 class="mb-1 font-semibold text-stone-500 {sizes.heading} tracking-wide uppercase">
+				<h3 class="mb-2 eyebrow {sizes.heading}">
 					<span aria-hidden="true">{group.icon}</span>
 					{group.label}
 				</h3>
-				<ul class="divide-y divide-stone-100 rounded-2xl bg-white ring-1 ring-stone-200">
+				<ul class="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
 					{#each group.items as item (item.id)}
 						{@render row(item)}
 					{/each}
@@ -257,17 +278,17 @@
 		{#if grouped.checked.length > 0}
 			<section aria-label="Im Wagen">
 				<div class="mb-1 flex items-center justify-between">
-					<h3 class="font-semibold text-stone-500 {sizes.heading} tracking-wide uppercase">
-						🛒 Im Wagen ({grouped.checked.length})
-					</h3>
+					<h3 class="eyebrow {sizes.heading}">Im Wagen ({grouped.checked.length})</h3>
 					<form method="POST" action="?/clearChecked" {@attach enhanced(submit())}>
 						<input type="hidden" name="listId" value={list.id} />
-						<button class="text-teal-800 underline {large ? 'text-xl' : 'text-sm'}">
+						<button
+							class="min-h-11 font-semibold text-accent underline {large ? 'text-xl' : 'text-sm'}"
+						>
 							Erledigte entfernen
 						</button>
 					</form>
 				</div>
-				<ul class="divide-y divide-stone-100 rounded-2xl bg-stone-50 ring-1 ring-stone-200">
+				<ul class="divide-y divide-line overflow-hidden rounded-card border border-line bg-canvas">
 					{#each grouped.checked as item (item.id)}
 						{@render row(item)}
 					{/each}
@@ -278,16 +299,11 @@
 </div>
 
 {#if editItem}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-4"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Artikel bearbeiten"
-	>
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Artikel bearbeiten">
 		<form
 			method="POST"
 			action="?/update"
-			class="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl"
+			class="w-full max-w-lg space-y-4 panel"
 			{@attach enhanced(submit(() => (editId = null)))}
 		>
 			<input type="hidden" name="id" value={editItem.id} />
@@ -307,7 +323,7 @@
 				<div class="grid grid-cols-2 gap-2">
 					{#each CATEGORIES as c (c.key)}
 						<label
-							class="flex items-center gap-2 rounded-xl px-3 py-2 ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-teal-600"
+							class="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3 py-2 focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 						>
 							<input
 								type="radio"
@@ -329,7 +345,7 @@
 					formnovalidate
 					aria-label="Artikel löschen"
 				>
-					🗑️ Löschen
+					<Trash2 class="size-4" aria-hidden="true" />Löschen
 				</button>
 				<div class="flex gap-2">
 					<button type="button" class="btn-secondary" onclick={() => (editId = null)}>

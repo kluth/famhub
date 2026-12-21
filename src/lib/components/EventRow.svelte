@@ -1,4 +1,6 @@
 <script lang="ts">
+	import MapPin from '@lucide/svelte/icons/map-pin';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Avatar from './Avatar.svelte';
 	import { eventColor, eventMemberIds, timeLabel, type ViewEvent } from '#lib/calendar/view.js';
 
@@ -27,22 +29,29 @@
 			.filter((m) => m !== undefined)
 	);
 	const classes = $derived(
-		`flex w-full items-center gap-3 rounded-xl border-l-4 bg-white py-2 pr-3 pl-3 text-left ring-1 ring-stone-200 ${large ? 'text-lg' : ''}`
+		`flex min-h-12 w-full items-center gap-3 rounded-control border border-l-4 border-line bg-raised py-2 pr-3 pl-3 text-left transition-colors ${large ? 'text-lg' : ''}`
 	);
 </script>
 
 {#snippet content()}
-	<span class="w-24 shrink-0 text-sm text-stone-500 tabular-nums {large ? 'text-base' : ''}">
+	<span class="w-24 shrink-0 text-sm text-muted tabular-nums {large ? 'text-base' : ''}">
 		{timeLabel(event, day, timezone)}
 	</span>
 	<span class="min-w-0 grow">
-		<span class="block truncate font-medium">{event.title}</span>
+		<span class="block truncate font-bold">{event.title}</span>
 		{#if event.location}
-			<span class="block truncate text-xs text-stone-500">📍 {event.location}</span>
+			<span class="flex items-center gap-1 truncate text-xs text-muted">
+				<MapPin class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">Ort:</span>
+				{event.location}
+			</span>
 		{/if}
 	</span>
 	{#if event.pending}
-		<span class="text-xs text-stone-400" title="Wird mit Google abgeglichen">⏳</span>
+		<span class="text-subtle" title="Wird mit Google abgeglichen">
+			<RefreshCw class="size-3.5" aria-hidden="true" /><span class="sr-only">
+				Wird mit Google abgeglichen
+			</span>
+		</span>
 	{/if}
 	<span class="flex shrink-0 -space-x-2">
 		{#each people as m (m.id)}
@@ -54,7 +63,7 @@
 {#if href}
 	<a
 		{href}
-		class="{classes} hover:bg-stone-50"
+		class="{classes} hover:bg-overlay"
 		style="border-left-color: {color}"
 		data-testid="event"
 	>
@@ -63,7 +72,7 @@
 {:else if onclick}
 	<button
 		type="button"
-		class="{classes} active:bg-stone-50"
+		class="{classes} active:bg-overlay"
 		style="border-left-color: {color}"
 		{onclick}
 		data-testid="event"

@@ -1,6 +1,7 @@
 <script lang="ts">
 	let { url, hint }: { url: string; hint?: string } = $props();
 	let copied = $state(false);
+	const id = $props.id();
 
 	async function copy() {
 		try {
@@ -21,9 +22,12 @@
 	}
 </script>
 
-<div class="space-y-2 alert-success">
-	<p class="font-semibold">Einladungslink erstellt – er wird nur jetzt angezeigt:</p>
+<div class="space-y-3 alert-success">
+	<label class="block font-bold" for="{id}-url">
+		Einladungslink erstellt – er wird nur jetzt angezeigt:
+	</label>
 	<input
+		id="{id}-url"
 		class="input font-mono text-xs"
 		readonly
 		value={url}
@@ -32,11 +36,12 @@
 	/>
 	<div class="flex gap-2">
 		<button type="button" class="btn-secondary" onclick={copy}>
-			{copied ? 'Kopiert ✓' : 'Kopieren'}
+			{copied ? 'Kopiert' : 'Kopieren'}
 		</button>
+		<span class="sr-only" role="status">{copied ? 'Link kopiert' : ''}</span>
 		{#if typeof navigator !== 'undefined' && 'share' in navigator}
 			<button type="button" class="btn-secondary" onclick={share}>Teilen</button>
 		{/if}
 	</div>
-	{#if hint}<p class="text-xs">{hint}</p>{/if}
+	{#if hint}<p class="text-xs text-fg">{hint}</p>{/if}
 </div>

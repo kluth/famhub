@@ -1,4 +1,10 @@
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import MapPin from '@lucide/svelte/icons/map-pin';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
@@ -84,16 +90,17 @@
 <div class="flex min-h-0 grow flex-col gap-3">
 	<div class="flex items-center gap-3">
 		<div
-			class="flex rounded-full bg-white p-1 ring-1 ring-stone-200"
+			class="flex rounded-full border border-line bg-surface p-1"
 			role="group"
 			aria-label="Ansicht"
 		>
 			{#each [['week', 'Woche'], ['month', 'Monat']] as [view, label] (view)}
 				<a
 					href={href(view, data.date)}
-					class="rounded-full px-5 py-2 text-lg font-semibold {data.view === view
-						? 'bg-teal-700 text-white'
-						: 'text-stone-600'}"
+					class="flex min-h-12 items-center rounded-full px-5 text-lg font-semibold {data.view ===
+					view
+						? 'bg-accent text-on-accent'
+						: 'text-muted'}"
 					aria-current={data.view === view ? 'page' : undefined}
 				>
 					{label}
@@ -102,30 +109,30 @@
 		</div>
 		<a
 			href={href(data.view, prev)}
-			class="rounded-full bg-white px-4 py-2 text-2xl ring-1 ring-stone-200"
+			class="btn-secondary min-h-14 rounded-full px-4"
 			aria-label="Zurück"
 		>
-			‹
+			<ChevronLeft class="size-6" aria-hidden="true" />
 		</a>
 		<a
 			href={href(data.view, next)}
-			class="rounded-full bg-white px-4 py-2 text-2xl ring-1 ring-stone-200"
+			class="btn-secondary min-h-14 rounded-full px-4"
 			aria-label="Weiter"
 		>
-			›
+			<ChevronRight class="size-6" aria-hidden="true" />
 		</a>
-		<h2 class="grow text-3xl font-bold">{title}</h2>
+		<h2 class="grow text-2xl font-bold">{title}</h2>
 		{#if !data.days.includes(data.today) || data.view === 'month'}
 			<a
 				href={href(data.view, data.today)}
-				class="rounded-full bg-white px-5 py-2 text-lg font-semibold ring-1 ring-stone-200"
+				class="btn-secondary min-h-14 rounded-full px-5 text-lg"
 			>
 				Heute
 			</a>
 		{/if}
 		<button
 			type="button"
-			class="rounded-full bg-teal-700 px-6 py-3 text-xl font-semibold text-white shadow active:bg-teal-900"
+			class="btn-primary min-h-14 px-7 text-xl"
 			onclick={() =>
 				startNew(
 					data.days.includes(data.today)
@@ -135,7 +142,7 @@
 							: `${month}-01`
 				)}
 		>
-			+ Termin
+			<Plus class="size-6" aria-hidden="true" />Neuer Termin
 		</button>
 	</div>
 
@@ -143,31 +150,33 @@
 		<div class="grid min-h-0 grow grid-cols-7 gap-2">
 			{#each data.days as day (day)}
 				<section
-					class="flex min-h-0 flex-col rounded-2xl p-2 ring-1 {day === data.today
-						? 'bg-teal-50 ring-2 ring-teal-500'
-						: 'bg-white/70 ring-stone-200'}"
+					class="flex min-h-0 flex-col rounded-card border p-2 {day === data.today
+						? 'border-accent/60 bg-accent-soft'
+						: 'border-line bg-surface'}"
 					aria-label={dayLabel(day, data.today)}
 				>
 					<button
 						type="button"
 						class="mb-2 flex items-baseline gap-1.5 px-1 text-left"
 						onclick={() => startNew(day)}
-						aria-label="Termin am {dayLabel(day, data.today)} eintragen"
 					>
-						<span class="text-lg font-semibold text-stone-500">{weekdayShort(day)}</span>
-						<span class="text-2xl font-bold">{dayOfMonth(day)}.</span>
+						<span class="text-lg font-semibold {day === data.today ? 'text-accent' : 'text-muted'}">
+							{weekdayShort(day)}
+						</span>
+						<span class="text-2xl font-bold tabular-nums">{dayOfMonth(day)}.</span>
+						<span class="sr-only">Termin eintragen</span>
 						{@render wasteIcons(day)}
 					</button>
 					<div class="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
 						{#each byDay.get(day) ?? [] as e (e.id)}
 							<button
 								type="button"
-								class="rounded-lg border-l-4 px-2 py-1.5 text-left"
+								class="rounded-md border-l-4 px-2 py-1.5 text-left"
 								style="border-left-color: {color(e)}; background: {color(e)}1f"
 								onclick={() => (openId = e.id)}
 								data-testid="event"
 							>
-								<span class="block text-xs text-stone-600 tabular-nums">
+								<span class="block text-xs text-muted tabular-nums">
 									{timeLabel(e, day, tz)}
 								</span>
 								<span class="line-clamp-2 text-base leading-tight font-semibold">{e.title}</span>
@@ -178,7 +187,7 @@
 			{/each}
 		</div>
 	{:else}
-		<div class="grid grid-cols-7 gap-1 px-1 text-center font-semibold text-stone-500">
+		<div class="grid grid-cols-7 gap-1 px-1 text-center font-semibold text-muted">
 			{#each WEEKDAY_SHORT as d (d)}<span>{d}</span>{/each}
 		</div>
 		<div class="grid min-h-0 grow auto-rows-fr gap-1">
@@ -214,17 +223,19 @@
 {#snippet monthCell(day: string, list: Event[])}
 	<button
 		type="button"
-		class="flex min-h-0 flex-col gap-0.5 overflow-hidden rounded-xl p-1.5 text-left ring-1 {day ===
+		class="flex min-h-0 flex-col gap-0.5 overflow-hidden rounded-control border p-1.5 text-left {day ===
 		data.today
-			? 'bg-teal-50 ring-2 ring-teal-500'
+			? 'border-accent/60 bg-accent-soft'
 			: day.slice(0, 7) === month
-				? 'bg-white/80 ring-stone-200'
-				: 'bg-stone-100/60 text-stone-400 ring-stone-200'}"
+				? 'border-line bg-surface'
+				: 'border-transparent bg-canvas text-subtle'}"
 		onclick={() => (openDay = day)}
-		aria-label="{dayLabel(day, data.today)}: {list.length} Termine"
 	>
+		<span class="sr-only">
+			{dayLabel(day, data.today)}, {list.length === 1 ? '1 Termin' : `${list.length} Termine`}
+		</span>
 		<span class="flex items-baseline justify-between gap-1">
-			<span class="text-lg font-bold">{dayOfMonth(day)}</span>
+			<span class="text-lg font-bold" aria-hidden="true">{dayOfMonth(day)}</span>
 			{@render wasteIcons(day)}
 		</span>
 		{#each list.slice(0, 3) as e (e.id)}
@@ -234,32 +245,27 @@
 			</span>
 		{/each}
 		{#if list.length > 3}
-			<span class="text-xs text-stone-500">+{list.length - 3} mehr</span>
+			<span class="text-xs text-muted">+{list.length - 3} mehr</span>
 		{/if}
 	</button>
 {/snippet}
 
 {#if openDay && !openEvent && !editing}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label={dayLabel(openDay, data.today)}
-	>
-		<div class="w-[40rem] space-y-4 rounded-3xl bg-white p-8 shadow-2xl">
+	<div class="scrim" role="dialog" aria-modal="true" aria-label={dayLabel(openDay, data.today)}>
+		<div class="w-[40rem] space-y-4 panel p-8">
 			<h2 class="text-2xl font-bold">{dayLabel(openDay, data.today)}</h2>
 			{#if (byDay.get(openDay) ?? []).length === 0}
-				<p class="text-lg text-stone-500">Keine Termine.</p>
+				<p class="text-lg text-muted">Keine Termine.</p>
 			{/if}
 			<div class="max-h-96 space-y-2 overflow-y-auto">
 				{#each byDay.get(openDay) ?? [] as e (e.id)}
 					<button
 						type="button"
-						class="flex w-full items-center gap-3 rounded-xl border-l-4 bg-stone-50 px-3 py-2 text-left text-lg"
+						class="flex w-full items-center gap-3 rounded-control border-l-4 bg-raised px-3 py-2 text-left text-lg"
 						style="border-left-color: {color(e)}"
 						onclick={() => (openId = e.id)}
 					>
-						<span class="w-28 shrink-0 text-base text-stone-500">{timeLabel(e, openDay, tz)}</span>
+						<span class="w-28 shrink-0 text-base text-muted">{timeLabel(e, openDay, tz)}</span>
 						<span class="grow font-semibold">{e.title}</span>
 					</button>
 				{/each}
@@ -267,21 +273,21 @@
 			<div class="flex justify-end gap-3">
 				<button
 					type="button"
-					class="rounded-full bg-white px-6 py-3 text-xl ring-1 ring-stone-300"
+					class="btn-secondary min-h-14 px-6 text-xl"
 					onclick={() => startNew(openDay!)}
 				>
-					+ Termin
+					<Plus class="size-6" aria-hidden="true" />Neuer Termin
 				</button>
 				<a
 					href={href('week', openDay)}
-					class="rounded-full bg-white px-6 py-3 text-xl ring-1 ring-stone-300"
+					class="btn-secondary min-h-14 px-6 text-xl"
 					onclick={() => (openDay = null)}
 				>
 					Woche zeigen
 				</a>
 				<button
 					type="button"
-					class="rounded-full bg-teal-700 px-8 py-3 text-xl font-semibold text-white"
+					class="btn-primary min-h-14 px-7 text-xl"
 					onclick={() => (openDay = null)}
 				>
 					Schließen
@@ -292,27 +298,25 @@
 {/if}
 
 {#if openEvent && !editing}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Termin"
-	>
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Termin">
 		<div
-			class="w-[40rem] space-y-4 rounded-3xl border-t-8 bg-white p-8 shadow-2xl"
+			class="w-[40rem] space-y-4 panel border-t-8 p-8"
 			style="border-top-color: {color(openEvent)}"
 		>
 			<h2 class="text-3xl font-bold">{openEvent.title}</h2>
-			<p class="text-xl text-stone-600">
+			<p class="text-xl text-muted">
 				{dayLabel(
 					openEvent.allDay && openEvent.startDate ? openEvent.startDate : (openDay ?? data.date),
 					data.today
 				)}
 				· {timeLabel(openEvent, openEvent.startDate ?? openDay ?? '', tz)}
 			</p>
-			{#if openEvent.location}<p class="text-lg">📍 {openEvent.location}</p>{/if}
+			{#if openEvent.location}<p class="flex items-center gap-2 text-lg">
+					<MapPin class="size-5 text-muted" aria-hidden="true" /><span class="sr-only">Ort:</span>
+					{openEvent.location}
+				</p>{/if}
 			{#if openEvent.description}
-				<p class="text-lg whitespace-pre-line text-stone-700">{openEvent.description}</p>
+				<p class="text-lg whitespace-pre-line text-fg">{openEvent.description}</p>
 			{/if}
 			<div class="flex flex-wrap gap-3">
 				{#each people(openEvent) as m (m.id)}
@@ -326,23 +330,21 @@
 				{#if isParent && openEvent.writable}
 					<button
 						type="button"
-						class="rounded-full bg-white px-6 py-3 text-xl ring-1 ring-stone-300"
+						class="btn-secondary min-h-14 px-6 text-xl"
 						onclick={() => (editing = 'edit')}
 					>
-						✏️ Ändern
+						<Pencil class="size-5" aria-hidden="true" />Ändern
 					</button>
 					<form method="POST" action="?/delete" {@attach enhanced(kioskSubmit(ctx, closeAll))}>
 						<input type="hidden" name="id" value={openEvent.id} />
-						<button
-							class="rounded-full bg-white px-6 py-3 text-xl text-rose-700 ring-1 ring-rose-300"
-						>
-							🗑️ Löschen
+						<button class="btn-danger min-h-14 px-6 text-xl">
+							<Trash2 class="size-5" aria-hidden="true" />Löschen
 						</button>
 					</form>
 				{/if}
 				<button
 					type="button"
-					class="rounded-full bg-teal-700 px-8 py-3 text-xl font-semibold text-white"
+					class="btn-primary min-h-14 px-7 text-xl"
 					onclick={() => (openId = null)}
 				>
 					Schließen
@@ -354,7 +356,7 @@
 
 {#if editing && ctx.activeMember}
 	<div
-		class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-900/60 p-6"
+		class="scrim items-start overflow-y-auto p-6"
 		role="dialog"
 		aria-modal="true"
 		aria-label={editing === 'new' ? 'Neuer Termin' : 'Termin ändern'}
@@ -362,7 +364,7 @@
 		<form
 			method="POST"
 			action={editing === 'new' ? '?/create' : '?/update'}
-			class="w-[52rem] space-y-4 rounded-3xl bg-white p-8 shadow-2xl"
+			class="w-[52rem] space-y-4 panel p-8"
 			{@attach enhanced(kioskSubmit(ctx, closeAll))}
 		>
 			<h2 class="text-2xl font-bold">{editing === 'new' ? 'Neuer Termin' : 'Termin ändern'}</h2>
@@ -386,14 +388,12 @@
 			<div class="flex justify-end gap-3">
 				<button
 					type="button"
-					class="rounded-full px-6 py-3 text-xl text-stone-600"
+					class="btn-ghost min-h-14 px-6 text-xl"
 					onclick={() => (editing = null)}
 				>
 					Abbrechen
 				</button>
-				<button class="rounded-full bg-teal-700 px-8 py-3 text-xl font-semibold text-white">
-					Speichern
-				</button>
+				<button class="btn-primary min-h-14 px-7 text-xl"> Speichern </button>
 			</div>
 		</form>
 	</div>

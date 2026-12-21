@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
@@ -8,7 +9,7 @@
 
 <svelte:head><title>{data.event.title} · FamHub</title></svelte:head>
 
-<a href="/app/calendar" class="text-sm text-teal-800">← Kalender</a>
+<BackLink href="/app/calendar" label="Kalender" />
 <h1 class="text-2xl font-bold">{data.event.title}</h1>
 
 <FormError {form} />
@@ -19,7 +20,7 @@
 	</p>
 {/if}
 {#if data.event.recurring}
-	<p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+	<p class="rounded-control bg-warn-soft p-3 text-sm text-warn">
 		Teil einer Terminserie: Änderungen gelten nur für diesen einen Termin.
 	</p>
 {/if}
@@ -47,7 +48,7 @@
 			if (!confirm(`„${data.event.title}“ löschen?`)) e.preventDefault();
 		}}
 	>
-		<p class="text-sm text-stone-600">
+		<p class="text-sm text-muted">
 			Termin löschen{data.event.recurring ? ' (nur diesen)' : ''}
 		</p>
 		<button class="btn-danger">Löschen</button>

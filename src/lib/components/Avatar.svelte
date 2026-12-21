@@ -16,8 +16,8 @@
 </script>
 
 <span
-	class="inline-flex shrink-0 items-center justify-center rounded-full ring-4 {sizes[size]}"
-	style="background-color: color-mix(in srgb, {member.color} 18%, white); --tw-ring-color: {member.color};"
+	class="inline-flex shrink-0 items-center justify-center rounded-full ring-2 {sizes[size]}"
+	style="background-color: color-mix(in srgb, {member.color} 24%, var(--color-raised)); --tw-ring-color: {member.color};"
 	role="img"
 	aria-label={member.displayName}
 >

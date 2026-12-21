@@ -2,11 +2,34 @@
 export const NOTE_COLORS = ['yellow', 'pink', 'blue', 'green'] as const;
 export type NoteColorName = (typeof NOTE_COLORS)[number];
 
-export const NOTE_STYLES: Record<NoteColorName, { bg: string; ring: string; label: string }> = {
-	yellow: { bg: 'bg-amber-100', ring: 'ring-amber-300', label: 'Gelb' },
-	pink: { bg: 'bg-pink-100', ring: 'ring-pink-300', label: 'Rosa' },
-	blue: { bg: 'bg-sky-100', ring: 'ring-sky-300', label: 'Blau' },
-	green: { bg: 'bg-lime-100', ring: 'ring-lime-300', label: 'Grün' }
+export const NOTE_STYLES: Record<
+	NoteColorName,
+	{ bg: string; ring: string; dot: string; label: string }
+> = {
+	yellow: {
+		bg: 'bg-note-yellow-soft',
+		ring: 'border-note-yellow/45',
+		dot: 'bg-note-yellow',
+		label: 'Gelb'
+	},
+	pink: {
+		bg: 'bg-note-pink-soft',
+		ring: 'border-note-pink/45',
+		dot: 'bg-note-pink',
+		label: 'Rosa'
+	},
+	blue: {
+		bg: 'bg-note-blue-soft',
+		ring: 'border-note-blue/45',
+		dot: 'bg-note-blue',
+		label: 'Blau'
+	},
+	green: {
+		bg: 'bg-note-green-soft',
+		ring: 'border-note-green/45',
+		dot: 'bg-note-green',
+		label: 'Grün'
+	}
 };
 
 export const POST_MAX_LENGTH = 500;

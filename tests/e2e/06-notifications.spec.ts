@@ -44,7 +44,7 @@ function subscribe(page: Page, endpointId: string, keys = phone.keys) {
 }
 
 async function kioskNote(text: string) {
-	await tablet.getByRole('button', { name: '+ Notiz' }).click();
+	await tablet.getByRole('button', { name: 'Neue Notiz' }).click();
 	const composer = tablet.getByRole('dialog', { name: 'Neue Notiz' });
 	if (!(await composer.isVisible())) await tablet.getByTestId('member-Lina').click();
 	await composer.getByLabel('Nachricht').fill(text);
@@ -73,7 +73,7 @@ test.beforeAll(async ({ browser }) => {
 
 test('Übersicht lädt zum Aktivieren ein und zeigt Termine, Aufgaben, Einkauf', async () => {
 	await parent.goto('/app');
-	await expect(parent.getByRole('region', { name: '📅 Termine' })).toContainText('Keine Termine');
+	await expect(parent.getByRole('region', { name: 'Termine' })).toContainText('Keine Termine');
 	await expect(parent.getByTestId('app-chores')).toContainText('Heute nichts zu tun.');
 	await expect(parent.getByTestId('app-shopping')).toContainText('Alle Listen sind leer.');
 	await parent.getByRole('link', { name: /Mitteilungen aktivieren/ }).click();
@@ -175,7 +175,7 @@ test('Eingelöste Belohnung lässt sich direkt in der Mitteilung erfüllen', asy
 	await tablet.goto('/kiosk/rewards');
 	if (await tablet.getByText('Wer bist du?').isVisible())
 		await tablet.getByTestId('member-Lina').click();
-	await tablet.getByRole('button', { name: 'Eis für 5 Punkte' }).click();
+	await tablet.getByRole('button', { name: 'Eis, 5 Punkte' }).click();
 	await tablet
 		.getByRole('dialog', { name: 'Belohnung einlösen' })
 		.getByRole('button', { name: 'Einlösen' })
@@ -242,7 +242,7 @@ test('Erinnerung 30 Minuten vor einem Termin', async () => {
 test('Übersicht auf dem Handy', async () => {
 	await parent.setViewportSize({ width: 390, height: 844 });
 	await parent.goto('/app');
-	await expect(parent.getByRole('region', { name: '📅 Termine' })).toContainText('Zahnarzt');
+	await expect(parent.getByRole('region', { name: 'Termine' })).toContainText('Zahnarzt');
 	await parent.screenshot({ path: 'test-results/app-start-handy.png' });
 	await parent.goto('/app/notifications');
 	await parent.screenshot({ path: 'test-results/app-mitteilungen.png', fullPage: true });

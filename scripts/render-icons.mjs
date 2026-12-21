@@ -16,7 +16,7 @@ const variants = [
 	{
 		name: 'maskable-512.png',
 		size: 512,
-		body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#0f766e"/><g transform="translate(64 64) scale(.75)">${inner.replace(/<rect[^>]*\/>/, '')}</g></svg>`
+		body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#1c2621"/><g transform="translate(64 64) scale(.75)">${inner.replace(/<rect[^>]*\/>/, '')}</g></svg>`
 	},
 	{
 		// Android zeigt das Badge einfarbig: weiße Haus-Silhouette, Herz ausgestanzt
@@ -26,17 +26,34 @@ const variants = [
 	}
 ];
 
-/** Icons der App-Shortcuts (lange auf das App-Symbol drücken). */
-for (const [name, emoji] of [
-	['shortcut-shopping.png', '🛒'],
-	['shortcut-calendar.png', '📅'],
-	['shortcut-chores.png', '✅'],
-	['shortcut-board.png', '📌']
+/** Icons der App-Shortcuts (lange auf das App-Symbol drücken): Lucide-Symbole wie in der App. */
+const lucide = async (/** @type {string} */ name) => {
+	const src = await readFile(
+		new URL(`../node_modules/@lucide/svelte/dist/icons/${name}.svelte`, import.meta.url),
+		'utf8'
+	);
+	/** @type {unknown} */
+	const raw = JSON.parse(/"node": (\[.*?\]) \};/s.exec(src)?.[1] ?? '[]');
+	const nodes = /** @type {[string, Record<string, string>][]} */ (raw);
+	return nodes
+		.map(
+			([tag, attrs]) =>
+				`<${tag} ${Object.entries(attrs)
+					.map(([k, v]) => `${k}="${v}"`)
+					.join(' ')}/>`
+		)
+		.join('');
+};
+for (const [name, icon] of [
+	['shortcut-shopping.png', 'shopping-cart'],
+	['shortcut-calendar.png', 'calendar-days'],
+	['shortcut-chores.png', 'list-checks'],
+	['shortcut-board.png', 'sticky-note']
 ]) {
 	variants.push({
 		name,
 		size: 96,
-		body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="48" r="48" fill="#ccfbf1"/><text x="48" y="50" font-size="52" text-anchor="middle" dominant-baseline="central" font-family="Noto Color Emoji">${emoji}</text></svg>`
+		body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="48" r="48" fill="#1c2621"/><g transform="translate(24 24) scale(2)" fill="none" stroke="#86cfae" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${await lucide(icon)}</g></svg>`
 	});
 }
 

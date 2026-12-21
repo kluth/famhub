@@ -1,4 +1,9 @@
 <script lang="ts">
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import Share2 from '@lucide/svelte/icons/share-2';
+	import Sun from '@lucide/svelte/icons/sun';
+	import SunDim from '@lucide/svelte/icons/sun-dim';
 	import type { SubmitFunction } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { enhanced } from '#lib/forms.js';
@@ -80,17 +85,19 @@
 	{#each data.lists as l (l.id)}
 		<a
 			href="/app/shopping/{l.id}"
-			class="flex shrink-0 items-center gap-2 rounded-full px-4 py-2 font-medium ring-1 {l.id ===
+			class="flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 font-semibold {l.id ===
 			data.list.id
-				? 'bg-teal-700 text-white ring-teal-700'
-				: 'bg-white ring-stone-200'}"
+				? 'border-accent bg-accent text-on-accent'
+				: 'border-line bg-surface text-muted'}"
 			aria-current={l.id === data.list.id ? 'page' : undefined}
 		>
 			<span aria-hidden="true">{l.icon}</span>
 			{l.name}
 			{#if l.openCount > 0}
 				<span
-					class="rounded-full px-2 text-xs {l.id === data.list.id ? 'bg-white/20' : 'bg-stone-100'}"
+					class="rounded-full px-2 text-xs tabular-nums {l.id === data.list.id
+						? 'bg-on-accent/15'
+						: 'bg-raised text-fg'}"
 				>
 					{l.openCount}
 				</span>
@@ -105,7 +112,7 @@
 
 {#if managing && data.canManage}
 	<section class="space-y-4 card">
-		<h2 class="font-semibold">Liste „{data.list.name}“</h2>
+		<h2 class="font-bold">Liste „{data.list.name}“</h2>
 		<form method="POST" action="?/updateList" class="space-y-3" {@attach enhanced(submit())}>
 			<input type="hidden" name="listId" value={data.list.id} />
 			{@render listFields(data.list.name, data.list.icon)}
@@ -114,23 +121,26 @@
 
 		<div>
 			<h3 class="label">Reihenfolge der Gänge in deinem Laden</h3>
-			<ol class="divide-y divide-stone-100 rounded-xl ring-1 ring-stone-200">
+			<ol class="divide-y divide-line rounded-control border border-line">
 				{#each data.list.categoryOrder as key, i (key)}
 					<li class="flex items-center gap-2 px-3 py-1.5" data-testid="order-{key}">
-						<span class="w-6 text-right text-sm text-stone-400">{i + 1}.</span>
+						<span class="w-6 text-right text-sm text-subtle">{i + 1}.</span>
 						<span aria-hidden="true">{categoryInfo(key).icon}</span>
 						<span class="grow text-sm">{categoryInfo(key).label}</span>
-						{#each [['up', '▲', 'nach oben'], ['down', '▼', 'nach unten']] as [direction, symbol, text] (direction)}
+						{#each [['up', 'nach oben'], ['down', 'nach unten']] as [direction, text] (direction)}
 							<form method="POST" action="?/moveCategory" {@attach enhanced(submit())}>
 								<input type="hidden" name="listId" value={data.list.id} />
 								<input type="hidden" name="category" value={key} />
 								<input type="hidden" name="direction" value={direction} />
 								<button
-									class="rounded px-2 py-1 text-stone-500 hover:bg-stone-100 disabled:opacity-30"
+									class="flex size-11 items-center justify-center rounded-control text-muted hover:bg-raised disabled:opacity-30"
 									disabled={direction === 'up' ? i === 0 : i === data.list.categoryOrder.length - 1}
 									aria-label="{categoryInfo(key).label} {text}"
 								>
-									{symbol}
+									{#if direction === 'up'}<ChevronUp
+											class="size-5"
+											aria-hidden="true"
+										/>{:else}<ChevronDown class="size-5" aria-hidden="true" />{/if}
 								</button>
 							</form>
 						{/each}
@@ -139,7 +149,9 @@
 			</ol>
 			<form method="POST" action="?/resetOrder" class="mt-2" {@attach enhanced(submit())}>
 				<input type="hidden" name="listId" value={data.list.id} />
-				<button class="text-sm text-teal-800 underline">Standard-Reihenfolge</button>
+				<button class="min-h-11 text-sm font-semibold text-accent underline">
+					Standard-Reihenfolge
+				</button>
 			</form>
 		</div>
 
@@ -159,7 +171,7 @@
 	</section>
 
 	<section class="space-y-3 card">
-		<h2 class="font-semibold">Neue Liste</h2>
+		<h2 class="font-bold">Neue Liste</h2>
 		<form
 			method="POST"
 			action="?/createList"
@@ -187,7 +199,7 @@
 		<div class="flex flex-wrap gap-2">
 			{#each data.listIcons as i (i)}
 				<label
-					class="flex size-11 items-center justify-center rounded-xl text-2xl ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-2 has-checked:ring-teal-600"
+					class="flex size-11 cursor-pointer items-center justify-center rounded-control border border-line text-2xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 				>
 					<input type="radio" name="icon" value={i} checked={i === icon} class="sr-only" />
 					{i}
@@ -198,7 +210,9 @@
 {/snippet}
 
 <div class="flex flex-wrap items-center gap-2">
-	<button type="button" class="btn-secondary" onclick={shareList}>📤 Liste teilen</button>
+	<button type="button" class="btn-secondary" onclick={shareList}>
+		<Share2 class="size-4" aria-hidden="true" />Liste teilen
+	</button>
 	{#if wake.supported}
 		<button
 			type="button"
@@ -207,14 +221,18 @@
 			onclick={toggleWake}
 			title="Der Bildschirm geht nicht aus, solange die Liste offen ist"
 		>
-			{wake.wanted ? '🔆 Bildschirm bleibt an' : '🔅 Bildschirm anlassen'}
+			{#if wake.wanted}<Sun class="size-4 text-warn" aria-hidden="true" />Bildschirm bleibt an{:else}<SunDim
+					class="size-4"
+					aria-hidden="true"
+				/>Bildschirm anlassen{/if}
 		</button>
 	{/if}
 	{#if shareNote}
-		<span class="text-sm text-stone-600" role="status">{shareNote}</span>
+		<span class="text-sm text-muted" role="status">{shareNote}</span>
 	{/if}
 </div>
 
-<section class="card">
+<section class="card p-4 sm:p-6" aria-labelledby="artikel">
+	<h2 id="artikel" class="sr-only">Artikel auf „{data.list.name}“</h2>
 	<ShoppingList list={data.list} items={data.items} suggestions={data.suggestions} {submit} />
 </section>

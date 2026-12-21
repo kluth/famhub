@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
@@ -8,7 +9,7 @@
 
 <svelte:head><title>Neuer Termin · FamHub</title></svelte:head>
 
-<a href="/app/calendar" class="text-sm text-teal-800">← Kalender</a>
+<BackLink href="/app/calendar" label="Kalender" />
 <h1 class="text-2xl font-bold">Neuer Termin</h1>
 
 <FormError {form} />

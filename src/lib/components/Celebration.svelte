@@ -23,7 +23,7 @@
 
 <button
 	type="button"
-	class="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 overflow-hidden bg-teal-900/50"
+	class="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 overflow-hidden bg-canvas/90 backdrop-blur-sm"
 	onclick={ondone}
 	aria-label="Schließen"
 >
@@ -37,10 +37,7 @@
 		</span>
 	{/each}
 	<span class="pop text-[10rem] leading-none" aria-hidden="true">{icon}</span>
-	<span
-		class="pop rounded-3xl bg-white px-10 py-5 text-4xl font-bold text-teal-800 shadow-2xl"
-		role="status"
-	>
+	<span class="pop panel px-10 py-5 text-4xl font-bold text-accent" role="status">
 		{text}
 	</span>
 </button>

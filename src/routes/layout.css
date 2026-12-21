@@ -1,48 +1,214 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 @plugin '@tailwindcss/forms';
 
+/*
+ * FamHub-Design „Abend“: dunkel, ruhig, gut lesbar.
+ * Alle Farben sind Rollen (Fläche, Text, Akzent …), keine Paletten-Töne. Kontraste nach
+ * WCAG 2.2 AA geprüft: Text ≥ 4.5:1 auf allen Flächen, Bedienelemente und Ränder ≥ 3:1.
+ */
 @theme {
-	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+	--font-sans:
+		'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif,
+		'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji';
+
+	--color-*: initial;
+	--color-transparent: transparent;
+	--color-current: currentColor;
+	--color-black: #000;
+	--color-white: #fff;
+
+	/* Flächen, von hinten nach vorn */
+	--color-canvas: #121312;
+	--color-surface: #1a1b1a;
+	--color-raised: #242523;
+	--color-overlay: #2c2d2b;
+	/* Linien: line für Trenner, line-strong für Ränder von Eingabefeldern (≥ 3:1) */
+	--color-line: #2e302d;
+	--color-line-strong: #767971;
+
+	/* Text */
+	--color-fg: #e8e7e0;
+	--color-muted: #b0b0a6;
+	--color-subtle: #8f9088;
+
+	/* Akzent (Salbei) und Signalfarben, jeweils mit gedämpfter Fläche */
+	--color-accent: #86cfae;
+	--color-accent-strong: #a6dec4;
+	--color-on-accent: #0d1a14;
+	--color-accent-soft: #1d2b25;
+	--color-danger: #f2998f;
+	--color-danger-soft: #2f1f1d;
+	--color-warn: #e9c26b;
+	--color-warn-soft: #2c2619;
+	--color-success: #9ad18b;
+	--color-success-soft: #1f2a1c;
+	--color-info: #8fb8ee;
+	--color-info-soft: #1b2331;
+	/* Notizzettel: Kante und gedämpfte Fläche */
+	--color-note-yellow: #e9c26b;
+	--color-note-yellow-soft: #29251a;
+	--color-note-pink: #eda3c4;
+	--color-note-pink-soft: #2b1f26;
+	--color-note-blue: #8fb8ee;
+	--color-note-blue-soft: #1b2331;
+	--color-note-green: #a8d08a;
+	--color-note-green-soft: #20291b;
+	/* Punkte/Sterne */
+	--color-star: #f0c35e;
+
+	--radius-card: 0.875rem;
+	--radius-control: 0.625rem;
 }
 
 @layer base {
+	:root {
+		color-scheme: dark;
+		accent-color: var(--color-accent);
+	}
+
 	html {
-		@apply bg-stone-100 text-stone-900 antialiased;
+		@apply bg-canvas font-sans text-fg antialiased;
+		font-feature-settings: 'ss01' off;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	::selection {
+		background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+	}
+
+	h1,
+	h2,
+	h3 {
+		@apply tracking-tight text-balance;
+	}
+
+	/* Sichtbarer Fokus für Tastatur und Schalter, nie für Maus/Touch */
+	:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+
+	a {
+		text-underline-offset: 0.2em;
+	}
+
+	/* Zahlen, die sich ändern (Uhr, Punkte, Zähler), springen nicht */
+	.tabular {
+		font-variant-numeric: tabular-nums;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		*,
+		::before,
+		::after {
+			animation-duration: 0.01ms !important;
+			animation-iteration-count: 1 !important;
+			transition-duration: 0.01ms !important;
+			scroll-behavior: auto !important;
+		}
+	}
+
+	/* Windows-Kontrastmodus: Systemfarben übernehmen, Ränder sichtbar lassen */
+	@media (forced-colors: active) {
+		.card,
+		.btn,
+		.input {
+			border: 1px solid CanvasText;
+		}
+	}
+
+	/* Formular-Plugin: Häkchen und Radios im dunklen Stil */
+	[type='checkbox'],
+	[type='radio'] {
+		@apply border-line-strong bg-raised text-accent;
+	}
+	[type='checkbox']:checked,
+	[type='radio']:checked {
+		--tw-checkbox-fg: var(--color-on-accent);
+	}
+	[type='checkbox']:focus,
+	[type='radio']:focus {
+		--tw-ring-offset-color: var(--color-surface);
+		--tw-ring-color: var(--color-accent);
 	}
 }
 
 @utility card {
-	@apply rounded-2xl bg-white p-6 shadow-sm ring-1 ring-stone-200;
+	@apply rounded-card border border-line bg-surface p-5 sm:p-6;
 }
 
 @utility label {
-	@apply mb-1 block text-sm font-medium text-stone-700;
+	@apply mb-1.5 block text-sm font-semibold text-muted;
 }
 
 @utility input {
-	@apply block w-full rounded-lg border-stone-300 shadow-sm focus:border-teal-600 focus:ring-teal-600;
+	@apply block min-h-11 w-full rounded-control border-line-strong bg-raised text-fg placeholder:text-subtle focus:border-accent focus:ring-1 focus:ring-accent;
 }
 
 @utility btn {
-	@apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+	@apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-sm font-bold transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @utility btn-primary {
-	@apply btn bg-teal-700 text-white hover:bg-teal-800;
+	@apply btn bg-accent text-on-accent hover:bg-accent-strong;
 }
 
 @utility btn-secondary {
-	@apply btn bg-white text-stone-800 ring-1 ring-stone-300 hover:bg-stone-50;
+	@apply btn border border-line bg-raised text-fg hover:border-line-strong hover:bg-overlay;
+}
+
+@utility btn-ghost {
+	@apply btn text-muted hover:bg-raised hover:text-fg;
 }
 
 @utility btn-danger {
-	@apply btn bg-white text-rose-700 ring-1 ring-rose-300 hover:bg-rose-50;
+	@apply btn border border-danger/40 bg-danger-soft text-danger hover:border-danger;
 }
 
 @utility alert-error {
-	@apply rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800 ring-1 ring-rose-200;
+	@apply rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger;
 }
 
 @utility alert-success {
-	@apply rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800 ring-1 ring-emerald-200;
+	@apply rounded-control border border-success/40 bg-success-soft px-4 py-3 text-sm text-success;
+}
+
+/* Kleine Überschrift über Abschnitten („Heute“, „Im Wagen“) */
+@utility eyebrow {
+	@apply text-xs font-bold tracking-wider text-subtle uppercase;
+}
+
+/* Runde Zähler-Plakette */
+@utility count {
+	@apply inline-flex min-w-6 items-center justify-center rounded-full bg-overlay px-1.5 text-xs font-bold text-fg tabular-nums;
+}
+
+/* Auswahl-Chip: Label um ein verstecktes Radio/Häkchen, sichtbarer Fokus und Zustand */
+@utility chip {
+	@apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-line bg-raised px-4 text-sm font-semibold text-fg transition-colors select-none hover:border-line-strong;
+	&:has(:checked) {
+		@apply border-accent bg-accent text-on-accent;
+	}
+	&:has(:focus-visible) {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+}
+
+/* Fokusring für Labels mit verstecktem Eingabefeld (Farbwahl, Kacheln) */
+@utility focus-within-ring {
+	&:has(:focus-visible) {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+	}
+}
+
+/* Dialog: abgedunkelter Hintergrund und Fläche */
+@utility scrim {
+	@apply fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px];
+}
+
+@utility panel {
+	@apply rounded-card border border-line bg-surface p-6 shadow-2xl shadow-black/60;
 }

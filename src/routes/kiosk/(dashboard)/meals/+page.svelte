@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
+	import Utensils from '@lucide/svelte/icons/utensils';
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import { dayLabel, dayOfMonth, weekdayShort } from '#lib/calendar/view.js';
@@ -36,13 +38,15 @@
 </script>
 
 <section
-	class="flex min-h-0 grow flex-col gap-4 rounded-3xl bg-white/70 p-6 ring-1 ring-stone-200"
+	class="flex min-h-0 grow flex-col gap-4 rounded-card border border-line bg-surface p-6"
 	aria-label="Essensplan"
 >
 	<div class="flex items-center justify-between gap-4">
-		<h2 class="text-3xl font-bold">🍽️ Essensplan</h2>
+		<h2 class="flex items-center gap-3 text-2xl font-bold">
+			<Utensils class="size-7 text-accent" aria-hidden="true" />Essensplan
+		</h2>
 		{#if !me || me.role !== 'parent'}
-			<p class="text-lg text-stone-500">Mama oder Papa tippen auf einen Tag zum Planen.</p>
+			<p class="text-lg text-muted">Mama oder Papa tippen auf einen Tag zum Planen.</p>
 		{/if}
 	</div>
 
@@ -52,16 +56,16 @@
 		<span></span>
 		{#each data.days as day (day)}
 			<p
-				class="rounded-2xl py-2 text-center text-xl font-bold {day === data.today
-					? 'bg-teal-700 text-white'
-					: 'text-stone-700'}"
+				class="rounded-card py-2 text-center text-xl font-bold {day === data.today
+					? 'bg-accent text-on-accent'
+					: 'text-muted'}"
 			>
 				{heading(day)}
 			</p>
 		{/each}
 
 		{#each MEAL_SLOTS as slot (slot)}
-			<p class="self-center text-lg font-semibold text-stone-500">{SLOT_LABELS[slot]}</p>
+			<p class="self-center text-lg font-semibold text-muted">{SLOT_LABELS[slot]}</p>
 			{#each data.days as day (day)}
 				{@render cell(day, slot, mealMap.get(mealKey(day, slot)))}
 			{/each}
@@ -72,10 +76,10 @@
 {#snippet cell(day: string, slot: MealSlot, meal: Meal | undefined)}
 	<button
 		type="button"
-		class="flex min-h-0 flex-col items-center justify-center gap-2 rounded-3xl p-3 text-center transition-transform active:scale-95 {meal
-			? 'bg-white shadow-sm ring-1 ring-stone-200'
-			: 'border-2 border-dashed border-stone-200'} {day === data.today
-			? 'ring-2 ring-teal-600'
+		class="flex min-h-0 flex-col items-center justify-center gap-2 rounded-card p-3 text-center transition-transform active:scale-95 {meal
+			? 'border border-line bg-raised'
+			: 'border-2 border-dashed border-line text-subtle'} {day === data.today
+			? 'ring-1 ring-accent/60'
 			: ''}"
 		onclick={() => tap(day, slot)}
 		aria-label="{SLOT_LABELS[slot]} {dayLabel(day, data.today)}: {meal
@@ -89,22 +93,17 @@
 				{meal.title}
 			</span>
 		{:else}
-			<span class="text-3xl text-stone-300" aria-hidden="true">＋</span>
+			<Plus class="size-7" aria-hidden="true" />
 		{/if}
 	</button>
 {/snippet}
 
 {#if editing && me}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Essen planen"
-	>
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Essen planen">
 		<form
 			method="POST"
 			action="?/set"
-			class="flex max-h-full w-[52rem] flex-col gap-5 rounded-3xl bg-white p-8 shadow-2xl"
+			class="flex max-h-full w-[52rem] flex-col gap-5 panel p-8"
 			{@attach enhanced(
 				kioskSubmit(ctx, (result) => {
 					editing = null;
@@ -123,16 +122,14 @@
 
 			<div class="flex gap-3">
 				<input
-					class="min-w-0 grow rounded-2xl border border-stone-300 px-5 py-3 text-2xl"
+					class="input min-h-16 min-w-0 grow px-5 text-2xl"
 					name="title"
 					maxlength="60"
 					placeholder="Was gibt es?"
 					aria-label="Gericht"
 					autocomplete="off"
 				/>
-				<button class="rounded-full bg-teal-700 px-8 py-3 text-xl font-bold text-white">
-					Eintragen
-				</button>
+				<button class="btn-primary min-h-16 px-8 text-xl"> Eintragen </button>
 			</div>
 
 			{#if data.dishes.length > 0}
@@ -141,10 +138,10 @@
 						<button
 							name="pick"
 							value={dish.name}
-							class="flex flex-col items-center gap-1 rounded-3xl bg-stone-50 p-4 ring-1 ring-stone-200 active:scale-95 {editingMeal?.title ===
+							class="flex flex-col items-center gap-1 rounded-card border bg-raised p-4 active:scale-95 {editingMeal?.title ===
 							dish.name
-								? 'ring-2 ring-teal-600'
-								: ''}"
+								? 'border-accent bg-accent-soft'
+								: 'border-line'}"
 						>
 							<span class="text-5xl" aria-hidden="true">{dish.icon}</span>
 							<span class="text-center text-lg leading-tight font-semibold">{dish.name}</span>
@@ -152,7 +149,7 @@
 					{/each}
 				</div>
 			{:else}
-				<p class="text-lg text-stone-500">
+				<p class="text-lg text-muted">
 					Tipp: Lieblingsgerichte legt ihr in der App unter „Essensplan“ an – dann reicht hier ein
 					Fingertipp.
 				</p>
@@ -160,10 +157,7 @@
 
 			<div class="flex justify-between gap-3">
 				{#if editingMeal}
-					<button
-						formaction="?/clear"
-						class="rounded-full px-6 py-3 text-xl font-semibold text-rose-700 ring-1 ring-rose-200"
-					>
+					<button formaction="?/clear" class="btn-danger min-h-14 px-6 text-xl">
 						{editingMeal.icon}
 						{editingMeal.title} entfernen
 					</button>
@@ -172,7 +166,7 @@
 				{/if}
 				<button
 					type="button"
-					class="rounded-full px-6 py-3 text-xl text-stone-600"
+					class="btn-ghost min-h-14 px-6 text-xl"
 					onclick={() => (editing = null)}
 				>
 					Abbrechen

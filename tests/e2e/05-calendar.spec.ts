@@ -88,7 +88,7 @@ test('Termin in der App anlegen – erscheint live auf dem Tablet', async () => 
 });
 
 test('Kind trägt am Tablet ein, nur Eltern ändern', async () => {
-	await tablet.getByRole('button', { name: '+ Termin' }).click();
+	await tablet.getByRole('button', { name: 'Neuer Termin' }).click();
 	await expect(tablet.getByText('Wer trägt den Termin ein?')).toBeVisible();
 	await tablet.getByTestId('member-Lina').click();
 
@@ -105,13 +105,13 @@ test('Kind trägt am Tablet ein, nur Eltern ändern', async () => {
 	await tablet.getByTestId('event').filter({ hasText: 'Oma kommt' }).click();
 	const details = tablet.getByRole('dialog', { name: 'Termin' });
 	await expect(details).toContainText('Lina');
-	await expect(details.getByRole('button', { name: '✏️ Ändern' })).toHaveCount(0);
+	await expect(details.getByRole('button', { name: 'Ändern' })).toHaveCount(0);
 	await details.getByRole('button', { name: 'Schließen' }).click();
 
 	// Monatsansicht
 	await tablet.getByRole('link', { name: 'Monat' }).click();
 	await expect(tablet).toHaveURL(/\/kiosk\/calendar\/month\//);
-	await expect(tablet.getByRole('button', { name: /: [12] Termine/ }).first()).toBeVisible();
+	await expect(tablet.getByRole('button', { name: /, [12] Termine?\b/ }).first()).toBeVisible();
 
 	await parent.goto('/app/calendar');
 	await expect(parent.getByRole('region', { name: /^Heute/ })).toContainText('Oma kommt');

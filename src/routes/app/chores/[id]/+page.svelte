@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import ChoreForm from '#lib/components/ChoreForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
@@ -8,7 +9,7 @@
 
 <svelte:head><title>{data.chore.title} · FamHub</title></svelte:head>
 
-<a href="/app/chores" class="text-sm text-teal-800">← Aufgaben</a>
+<BackLink href="/app/chores" label="Aufgaben" />
 <h1 class="text-2xl font-bold">{data.chore.icon} {data.chore.title}</h1>
 
 <FormError {form} />
@@ -28,6 +29,6 @@
 		}
 	}}
 >
-	<p class="text-sm text-stone-600">Aufgabe entfernen – gesammelte Punkte bleiben erhalten.</p>
+	<p class="text-sm text-muted">Aufgabe entfernen – gesammelte Punkte bleiben erhalten.</p>
 	<button class="btn-danger">Entfernen</button>
 </form>

@@ -53,7 +53,7 @@ export async function createFamily(
 
 export async function addChild(parent: Page, name: string, pin?: string) {
 	await parent.goto('/app/members');
-	await parent.getByRole('button', { name: '+ Kind' }).click();
+	await parent.getByRole('button', { name: 'Kind', exact: true }).click();
 	await parent.getByLabel('Name', { exact: true }).fill(name);
 	if (pin) await parent.getByLabel('PIN (optional, 4–6 Ziffern)').fill(pin);
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();

@@ -39,7 +39,7 @@
 		</div>
 		<button class="btn-primary w-full">Anmelden</button>
 	</form>
-	<p class="mt-6 text-center text-sm text-stone-500">
+	<p class="mt-6 text-center text-sm text-muted">
 		Neu hier? FamHub funktioniert nur mit Einladungslink.
 	</p>
 </AuthShell>

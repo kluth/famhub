@@ -1,4 +1,12 @@
 <script lang="ts">
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import Gift from '@lucide/svelte/icons/gift';
+	import House from '@lucide/svelte/icons/house';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+	import Utensils from '@lucide/svelte/icons/utensils';
+	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page, updated } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -27,13 +35,18 @@
 	/** Sicherheitsnetz, falls Live-Updates ausfallen */
 	const REFRESH_EVERY_MS = 5 * 60_000;
 
-	const NAV: { href: string; label: string; icon: string; badge?: 'chores' | 'shopping' }[] = [
-		{ href: '/kiosk', label: 'Start', icon: '🏠' },
-		{ href: '/kiosk/calendar', label: 'Kalender', icon: '📅' },
-		{ href: '/kiosk/chores', label: 'Aufgaben', icon: '✅', badge: 'chores' as const },
-		{ href: '/kiosk/rewards', label: 'Belohnung', icon: '🎁' },
-		{ href: '/kiosk/shopping', label: 'Einkauf', icon: '🛒', badge: 'shopping' as const },
-		{ href: '/kiosk/meals', label: 'Essen', icon: '🍽️' }
+	const NAV: {
+		href: string;
+		label: string;
+		icon: typeof House;
+		badge?: 'chores' | 'shopping';
+	}[] = [
+		{ href: '/kiosk', label: 'Start', icon: House },
+		{ href: '/kiosk/calendar', label: 'Kalender', icon: CalendarDays },
+		{ href: '/kiosk/chores', label: 'Aufgaben', icon: ListChecks, badge: 'chores' as const },
+		{ href: '/kiosk/rewards', label: 'Belohnung', icon: Gift },
+		{ href: '/kiosk/shopping', label: 'Einkauf', icon: ShoppingCart, badge: 'shopping' as const },
+		{ href: '/kiosk/meals', label: 'Essen', icon: Utensils }
 	];
 
 	let now = $state(new Date());
@@ -166,27 +179,38 @@
 <svelte:window onpointerdown={onActivity} onkeydown={onActivity} />
 
 <div
-	class="flex h-screen overflow-hidden bg-amber-50 text-stone-900 select-none"
+	class="flex h-screen overflow-hidden bg-canvas text-fg select-none"
 	style="touch-action: manipulation;"
 	oncontextmenu={(e) => e.preventDefault()}
-	role="application"
+	role="presentation"
 >
-	<nav class="flex w-28 shrink-0 flex-col gap-3 p-4 pr-0" aria-label="Bereiche">
+	<nav
+		class="flex w-28 shrink-0 flex-col gap-2 border-r border-line bg-surface px-3 py-5"
+		aria-label="Bereiche"
+	>
 		{#each NAV as item (item.href)}
 			<a
 				href={item.href}
-				class="relative flex flex-col items-center gap-1 rounded-3xl py-4 text-base font-semibold transition-colors active:scale-95 {isCurrent(
+				class="relative flex flex-col items-center gap-1.5 rounded-card py-3.5 text-sm font-bold transition-colors active:scale-95 {isCurrent(
 					item.href
 				)
-					? 'bg-teal-700 text-white shadow'
-					: 'bg-white/70 text-stone-700 ring-1 ring-stone-200'}"
+					? 'bg-accent-soft text-accent'
+					: 'text-muted active:bg-raised'}"
 				aria-current={isCurrent(item.href) ? 'page' : undefined}
 			>
-				<span class="text-4xl" aria-hidden="true">{item.icon}</span>
+				{#if isCurrent(item.href)}<span
+						class="absolute top-3 bottom-3 -left-3 w-1 rounded-r-full bg-accent"
+						aria-hidden="true"
+					></span>{/if}
+				<item.icon
+					class="size-8"
+					strokeWidth={isCurrent(item.href) ? 2.25 : 1.75}
+					aria-hidden="true"
+				/>
 				{item.label}
 				{#if item.badge && data.badges[item.badge] > 0}
 					<span
-						class="absolute top-2 right-2 min-w-7 rounded-full bg-rose-600 px-2 text-center text-sm leading-7 text-white"
+						class="absolute top-1.5 right-2 min-w-6 rounded-full bg-danger px-1.5 text-center text-xs leading-6 font-bold text-on-accent tabular-nums"
 						data-testid="badge-{item.badge}"
 					>
 						{data.badges[item.badge]}
@@ -196,17 +220,17 @@
 		{/each}
 	</nav>
 
-	<div class="flex min-w-0 grow flex-col gap-5 p-6">
+	<div class="flex min-w-0 grow flex-col gap-5 p-6 pb-4">
 		<header class="flex items-start justify-between gap-4">
 			<div class="shrink-0">
-				<p class="text-xl font-semibold text-teal-800">
+				<p class="flex items-center gap-2 text-lg font-semibold text-muted">
 					{data.family.name}
 					{#if !live.connected}
 						<span
-							class="ml-2 rounded-full bg-stone-200 px-2 py-0.5 text-sm text-stone-600"
+							class="inline-flex items-center gap-1 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-sm text-warn"
 							title="Keine Live-Verbindung"
 						>
-							offline
+							<WifiOff class="size-3.5" aria-hidden="true" />offline
 						</span>
 					{/if}
 				</p>
@@ -216,7 +240,7 @@
 						: 'text-3xl'}"
 				>
 					{#if birthdayToday && activeMember}
-						🎂 Alles Gute, {activeMember.displayName}!
+						Alles Gute, {activeMember.displayName}! <span aria-hidden="true">🎂</span>
 					{:else}
 						{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
 					{/if}
@@ -239,26 +263,27 @@
 			{@render children()}
 		</main>
 
-		<footer class="flex items-center gap-4 rounded-3xl bg-white/70 px-5 py-3 ring-1 ring-stone-200">
-			<p class="w-28 shrink-0 text-lg font-semibold text-stone-600">
+		<footer class="flex items-center gap-4 rounded-card border border-line bg-surface px-5 py-2.5">
+			<p class="w-28 shrink-0 text-lg font-semibold text-muted">
 				{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
 			</p>
 			<div class="flex grow gap-4 overflow-x-auto">
 				{#each data.members as member (member.id)}
 					<button
 						type="button"
-						class="flex w-32 shrink-0 flex-col items-center gap-1 rounded-2xl p-2 transition-transform active:scale-95 {member.id ===
+						class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95 {member.id ===
 						activeMember?.id
-							? 'bg-teal-100'
+							? 'bg-accent-soft ring-1 ring-accent/50'
 							: ''}"
+						aria-pressed={member.id === activeMember?.id}
 						onclick={() => void selectMember(member)}
 						data-testid="member-{member.displayName}"
 					>
 						<span class="relative">
-							<Avatar {member} size="lg" />
+							<Avatar {member} size="md" />
 							{#if data.points[member.id] !== undefined}
 								<span
-									class="absolute -right-3 -bottom-1 rounded-full bg-amber-100 px-1.5 text-sm font-bold text-amber-800 ring-2 ring-white"
+									class="absolute -right-4 -bottom-1 rounded-full border border-line bg-canvas px-1.5 text-sm font-bold text-star tabular-nums"
 									data-testid="footer-points-{member.displayName}"
 								>
 									⭐ {data.points[member.id]}
@@ -274,10 +299,10 @@
 			{#if activeMember}
 				<button
 					type="button"
-					class="rounded-full bg-white px-5 py-3 text-lg font-semibold shadow ring-1 ring-stone-200 active:bg-stone-100"
+					class="btn-secondary min-h-14 shrink-0 px-5 text-lg"
 					onclick={() => void signOut()}
 				>
-					{activeMember.avatar} Abmelden
+					<LogOut class="size-5" aria-hidden="true" />Abmelden
 				</button>
 			{/if}
 		</footer>
@@ -300,7 +325,7 @@
 
 {#if notice}
 	<div
-		class="pointer-events-none fixed top-36 left-1/2 z-[60] -translate-x-1/2 rounded-2xl bg-stone-900 px-6 py-4 text-lg text-white shadow-xl"
+		class="pointer-events-none fixed top-36 left-1/2 z-[60] -translate-x-1/2 rounded-card border border-line-strong bg-overlay px-6 py-4 text-lg text-fg shadow-2xl shadow-black/60"
 		role="status"
 	>
 		{notice}

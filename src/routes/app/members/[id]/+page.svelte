@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import FormError from '#lib/components/FormError.svelte';
@@ -14,13 +15,13 @@
 	const preview = $derived({ ...data.target, avatar, color });
 </script>
 
-<a href="/app/members" class="text-sm text-teal-700">‹ Mitglieder</a>
+<BackLink href="/app/members" label="Mitglieder" />
 
 <div class="flex items-center gap-4">
 	<Avatar member={preview} size="lg" />
 	<div>
 		<h1 class="text-2xl font-bold">{data.target.displayName}</h1>
-		<p class="text-stone-500">{data.target.role === 'parent' ? 'Elternteil' : 'Kind'}</p>
+		<p class="text-muted">{data.target.role === 'parent' ? 'Elternteil' : 'Kind'}</p>
 	</div>
 </div>
 
@@ -41,7 +42,7 @@
 			)}
 			class="space-y-4"
 		>
-			<h2 class="text-lg font-semibold">Profil</h2>
+			<h2 class="text-lg font-bold">Profil</h2>
 			<div>
 				<label class="label" for="displayName">Name</label>
 				<input
@@ -71,8 +72,8 @@
 
 {#if data.can.setPin}
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-semibold">Tablet-PIN</h2>
-		<p class="text-sm text-stone-600">
+		<h2 class="text-lg font-bold">Tablet-PIN</h2>
+		<p class="text-sm text-muted">
 			{#if data.target.hasPin}
 				Eine PIN ist gesetzt.
 			{:else if data.target.role === 'parent'}
@@ -80,7 +81,7 @@
 			{:else}
 				Keine PIN – das Kind meldet sich am Tablet durch Antippen des Avatars an.
 			{/if}
-			{#if data.pinLocked}<strong class="text-rose-700">
+			{#if data.pinLocked}<strong class="text-danger">
 					Wegen Fehlversuchen vorübergehend gesperrt. Eine neue PIN hebt die Sperre auf.
 				</strong>{/if}
 		</p>
@@ -131,7 +132,7 @@
 {#if data.can.edit}
 	<section class="card">
 		<form method="POST" action="?/voice" {@attach enhanced()} class="space-y-3">
-			<h2 class="text-lg font-semibold">Sprachsteuerung</h2>
+			<h2 class="text-lg font-bold">Sprachsteuerung</h2>
 			<label class="flex items-start gap-3">
 				<input
 					type="checkbox"
@@ -145,7 +146,7 @@
 					Darf am Tablet per Sprache Aufgaben abhaken, wenn {data.target.displayName} den eigenen Namen
 					sagt („Ich bin {data.target.displayName}, ich habe Zähne geputzt“) – ohne PIN.
 					{#if data.target.role === 'child' && !data.target.hasPin}
-						<span class="block text-sm text-stone-500">
+						<span class="block text-sm text-muted">
 							Gilt automatisch, weil {data.target.displayName} keine PIN hat.
 						</span>
 					{/if}
@@ -160,8 +161,8 @@
 
 {#if data.can.remove}
 	<section class="space-y-3 card">
-		<h2 class="text-lg font-semibold">Aus der Familie entfernen</h2>
-		<p class="text-sm text-stone-600">
+		<h2 class="text-lg font-bold">Aus der Familie entfernen</h2>
+		<p class="text-sm text-muted">
 			{data.target.role === 'parent'
 				? 'Das Konto bleibt bestehen, verliert aber den Zugriff auf diese Familie.'
 				: 'Das Profil und später alle zugehörigen Daten werden gelöscht.'}

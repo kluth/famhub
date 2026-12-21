@@ -1,4 +1,9 @@
 <script lang="ts">
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import MessageCircle from '@lucide/svelte/icons/message-circle';
+	import Mic from '@lucide/svelte/icons/mic';
+	import MicOff from '@lucide/svelte/icons/mic-off';
+	import X from '@lucide/svelte/icons/x';
 	import { VoiceAssistant, type VoiceConfig } from '#lib/voice/assistant.svelte.js';
 	import { VOICE_WAKE_WORDS, type KioskPage } from '#lib/voice/intents.js';
 
@@ -48,47 +53,51 @@
 
 <button
 	type="button"
-	class="flex w-28 flex-col items-center gap-1 rounded-3xl px-2 py-2 text-sm font-semibold transition-transform active:scale-95 {voice.status ===
+	class="flex w-28 flex-col items-center gap-1 rounded-card px-2 py-2 text-sm font-semibold transition-transform active:scale-95 {voice.status ===
 	'error'
-		? 'bg-rose-100 text-rose-800'
+		? 'bg-danger-soft text-danger'
 		: voice.status === 'needs-tap'
-			? 'bg-amber-100 text-amber-900'
-			: 'bg-white/70 text-stone-700 ring-1 ring-stone-200'}"
+			? 'bg-warn-soft text-warn'
+			: 'bg-raised text-fg ring-1 ring-line'}"
 	onclick={() => voice.trigger()}
 	title={voice.message ?? `Sag „${wakeLabel}“ oder tippe hier`}
 	data-testid="voice-mic"
 	data-status={voice.status}
 >
 	<span
-		class="relative flex size-12 items-center justify-center rounded-full text-3xl {voice.status ===
+		class="relative flex size-12 items-center justify-center rounded-full border {voice.status ===
 		'listening'
-			? 'bg-teal-100'
+			? 'border-accent/60 bg-accent-soft text-accent'
 			: busy
-				? 'bg-teal-600'
-				: 'bg-stone-100'}"
+				? 'border-accent bg-accent text-on-accent'
+				: voice.status === 'error'
+					? 'border-danger/40 bg-danger-soft text-danger'
+					: 'border-line bg-raised text-muted'}"
 		aria-hidden="true"
 	>
 		{#if voice.status === 'listening'}
 			<span
-				class="absolute inset-0 rounded-full bg-teal-400/40 transition-transform duration-100"
+				class="absolute inset-0 rounded-full bg-accent/30 transition-transform duration-100"
 				style="transform: scale({1 + voice.level * 0.6})"
 			></span>
 		{/if}
-		<span class="relative">{voice.status === 'error' ? '🔇' : '🎙️'}</span>
+		<span class="relative">
+			{#if voice.status === 'error'}<MicOff class="size-6" />{:else}<Mic class="size-6" />{/if}
+		</span>
 	</span>
 	<span class="w-full truncate text-center leading-tight">{STATUS_TEXT[voice.status]}</span>
 </button>
 
 {#if voice.overlay}
 	<div
-		class="fixed inset-0 z-[70] flex items-center justify-center bg-stone-900/40 p-10"
+		class="scrim z-[70] p-10"
 		role="presentation"
 		onpointerdown={(e) => {
 			if (e.target === e.currentTarget) voice.close();
 		}}
 	>
 		<div
-			class="relative flex w-full max-w-3xl flex-col items-center gap-6 rounded-[2.5rem] bg-white px-10 py-12 text-center shadow-2xl"
+			class="relative flex w-full max-w-3xl flex-col items-center gap-6 panel px-10 py-12 text-center"
 			role="dialog"
 			aria-modal="true"
 			aria-label="Sprachsteuerung"
@@ -96,45 +105,47 @@
 		>
 			<button
 				type="button"
-				class="absolute top-5 right-6 rounded-full px-3 py-1 text-3xl text-stone-400 active:bg-stone-100"
+				class="absolute top-4 right-4 flex size-14 items-center justify-center rounded-full text-muted active:bg-raised"
 				onclick={() => voice.close()}
 				aria-label="Schließen"
 			>
-				✕
+				<X class="size-7" aria-hidden="true" />
 			</button>
 			<div class="relative flex size-32 items-center justify-center" aria-hidden="true">
 				{#if voice.status === 'recording'}
 					<span
-						class="absolute inset-0 rounded-full bg-teal-300/60 transition-transform duration-100"
+						class="absolute inset-0 rounded-full bg-accent/30 transition-transform duration-100"
 						style="transform: scale({1 + voice.level})"
 					></span>
 				{:else if voice.status === 'thinking'}
-					<span class="absolute inset-0 animate-ping rounded-full bg-amber-200/70"></span>
+					<span class="absolute inset-0 animate-ping rounded-full bg-accent/20"></span>
 				{/if}
 				<span
-					class="relative flex size-28 items-center justify-center rounded-full text-6xl {voice.status ===
+					class="relative flex size-28 items-center justify-center rounded-full {voice.status ===
 					'recording'
-						? 'bg-teal-600'
-						: voice.status === 'thinking'
-							? 'bg-amber-400'
-							: 'bg-teal-100'}"
+						? 'bg-accent text-on-accent'
+						: 'border border-accent/50 bg-accent-soft text-accent'}"
 				>
-					{voice.status === 'speaking' ? '💬' : voice.status === 'thinking' ? '🤔' : '🎙️'}
+					{#if voice.status === 'speaking'}<MessageCircle
+							class="size-12"
+						/>{:else if voice.status === 'thinking'}<LoaderCircle
+							class="size-12 animate-spin"
+						/>{:else}<Mic class="size-12" />{/if}
 				</span>
 			</div>
 
 			{#if voice.status === 'recording' && !voice.reply}
-				<p class="text-3xl font-bold text-teal-800">Ich höre zu …</p>
+				<p class="text-3xl font-bold text-accent">Ich höre zu …</p>
 			{:else if voice.status === 'recording'}
-				<p class="text-2xl font-semibold text-teal-800">Ich höre zu …</p>
+				<p class="text-2xl font-semibold text-accent">Ich höre zu …</p>
 			{/if}
 			{#if voice.transcript}
-				<p class="text-2xl text-stone-500 italic" data-testid="voice-transcript">
+				<p class="text-2xl text-muted italic" data-testid="voice-transcript">
 					„{voice.transcript}“
 				</p>
 			{/if}
 			{#if voice.reply}
-				<p class="text-3xl leading-snug font-bold text-stone-900" data-testid="voice-reply">
+				<p class="text-3xl leading-snug font-bold text-fg" data-testid="voice-reply">
 					{voice.reply}
 				</p>
 			{/if}

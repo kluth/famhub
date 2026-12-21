@@ -32,6 +32,20 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 12 – Neues Design, dunkel und barrierefrei ✅
+
+- **Dunkles, ruhiges Farbschema** („Abend“): warmes Anthrazit statt grellem Weiß, ein gedämpftes Salbeigrün als Akzent. Angenehm am Abend in der Küche und schont den Akku am Tablet.
+- **Gut lesbare Schrift**: [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), entwickelt für Menschen mit eingeschränkter Sehkraft. Ziffern wie 0/O und 1/l sind klar zu unterscheiden. Die Schrift wird mitgeliefert, es gehen keine Anfragen an Google Fonts.
+- **Einheitliche Symbole** ([Lucide](https://lucide.dev)) für Navigation und Knöpfe. Emojis bleiben dort, wo sie Inhalt sind: Bilder für Aufgaben, Essen und Avatare, damit Kinder sie ohne Lesen erkennen.
+- **Barrierefrei nach WCAG 2.2 AA**:
+  - Alle Texte haben mindestens 4,5:1 Kontrast, Rahmen von Eingabefeldern mindestens 3:1.
+  - Gut sichtbarer Fokusrahmen bei Bedienung per Tastatur.
+  - Alle Tippflächen sind mindestens 44 px groß.
+  - „Zum Inhalt springen“-Link; die aktuelle Seite ist für Screenreader markiert.
+  - Symbolknöpfe haben Beschriftungen, Farben haben Namen.
+  - FamHub achtet auf „Bewegung reduzieren“ (kein Konfetti, keine Animationen) und auf den Kontrastmodus von Windows.
+- **Automatisch geprüft**: Ein E2E-Test lässt [axe](https://github.com/dequelabs/axe-core) mit WCAG‑2.2‑AA-Regeln über alle Seiten der App und des Tablets laufen, mit echten Inhalten und offenen Dialogen.
+
 ### Meilenstein 11 – Echte App auf dem Handy (PWA) ✅
 
 Was Browser-Apps heute können, nutzt FamHub jetzt auch:
@@ -39,7 +53,7 @@ Was Browser-Apps heute können, nutzt FamHub jetzt auch:
 - **Einkaufen ohne Netz**: Im Laden ohne Empfang abhaken, hinzufügen, bearbeiten. Die Änderungen erscheinen sofort, mit ⏳ markiert, und werden nachgereicht, sobald wieder Netz da ist. Unter Android passiert das auch, wenn die App geschlossen ist (Background Sync).
 - **Offline den letzten Stand sehen**: Schon geöffnete Seiten (Übersicht, Kalender, Aufgaben …) gehen auch ohne Verbindung, mit dem Hinweis „Offline“. Startet der Heimserver gerade neu, zeigt das Tablet weiter den letzten Stand statt einer Fehlerseite. Gespeichert wird höchstens eine Woche lang. Beim Abmelden wird alles gelöscht.
 - **Aus anderen Apps teilen**: _Teilen → FamHub_ schickt eine Einkaufsliste aus dem Messenger direkt auf die Einkaufsliste (eine Zeile je Artikel, zum Abwählen) oder einen Link bzw. Text an die Pinnwand.
-- **Liste weiterschicken**: „📤 Liste teilen“ schickt die offenen Artikel an jemanden ohne FamHub, sonst in die Zwischenablage.
+- **Liste weiterschicken**: „Liste teilen“ schickt die offenen Artikel an jemanden ohne FamHub, sonst in die Zwischenablage.
 - **Bildschirm anlassen** beim Einkaufen, damit das Handy nicht dauernd ausgeht.
 - **Zahl am App-Symbol** für neue Mitteilungen, die verschwindet, sobald die App offen ist.
 - **Knopf in der Mitteilung**: Löst ein Kind eine Belohnung ein, tippen Eltern direkt in der Mitteilung auf „✓ Erfüllt“.
@@ -172,15 +186,16 @@ Für die Sprachsteuerung einmal `sh scripts/fetch-voice-model.sh` ausführen. Da
 Beim ersten Start steht der Einrichtungslink in der Konsole (`/setup?token=…`).
 Danach: Im Admin-Bereich einen Einladungslink erzeugen und öffnen, um die eigene Familie anzulegen.
 
-| Befehl                              | Zweck                                                           |
-| ----------------------------------- | --------------------------------------------------------------- |
-| `npm run dev`                       | Entwicklungsserver                                              |
-| `npm run check`                     | Typprüfung                                                      |
-| `npm run lint`                      | Prettier + ESLint                                               |
-| `npm test`                          | Unit-Tests (Vitest)                                             |
-| `npm run build && npm run test:e2e` | End-to-End-Tests (Playwright) gegen die Datenbank `famhub_test` |
-| `npm run test:mutation`             | Mutationstests (Stryker), Bericht in `reports/mutation/`        |
-| `npm run db:generate`               | Neue SQL-Migration nach einer Schemaänderung erzeugen           |
+| Befehl                              | Zweck                                                               |
+| ----------------------------------- | ------------------------------------------------------------------- |
+| `npm run dev`                       | Entwicklungsserver                                                  |
+| `npm run check`                     | Typprüfung                                                          |
+| `npm run lint`                      | Prettier + ESLint                                                   |
+| `npm test`                          | Unit-Tests (Vitest)                                                 |
+| `npm run build && npm run test:e2e` | End-to-End-Tests (Playwright) gegen die Datenbank `famhub_test`     |
+| `npm run test:mutation`             | Mutationstests (Stryker), Bericht in `reports/mutation/`            |
+| `npm run build && npm run shots`    | Screenshots aller Seiten mit Beispielfamilie (`test-results/shots`) |
+| `npm run db:generate`               | Neue SQL-Migration nach einer Schemaänderung erzeugen               |
 
 Die E2E-Tests setzen die Datenbank aus `TEST_DATABASE_URL` zurück
 (Standard: `postgres://famhub:famhub@localhost:5432/famhub_test`). Das Skript bricht ab, wenn der Name nicht „test“ enthält.

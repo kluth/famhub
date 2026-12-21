@@ -26,7 +26,7 @@
 		textarea?.focus();
 	}
 
-	const btn = $derived(large ? 'h-14 min-w-14 text-3xl' : 'h-10 min-w-10 text-xl');
+	const btn = $derived(large ? 'h-14 min-w-14 text-3xl' : 'h-11 min-w-11 text-xl');
 </script>
 
 <div class="space-y-4">
@@ -40,16 +40,16 @@
 			rows={large ? 3 : 4}
 			maxlength={POST_MAX_LENGTH}
 			required
-			class="input {large ? 'text-xl' : ''} {NOTE_STYLES[color].bg}"
+			class="input {large ? 'text-xl' : ''}"
 			placeholder="Was möchtest du der Familie sagen?"></textarea>
-		<p class="mt-1 text-right text-xs text-stone-500">{text.length}/{POST_MAX_LENGTH}</p>
+		<p class="mt-1 text-right text-xs text-muted">{text.length}/{POST_MAX_LENGTH}</p>
 	</div>
 
 	<div class="flex flex-wrap gap-2" aria-label="Emojis einfügen">
 		{#each QUICK_EMOJIS as e (e)}
 			<button
 				type="button"
-				class="rounded-xl bg-stone-100 active:bg-stone-300 {btn}"
+				class="rounded-control border border-line bg-raised active:bg-overlay {btn}"
 				onclick={() => addEmoji(e)}
 			>
 				{e}
@@ -61,9 +61,9 @@
 		<legend class="label {large ? 'text-lg' : ''}">Farbe</legend>
 		{#each NOTE_COLORS as c (c)}
 			<label
-				class="cursor-pointer rounded-full ring-2 ring-offset-2 {NOTE_STYLES[c].bg} {large
-					? 'size-12'
-					: 'size-9'} {color === c ? 'ring-stone-700' : 'ring-transparent'}"
+				class="cursor-pointer rounded-full ring-2 ring-offset-4 ring-offset-surface focus-within-ring {NOTE_STYLES[
+					c
+				].dot} {large ? 'size-12' : 'size-9'} {color === c ? 'ring-fg' : 'ring-transparent'}"
 			>
 				<input type="radio" name="color" value={c} bind:group={color} class="sr-only" />
 				<span class="sr-only">{NOTE_STYLES[c].label}</span>
@@ -75,13 +75,7 @@
 		<legend class="label {large ? 'text-lg' : ''}">Wie lange?</legend>
 		<div class="flex flex-wrap gap-2">
 			{#each EXPIRY_OPTIONS as o (o.value)}
-				<label
-					class="cursor-pointer rounded-full px-4 py-2 font-medium ring-1 {large
-						? 'text-lg'
-						: 'text-sm'} {expiry === o.value
-						? 'bg-teal-700 text-white ring-teal-700'
-						: 'bg-white ring-stone-300'}"
-				>
+				<label class="chip {large ? 'min-h-14 text-lg' : ''}">
 					<input
 						type="radio"
 						name="expiry"

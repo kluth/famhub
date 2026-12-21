@@ -1,4 +1,9 @@
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Settings from '@lucide/svelte/icons/settings';
+	import Cake from '@lucide/svelte/icons/cake';
 	import EventRow from '#lib/components/EventRow.svelte';
 	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
@@ -16,27 +21,49 @@
 <div class="flex flex-wrap items-center justify-between gap-2">
 	<h1 class="text-2xl font-bold">Kalender</h1>
 	<div class="flex gap-2">
-		<a href="/app/countdowns" class="btn-secondary">🎂 Besondere Tage</a>
-		<a href="/app/calendar/settings" class="btn-secondary">Kalender & Google</a>
-		<a href="/app/calendar/new" class="btn-primary">+ Termin</a>
+		<a
+			href="/app/countdowns"
+			class="btn-secondary px-3"
+			aria-label="Besondere Tage"
+			title="Besondere Tage"
+		>
+			<Cake class="size-4" aria-hidden="true" />
+		</a>
+		<a
+			href="/app/calendar/settings"
+			class="btn-secondary px-3"
+			aria-label="Kalender & Google"
+			title="Kalender & Google"
+		>
+			<Settings class="size-4" aria-hidden="true" />
+		</a>
+		<a href="/app/calendar/new" class="btn-primary">
+			<Plus class="size-4" aria-hidden="true" />Termin
+		</a>
 	</div>
 </div>
 
 <nav class="flex items-center justify-between text-sm" aria-label="Zeitraum">
-	<a href="?from={addDays(data.from, -data.days)}" class="text-teal-800">← Früher</a>
+	<a href="?from={addDays(data.from, -data.days)}" class="btn-ghost px-2 text-accent">
+		<ChevronLeft class="size-4" aria-hidden="true" />Früher
+	</a>
 	{#if data.from !== data.today}
-		<a href="?" class="text-teal-800">Heute</a>
+		<a href="?" class="btn-ghost text-accent">Heute</a>
 	{/if}
-	<a href="?from={addDays(data.from, data.days)}" class="text-teal-800">Später →</a>
+	<a href="?from={addDays(data.from, data.days)}" class="btn-ghost px-2 text-accent">
+		Später<ChevronRight class="size-4" aria-hidden="true" />
+	</a>
 </nav>
 
 {#if withEvents.length === 0}
-	<p class="card text-center text-stone-500">In den nächsten Wochen stehen keine Termine an.</p>
+	<p class="card text-center text-muted">In den nächsten Wochen stehen keine Termine an.</p>
 {:else}
 	<div class="space-y-5">
 		{#each withEvents as day (day)}
 			<section aria-label={dayLabel(day, data.today)}>
-				<h2 class="mb-2 text-sm font-semibold text-stone-600">{dayLabel(day, data.today)}</h2>
+				<h2 class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
+					{dayLabel(day, data.today)}
+				</h2>
 				<div class="space-y-2">
 					{#each byDay.get(day) ?? [] as event (event.id)}
 						<EventRow

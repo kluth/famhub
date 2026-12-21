@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import CopyLink from '#lib/components/CopyLink.svelte';
@@ -21,14 +23,14 @@
 {/if}
 
 <section class="card">
-	<ul class="divide-y divide-stone-200">
+	<ul class="divide-y divide-line">
 		{#each data.members as m (m.id)}
 			<li>
-				<a href="/app/members/{m.id}" class="flex items-center gap-4 py-3 hover:bg-stone-50">
+				<a href="/app/members/{m.id}" class="flex items-center gap-4 py-3 hover:bg-raised">
 					<Avatar member={m} />
 					<div class="grow">
 						<p class="font-semibold">{m.displayName}{m.id === data.member?.id ? ' (du)' : ''}</p>
-						<p class="text-sm text-stone-500">
+						<p class="text-sm text-muted">
 							{m.role === 'parent' ? 'Elternteil' : 'Kind'} ·
 							{m.hasPin
 								? 'PIN gesetzt'
@@ -37,7 +39,7 @@
 									: 'ohne PIN'}
 						</p>
 					</div>
-					<span class="text-stone-400">›</span>
+					<ChevronRight class="size-5 shrink-0 text-subtle" aria-hidden="true" />
 				</a>
 			</li>
 		{/each}
@@ -47,9 +49,11 @@
 {#if isParent}
 	<section class="space-y-4 card">
 		<div class="flex items-center justify-between">
-			<h2 class="text-lg font-semibold">Kind hinzufügen</h2>
+			<h2 class="text-lg font-bold">Kind hinzufügen</h2>
 			{#if !showAddChild}
-				<button class="btn-primary" onclick={() => (showAddChild = true)}>+ Kind</button>
+				<button class="btn-primary" onclick={() => (showAddChild = true)}>
+					<Plus class="size-4" aria-hidden="true" />Kind
+				</button>
 			{/if}
 		</div>
 		{#if showAddChild}
@@ -78,7 +82,7 @@
 						maxlength="6"
 						autocomplete="off"
 					/>
-					<p class="mt-1 text-xs text-stone-500">
+					<p class="mt-1 text-xs text-muted">
 						Ohne PIN tippt das Kind am Tablet einfach auf seinen Avatar – praktisch für Kleinkinder.
 					</p>
 				</div>
@@ -93,8 +97,8 @@
 	</section>
 
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-semibold">Weiteren Erwachsenen einladen</h2>
-		<p class="text-sm text-stone-600">
+		<h2 class="text-lg font-bold">Weiteren Erwachsenen einladen</h2>
+		<p class="text-sm text-muted">
 			Erzeuge einen Einladungslink (7 Tage gültig, einmal verwendbar) und schicke ihn z. B. per
 			Messenger.
 		</p>
@@ -114,7 +118,7 @@
 			<button class="btn-primary">Einladungslink erstellen</button>
 		</form>
 		{#if data.invites.length}
-			<ul class="divide-y divide-stone-200">
+			<ul class="divide-y divide-line">
 				{#each data.invites as invite (invite.id)}
 					<li class="flex items-center justify-between py-2 text-sm">
 						<span>{invite.label || 'Einladung'} · gültig bis {fmt.format(invite.expiresAt)}</span>

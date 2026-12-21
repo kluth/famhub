@@ -4,6 +4,22 @@
 	import { LiveConnection } from '#lib/live.svelte.js';
 	import { clearBadge, pwa } from '#lib/pwa/client.svelte.js';
 	import type { LayoutProps } from './$types';
+	import logo from '#lib/assets/favicon.svg';
+	import Bell from '@lucide/svelte/icons/bell';
+	import Cake from '@lucide/svelte/icons/cake';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import House from '@lucide/svelte/icons/house';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Menu from '@lucide/svelte/icons/menu';
+	import Settings from '@lucide/svelte/icons/settings';
+	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+	import StickyNote from '@lucide/svelte/icons/sticky-note';
+	import Tablet from '@lucide/svelte/icons/tablet';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
+	import Utensils from '@lucide/svelte/icons/utensils';
+	import WifiOff from '@lucide/svelte/icons/wifi-off';
+	import LogOut from '@lucide/svelte/icons/log-out';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -27,22 +43,22 @@
 
 	/** primary: erscheint auf dem Handy in der unteren Leiste, der Rest unter „Mehr“. */
 	const nav = [
-		{ href: '/app', label: 'Übersicht', icon: '🏠', primary: true },
-		{ href: '/app/calendar', label: 'Kalender', icon: '📅', primary: true },
-		{ href: '/app/chores', label: 'Aufgaben', icon: '✅', primary: true },
-		{ href: '/app/shopping', label: 'Einkauf', icon: '🛒', primary: true },
-		{ href: '/app/board', label: 'Pinnwand', icon: '📌', primary: true },
-		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', primary: false },
-		{ href: '/app/devices', label: 'Tablets', icon: '📱', primary: false },
-		{ href: '/app/meals', label: 'Essensplan', icon: '🍽️', primary: false },
-		{ href: '/app/countdowns', label: 'Besondere Tage', icon: '🎂', primary: false },
-		{ href: '/app/waste', label: 'Müllabfuhr', icon: '🗑️', primary: false },
-		{ href: '/app/notifications', label: 'Mitteilungen', icon: '🔔', primary: false },
-		{ href: '/app/settings', label: 'Einstellungen', icon: '⚙️', primary: false }
+		{ href: '/app', label: 'Übersicht', icon: House, primary: true },
+		{ href: '/app/calendar', label: 'Kalender', icon: CalendarDays, primary: true },
+		{ href: '/app/chores', label: 'Aufgaben', icon: ListChecks, primary: true },
+		{ href: '/app/shopping', label: 'Einkauf', icon: ShoppingCart, primary: true },
+		{ href: '/app/board', label: 'Pinnwand', icon: StickyNote, primary: true },
+		{ href: '/app/members', label: 'Mitglieder', icon: Users, primary: false },
+		{ href: '/app/devices', label: 'Tablets', icon: Tablet, primary: false },
+		{ href: '/app/meals', label: 'Essensplan', icon: Utensils, primary: false },
+		{ href: '/app/countdowns', label: 'Besondere Tage', icon: Cake, primary: false },
+		{ href: '/app/waste', label: 'Müllabfuhr', icon: Trash2, primary: false },
+		{ href: '/app/notifications', label: 'Mitteilungen', icon: Bell, primary: false },
+		{ href: '/app/settings', label: 'Einstellungen', icon: Settings, primary: false }
 	];
 	const mobileNav = [
 		...nav.filter((item) => item.primary),
-		{ href: '/app/more', label: 'Mehr', icon: '☰', primary: true }
+		{ href: '/app/more', label: 'Mehr', icon: Menu, primary: true }
 	];
 
 	function isActive(href: string) {
@@ -58,18 +74,27 @@
 	}
 </script>
 
-<div class="min-h-screen pb-20 md:pb-0">
-	<header class="border-b border-stone-200 bg-white">
+<a
+	href="#inhalt"
+	class="sr-only z-50 rounded-control bg-accent px-4 py-2 font-bold text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+>
+	Zum Inhalt springen
+</a>
+
+<div class="min-h-screen pb-24 md:pb-0">
+	<header
+		class="border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/80 md:sticky md:top-0 md:z-30"
+	>
 		<div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
-			<div class="flex items-center gap-3">
-				<span class="text-2xl">🏡</span>
-				<div>
-					<p class="text-xs font-semibold tracking-wide text-teal-700 uppercase">FamHub</p>
+			<div class="flex min-w-0 items-center gap-3">
+				<img src={logo} alt="" class="size-9 shrink-0 rounded-[0.6rem]" />
+				<div class="min-w-0">
+					<p class="eyebrow">FamHub</p>
 					{#if data.memberships.length > 1 && data.family}
 						<form method="POST" action="/app/switch">
 							<select
 								name="familyId"
-								class="-ml-1 border-none bg-transparent py-0 pr-8 pl-1 font-bold focus:ring-0"
+								class="-ml-1 max-w-full border-none bg-transparent py-0 pr-8 pl-1 font-bold text-fg focus:ring-0"
 								value={data.family.id}
 								onchange={(e) => e.currentTarget.form?.requestSubmit()}
 								aria-label="Familie wechseln"
@@ -80,28 +105,36 @@
 							</select>
 						</form>
 					{:else}
-						<p class="font-bold">{data.family?.name ?? 'Keine Familie'}</p>
+						<p class="truncate font-bold">{data.family?.name ?? 'Keine Familie'}</p>
 					{/if}
 				</div>
 			</div>
 			<div class="flex items-center gap-2">
 				{#if data.user.isServerAdmin}
-					<a href="/admin" class="btn-secondary">Admin</a>
+					<a href="/admin" class="btn-ghost">Admin</a>
 				{/if}
 				<form method="POST" action="/logout">
-					<button class="btn-secondary">Abmelden</button>
+					<button class="btn-ghost" aria-label="Abmelden">
+						<LogOut class="size-4" aria-hidden="true" /><span class="hidden sm:inline">
+							Abmelden
+						</span>
+					</button>
 				</form>
 			</div>
 		</div>
 		{#if data.family}
-			<nav class="mx-auto hidden max-w-4xl gap-1 px-4 md:flex">
+			<nav class="mx-auto hidden max-w-4xl gap-1 px-2 md:flex" aria-label="Hauptnavigation">
 				{#each mobileNav as item (item.href)}
 					<a
 						href={item.href}
-						class="border-b-2 px-3 py-2 text-sm font-medium {isActive(item.href)
-							? 'border-teal-700 text-teal-800'
-							: 'border-transparent text-stone-600 hover:text-stone-900'}"
+						aria-current={isActive(item.href) ? 'page' : undefined}
+						class="flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold transition-colors {isActive(
+							item.href
+						)
+							? 'border-accent text-fg'
+							: 'border-transparent text-muted hover:text-fg'}"
 					>
+						<item.icon class="size-4" aria-hidden="true" />
 						{item.label}
 					</a>
 				{/each}
@@ -109,25 +142,30 @@
 		{/if}
 	</header>
 
-	<main class="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+	<main id="inhalt" tabindex="-1" class="mx-auto max-w-4xl space-y-6 p-4 outline-none md:p-6">
 		{#if updated.current}
 			<p
-				class="flex items-center justify-between gap-3 rounded-xl bg-teal-50 px-4 py-2 text-sm text-teal-900 ring-1 ring-teal-200"
+				class="flex items-center justify-between gap-3 rounded-control border border-accent/40 bg-accent-soft px-4 py-2 text-sm text-fg"
 				role="status"
 			>
-				✨ Es gibt eine neue Version von FamHub.
-				<button type="button" class="font-semibold underline" onclick={() => location.reload()}>
+				Es gibt eine neue Version von FamHub.
+				<button
+					type="button"
+					class="font-bold text-accent underline"
+					onclick={() => location.reload()}
+				>
 					Neu laden
 				</button>
 			</p>
 		{/if}
 		{#if !pwa.online}
 			<p
-				class="rounded-xl bg-stone-800 px-4 py-2 text-sm text-white"
+				class="flex items-center gap-2 rounded-control border border-line bg-raised px-4 py-2 text-sm"
 				role="status"
 				data-testid="offline"
 			>
-				📡 <strong>Offline</strong> – du siehst den zuletzt geladenen Stand.
+				<WifiOff class="size-4 shrink-0 text-warn" aria-hidden="true" />
+				<span><strong>Offline</strong> – du siehst den zuletzt geladenen Stand.</span>
 			</p>
 		{/if}
 		{@render children()}
@@ -136,17 +174,29 @@
 	{#if data.family}
 		<!-- Untere Navigation für Handys -->
 		<nav
-			class="fixed inset-x-0 bottom-0 flex border-t border-stone-200 bg-white md:hidden"
+			class="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
 			aria-label="Hauptnavigation"
 		>
 			{#each mobileNav as item (item.href)}
 				<a
 					href={item.href}
-					class="flex flex-1 flex-col items-center py-2 text-xs {isActive(item.href)
-						? 'text-teal-800'
-						: 'text-stone-500'}"
+					aria-current={isActive(item.href) ? 'page' : undefined}
+					class="flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold {isActive(
+						item.href
+					)
+						? 'text-accent'
+						: 'text-muted'}"
 				>
-					<span class="text-xl">{item.icon}</span>{item.label}
+					<span
+						class="flex h-7 w-12 items-center justify-center rounded-full transition-colors {isActive(
+							item.href
+						)
+							? 'bg-accent-soft'
+							: ''}"
+					>
+						<item.icon class="size-5" aria-hidden="true" />
+					</span>
+					{item.label}
 				</a>
 			{/each}
 		</nav>

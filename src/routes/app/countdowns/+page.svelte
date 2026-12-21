@@ -38,10 +38,10 @@
 <svelte:head><title>Besondere Tage · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">Besondere Tage</h1>
-<p class="text-sm text-stone-600">
+<p class="text-sm text-muted">
 	Geburtstage und Countdowns erscheinen am Tablet („Noch 5× schlafen“). Am Vorabend gibt es eine
 	Mitteilung. Geburtstage der Familie trägst du im <a
-		class="font-semibold text-teal-700"
+		class="font-semibold text-accent"
 		href="/app/members"
 	>
 		Profil
@@ -55,15 +55,15 @@
 
 <section class="card p-0" aria-label="Demnächst">
 	{#if data.days.length === 0}
-		<p class="p-4 text-sm text-stone-500">Noch nichts eingetragen.</p>
+		<p class="p-4 text-sm text-muted">Noch nichts eingetragen.</p>
 	{:else}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each data.days as day (day.key)}
 				<li class="flex items-center gap-4 p-4" data-testid="special-day">
 					<span class="text-3xl" aria-hidden="true">{day.icon}</span>
 					<span class="grow">
 						<span class="block font-semibold">{specialTitle(day)}</span>
-						<span class="block text-sm text-stone-500">
+						<span class="block text-sm text-muted">
 							{longDate(day.on)} · {when(day.days)}{day.kind !== 'birthday' || !day.memberId
 								? ` · ${KIND_LABELS[day.kind]}`
 								: ''}
@@ -84,7 +84,7 @@
 {#if isParent}
 	<section class="card">
 		<form method="POST" action="?/create" {@attach enhanced()} class="space-y-4">
-			<h2 class="text-lg font-semibold">Neu</h2>
+			<h2 class="text-lg font-bold">Neu</h2>
 			<div>
 				<label class="label" for="title">Was?</label>
 				<input
@@ -100,9 +100,7 @@
 				<legend class="label">Art</legend>
 				<div class="flex flex-wrap gap-2">
 					{#each Object.entries(KIND_LABELS) as [value, label] (value)}
-						<label
-							class="cursor-pointer rounded-full px-4 py-2 text-sm font-medium ring-1 ring-stone-300 has-checked:bg-teal-700 has-checked:text-white has-checked:ring-teal-700"
-						>
+						<label class="chip">
 							<input type="radio" class="sr-only" name="kind" {value} bind:group={kind} />
 							{label}
 						</label>
@@ -115,7 +113,7 @@
 				</label>
 				<input class="input max-w-xs" id="date" name="date" type="date" required />
 				{#if kind !== 'once'}
-					<p class="mt-1 text-sm text-stone-500">
+					<p class="mt-1 text-sm text-muted">
 						Mit dem richtigen Jahr zeigt FamHub das Alter bzw. den wievielten Jahrestag.
 					</p>
 				{/if}
@@ -125,7 +123,7 @@
 				<div class="flex flex-wrap gap-2">
 					{#each COUNTDOWN_ICONS as option (option)}
 						<label
-							class="flex size-12 cursor-pointer items-center justify-center rounded-xl text-2xl ring-1 ring-stone-200 has-checked:bg-teal-100 has-checked:ring-2 has-checked:ring-teal-700"
+							class="flex size-12 cursor-pointer items-center justify-center rounded-control border border-line text-2xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 						>
 							<input
 								type="radio"

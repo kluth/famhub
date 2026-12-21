@@ -24,11 +24,15 @@
 		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio",
 		"test:e2e": "playwright test --trace off",
+		"shots": "playwright test -c playwright.shots.config.ts --trace off",
 		"test:mutation": "stryker run"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
 		"@eslint/js": "^10.0.1",
+		"@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
 		"@inlang/paraglide-js": "^3.2.2",
+		"@lucide/svelte": "^1.94.0",
 		"@playwright/test": "^1.63.0",
 		"@stryker-mutator/core": "10.2.0",
 		"@stryker-mutator/vitest-runner": "10.2.0",

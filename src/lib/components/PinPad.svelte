@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Delete from '@lucide/svelte/icons/delete';
 	import { kioskSession, type SessionResult } from '#lib/kiosk.js';
 	import Avatar from './Avatar.svelte';
 
@@ -34,23 +35,24 @@
 	}
 </script>
 
-<div
-	class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-	role="dialog"
-	aria-modal="true"
-	aria-label="PIN eingeben"
->
-	<div class="w-[26rem] rounded-3xl bg-white p-8 shadow-2xl {shake ? 'animate-[shake_0.4s]' : ''}">
+<div class="scrim" role="dialog" aria-modal="true" aria-label="PIN eingeben">
+	<div class="w-[26rem] panel p-8 {shake ? 'animate-[shake_0.4s]' : ''}">
 		<div class="flex flex-col items-center gap-3">
 			<Avatar {member} size="lg" />
 			<p class="text-2xl font-bold">{member.displayName}</p>
-			<div class="flex h-6 gap-3" aria-label="{pin.length} Ziffern eingegeben">
+			<p class="sr-only" role="status">
+				{pin.length === 1 ? '1 Ziffer eingegeben' : `${pin.length} Ziffern eingegeben`}
+			</p>
+			<div class="flex h-6 gap-3" aria-hidden="true">
 				{#each Array.from({ length: Math.max(4, pin.length) }, (_, i) => i) as i (i)}
-					<span class="size-5 rounded-full {i < pin.length ? 'bg-stone-800' : 'bg-stone-200'}"
+					<span
+						class="size-4 rounded-full border-2 transition-colors {i < pin.length
+							? 'border-fg bg-fg'
+							: 'border-line-strong'}"
 					></span>
 				{/each}
 			</div>
-			<p class="h-6 text-center text-rose-700" role="alert">{error ?? ''}</p>
+			<p class="h-6 text-center text-danger" role="alert">{error ?? ''}</p>
 		</div>
 
 		<form onsubmit={submit}>
@@ -58,7 +60,7 @@
 				{#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d (d)}
 					<button
 						type="button"
-						class="h-20 rounded-2xl bg-stone-100 text-3xl font-semibold active:bg-stone-300"
+						class="h-20 rounded-card border border-line bg-raised text-3xl font-semibold tabular-nums active:bg-overlay"
 						onclick={() => press(d)}
 					>
 						{d}
@@ -66,28 +68,32 @@
 				{/each}
 				<button
 					type="button"
-					class="h-20 rounded-2xl bg-stone-100 text-2xl active:bg-stone-300"
+					class="flex h-20 items-center justify-center rounded-card text-muted active:bg-raised"
 					onclick={() => (pin = pin.slice(0, -1))}
 					aria-label="Löschen"
 				>
-					⌫
+					<Delete class="size-8" aria-hidden="true" />
 				</button>
 				<button
 					type="button"
-					class="h-20 rounded-2xl bg-stone-100 text-3xl font-semibold active:bg-stone-300"
+					class="h-20 rounded-card border border-line bg-raised text-3xl font-semibold active:bg-overlay"
 					onclick={() => press('0')}
 				>
 					0
 				</button>
 				<button
-					class="h-20 rounded-2xl bg-teal-700 text-2xl font-bold text-white active:bg-teal-900 disabled:opacity-40"
+					class="h-20 rounded-card bg-accent text-2xl font-bold text-on-accent active:bg-accent-strong disabled:opacity-40"
 					disabled={pin.length < 4 || submitting}
 				>
 					OK
 				</button>
 			</div>
 		</form>
-		<button type="button" class="mt-4 w-full py-3 text-lg text-stone-500" onclick={onclose}>
+		<button
+			type="button"
+			class="mt-4 min-h-14 w-full rounded-card text-lg font-semibold text-muted active:bg-raised"
+			onclick={onclose}
+		>
 			Abbrechen
 		</button>
 	</div>

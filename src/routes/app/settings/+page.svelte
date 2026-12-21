@@ -1,4 +1,5 @@
 <script lang="ts">
+	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
@@ -26,7 +27,7 @@
 {#if isParent && data.family}
 	<section class="card">
 		<form method="POST" action="?/family" {@attach enhanced(keep)} class="space-y-4">
-			<h2 class="text-lg font-semibold">Familie</h2>
+			<h2 class="text-lg font-bold">Familie</h2>
 			<div>
 				<label class="label" for="name">Familienname</label>
 				<input
@@ -49,16 +50,20 @@
 	</section>
 
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-semibold">Standort für das Wetter</h2>
+		<h2 class="text-lg font-bold">Standort für das Wetter</h2>
 		{#if data.family.locationName}
 			<div class="flex items-center justify-between gap-3">
-				<p>📍 <strong>{data.family.locationName}</strong></p>
+				<p class="flex items-center gap-2">
+					<MapPin class="size-4 text-muted" aria-hidden="true" /><strong>
+						{data.family.locationName}
+					</strong>
+				</p>
 				<form method="POST" action="?/clearLocation" {@attach enhanced()}>
 					<button class="btn-secondary">Entfernen</button>
 				</form>
 			</div>
 		{:else}
-			<p class="text-sm text-stone-600">
+			<p class="text-sm text-muted">
 				Noch kein Standort gesetzt – das Tablet zeigt dann kein Wetter an.
 			</p>
 		{/if}
@@ -76,9 +81,9 @@
 		</form>
 		{#if form && 'results' in form && form.results}
 			{#if form.results.length === 0}
-				<p class="text-sm text-stone-600">Kein Ort gefunden.</p>
+				<p class="text-sm text-muted">Kein Ort gefunden.</p>
 			{:else}
-				<ul class="divide-y divide-stone-200">
+				<ul class="divide-y divide-line">
 					{#each form.results as r, i (i)}
 						<li>
 							<form
@@ -91,7 +96,7 @@
 								<input type="hidden" name="latitude" value={r.latitude} />
 								<input type="hidden" name="longitude" value={r.longitude} />
 								<input type="hidden" name="timezone" value={r.timezone ?? ''} />
-								<span>{locationLabel(r)}<span class="text-stone-500"> · {r.country}</span></span>
+								<span>{locationLabel(r)}<span class="text-muted"> · {r.country}</span></span>
 								<button class="btn-secondary">Übernehmen</button>
 							</form>
 						</li>
@@ -99,15 +104,15 @@
 				</ul>
 			{/if}
 		{/if}
-		<p class="text-xs text-stone-500">
+		<p class="text-xs text-muted">
 			Wetterdaten von Open-Meteo.com (CC BY 4.0). Die Zeitzone wird beim Übernehmen angepasst.
 		</p>
 	</section>
 
 	<section class="card">
 		<form method="POST" action="?/voice" {@attach enhanced(keep)} class="space-y-4">
-			<h2 class="text-lg font-semibold">Sprachsteuerung am Tablet</h2>
-			<p class="text-sm text-stone-600">
+			<h2 class="text-lg font-bold">Sprachsteuerung am Tablet</h2>
+			<p class="text-sm text-muted">
 				Die Kinder sagen das Aktivierungswort und dann z. B. „Was gibt es heute zu essen?“, „Ich
 				habe Zähne geputzt“ oder „Schreib Milch auf die Einkaufsliste“. Das Aktivierungswort erkennt
 				das Tablet selbst, der Satz danach wird auf eurem Server erkannt.
@@ -130,16 +135,15 @@
 			</div>
 			<p class="text-sm" data-testid="voice-stt-status">
 				{#if data.stt === 'ok'}
-					✅ Spracherkennung (Whisper) auf dem Server ist erreichbar.
+					Spracherkennung (Whisper) auf dem Server ist erreichbar.
 				{:else if data.stt === 'unreachable'}
-					⚠️ Der Whisper-Dienst ist eingetragen, antwortet aber nicht. Läuft der Container
-					„whisper“?
+					Der Whisper-Dienst ist eingetragen, antwortet aber nicht. Läuft der Container „whisper“?
 				{:else}
-					ℹ️ Auf dem Server ist noch keine Spracherkennung eingerichtet. Im Fully Kiosk Browser
-					braucht es den Whisper-Dienst (siehe README, „Sprachsteuerung“).
+					Auf dem Server ist noch keine Spracherkennung eingerichtet. Im Fully Kiosk Browser braucht
+					es den Whisper-Dienst (siehe README, „Sprachsteuerung“).
 				{/if}
 			</p>
-			<p class="text-xs text-stone-500">
+			<p class="text-xs text-muted">
 				Kinder ohne PIN dürfen per Sprache Aufgaben abhaken, indem sie ihren Namen sagen. Für alle
 				anderen lässt sich das bei <a class="underline" href="/app/members">Mitglieder</a> freischalten.
 				Das Tablet braucht dafür die https-Adresse und Zugriff aufs Mikrofon.
@@ -151,8 +155,8 @@
 
 <section class="card">
 	<form method="POST" action="?/account" {@attach enhanced(keep)} class="space-y-4">
-		<h2 class="text-lg font-semibold">Mein Konto</h2>
-		<p class="text-sm text-stone-600">{data.user.email}</p>
+		<h2 class="text-lg font-bold">Mein Konto</h2>
+		<p class="text-sm text-muted">{data.user.email}</p>
 		<div>
 			<label class="label" for="displayName">Name</label>
 			<input
@@ -170,7 +174,7 @@
 
 <section class="card">
 	<form method="POST" action="?/password" {@attach enhanced()} class="space-y-4">
-		<h2 class="text-lg font-semibold">Passwort ändern</h2>
+		<h2 class="text-lg font-bold">Passwort ändern</h2>
 		<div>
 			<label class="label" for="currentPassword">Aktuelles Passwort</label>
 			<input

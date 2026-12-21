@@ -2,6 +2,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import CopyLink from '#lib/components/CopyLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
+	import LogOut from '@lucide/svelte/icons/log-out';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -9,20 +10,24 @@
 </script>
 
 <main class="mx-auto max-w-4xl space-y-6 p-6">
-	<header class="flex items-center justify-between">
+	<header class="flex flex-wrap items-end justify-between gap-4">
 		<div>
-			<p class="text-sm font-semibold tracking-wide text-teal-700 uppercase">FamHub</p>
+			<p class="eyebrow">FamHub</p>
 			<h1 class="text-2xl font-bold">Server-Administration</h1>
 		</div>
 		<div class="flex gap-2">
-			<a href="/app" class="btn-secondary">Zur Familien-App</a>
-			<form method="POST" action="/logout"><button class="btn-secondary">Abmelden</button></form>
+			<a href="/app" class="btn-secondary">Familien-App</a>
+			<form method="POST" action="/logout">
+				<button class="btn-ghost" aria-label="Abmelden">
+					<LogOut class="size-5" aria-hidden="true" />
+				</button>
+			</form>
 		</div>
 	</header>
 
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-semibold">Neue Familie einladen</h2>
-		<p class="text-sm text-stone-600">
+		<h2 class="text-lg font-bold">Neue Familie einladen</h2>
+		<p class="text-sm text-muted">
 			Der Link ist 7 Tage gültig und kann einmal verwendet werden. Die eingeladene Person legt damit
 			ihr Konto und ihre Familie an. Auch für deine eigene Familie brauchst du so einen Link.
 		</p>
@@ -44,10 +49,10 @@
 		</form>
 
 		{#if data.invites.length}
-			<h3 class="pt-2 font-semibold">Offene Einladungen</h3>
-			<ul class="divide-y divide-stone-200">
+			<h3 class="pt-2 eyebrow">Offene Einladungen</h3>
+			<ul class="divide-y divide-line">
 				{#each data.invites as invite (invite.id)}
-					<li class="flex items-center justify-between py-2 text-sm">
+					<li class="flex items-center justify-between gap-3 py-2 text-sm">
 						<span>{invite.label || 'Ohne Notiz'} · gültig bis {fmt.format(invite.expiresAt)}</span>
 						<form method="POST" action="?/revokeInvite" {@attach enhanced()}>
 							<input type="hidden" name="id" value={invite.id} />
@@ -60,37 +65,31 @@
 	</section>
 
 	<section class="card">
-		<h2 class="mb-4 text-lg font-semibold">Familien ({data.families.length})</h2>
+		<h2 class="mb-2 text-lg font-bold">Familien ({data.families.length})</h2>
 		{#if data.families.length === 0}
-			<p class="text-sm text-stone-600">Noch keine Familie angelegt.</p>
+			<p class="text-sm text-muted">Noch keine Familie angelegt.</p>
 		{:else}
-			<table class="w-full text-left text-sm">
-				<thead class="text-stone-500">
-					<tr>
-						<th class="py-2">Name</th><th>Mitglieder</th><th>Geräte</th><th>Seit</th><th></th>
-					</tr>
-				</thead>
-				<tbody class="divide-y divide-stone-200">
-					{#each data.families as family (family.id)}
-						<tr class={family.disabledAt ? 'text-stone-400' : ''}>
-							<td class="py-2 font-medium">
+			<ul class="divide-y divide-line">
+				{#each data.families as family (family.id)}
+					<li class="flex flex-wrap items-center justify-between gap-3 py-3">
+						<div class={['min-w-0', family.disabledAt && 'text-subtle']}>
+							<p class="font-semibold">
 								{family.name}{family.disabledAt ? ' (gesperrt)' : ''}
-							</td>
-							<td>{family.memberCount}</td>
-							<td>{family.deviceCount}</td>
-							<td>{fmt.format(family.createdAt)}</td>
-							<td class="text-right">
-								<form method="POST" action="?/toggleFamily" {@attach enhanced()}>
-									<input type="hidden" name="id" value={family.id} />
-									<button class={family.disabledAt ? 'btn-secondary' : 'btn-danger'}>
-										{family.disabledAt ? 'Entsperren' : 'Sperren'}
-									</button>
-								</form>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+							</p>
+							<p class="tabular text-sm text-muted">
+								{family.memberCount} Mitglieder · {family.deviceCount} Geräte · seit
+								{fmt.format(family.createdAt)}
+							</p>
+						</div>
+						<form method="POST" action="?/toggleFamily" {@attach enhanced()}>
+							<input type="hidden" name="id" value={family.id} />
+							<button class={family.disabledAt ? 'btn-secondary' : 'btn-danger'}>
+								{family.disabledAt ? 'Entsperren' : 'Sperren'}
+							</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</section>
 </main>

@@ -40,6 +40,25 @@ export const COLORS = [
 	'#57534e'
 ] as const;
 
+/** Namen der Personenfarben für Screenreader */
+export const COLOR_NAMES: Record<(typeof COLORS)[number], string> = {
+	'#e11d48': 'Rot',
+	'#ea580c': 'Orange',
+	'#ca8a04': 'Senfgelb',
+	'#16a34a': 'Grün',
+	'#0d9488': 'Petrol',
+	'#0284c7': 'Blau',
+	'#4f46e5': 'Indigo',
+	'#9333ea': 'Lila',
+	'#c026d3': 'Magenta',
+	'#57534e': 'Grau'
+};
+
+/** Name einer Farbe, sonst der Farbwert selbst */
+export function colorName(value: string): string {
+	return (COLOR_NAMES as Record<string, string>)[value] ?? value;
+}
+
 export const PIN_PATTERN = /^\d{4,6}$/;
 /** Dasselbe Muster für das HTML-Attribut `pattern` */
 export const PIN_HTML_PATTERN = '[0-9]{4,6}';

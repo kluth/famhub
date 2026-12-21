@@ -24,18 +24,18 @@
 
 <AuthShell {title} {subtitle}>
 	{#if !data.valid}
-		<p class="text-stone-600">
+		<p class="text-muted">
 			Dieser Link ist abgelaufen, wurde schon verwendet oder ist ungültig. Bitte um eine neue
 			Einladung.
 		</p>
 	{:else if data.alreadyMember}
-		<p class="text-stone-600">Du bist bereits Mitglied dieser Familie.</p>
+		<p class="text-muted">Du bist bereits Mitglied dieser Familie.</p>
 		<a href="/app" class="mt-4 btn-primary w-full">Zur App</a>
 	{:else}
 		<FormError {form} />
 		{#if data.currentUser}
 			<form method="POST" action="?/accept" class="space-y-4">
-				<p class="text-sm text-stone-600">
+				<p class="text-sm text-muted">
 					Angemeldet als <strong>{data.currentUser.displayName}</strong> ({data.currentUser.email}).
 				</p>
 				{#if data.kind === 'family'}
@@ -109,10 +109,10 @@
 					{data.kind === 'family' ? 'Konto & Familie anlegen' : 'Konto anlegen & beitreten'}
 				</button>
 			</form>
-			<p class="mt-6 text-center text-sm text-stone-500">
+			<p class="mt-6 text-center text-sm text-muted">
 				Schon ein Konto?
 				<a
-					class="font-semibold text-teal-700"
+					class="font-semibold text-accent"
 					href="/login?redirectTo={encodeURIComponent(page.url.pathname)}"
 				>
 					Anmelden

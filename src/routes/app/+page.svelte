@@ -10,6 +10,17 @@
 	import { SLOT_LABELS } from '#lib/meals.js';
 	import { WASTE_TYPES, pickupLabel } from '#lib/waste.js';
 	import type { PageProps } from './$types';
+	import SectionTitle from '#lib/components/SectionTitle.svelte';
+	import Bell from '@lucide/svelte/icons/bell';
+	import Cake from '@lucide/svelte/icons/cake';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Plus from '@lucide/svelte/icons/plus';
+	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+	import StickyNote from '@lucide/svelte/icons/sticky-note';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Utensils from '@lucide/svelte/icons/utensils';
 
 	let { data }: PageProps = $props();
 
@@ -18,37 +29,59 @@
 	const days = $derived([data.today, addDays(data.today, 1)]);
 	const byDay = $derived(groupByDay(data.events, days, data.timezone));
 
+	const todayLong = $derived(
+		new Intl.DateTimeFormat('de-DE', {
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long',
+			timeZone: data.timezone
+		}).format(new Date())
+	);
+
 	function memberOf(id: string | null) {
 		return id ? data.members.find((m) => m.id === id) : undefined;
 	}
 </script>
 
 {#snippet openEntry(count: number, m: (typeof data.members)[number] | undefined)}
-	<li class="flex items-center gap-2 rounded-full bg-stone-100 py-1 pr-3 pl-1 text-sm">
-		{#if m}<Avatar member={m} size="sm" />{:else}<span class="px-1">🙋</span>{/if}
+	<li class="flex items-center gap-2 rounded-full bg-raised py-1 pr-3 pl-1 text-sm">
+		{#if m}<Avatar member={m} size="sm" />{:else}<span
+				class="inline-flex size-8 items-center justify-center rounded-full bg-overlay text-xs font-bold"
+				aria-hidden="true"
+			>
+				?
+			</span>{/if}
 		<span>{m?.displayName ?? 'Wer mag?'}: <strong>{count}</strong> offen</span>
 	</li>
 {/snippet}
 
-<h1 class="text-2xl font-bold">Hallo {data.user.displayName} 👋</h1>
+<header>
+	<p class="text-sm text-muted">{todayLong}</p>
+	<h1 class="text-3xl font-bold">Hallo {data.user.displayName}</h1>
+</header>
 <InstallCard dismissible />
 
 {#if data.deviceCount === 0 || meWithoutPin || data.members.length < 2}
 	<section class="space-y-3 card">
-		<h2 class="text-lg font-semibold">Erste Schritte</h2>
+		<h2 class="text-lg font-bold">Erste Schritte</h2>
 		<ol class="space-y-2 text-sm">
-			<li class={data.members.length >= 2 ? 'text-stone-400 line-through' : ''}>
-				1. <a class="font-semibold text-teal-700" href="/app/members">
+			<li class={data.members.length >= 2 ? 'text-subtle line-through' : ''}>
+				1. <a class="font-semibold text-accent in-[.line-through]:text-subtle" href="/app/members">
 					Kinder und weitere Erwachsene hinzufügen
 				</a>
 			</li>
-			<li class={meWithoutPin ? '' : 'text-stone-400 line-through'}>
-				2. <a class="font-semibold text-teal-700" href="/app/members/{data.member?.id}">
+			<li class={meWithoutPin ? '' : 'text-subtle line-through'}>
+				2. <a
+					class="font-semibold text-accent in-[.line-through]:text-subtle"
+					href="/app/members/{data.member?.id}"
+				>
 					Eigene PIN für das Tablet festlegen
 				</a>
 			</li>
-			<li class={data.deviceCount === 0 ? '' : 'text-stone-400 line-through'}>
-				3. <a class="font-semibold text-teal-700" href="/app/devices">Tablet koppeln</a>
+			<li class={data.deviceCount === 0 ? '' : 'text-subtle line-through'}>
+				3. <a class="font-semibold text-accent in-[.line-through]:text-subtle" href="/app/devices">
+					Tablet koppeln
+				</a>
 			</li>
 		</ol>
 	</section>
@@ -56,15 +89,19 @@
 
 <div class="grid gap-4 md:grid-cols-2">
 	<section class="space-y-3 card" aria-labelledby="agenda-heading">
-		<div class="flex items-center justify-between">
-			<h2 id="agenda-heading" class="text-lg font-semibold">📅 Termine</h2>
-			<a href="/app/calendar/new" class="text-sm font-semibold text-teal-700">+ Neu</a>
-		</div>
+		<SectionTitle icon={CalendarDays} id="agenda-heading">
+			Termine
+			{#snippet action()}
+				<a href="/app/calendar/new" class="-my-2 btn-ghost px-3 text-accent">
+					<Plus class="size-4" aria-hidden="true" />Neu
+				</a>
+			{/snippet}
+		</SectionTitle>
 		{#each days as day (day)}
 			<div aria-label={dayLabel(day, data.today)}>
-				<h3 class="mb-1 text-sm font-semibold text-stone-500">{dayLabel(day, data.today)}</h3>
+				<h3 class="mb-2 eyebrow">{dayLabel(day, data.today)}</h3>
 				{#if (byDay.get(day) ?? []).length === 0}
-					<p class="text-sm text-stone-400">Keine Termine</p>
+					<p class="text-sm text-subtle">Keine Termine</p>
 				{:else}
 					<div class="space-y-2">
 						{#each byDay.get(day) ?? [] as event (event.id)}
@@ -80,18 +117,22 @@
 				{/if}
 			</div>
 		{/each}
-		<a href="/app/calendar" class="inline-block text-sm font-semibold text-teal-700">
-			Alle Termine ›
+		<a href="/app/calendar" class="inline-flex items-center gap-1 text-sm font-bold text-accent">
+			Alle Termine <ChevronRight class="size-4" aria-hidden="true" />
 		</a>
 	</section>
 
 	<div class="space-y-4">
-		<a href="/app/chores" class="block card hover:bg-stone-50" data-testid="app-chores">
-			<h2 class="mb-2 text-lg font-semibold">✅ Aufgaben heute</h2>
+		<a
+			href="/app/chores"
+			class="block card transition-colors hover:border-line-strong"
+			data-testid="app-chores"
+		>
+			<div class="mb-3"><SectionTitle icon={ListChecks}>Aufgaben heute</SectionTitle></div>
 			{#if data.chores.total === 0}
-				<p class="text-sm text-stone-500">Heute nichts zu tun.</p>
+				<p class="text-sm text-muted">Heute nichts zu tun.</p>
 			{:else if data.chores.open.length === 0}
-				<p class="text-teal-800">Alles erledigt! 🎉</p>
+				<p class="font-bold text-success">Alles erledigt!</p>
 			{:else}
 				<ul class="flex flex-wrap gap-3">
 					{#each data.chores.open as entry (entry.memberId)}
@@ -101,40 +142,59 @@
 			{/if}
 		</a>
 
-		<a href="/app/shopping" class="block card hover:bg-stone-50" data-testid="app-shopping">
-			<h2 class="mb-2 text-lg font-semibold">🛒 Einkauf</h2>
+		<a
+			href="/app/shopping"
+			class="block card transition-colors hover:border-line-strong"
+			data-testid="app-shopping"
+		>
+			<div class="mb-3"><SectionTitle icon={ShoppingCart}>Einkauf</SectionTitle></div>
 			{#if data.lists.length === 0}
-				<p class="text-sm text-stone-500">Alle Listen sind leer.</p>
+				<p class="text-sm text-muted">Alle Listen sind leer.</p>
 			{:else}
 				<ul class="space-y-1 text-sm">
 					{#each data.lists as list (list.id)}
-						<li>{list.icon} {list.name}: <strong>{list.openCount}</strong> offen</li>
+						<li class="flex items-center justify-between gap-2">
+							<span>{list.icon} {list.name}</span>
+							<span class="text-muted">
+								<strong class="text-fg tabular-nums">{list.openCount}</strong> offen
+							</span>
+						</li>
 					{/each}
 				</ul>
 			{/if}
 		</a>
 
 		{#if data.waste}
-			<a href="/app/waste" class="block card hover:bg-stone-50" data-testid="app-waste">
-				<h2 class="text-lg font-semibold">
-					{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
+			<a
+				href="/app/waste"
+				class="block card transition-colors hover:border-line-strong"
+				data-testid="app-waste"
+			>
+				<SectionTitle icon={Trash2} tone="warn">
 					{data.waste.when}: {data.waste.pickups.map(pickupLabel).join(', ')}
-				</h2>
+					<span aria-hidden="true">
+						{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
+					</span>
+				</SectionTitle>
 				{#if data.waste.when === 'Morgen'}
-					<p class="text-sm text-stone-500">Heute Abend rausstellen.</p>
+					<p class="mt-1 text-sm text-muted">Heute Abend rausstellen.</p>
 				{/if}
 			</a>
 		{/if}
 
-		<a href="/app/meals" class="block card hover:bg-stone-50" data-testid="app-meals">
-			<h2 class="mb-2 text-lg font-semibold">🍽️ Heute gibt's</h2>
+		<a
+			href="/app/meals"
+			class="block card transition-colors hover:border-line-strong"
+			data-testid="app-meals"
+		>
+			<div class="mb-3"><SectionTitle icon={Utensils}>Heute gibt's</SectionTitle></div>
 			{#if data.meals.length === 0}
-				<p class="text-sm text-stone-500">Noch nichts geplant ›</p>
+				<p class="text-sm text-muted">Noch nichts geplant.</p>
 			{:else}
 				<ul class="space-y-1 text-sm">
 					{#each data.meals as meal (meal.slot)}
 						<li>
-							<span class="text-stone-500">{SLOT_LABELS[meal.slot]}:</span>
+							<span class="text-muted">{SLOT_LABELS[meal.slot]}:</span>
 							{meal.icon}
 							<strong>{meal.title}</strong>
 						</li>
@@ -144,8 +204,12 @@
 		</a>
 
 		{#if data.special.length > 0}
-			<a href="/app/countdowns" class="block card hover:bg-stone-50" data-testid="app-special">
-				<h2 class="mb-2 text-lg font-semibold">🎂 Bald</h2>
+			<a
+				href="/app/countdowns"
+				class="block card transition-colors hover:border-line-strong"
+				data-testid="app-special"
+			>
+				<div class="mb-3"><SectionTitle icon={Cake}>Bald</SectionTitle></div>
 				<ul class="space-y-1 text-sm">
 					{#each data.special as day (day.key)}
 						<li>
@@ -161,16 +225,23 @@
 		{/if}
 
 		{#if !data.pushEnabled}
-			<a href="/app/notifications" class="block card text-sm hover:bg-stone-50">
-				🔔 <strong>Mitteilungen aktivieren</strong> – Erinnerungen an Termine und neue Nachrichten aufs
-				Handy ›
+			<a
+				href="/app/notifications"
+				class="flex items-center gap-3 card text-sm transition-colors hover:bg-raised"
+			>
+				<Bell class="size-5 shrink-0 text-info" aria-hidden="true" />
+				<span class="grow">
+					<strong>Mitteilungen aktivieren</strong> – Erinnerungen an Termine und neue Nachrichten aufs
+					Handy
+				</span>
+				<ChevronRight class="size-5 shrink-0 text-subtle" aria-hidden="true" />
 			</a>
 		{/if}
 	</div>
 </div>
 
 <section class="card">
-	<h2 class="mb-4 text-lg font-semibold">{data.family?.name}</h2>
+	<h2 class="mb-4 text-lg font-bold">{data.family?.name}</h2>
 	<div class="flex flex-wrap gap-4">
 		{#each data.members as m (m.id)}
 			<a
@@ -178,12 +249,12 @@
 				class="flex w-20 flex-col items-center gap-1 text-center text-sm"
 			>
 				<Avatar member={m} size="lg" />
-				<span class="font-medium">{m.displayName}</span>
+				<span class="font-semibold">{m.displayName}</span>
 			</a>
 		{/each}
 	</div>
 	{#if parentsWithoutPin.length > 0}
-		<p class="mt-4 text-sm text-stone-500">
+		<p class="mt-4 text-sm text-muted">
 			Ohne PIN können sich Eltern nicht am Tablet anmelden: {parentsWithoutPin
 				.map((m) => m.displayName)
 				.join(', ')}
@@ -194,19 +265,23 @@
 <section class="card">
 	<WeatherCard weather={data.weather} locationName={data.family?.locationName ?? null} />
 	{#if !data.family?.locationName && data.member?.role === 'parent'}
-		<a href="/app/settings" class="mt-2 inline-block text-sm font-semibold text-teal-700">
-			Standort festlegen ›
+		<a href="/app/settings" class="mt-2 inline-block text-sm font-bold text-accent">
+			Standort festlegen
 		</a>
 	{/if}
 </section>
 
 <section class="space-y-3">
-	<div class="flex items-center justify-between">
-		<h2 class="text-lg font-semibold">Pinnwand</h2>
-		<a href="/app/board" class="text-sm font-semibold text-teal-700">Alle & neue Nachricht ›</a>
-	</div>
+	<SectionTitle icon={StickyNote}>
+		Pinnwand
+		{#snippet action()}
+			<a href="/app/board" class="inline-flex items-center gap-1 text-sm font-bold text-accent">
+				Alle & neue Nachricht <ChevronRight class="size-4" aria-hidden="true" />
+			</a>
+		{/snippet}
+	</SectionTitle>
 	{#if data.posts.length === 0}
-		<p class="text-sm text-stone-500">Noch keine Nachrichten.</p>
+		<p class="text-sm text-muted">Noch keine Nachrichten.</p>
 	{:else}
 		<div class="grid gap-3 sm:grid-cols-3">
 			{#each data.posts as post (post.id)}

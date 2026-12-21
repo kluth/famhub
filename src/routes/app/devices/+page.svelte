@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Tablet from '@lucide/svelte/icons/tablet';
 	import { enhanced } from '#lib/forms.js';
 	import { page } from '$app/state';
 	import FormError from '#lib/components/FormError.svelte';
@@ -20,8 +21,8 @@
 
 {#if isParent}
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-semibold">Tablet koppeln</h2>
-		<ol class="list-inside list-decimal space-y-1 text-sm text-stone-600">
+		<h2 class="text-lg font-bold">Tablet koppeln</h2>
+		<ol class="list-inside list-decimal space-y-1 text-sm text-muted">
 			<li>
 				Am Tablet <strong>{page.url.origin}/kiosk</strong> öffnen (im Kiosk-Browser als Startseite eintragen).
 			</li>
@@ -60,14 +61,16 @@
 <section class="card">
 	<h2 class="mb-2 text-lg font-semibold">Gekoppelte Geräte</h2>
 	{#if data.devices.length === 0}
-		<p class="text-sm text-stone-600">Noch kein Tablet gekoppelt.</p>
+		<p class="text-sm text-muted">Noch kein Tablet gekoppelt.</p>
 	{:else}
-		<ul class="divide-y divide-stone-200">
+		<ul class="divide-y divide-line">
 			{#each data.devices as device (device.id)}
 				<li class="flex items-center justify-between gap-4 py-3">
 					<div>
-						<p class="font-semibold">📱 {device.name}</p>
-						<p class="text-sm text-stone-500">
+						<p class="flex items-center gap-2 font-semibold">
+							<Tablet class="size-4 text-muted" aria-hidden="true" />{device.name}
+						</p>
+						<p class="text-sm text-muted">
 							Gekoppelt {fmt.format(device.createdAt)} · zuletzt aktiv {device.lastSeenAt
 								? fmt.format(device.lastSeenAt)
 								: '–'}

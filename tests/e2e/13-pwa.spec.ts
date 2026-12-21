@@ -58,13 +58,13 @@ test('Einkaufsliste funktioniert offline und wird nachgereicht', async ({ browse
 	await parent.context().setOffline(false);
 	await expect(parent.getByText(/Änderungen? werden? gesendet/)).toBeHidden({ timeout: 10_000 });
 	await expect(parent.getByTestId('item-pending')).toHaveCount(0);
-	await expect(parent.getByRole('button', { name: /Brot \(2\) abhaken/ })).toBeVisible();
+	await expect(parent.getByRole('button', { name: /Brot 2 abhaken/ })).toBeVisible();
 
 	// Ein anderes Gerät sieht die nachgereichten Änderungen
 	const other = await newPage(browser);
 	await other.context().addCookies(await parent.context().cookies());
 	await other.goto('/app/shopping');
-	await expect(other.getByRole('button', { name: /Brot \(2\) abhaken/ })).toBeVisible();
+	await expect(other.getByRole('button', { name: /Brot 2 abhaken/ })).toBeVisible();
 	await expect(other.getByRole('button', { name: 'Milch wieder auf die Liste' })).toBeVisible();
 	await other.context().close();
 });
@@ -87,7 +87,7 @@ test('Teilen aus einer anderen App: Liste aus dem Messenger landet im Einkauf', 
 	await parent.getByRole('checkbox', { name: 'Für morgen:' }).uncheck();
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();
 	await expect(parent).toHaveURL(/\/app\/shopping\/[0-9a-f-]+$/);
-	await expect(parent.getByRole('button', { name: /Eier \(6\) abhaken/ })).toBeVisible();
+	await expect(parent.getByRole('button', { name: /Eier 6 abhaken/ })).toBeVisible();
 	await expect(parent.getByRole('button', { name: 'Butter abhaken' })).toBeVisible();
 	await expect(parent.getByRole('button', { name: /Für morgen/ })).toHaveCount(0);
 });
@@ -109,7 +109,7 @@ test('Einkaufsliste weiterschicken (ohne Teilen-Menü: in die Zwischenablage)', 
 		// Desktop-Browser ohne Teilen-Menü nachstellen
 		Object.defineProperty(navigator, 'share', { value: undefined });
 	});
-	await parent.getByRole('button', { name: '📤 Liste teilen' }).click();
+	await parent.getByRole('button', { name: 'Liste teilen' }).click();
 	await expect(parent.getByText('Liste kopiert')).toBeVisible();
 	const copied = await parent.evaluate(() => navigator.clipboard.readText());
 	expect(copied).toContain('🛒 Supermarkt');

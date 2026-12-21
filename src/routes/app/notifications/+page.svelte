@@ -20,12 +20,12 @@
 	const KINDS = [
 		{
 			key: 'calendar',
-			label: '📅 Termine',
+			label: 'Termine',
 			hint: '30 Minuten vorher, ganztägige morgens um 7 Uhr'
 		},
-		{ key: 'chores', label: '⭐ Aufgaben & Belohnungen', hint: 'Wenn jemand Punkte einlöst' },
-		{ key: 'board', label: '📌 Pinnwand', hint: 'Neue Nachrichten der Familie' },
-		{ key: 'waste', label: '🗑️ Müllabfuhr', hint: 'Am Vorabend: was morgen abgeholt wird' }
+		{ key: 'chores', label: 'Aufgaben & Belohnungen', hint: 'Wenn jemand Punkte einlöst' },
+		{ key: 'board', label: 'Pinnwand', hint: 'Neue Nachrichten der Familie' },
+		{ key: 'waste', label: 'Müllabfuhr', hint: 'Am Vorabend: was morgen abgeholt wird' }
 	] as const;
 
 	function keyBytes(base64url: string) {
@@ -137,31 +137,31 @@
 <section class="space-y-3 card" aria-labelledby="device-heading">
 	<h2 id="device-heading" class="text-lg font-semibold">Dieses Gerät</h2>
 	{#if deviceState === 'checking'}
-		<p class="text-sm text-stone-500">Wird geprüft …</p>
+		<p class="text-sm text-muted">Wird geprüft …</p>
 	{:else if deviceState === 'unsupported'}
-		<p class="text-sm text-stone-600">
+		<p class="text-sm text-muted">
 			Dieser Browser kann keine Push-Mitteilungen empfangen. Auf Android klappt es mit Chrome oder
 			Firefox, am PC mit jedem aktuellen Browser.
 		</p>
 	{:else if deviceState === 'ios-install'}
-		<p class="text-sm text-stone-600">
+		<p class="text-sm text-muted">
 			Auf iPhone und iPad gibt es Mitteilungen nur, wenn FamHub auf dem Home-Bildschirm liegt:
 			<strong>Teilen</strong> → <strong>Zum Home-Bildschirm</strong>, dann FamHub von dort öffnen
 			und hier aktivieren.
 		</p>
 	{:else if deviceState === 'denied'}
-		<p class="text-sm text-stone-600">
+		<p class="text-sm text-muted">
 			Mitteilungen sind für FamHub im Browser blockiert. Erlaube sie in den Website-Einstellungen
 			(Schloss-Symbol neben der Adresse) und lade die Seite neu.
 		</p>
 	{:else if deviceState === 'on'}
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<p>✅ Mitteilungen sind auf diesem Gerät aktiv.</p>
+			<p>Mitteilungen sind auf diesem Gerät aktiv.</p>
 			<button class="btn-secondary" onclick={disable} disabled={busy}>Ausschalten</button>
 		</div>
 	{:else}
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<p class="text-sm text-stone-600">Erhalte Erinnerungen und Neuigkeiten auf dieses Gerät.</p>
+			<p class="text-sm text-muted">Erhalte Erinnerungen und Neuigkeiten auf dieses Gerät.</p>
 			<button class="btn-primary" onclick={enable} disabled={busy}>
 				Auf diesem Gerät aktivieren
 			</button>
@@ -171,20 +171,20 @@
 
 <section class="card">
 	<form method="POST" action="?/prefs" {@attach enhanced(keep)} class="space-y-4">
-		<h2 class="text-lg font-semibold">Worüber möchtest du informiert werden?</h2>
-		<p class="text-sm text-stone-500">Gilt für alle deine Geräte in dieser Familie.</p>
+		<h2 class="text-lg font-bold">Worüber möchtest du informiert werden?</h2>
+		<p class="text-sm text-muted">Gilt für alle deine Geräte in dieser Familie.</p>
 		<div class="space-y-3">
 			{#each KINDS as kind (kind.key)}
 				<label class="flex items-start gap-3">
 					<input
 						type="checkbox"
-						class="mt-1 size-5 rounded text-teal-700"
+						class="mt-1 size-5 rounded text-accent"
 						name={kind.key}
 						checked={data.prefs[kind.key]}
 					/>
 					<span>
-						<span class="block font-medium">{kind.label}</span>
-						<span class="block text-sm text-stone-500">{kind.hint}</span>
+						<span class="block font-semibold">{kind.label}</span>
+						<span class="block text-sm text-muted">{kind.hint}</span>
 					</span>
 				</label>
 			{/each}
@@ -203,19 +203,19 @@
 		{/if}
 	</div>
 	{#if data.subscriptions.length === 0}
-		<p class="text-sm text-stone-500">Noch auf keinem Gerät aktiviert.</p>
+		<p class="text-sm text-muted">Noch auf keinem Gerät aktiviert.</p>
 	{:else}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each data.subscriptions as sub (sub.id)}
 				<li class="flex items-center justify-between gap-3 py-3" data-testid="push-device">
 					<span>
-						<span class="block font-medium">
+						<span class="block font-semibold">
 							{sub.label}
 							{#if sub.endpoint === currentEndpoint}
-								<span class="text-sm font-normal text-teal-700">(dieses Gerät)</span>
+								<span class="text-sm font-normal text-accent">(dieses Gerät)</span>
 							{/if}
 						</span>
-						<span class="block text-sm text-stone-500">
+						<span class="block text-sm text-muted">
 							seit {dateFmt.format(sub.createdAt)}{sub.lastSuccessAt
 								? ` · zuletzt zugestellt ${dateFmt.format(sub.lastSuccessAt)}`
 								: ''}

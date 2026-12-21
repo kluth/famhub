@@ -1,4 +1,9 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
+	import Gift from '@lucide/svelte/icons/gift';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import Users from '@lucide/svelte/icons/users';
 	import { tick } from 'svelte';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -81,29 +86,28 @@
 
 <div class="flex min-h-0 grow flex-col gap-4">
 	<div class="flex items-center justify-between">
-		<h2 class="text-3xl font-bold">✅ Aufgaben heute</h2>
-		<a
-			href="/kiosk/rewards"
-			class="rounded-full bg-amber-400 px-6 py-3 text-xl font-semibold shadow active:bg-amber-500"
-		>
-			🎁 Belohnungen
+		<h2 class="flex items-center gap-3 text-2xl font-bold">
+			<ListChecks class="size-7 text-accent" aria-hidden="true" />Aufgaben heute
+		</h2>
+		<a href="/kiosk/rewards" class="btn-secondary min-h-14 px-6 text-xl">
+			<Gift class="size-6 text-star" aria-hidden="true" />Belohnungen
 		</a>
 	</div>
 
 	{#if data.board.length === 0}
-		<p class="m-auto text-2xl text-stone-500">Heute stehen keine Aufgaben an. 🎉</p>
+		<p class="m-auto text-2xl text-muted">Heute stehen keine Aufgaben an.</p>
 	{:else}
 		<div class="flex min-h-0 grow gap-4 overflow-x-auto pb-1">
 			{#each columns.cols as col (col.key)}
 				<section
-					class="flex w-64 shrink-0 flex-col gap-3 rounded-3xl bg-white/70 p-4 ring-1 ring-stone-200"
+					class="flex w-64 shrink-0 flex-col gap-3 rounded-card border border-line bg-surface p-4"
 					aria-label="Aufgaben von {col.member.displayName}"
 				>
 					<header class="flex items-center gap-3">
 						<Avatar member={col.member} size="md" />
 						<div class="min-w-0">
 							<p class="truncate text-xl font-bold">{col.member.displayName}</p>
-							<p class="font-semibold text-amber-700">⭐ {data.points[col.member.id] ?? 0}</p>
+							<p class="font-bold text-star tabular-nums">⭐ {data.points[col.member.id] ?? 0}</p>
 						</div>
 					</header>
 					<div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
@@ -115,11 +119,16 @@
 			{/each}
 			{#if columns.shared.length > 0}
 				<section
-					class="flex w-64 shrink-0 flex-col gap-3 rounded-3xl bg-white/70 p-4 ring-1 ring-stone-200"
+					class="flex w-64 shrink-0 flex-col gap-3 rounded-card border border-dashed border-line-strong/60 bg-surface p-4"
 					aria-label="Aufgaben für alle"
 				>
-					<header class="flex h-14 items-center gap-3">
-						<span class="text-4xl" aria-hidden="true">🙌</span>
+					<header class="flex h-12 items-center gap-3">
+						<span
+							class="flex size-12 items-center justify-center rounded-full bg-raised text-muted"
+							aria-hidden="true"
+						>
+							<Users class="size-6" />
+						</span>
 						<p class="text-xl font-bold">Wer mag?</p>
 					</header>
 					<div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
@@ -136,28 +145,32 @@
 {#snippet tileButton(tile: Tile)}
 	<button
 		type="button"
-		class="relative flex items-center gap-3 rounded-2xl p-3 text-left transition-transform active:scale-95 {tile.done
-			? 'bg-teal-100 ring-2 ring-teal-500'
-			: 'bg-white shadow-sm ring-1 ring-stone-200'}"
+		class="relative flex items-center gap-3 rounded-control border p-3 text-left transition-transform active:scale-95 {tile.done
+			? 'border-accent/60 bg-accent-soft'
+			: 'border-line bg-raised'}"
 		onclick={() => tap(tile)}
-		aria-label="{tile.chore.title}{tile.done ? `: erledigt von ${nameOf(tile.done.memberId)}` : ''}"
+		aria-label="{tile.chore.title}{tile.chore.points
+			? `, ${tile.chore.points} Punkte`
+			: ''}{tile.done ? `, erledigt von ${nameOf(tile.done.memberId)}` : ''}"
 		data-testid="chore-tile"
 	>
-		<span class="text-5xl {tile.done ? 'opacity-50' : ''}" aria-hidden="true">
+		<span class="text-4xl {tile.done ? 'opacity-60' : ''}" aria-hidden="true">
 			{tile.chore.icon}
 		</span>
 		<span class="min-w-0 grow">
-			<span class="block text-lg leading-tight font-semibold">{tile.chore.title}</span>
+			<span class="block text-lg leading-tight font-semibold {tile.done ? 'text-muted' : ''}">
+				{tile.chore.title}
+			</span>
 			{#if tile.chore.points}
-				<span class="text-amber-700">+{tile.chore.points} ⭐</span>
+				<span class="text-sm font-bold text-star tabular-nums">⭐ {tile.chore.points}</span>
 			{/if}
 		</span>
 		{#if tile.done}
 			<span
-				class="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-600 text-2xl text-white"
+				class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
 				aria-hidden="true"
 			>
-				✓
+				<Check class="size-5" strokeWidth={3} />
 			</span>
 		{/if}
 	</button>
@@ -175,16 +188,11 @@
 </form>
 
 {#if undoTarget}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Rückgängig machen"
-	>
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Rückgängig machen">
 		<form
 			method="POST"
 			action="?/undo"
-			class="w-[32rem] space-y-6 rounded-3xl bg-white p-8 text-center shadow-2xl"
+			class="w-[32rem] space-y-6 panel p-8 text-center"
 			{@attach enhanced(kioskSubmit(ctx, () => (undoTarget = null)))}
 		>
 			<input type="hidden" name="completionId" value={undoTarget.done.id} />
@@ -195,13 +203,13 @@
 			<div class="flex justify-center gap-3">
 				<button
 					type="button"
-					class="rounded-full px-6 py-3 text-xl text-stone-600"
+					class="btn-ghost min-h-14 px-6 text-xl"
 					onclick={() => (undoTarget = null)}
 				>
 					Abbrechen
 				</button>
-				<button class="rounded-full bg-rose-600 px-8 py-3 text-xl font-semibold text-white">
-					↩️ Rückgängig
+				<button class="btn-danger min-h-14 px-7 text-xl">
+					<Undo2 class="size-6" aria-hidden="true" />Rückgängig
 				</button>
 			</div>
 		</form>

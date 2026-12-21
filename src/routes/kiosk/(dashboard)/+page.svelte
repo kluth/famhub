@@ -1,4 +1,9 @@
 <script lang="ts">
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Pin from '@lucide/svelte/icons/pin';
+	import Plus from '@lucide/svelte/icons/plus';
+	import StickyNote from '@lucide/svelte/icons/sticky-note';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { sleepLabel, specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
 	import { WASTE_TYPES, pickupLabel } from '#lib/waste.js';
@@ -47,24 +52,27 @@
 </script>
 
 <div class="grid min-h-0 grow grid-cols-3 grid-rows-[minmax(0,1fr)] gap-5">
-	<section class="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
-		<h2 class="text-2xl font-bold">Heute</h2>
+	<section
+		class="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-5"
+		aria-labelledby="today-heading"
+	>
+		<h2 id="today-heading" class="sr-only">Heute</h2>
 		<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
-		<a href="/kiosk/calendar" class="block min-h-0 overflow-y-auto" data-testid="today-events">
+		<a href="/kiosk/calendar" class="block shrink-0" data-testid="today-events">
 			{#each [data.today, addDays(data.today, 1)] as day (day)}
 				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
 			{/each}
 		</a>
 		{#if data.waste}
 			<p
-				class="flex shrink-0 items-center gap-3 rounded-2xl bg-lime-50 px-3 py-1.5 ring-1 ring-lime-200"
+				class="flex shrink-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2"
 				data-testid="waste-hint"
 			>
 				<span class="shrink-0 text-2xl whitespace-nowrap" aria-hidden="true">
 					{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
 				</span>
 				<span class="min-w-0 grow leading-tight">
-					<span class="block text-sm font-semibold text-lime-800">
+					<span class="block text-sm font-bold text-warn">
 						{data.waste.when === 'Morgen' ? 'Morgen rausstellen:' : 'Heute Müllabfuhr:'}
 					</span>
 					<span class="block text-lg font-semibold">
@@ -76,15 +84,15 @@
 		{#if data.meal}
 			<a
 				href="/kiosk/meals"
-				class="flex shrink-0 items-center gap-3 rounded-2xl bg-orange-50 px-3 py-1.5 ring-1 ring-orange-100 active:bg-orange-100"
+				class="flex shrink-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2 active:bg-overlay"
 				data-testid="today-meal"
 			>
 				<span class="text-2xl" aria-hidden="true">{data.meal.icon}</span>
 				<span class="min-w-0 grow truncate">
-					<span class="text-sm font-semibold text-orange-800">
+					<span class="block text-sm font-bold text-accent">
 						Heute {SLOT_LABELS[data.meal.slot]}:
 					</span>
-					<span class="text-lg font-semibold">{data.meal.title}</span>
+					<span class="block truncate text-lg font-semibold">{data.meal.title}</span>
 				</span>
 			</a>
 		{/if}
@@ -92,28 +100,30 @@
 			<ul class="shrink-0 space-y-2" aria-label="Bald">
 				{#each data.special as day (day.key)}
 					<li
-						class="flex items-center gap-3 rounded-2xl px-3 py-1.5 ring-1 {day.days === 0
-							? 'bg-amber-200 ring-amber-300'
-							: 'bg-amber-50 ring-amber-100'}"
+						class="flex items-center gap-3 rounded-control border px-3 py-2 {day.days === 0
+							? 'border-warn/50 bg-warn-soft'
+							: 'border-line bg-raised'}"
 						data-testid="special-chip"
 					>
 						<span class="text-2xl" aria-hidden="true">{day.icon}</span>
 						<span class="min-w-0 grow truncate font-semibold">{specialTitle(day)}</span>
-						<span class="shrink-0 text-stone-600">{sleepLabel(day.days)}</span>
+						<span class="shrink-0 text-muted">{sleepLabel(day.days)}</span>
 					</li>
 				{/each}
 			</ul>
 		{/if}
 		<a
 			href="/kiosk/chores"
-			class="mt-auto block shrink-0 rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200 active:bg-stone-100"
+			class="mt-auto block shrink-0 rounded-control border border-line bg-raised p-4 active:bg-overlay"
 			data-testid="chores-summary"
 		>
-			<p class="mb-2 text-lg font-semibold">✅ Aufgaben</p>
+			<p class="mb-2 flex items-center gap-2 text-lg font-bold">
+				<ListChecks class="size-5 text-accent" aria-hidden="true" />Aufgaben
+			</p>
 			{#if data.chores.total === 0}
-				<p class="text-stone-500">Heute nichts zu tun.</p>
+				<p class="text-muted">Heute nichts zu tun.</p>
 			{:else if data.chores.open.length === 0}
-				<p class="text-lg text-teal-800">Alles erledigt! 🎉</p>
+				<p class="text-lg font-bold text-success">Alles erledigt!</p>
 			{:else}
 				<ul class="flex flex-wrap gap-3">
 					{#each data.chores.open as entry (entry.memberId)}
@@ -125,20 +135,24 @@
 	</section>
 
 	<section
-		class="col-span-2 flex min-h-0 flex-col rounded-3xl bg-white/70 p-6 ring-1 ring-stone-200"
+		class="col-span-2 flex min-h-0 flex-col rounded-card border border-line bg-surface p-5"
+		aria-labelledby="board-heading"
 	>
 		<div class="mb-4 flex items-center justify-between">
-			<h2 class="text-2xl font-bold">📌 Pinnwand</h2>
+			<h2 id="board-heading" class="flex items-center gap-2.5 text-2xl font-bold">
+				<StickyNote class="size-6 text-accent" aria-hidden="true" />Pinnwand
+			</h2>
 			<button
 				type="button"
-				class="rounded-full bg-teal-700 px-6 py-3 text-xl font-semibold text-white shadow active:bg-teal-900"
+				class="btn-primary min-h-14 px-6 text-xl"
 				onclick={startCompose}
+				aria-label="Neue Notiz"
 			>
-				+ Notiz
+				<Plus class="size-6" aria-hidden="true" />Notiz
 			</button>
 		</div>
 		{#if data.posts.length === 0}
-			<p class="m-auto text-xl text-stone-500">Noch keine Nachrichten – schreib die erste!</p>
+			<p class="m-auto text-xl text-muted">Noch keine Nachrichten – schreib die erste!</p>
 		{:else}
 			<div class="grid min-h-0 grid-cols-2 content-start gap-4 overflow-y-auto p-1">
 				{#each data.posts as post (post.id)}
@@ -155,18 +169,18 @@
 </div>
 
 {#snippet dayEvents(day: string, list: typeof data.events)}
-	<p class="mt-2 mb-1 text-lg font-semibold">{day === data.today ? '📅 Heute' : 'Morgen'}</p>
+	<p class="mt-3 mb-1.5 eyebrow">{day === data.today ? 'Heute' : 'Morgen'}</p>
 	{#if list.length === 0}
-		<p class="text-stone-500">{day === data.today ? 'Keine Termine.' : 'Nichts geplant.'}</p>
+		<p class="text-muted">{day === data.today ? 'Keine Termine.' : 'Nichts geplant.'}</p>
 	{:else}
-		<ul class="space-y-1">
+		<ul class="space-y-1.5">
 			{#each list.slice(0, day === data.today ? 5 : 3) as e (e.id)}
 				<li class="flex items-center gap-2">
 					<span
 						class="size-3 shrink-0 rounded-full"
 						style="background: {eventColor(e, data.members)}"
 					></span>
-					<span class="w-28 shrink-0 text-sm whitespace-nowrap text-stone-500 tabular-nums">
+					<span class="w-28 shrink-0 text-sm whitespace-nowrap text-muted tabular-nums">
 						{timeLabel(e, day, data.family.timezone)}
 					</span>
 					<span class="truncate text-lg">{e.title}</span>
@@ -181,23 +195,23 @@
 		{#if m}
 			<Avatar member={m} size="sm" />
 		{:else}
-			<span class="text-2xl" aria-hidden="true">🙌</span>
+			<span
+				class="inline-flex size-8 items-center justify-center rounded-full bg-overlay text-sm font-bold"
+				aria-hidden="true"
+			>
+				?
+			</span>
 		{/if}
 		<span class="text-lg">{count} offen</span>
 	</li>
 {/snippet}
 
 {#if composing && activeMember}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Neue Notiz"
-	>
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Neue Notiz">
 		<form
 			method="POST"
 			action="?/createPost"
-			class="w-[44rem] space-y-5 rounded-3xl bg-white p-8 shadow-2xl"
+			class="w-[44rem] space-y-5 panel p-8"
 			{@attach enhanced(() => async ({ result, update }) => {
 				await update({ reset: false });
 				if (result.type === 'success') composing = false;
@@ -211,37 +225,28 @@
 			<div class="flex justify-end gap-3">
 				<button
 					type="button"
-					class="rounded-full px-6 py-3 text-xl text-stone-600"
+					class="btn-ghost min-h-14 px-6 text-xl"
 					onclick={() => (composing = false)}
 				>
 					Abbrechen
 				</button>
-				<button
-					class="rounded-full bg-teal-700 px-8 py-3 text-xl font-semibold text-white active:bg-teal-900"
-				>
-					Anheften
-				</button>
+				<button class="btn-primary min-h-14 px-7 text-xl"> Anheften </button>
 			</div>
 		</form>
 	</div>
 {/if}
 
 {#if openPost}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Notiz"
-	>
-		<div class="w-[40rem] space-y-5 rounded-3xl bg-white p-8 shadow-2xl">
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Notiz">
+		<div class="w-[40rem] space-y-5 panel p-8">
 			<Note post={openPost} timezone={data.family.timezone} size="lg" />
 			<div class="flex flex-wrap justify-end gap-3">
 				{#if activeMember?.role === 'parent'}
 					<form method="POST" action="?/pinPost" {@attach enhanced(kioskSubmit(ctx))}>
 						<input type="hidden" name="id" value={openPost.id} />
 						<input type="hidden" name="pinned" value={String(!openPost.pinned)} />
-						<button class="rounded-full bg-white px-6 py-3 text-xl ring-1 ring-stone-300">
-							{openPost.pinned ? 'Lösen' : '📌 Anheften'}
+						<button class="btn-secondary min-h-14 px-6 text-xl">
+							<Pin class="size-5" aria-hidden="true" />{openPost.pinned ? 'Lösen' : 'Anheften'}
 						</button>
 					</form>
 				{/if}
@@ -252,18 +257,16 @@
 						{@attach enhanced(kioskSubmit(ctx, () => (openPostId = null)))}
 					>
 						<input type="hidden" name="id" value={openPost.id} />
-						<button
-							class="rounded-full bg-white px-6 py-3 text-xl text-rose-700 ring-1 ring-rose-300"
-						>
-							🗑️ Löschen
+						<button class="btn-danger min-h-14 px-6 text-xl">
+							<Trash2 class="size-5" aria-hidden="true" />Löschen
 						</button>
 					</form>
 				{:else if !activeMember}
-					<p class="mr-auto self-center text-stone-500">Zum Löschen zuerst unten anmelden.</p>
+					<p class="mr-auto self-center text-muted">Zum Löschen zuerst unten anmelden.</p>
 				{/if}
 				<button
 					type="button"
-					class="rounded-full bg-teal-700 px-8 py-3 text-xl font-semibold text-white"
+					class="btn-primary min-h-14 px-7 text-xl"
 					onclick={() => (openPostId = null)}
 				>
 					Schließen

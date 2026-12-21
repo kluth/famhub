@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Gift from '@lucide/svelte/icons/gift';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Celebration from '#lib/components/Celebration.svelte';
@@ -41,20 +42,24 @@
 </script>
 
 <div class="grid min-h-0 grow grid-cols-[1fr_18rem] gap-5">
-	<section class="flex min-h-0 flex-col gap-4 rounded-3xl bg-white/70 p-6 ring-1 ring-stone-200">
+	<section class="flex min-h-0 flex-col gap-4 rounded-card border border-line bg-surface p-6">
 		<div class="flex items-center justify-between gap-4">
-			<h2 class="text-3xl font-bold">🎁 Belohnungen</h2>
+			<h2 class="flex items-center gap-3 text-2xl font-bold">
+				<Gift class="size-7 text-accent" aria-hidden="true" />Belohnungen
+			</h2>
 			{#if me}
-				<p class="rounded-full bg-amber-100 px-5 py-2 text-2xl font-bold text-amber-800">
+				<p
+					class="rounded-full border border-star/40 bg-warn-soft px-5 py-2 text-2xl font-bold text-star tabular-nums"
+				>
 					{me.displayName}: ⭐ <span data-testid="my-points">{myPoints}</span>
 				</p>
 			{:else}
-				<p class="text-lg text-stone-500">Tippe unten auf dein Bild, um deine Punkte zu sehen.</p>
+				<p class="text-lg text-muted">Tippe unten auf dein Bild, um deine Punkte zu sehen.</p>
 			{/if}
 		</div>
 
 		{#if data.rewards.length === 0}
-			<p class="m-auto text-xl text-stone-500">
+			<p class="m-auto text-xl text-muted">
 				Noch keine Belohnungen – die Eltern legen sie in der App fest.
 			</p>
 		{:else}
@@ -62,20 +67,27 @@
 				{#each data.rewards as reward (reward.id)}
 					<button
 						type="button"
-						class="flex flex-col items-center gap-2 rounded-3xl bg-white p-5 shadow-sm ring-1 transition-transform active:scale-95 {me &&
+						class="flex flex-col items-center gap-2 rounded-card border bg-surface p-5 transition-transform active:scale-95 {me &&
 						myPoints >= reward.cost
-							? 'ring-2 ring-amber-400'
-							: 'ring-stone-200'}"
+							? 'border-star/70'
+							: 'border-line'}"
 						onclick={() => choose(reward)}
-						aria-label="{reward.title} für {reward.cost} Punkte"
+						aria-label="{reward.title}, {reward.cost} Punkte"
 					>
 						<span class="text-6xl" aria-hidden="true">{reward.icon}</span>
 						<span class="text-center text-xl leading-tight font-semibold">{reward.title}</span>
-						<span class="text-lg font-bold text-amber-700">⭐ {reward.cost}</span>
+						<span class="text-lg font-bold text-star tabular-nums">⭐ {reward.cost}</span>
 						{#if me}
-							<span class="h-3 w-full overflow-hidden rounded-full bg-stone-100">
+							<span
+								class="h-2.5 w-full overflow-hidden rounded-full bg-overlay"
+								role="progressbar"
+								aria-label="Fortschritt"
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={Math.round(progress(reward.cost))}
+							>
 								<span
-									class="block h-full rounded-full bg-amber-400"
+									class="block h-full rounded-full bg-star"
 									style="width: {progress(reward.cost)}%"
 								></span>
 							</span>
@@ -87,25 +99,27 @@
 	</section>
 
 	<aside class="flex min-h-0 flex-col gap-4">
-		<section class="rounded-3xl bg-white/70 p-5 ring-1 ring-stone-200">
-			<h3 class="mb-3 text-xl font-bold">⭐ Punkte</h3>
+		<section class="rounded-card border border-line bg-surface p-5">
+			<h3 class="mb-3 eyebrow">Punkte</h3>
 			<ul class="space-y-2">
 				{#each data.members as m (m.id)}
 					<li class="flex items-center gap-3">
 						<Avatar member={m} size="sm" />
 						<span class="grow truncate text-lg">{m.displayName}</span>
-						<span class="text-lg font-bold text-amber-700">{data.points[m.id] ?? 0}</span>
+						<span class="text-lg font-bold text-star tabular-nums">
+							⭐ {data.points[m.id] ?? 0}
+						</span>
 					</li>
 				{/each}
 			</ul>
 		</section>
 		<section
-			class="min-h-0 grow overflow-y-auto rounded-3xl bg-white/70 p-5 ring-1 ring-stone-200"
+			class="min-h-0 grow overflow-y-auto rounded-card border border-line bg-surface p-5"
 			aria-label="Eingelöst"
 		>
-			<h3 class="mb-3 text-xl font-bold">⏳ Eingelöst</h3>
+			<h3 class="mb-3 eyebrow">Eingelöst, noch offen</h3>
 			{#if data.wishes.length === 0}
-				<p class="text-stone-500">Nichts offen.</p>
+				<p class="text-muted">Nichts offen.</p>
 			{:else}
 				<ul class="space-y-2">
 					{#each data.wishes as wish (wish.id)}
@@ -126,16 +140,11 @@
 {/snippet}
 
 {#if confirmReward && me}
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/60 p-6"
-		role="dialog"
-		aria-modal="true"
-		aria-label="Belohnung einlösen"
-	>
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Belohnung einlösen">
 		<form
 			method="POST"
 			action="?/redeem"
-			class="w-[34rem] space-y-6 rounded-3xl bg-white p-8 text-center shadow-2xl"
+			class="w-[34rem] space-y-6 panel p-8 text-center"
 			{@attach enhanced(
 				kioskSubmit(ctx, (result) => {
 					confirmId = null;
@@ -151,20 +160,18 @@
 			<p class="text-2xl font-semibold">
 				„{confirmReward.title}“ für ⭐ {confirmReward.cost} einlösen?
 			</p>
-			<p class="text-lg text-stone-500">
+			<p class="text-lg text-muted">
 				Danach hast du noch {myPoints - confirmReward.cost} Punkte.
 			</p>
 			<div class="flex justify-center gap-3">
 				<button
 					type="button"
-					class="rounded-full px-6 py-3 text-xl text-stone-600"
+					class="btn-ghost min-h-14 px-6 text-xl"
 					onclick={() => (confirmId = null)}
 				>
 					Abbrechen
 				</button>
-				<button class="rounded-full bg-amber-500 px-8 py-3 text-xl font-bold text-white">
-					Einlösen
-				</button>
+				<button class="btn-primary min-h-14 px-7 text-xl">Einlösen</button>
 			</div>
 		</form>
 	</div>

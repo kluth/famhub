@@ -25,7 +25,7 @@ async function createChore(
 	opts: { template: string; points: number; who: 'each' | 'anyone'; members?: string[] }
 ) {
 	await page.goto('/app/chores');
-	await page.getByRole('button', { name: '+ Neue Aufgabe' }).click();
+	await page.getByRole('button', { name: 'Neue Aufgabe' }).click();
 	const form = page.locator('form[action="?/create"]');
 	await form.getByRole('button', { name: opts.template }).click();
 	await form.getByRole('button', { name: `⭐ ${opts.points}`, exact: true }).click();
@@ -35,7 +35,7 @@ async function createChore(
 		for (const m of ['Lina', 'Tom']) await form.getByText(m, { exact: true }).click();
 	}
 	await form.getByRole('button', { name: 'Aufgabe anlegen' }).click();
-	await expect(page.getByRole('button', { name: '+ Neue Aufgabe' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Neue Aufgabe' })).toBeVisible();
 }
 
 test('Eltern legen Aufgaben aus Vorlagen an', async () => {
@@ -49,7 +49,7 @@ test('Eltern legen Aufgaben aus Vorlagen an', async () => {
 });
 
 test('Wochentage und Pflichtfelder werden geprüft', async () => {
-	await parent.getByRole('button', { name: '+ Neue Aufgabe' }).click();
+	await parent.getByRole('button', { name: 'Neue Aufgabe' }).click();
 	await parent.getByLabel('Aufgabe', { exact: true }).fill('Gießen');
 	await parent.getByText('An Wochentagen').click();
 	for (const d of ['Mo', 'Di', 'Mi', 'Do', 'Fr']) {
@@ -76,7 +76,9 @@ test('Kind hakt am Tablet ab und bekommt Punkte – live in der App', async () =
 
 	await expect(tablet.getByText('+5 ⭐ Super, Lina!')).toBeVisible();
 	await tablet.getByRole('button', { name: 'Schließen' }).click();
-	await expect(lina.getByRole('button', { name: 'Zähne putzen: erledigt von Lina' })).toBeVisible();
+	await expect(
+		lina.getByRole('button', { name: /^Zähne putzen, \d+ Punkte, erledigt von Lina$/ })
+	).toBeVisible();
 	await expect(lina).toContainText('⭐ 5');
 	await expect(tablet.getByTestId('footer-points-Lina')).toHaveText('⭐ 5');
 	await expect(tablet.getByTestId('badge-chores')).toHaveText('2');
@@ -99,11 +101,11 @@ test('Fremde Aufgaben, „wer mag“ und Rückgängig', async () => {
 	await expect(parent.getByTestId('points-Lina')).toHaveText('⭐ 7', { timeout: 10_000 });
 
 	const lina = tablet.getByRole('region', { name: 'Aufgaben von Lina' });
-	await lina.getByRole('button', { name: 'Zähne putzen: erledigt von Lina' }).click();
+	await lina.getByRole('button', { name: /^Zähne putzen, \d+ Punkte, erledigt von Lina$/ }).click();
 	const dialog = tablet.getByRole('dialog', { name: 'Rückgängig machen' });
-	await dialog.getByRole('button', { name: '↩️ Rückgängig' }).click();
+	await dialog.getByRole('button', { name: 'Rückgängig' }).click();
 	await expect(dialog).toBeHidden();
-	await expect(lina.getByRole('button', { name: 'Zähne putzen', exact: true })).toBeVisible();
+	await expect(lina.getByRole('button', { name: /^Zähne putzen, \d+ Punkte$/ })).toBeVisible();
 	await expect(parent.getByTestId('points-Lina')).toHaveText('⭐ 2', { timeout: 10_000 });
 });
 
@@ -116,7 +118,7 @@ test('Eltern haken in der App für ein Kind ab', async () => {
 	await expect(
 		tablet
 			.getByRole('region', { name: 'Aufgaben von Tom' })
-			.getByRole('button', { name: 'Zähne putzen: erledigt von Tom' })
+			.getByRole('button', { name: /^Zähne putzen, \d+ Punkte, erledigt von Tom$/ })
 	).toBeVisible({ timeout: 10_000 });
 	await tablet.screenshot({ path: 'test-results/kiosk-aufgaben.png' });
 });
@@ -138,7 +140,7 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 		.getByRole('link', { name: /Belohnung/ })
 		.click();
 	await expect(tablet.getByTestId('my-points')).toHaveText('2');
-	await tablet.getByRole('button', { name: 'Kino für 100 Punkte' }).click();
+	await tablet.getByRole('button', { name: 'Kino, 100 Punkte' }).click();
 	await expect(tablet.getByText('Noch 98 Punkte bis „Kino“ – weiter so!')).toBeVisible();
 	await tablet.screenshot({ path: 'test-results/kiosk-belohnungen.png' });
 
@@ -150,7 +152,7 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 	await expect(parent.getByRole('listitem').filter({ hasText: '➕ Oma geholfen' })).toBeVisible();
 	await expect(tablet.getByTestId('my-points')).toHaveText('12', { timeout: 10_000 });
 
-	await tablet.getByRole('button', { name: 'Eis essen für 10 Punkte' }).click();
+	await tablet.getByRole('button', { name: 'Eis essen, 10 Punkte' }).click();
 	const dialog = tablet.getByRole('dialog', { name: 'Belohnung einlösen' });
 	await expect(dialog).toContainText('Danach hast du noch 2 Punkte.');
 	await dialog.getByRole('button', { name: 'Einlösen' }).click();
@@ -161,7 +163,7 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 
 	const wish = parent.getByTestId('wish').filter({ hasText: 'Eis essen' });
 	await expect(wish).toContainText('Lina · 10 Punkte', { timeout: 10_000 });
-	await wish.getByRole('button', { name: '✓ Erfüllt' }).click();
+	await wish.getByRole('button', { name: 'Erfüllt' }).click();
 	await expect(parent.getByTestId('wish')).toHaveCount(0);
 	await expect(tablet.getByRole('region', { name: 'Eingelöst' })).toContainText('Nichts offen.', {
 		timeout: 10_000

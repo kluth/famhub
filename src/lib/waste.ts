@@ -7,13 +7,13 @@ import { addDays, dayNumber } from '#lib/chores/schedule.js';
 export type WasteType = 'rest' | 'bio' | 'paper' | 'plastic' | 'glass' | 'bulky' | 'other';
 
 export const WASTE_TYPES: Record<WasteType, { label: string; icon: string; tone: string }> = {
-	rest: { label: 'Restmüll', icon: '⚫', tone: 'bg-stone-200 text-stone-800' },
-	bio: { label: 'Biotonne', icon: '🟤', tone: 'bg-amber-100 text-amber-900' },
-	paper: { label: 'Papier', icon: '🔵', tone: 'bg-sky-100 text-sky-900' },
-	plastic: { label: 'Gelber Sack', icon: '🟡', tone: 'bg-yellow-100 text-yellow-900' },
-	glass: { label: 'Glas', icon: '🟢', tone: 'bg-green-100 text-green-900' },
-	bulky: { label: 'Sperrmüll', icon: '🛋️', tone: 'bg-orange-100 text-orange-900' },
-	other: { label: 'Abholung', icon: '🗑️', tone: 'bg-stone-100 text-stone-700' }
+	rest: { label: 'Restmüll', icon: '⚫', tone: 'bg-raised text-fg' },
+	bio: { label: 'Biotonne', icon: '🟤', tone: 'bg-raised text-fg' },
+	paper: { label: 'Papier', icon: '🔵', tone: 'bg-raised text-fg' },
+	plastic: { label: 'Gelber Sack', icon: '🟡', tone: 'bg-raised text-fg' },
+	glass: { label: 'Glas', icon: '🟢', tone: 'bg-raised text-fg' },
+	bulky: { label: 'Sperrmüll', icon: '🛋️', tone: 'bg-raised text-fg' },
+	other: { label: 'Abholung', icon: '🗑️', tone: 'bg-raised text-fg' }
 };
 
 export const WASTE_TYPE_KEYS = Object.keys(WASTE_TYPES) as WasteType[];

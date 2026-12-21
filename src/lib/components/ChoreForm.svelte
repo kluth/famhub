@@ -53,8 +53,7 @@
 		{ value: 'anyone', label: 'Wer zuerst kommt', hint: 'Einer erledigt es für alle' }
 	];
 
-	const chip =
-		'rounded-full px-3 py-1.5 text-sm ring-1 ring-stone-200 has-checked:bg-teal-700 has-checked:text-white has-checked:ring-teal-700';
+	const chip = 'chip min-h-10 px-3';
 </script>
 
 {#if !initial}
@@ -64,7 +63,7 @@
 			{#each CHORE_TEMPLATES as t (t.title)}
 				<button
 					type="button"
-					class="rounded-full bg-stone-50 px-3 py-1 text-sm ring-1 ring-stone-200 hover:bg-teal-50"
+					class="min-h-10 rounded-full border border-line bg-raised px-3 text-sm hover:border-line-strong"
 					onclick={() => {
 						title = t.title;
 						icon = t.icon;
@@ -88,7 +87,7 @@
 	<div class="flex flex-wrap gap-1.5">
 		{#each CHORE_ICONS as i (i)}
 			<label
-				class="flex size-11 items-center justify-center rounded-xl text-2xl ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-2 has-checked:ring-teal-600"
+				class="flex size-11 cursor-pointer items-center justify-center rounded-control border border-line text-2xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				<input type="radio" name="icon" value={i} bind:group={icon} class="sr-only" />
 				{i}
@@ -103,9 +102,10 @@
 		{#each POINT_PRESETS as p (p)}
 			<button
 				type="button"
-				class="rounded-full px-3 py-1.5 text-sm ring-1 {points === p
-					? 'bg-amber-400 ring-amber-500'
-					: 'ring-stone-200'}"
+				class="min-h-10 rounded-full border px-3 text-sm font-semibold {points === p
+					? 'border-star bg-warn-soft text-star'
+					: 'border-line text-fg'}"
+				aria-pressed={points === p}
 				onclick={() => (points = p)}
 			>
 				⭐ {p}
@@ -162,7 +162,7 @@
 	<div class="flex flex-wrap gap-2">
 		{#each members as m (m.id)}
 			<label
-				class="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-2 has-checked:ring-teal-600"
+				class="flex cursor-pointer items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1 focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				<input
 					type="checkbox"
@@ -179,7 +179,7 @@
 	<div class="mt-3 grid gap-2 sm:grid-cols-3">
 		{#each assignments as a (a.value)}
 			<label
-				class="rounded-xl p-3 ring-1 ring-stone-200 has-checked:bg-teal-50 has-checked:ring-2 has-checked:ring-teal-600"
+				class="cursor-pointer rounded-control border border-line p-3 focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				<input
 					type="radio"
@@ -189,11 +189,11 @@
 					class="sr-only"
 				/>
 				<span class="block text-sm font-semibold">{a.label}</span>
-				<span class="block text-xs text-stone-500">{a.hint}</span>
+				<span class="block text-xs text-muted">{a.hint}</span>
 			</label>
 		{/each}
 	</div>
 	{#if assignment === 'anyone'}
-		<p class="mt-2 text-xs text-stone-500">Niemand ausgewählt = alle dürfen.</p>
+		<p class="mt-2 text-xs text-muted">Niemand ausgewählt = alle dürfen.</p>
 	{/if}
 </fieldset>

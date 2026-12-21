@@ -1,4 +1,8 @@
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ListIcon from '@lucide/svelte/icons/scroll-text';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import { dayLabel, rangeLabel } from '#lib/calendar/view.js';
@@ -36,11 +40,15 @@
 <div class="flex flex-wrap items-center justify-between gap-3">
 	<h1 class="text-2xl font-bold">Essensplan</h1>
 	<nav class="flex items-center gap-2" aria-label="Woche">
-		<a class="btn-secondary" href="/app/meals/{data.prevWeek}" aria-label="Vorige Woche">←</a>
-		<span class="min-w-36 text-center font-medium" data-testid="meal-week">
+		<a class="btn-secondary px-3" href="/app/meals/{data.prevWeek}" aria-label="Vorige Woche">
+			<ChevronLeft class="size-5" aria-hidden="true" />
+		</a>
+		<span class="min-w-36 text-center font-semibold" data-testid="meal-week">
 			{rangeLabel(data.days[0], data.days[6])}
 		</span>
-		<a class="btn-secondary" href="/app/meals/{data.nextWeek}" aria-label="Nächste Woche">→</a>
+		<a class="btn-secondary px-3" href="/app/meals/{data.nextWeek}" aria-label="Nächste Woche">
+			<ChevronRight class="size-5" aria-hidden="true" />
+		</a>
 		{#if !hasCurrentWeek}
 			<a class="btn-secondary" href="/app/meals">Heute</a>
 		{/if}
@@ -53,15 +61,17 @@
 {/if}
 
 <section class="card p-0" aria-label="Woche">
-	<ul class="divide-y divide-stone-100">
+	<ul class="divide-y divide-line">
 		{#each data.days as day (day)}
 			<li
-				class="p-4 {day === data.today ? 'bg-teal-50/60' : ''} {day < data.today
+				class="p-4 {day === data.today ? 'bg-accent-soft/60' : ''} {day < data.today
 					? 'opacity-60'
 					: ''}"
 				data-testid="meal-day"
 			>
-				<p class="mb-2 text-sm font-semibold text-stone-600">{dayLabel(day, data.today)}</p>
+				<p class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
+					{dayLabel(day, data.today)}
+				</p>
 				<div class="grid gap-2 sm:grid-cols-2">
 					{#each MEAL_SLOTS as slot (slot)}
 						{@render slotRow(day, slot, mealMap.get(mealKey(day, slot)))}
@@ -73,29 +83,35 @@
 </section>
 
 {#snippet slotRow(day: string, slot: MealSlot, meal: Meal | undefined)}
-	<div class="flex items-center gap-3 rounded-xl bg-stone-50 px-3 py-2 ring-1 ring-stone-200">
-		<span class="w-14 shrink-0 text-xs font-semibold text-stone-500 uppercase">
+	<div
+		class="flex min-h-14 min-w-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2"
+	>
+		<span class="w-14 shrink-0 text-xs font-bold text-subtle uppercase">
 			{SLOT_LABELS[slot]}
 		</span>
 		{#if meal}
 			<span class="text-2xl" aria-hidden="true">{meal.icon}</span>
-			<span class="min-w-0 grow truncate font-medium">
+			<span class="min-w-0 grow truncate font-semibold">
 				<span data-testid="meal-title">{meal.title}</span>
-				{#if meal.dishId}<span class="text-xs text-stone-400" title="Mit Zutaten">🧾</span>{/if}
+				{#if meal.dishId}<span class="text-subtle" title="Mit Zutaten">
+						<ListIcon class="inline size-3.5" aria-hidden="true" /><span class="sr-only">
+							Mit Zutaten
+						</span>
+					</span>{/if}
 			</span>
 		{:else}
-			<span class="grow text-sm text-stone-400">–</span>
+			<span class="grow text-sm text-subtle">–</span>
 		{/if}
 		{#if data.canPlan}
 			<button
 				type="button"
-				class="shrink-0 rounded-full px-3 py-1 text-sm font-semibold text-teal-700 ring-1 ring-teal-200"
+				class="flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-accent/60 px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
 				onclick={() => open(day, slot, meal)}
 				aria-label="{SLOT_LABELS[slot]} am {dayLabel(day, data.today)} {meal
 					? 'ändern'
 					: 'eintragen'}"
 			>
-				{meal ? 'Ändern' : '+ Eintragen'}
+				{#if meal}Ändern{:else}<Plus class="size-4" aria-hidden="true" />Eintragen{/if}
 			</button>
 		{/if}
 	</div>
@@ -103,11 +119,11 @@
 
 {#if data.canPlan}
 	<section class="space-y-3 card">
-		<h2 class="text-lg font-semibold">🛒 Zutaten einkaufen</h2>
+		<h2 class="text-lg font-bold">Zutaten einkaufen</h2>
 		{#if weekOver}
-			<p class="text-sm text-stone-500">Diese Woche ist schon vorbei.</p>
+			<p class="text-sm text-muted">Diese Woche ist schon vorbei.</p>
 		{:else}
-			<p class="text-sm text-stone-600">
+			<p class="text-sm text-muted">
 				Setzt die Zutaten aller Lieblingsgerichte {hasCurrentWeek
 					? 'ab heute bis Sonntag'
 					: 'dieser Woche'} auf eine Einkaufsliste. Was schon draufsteht, kommt nicht doppelt.
@@ -135,22 +151,22 @@
 
 <section class="space-y-4 card" aria-label="Lieblingsgerichte">
 	<div>
-		<h2 class="text-lg font-semibold">⭐ Lieblingsgerichte</h2>
-		<p class="text-sm text-stone-600">
+		<h2 class="text-lg font-bold">Lieblingsgerichte</h2>
+		<p class="text-sm text-muted">
 			Am Tablet zum Antippen. Mit Zutaten wandern sie per Knopfdruck auf die Einkaufsliste.
 		</p>
 	</div>
 	{#if data.dishes.length === 0}
-		<p class="text-sm text-stone-500">Noch keine Lieblingsgerichte.</p>
+		<p class="text-sm text-muted">Noch keine Lieblingsgerichte.</p>
 	{:else}
-		<ul class="divide-y divide-stone-100">
+		<ul class="divide-y divide-line">
 			{#each data.dishes as dish (dish.id)}
 				<li class="py-2" data-testid="dish">
 					<details>
 						<summary class="flex cursor-pointer items-center gap-3">
 							<span class="text-2xl" aria-hidden="true">{dish.icon}</span>
-							<span class="grow font-medium">{dish.name}</span>
-							<span class="text-sm text-stone-500">
+							<span class="grow font-semibold">{dish.name}</span>
+							<span class="text-sm text-muted">
 								{dish.ingredients.length === 0
 									? 'ohne Zutaten'
 									: `${dish.ingredients.length} ${dish.ingredients.length === 1 ? 'Zutat' : 'Zutaten'}`}
@@ -174,7 +190,7 @@
 								</div>
 							</form>
 						{:else if dish.ingredients.length > 0}
-							<p class="mt-2 text-sm text-stone-600">{dish.ingredients.join(' · ')}</p>
+							<p class="mt-2 text-sm text-muted">{dish.ingredients.join(' · ')}</p>
 						{/if}
 					</details>
 				</li>
@@ -215,7 +231,7 @@
 		<legend class="label">Bild</legend>
 		<div class="flex flex-wrap gap-1.5" {id}>
 			<label
-				class="flex h-10 cursor-pointer items-center rounded-xl px-3 text-sm ring-1 ring-stone-200 has-checked:bg-teal-100 has-checked:ring-2 has-checked:ring-teal-700"
+				class="flex h-10 cursor-pointer items-center rounded-control border border-line px-3 text-sm focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				{#if which === 'icon'}
 					<input type="radio" class="sr-only" name="icon" value="" bind:group={icon} />
@@ -226,7 +242,7 @@
 			</label>
 			{#each MEAL_ICONS as option (option)}
 				<label
-					class="flex size-10 cursor-pointer items-center justify-center rounded-xl text-xl ring-1 ring-stone-200 has-checked:bg-teal-100 has-checked:ring-2 has-checked:ring-teal-700"
+					class="flex size-10 cursor-pointer items-center justify-center rounded-control border border-line text-xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 				>
 					{#if which === 'icon'}
 						<input
@@ -256,7 +272,7 @@
 
 {#if editing}
 	<div
-		class="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/50 sm:items-center"
+		class="scrim items-end p-0 sm:items-center sm:p-4"
 		role="dialog"
 		aria-modal="true"
 		aria-label="Essen eintragen"
@@ -264,7 +280,7 @@
 		<form
 			method="POST"
 			action="?/set"
-			class="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl"
+			class="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto panel rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-b-card"
 			{@attach enhanced(() => async ({ result, update }) => {
 				await update({ reset: false });
 				if (result.type === 'success') close();
@@ -272,7 +288,7 @@
 		>
 			<input type="hidden" name="date" value={editing.date} />
 			<input type="hidden" name="slot" value={editing.slot} />
-			<h2 class="text-lg font-semibold">
+			<h2 class="text-lg font-bold">
 				{SLOT_LABELS[editing.slot]} · {dayLabel(editing.date, data.today)}
 			</h2>
 			{#if data.dishes.length > 0}
@@ -280,9 +296,9 @@
 					{#each data.dishes as dish (dish.id)}
 						<button
 							type="button"
-							class="rounded-full px-3 py-1.5 text-sm ring-1 {title === dish.name
-								? 'bg-teal-700 text-white ring-teal-700'
-								: 'ring-stone-300'}"
+							class="min-h-10 rounded-full border px-3 text-sm font-semibold {title === dish.name
+								? 'border-accent bg-accent text-on-accent'
+								: 'border-line bg-raised'}"
 							onclick={() => {
 								title = dish.name;
 								icon = '';

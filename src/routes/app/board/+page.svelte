@@ -31,7 +31,7 @@
 </section>
 
 {#if data.posts.length === 0}
-	<p class="text-center text-stone-500">Noch keine Nachrichten.</p>
+	<p class="text-center text-muted">Noch keine Nachrichten.</p>
 {:else}
 	<div class="grid gap-4 sm:grid-cols-2">
 		{#each data.posts as post (post.id)}
