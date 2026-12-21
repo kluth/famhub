@@ -26,7 +26,8 @@ FROM node:22-alpine
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="FamHub" \
       org.opencontainers.image.description="Familiendashboard für Kiosk-Tablet und Handy" \
-      org.opencontainers.image.version="${VERSION}"
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \

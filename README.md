@@ -409,3 +409,7 @@ src/routes/kiosk     Tablet-Oberfläche + Kopplung
 drizzle/             SQL-Migrationen
 tests/e2e/           Playwright-Tests (inkl. Nachbildungen von Open-Meteo, Google, Whisper und einem Push-Dienst)
 ```
+
+## Lizenz
+
+[MIT](LICENSE). FamHub darf frei genutzt, verändert und weitergegeben werden, solange der Lizenzhinweis erhalten bleibt.
