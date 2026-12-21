@@ -91,7 +91,7 @@ export function listSubscriptions(userId: string) {
 		.orderBy(pushSubscriptions.createdAt);
 }
 
-type Payload = Pick<Notice, 'title' | 'body' | 'url' | 'tag'>;
+type Payload = Pick<Notice, 'title' | 'body' | 'url' | 'tag' | 'actions'>;
 
 /** Schickt eine Nachricht an alle Geräte der Konten. Gibt die Zahl der Zustellungen zurück. */
 export async function sendToUsers(userIds: string[], notice: Payload): Promise<number> {
@@ -102,7 +102,13 @@ export async function sendToUsers(userIds: string[], notice: Payload): Promise<n
 		.where(inArray(pushSubscriptions.userId, userIds));
 	if (subs.length === 0) return 0;
 	const keys = await getVapidKeys();
-	const payload = { title: notice.title, body: notice.body, url: notice.url, tag: notice.tag };
+	const payload = {
+		title: notice.title,
+		body: notice.body,
+		url: notice.url,
+		tag: notice.tag,
+		...(notice.actions?.length ? { actions: notice.actions } : {})
+	};
 	const results = await Promise.all(
 		subs.map(async (sub) => {
 			try {

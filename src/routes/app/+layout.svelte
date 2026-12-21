@@ -1,12 +1,29 @@
 <script lang="ts">
-	import { page } from '$app/state';
+	import { beforeNavigate } from '$app/navigation';
+	import { page, updated } from '$app/state';
 	import { LiveConnection } from '#lib/live.svelte.js';
+	import { clearBadge, pwa } from '#lib/pwa/client.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
 
 	const live = new LiveConnection();
 	$effect(() => live.start());
+
+	// Wer die App öffnet, hat die Benachrichtigungen gesehen: Zähler am App-Symbol zurücksetzen
+	$effect(() => {
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') clearBadge();
+		};
+		onVisible();
+		document.addEventListener('visibilitychange', onVisible);
+		return () => document.removeEventListener('visibilitychange', onVisible);
+	});
+
+	// Neue Version auf dem Server: beim nächsten Seitenwechsel ganz neu laden
+	beforeNavigate(({ willUnload, to }) => {
+		if (updated.current && !willUnload && to?.url) location.href = to.url.href;
+	});
 
 	/** primary: erscheint auf dem Handy in der unteren Leiste, der Rest unter „Mehr“. */
 	const nav = [
@@ -93,6 +110,26 @@
 	</header>
 
 	<main class="mx-auto max-w-4xl space-y-6 p-4 md:p-6">
+		{#if updated.current}
+			<p
+				class="flex items-center justify-between gap-3 rounded-xl bg-teal-50 px-4 py-2 text-sm text-teal-900 ring-1 ring-teal-200"
+				role="status"
+			>
+				✨ Es gibt eine neue Version von FamHub.
+				<button type="button" class="font-semibold underline" onclick={() => location.reload()}>
+					Neu laden
+				</button>
+			</p>
+		{/if}
+		{#if !pwa.online}
+			<p
+				class="rounded-xl bg-stone-800 px-4 py-2 text-sm text-white"
+				role="status"
+				data-testid="offline"
+			>
+				📡 <strong>Offline</strong> – du siehst den zuletzt geladenen Stand.
+			</p>
+		{/if}
 		{@render children()}
 	</main>
 

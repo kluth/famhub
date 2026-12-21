@@ -14,6 +14,8 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			// Neue Versionen erkennen: Handy zeigt einen Hinweis, das Tablet lädt im Leerlauf neu
+			version: { pollInterval: 5 * 60_000 },
 			// Content-Security-Policy: nur eigene Skripte (Inline-Skripte von SvelteKit mit Nonce),
 			// WebAssembly und Blob-Worker für das Offline-Sprachmodell, keine fremden Frames.
 			csp: {

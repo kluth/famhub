@@ -3,22 +3,17 @@
 	import { enhanced } from '#lib/forms.js';
 	import { CATEGORIES, categoryInfo } from '#lib/shopping/categories.js';
 	import { groupItems } from '#lib/shopping/group.js';
+	import { pwa } from '#lib/pwa/client.svelte.js';
+	import { applyPending, PENDING_PREFIX, type ShopItem } from '#lib/pwa/outbox.js';
 
-	type Item = {
-		id: string;
-		name: string;
-		quantity: string | null;
-		category: string;
-		checked: boolean;
-		checkedAt: Date | null;
-	};
+	type Item = ShopItem;
 
 	let {
 		list,
 		items,
 		suggestions,
 		large = false,
-		submit
+		submit: makeSubmit
 	}: {
 		list: { id: string; categoryOrder: string[] };
 		items: Item[];
@@ -36,8 +31,29 @@
 	let feedbackTimer: ReturnType<typeof setTimeout> | undefined;
 	let showAllSuggestions = $state(false);
 
-	const grouped = $derived(groupItems(items, list.categoryOrder));
-	const editItem = $derived(items.find((i) => i.id === editId) ?? null);
+	// Offline gemachte Änderungen sofort zeigen, bis der Server sie hat
+	const shown = $derived(applyPending(items, pwa.pending, list.id));
+	const grouped = $derived(groupItems(shown, list.categoryOrder));
+	const editItem = $derived(shown.find((i) => i.id === editId) ?? null);
+
+	/**
+	 * Wurde die Änderung offline gepuffert, nichts neu laden (ginge ohne Netz
+	 * schief): Die Liste zeigt sie schon über die Warteschlange.
+	 */
+	function submit(onSuccess?: (data: Record<string, unknown> | undefined) => void): SubmitFunction {
+		const inner = makeSubmit(onSuccess);
+		return async (input) => {
+			const after = await inner(input);
+			return async (opts) => {
+				const queued =
+					opts.result.type === 'success' &&
+					(opts.result.data as { queued?: unknown } | undefined)?.queued;
+				if (!queued) return after ? after(opts) : opts.update();
+				const skip = () => Promise.resolve();
+				if (after) await after({ ...opts, update: skip });
+			};
+		};
+	}
 	const visibleSuggestions = $derived(
 		showAllSuggestions ? suggestions : suggestions.slice(0, large ? 10 : 8)
 	);
@@ -74,43 +90,64 @@
 </script>
 
 {#snippet row(item: Item)}
-	<li class="flex items-center {sizes.row} {item.checked ? 'opacity-60' : ''}">
-		<form method="POST" action="?/toggle" class="flex grow" {@attach enhanced(submit())}>
-			<input type="hidden" name="id" value={item.id} />
-			<input type="hidden" name="checked" value={String(!item.checked)} />
-			<button
-				class="flex grow items-center gap-3 text-left {sizes.text}"
-				aria-pressed={item.checked}
-				aria-label="{item.name}{item.quantity ? ` (${item.quantity})` : ''} {item.checked
-					? 'wieder auf die Liste'
-					: 'abhaken'}"
-				data-testid="item"
-			>
+	{#if item.id.startsWith(PENDING_PREFIX)}
+		<li class="flex items-center {sizes.row}" data-testid="item-pending">
+			<span class="flex grow items-center gap-3 {sizes.text}">
 				<span
-					class="flex shrink-0 items-center justify-center rounded-lg border-2 {sizes.box} {item.checked
-						? 'border-teal-700 bg-teal-700 text-white'
-						: 'border-stone-300 bg-white'}"
+					class="flex shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-stone-300 {sizes.box}"
 					aria-hidden="true"
-				>
-					{item.checked ? '✓' : ''}
-				</span>
-				<span class={item.checked ? 'line-through' : ''}>
+				></span>
+				<span>
 					{item.name}
 					{#if item.quantity}
 						<span class="text-stone-500">· {item.quantity}</span>
 					{/if}
 				</span>
+			</span>
+			<span class="text-sm text-stone-500" title="Wird gesendet, sobald Netz da ist">⏳</span>
+		</li>
+	{:else}
+		<li class="flex items-center {sizes.row} {item.checked ? 'opacity-60' : ''}">
+			<form method="POST" action="?/toggle" class="flex grow" {@attach enhanced(submit())}>
+				<input type="hidden" name="id" value={item.id} />
+				<input type="hidden" name="checked" value={String(!item.checked)} />
+				<button
+					class="flex grow items-center gap-3 text-left {sizes.text}"
+					aria-pressed={item.checked}
+					aria-label="{item.name}{item.quantity ? ` (${item.quantity})` : ''} {item.checked
+						? 'wieder auf die Liste'
+						: 'abhaken'}"
+					data-testid="item"
+				>
+					<span
+						class="flex shrink-0 items-center justify-center rounded-lg border-2 {sizes.box} {item.checked
+							? 'border-teal-700 bg-teal-700 text-white'
+							: 'border-stone-300 bg-white'}"
+						aria-hidden="true"
+					>
+						{item.checked ? '✓' : ''}
+					</span>
+					<span class={item.checked ? 'line-through' : ''}>
+						{item.name}
+						{#if item.quantity}
+							<span class="text-stone-500">· {item.quantity}</span>
+						{/if}
+					</span>
+				</button>
+			</form>
+			<button
+				type="button"
+				class="shrink-0 rounded-full px-2 text-stone-400 {large ? 'text-2xl' : 'text-lg'}"
+				onclick={() => (editId = item.id)}
+				aria-label="{item.name} bearbeiten"
+			>
+				✏️
 			</button>
-		</form>
-		<button
-			type="button"
-			class="shrink-0 rounded-full px-2 text-stone-400 {large ? 'text-2xl' : 'text-lg'}"
-			onclick={() => (editId = item.id)}
-			aria-label="{item.name} bearbeiten"
-		>
-			✏️
-		</button>
-	</li>
+			{#if item.pending}
+				<span class="text-sm text-stone-500" title="Wird gesendet, sobald Netz da ist">⏳</span>
+			{/if}
+		</li>
+	{/if}
 {/snippet}
 
 <div
@@ -150,6 +187,15 @@
 				Hinzufügen
 			</button>
 		</form>
+
+		{#if pwa.pending.length > 0}
+			<p class="rounded-xl bg-sky-50 px-4 py-2 text-sky-900 ring-1 ring-sky-200" role="status">
+				⏳ {pwa.pending.length === 1
+					? 'Eine Änderung wird'
+					: `${pwa.pending.length} Änderungen werden`}
+				gesendet, sobald wieder Netz da ist.
+			</p>
+		{/if}
 
 		{#if feedback}
 			<p class="rounded-xl bg-amber-100 px-4 py-2 text-amber-900" role="status">{feedback}</p>

@@ -12,7 +12,13 @@ const MAMA = {
 };
 
 type Received = { id: string; headers: Record<string, string>; body: string };
-type Payload = { title: string; body: string; url: string; tag?: string };
+type Payload = {
+	title: string;
+	body: string;
+	url: string;
+	tag?: string;
+	actions?: { action: string; title: string; post: string; fields: Record<string, string> }[];
+};
 
 let parent: Page;
 let tablet: Page;
@@ -150,6 +156,50 @@ test('Neue Notiz eines Kindes am Tablet meldet sich auf dem Handy', async () => 
 		.poll(async () => (await messages(parent)).map((m) => m.body))
 		.toContain('Zweite Notiz');
 	expect((await messages(parent)).map((m) => m.body)).not.toContain('Von mir selbst');
+});
+
+test('Eingelöste Belohnung lässt sich direkt in der Mitteilung erfüllen', async () => {
+	await parent.goto('/app/chores/rewards');
+	await parent.getByLabel('Belohnung').last().fill('Eis');
+	await parent.getByLabel('Kostet Punkte').last().fill('5');
+	await parent.getByRole('button', { name: 'Belohnung anlegen' }).click();
+	const who = parent.getByLabel('Wer');
+	const lina = await who.locator('option', { hasText: 'Lina' }).getAttribute('value');
+	expect(lina).toBeTruthy();
+	await who.selectOption(lina ?? '');
+	await parent.getByLabel('Punkte (+/−)').fill('5');
+	await parent.getByLabel('Grund').fill('Zimmer aufgeräumt');
+	await parent.getByRole('button', { name: 'Buchen' }).click();
+	await expect(parent.getByRole('listitem').filter({ hasText: 'Zimmer aufgeräumt' })).toBeVisible();
+
+	await tablet.goto('/kiosk/rewards');
+	if (await tablet.getByText('Wer bist du?').isVisible())
+		await tablet.getByTestId('member-Lina').click();
+	await tablet.getByRole('button', { name: 'Eis für 5 Punkte' }).click();
+	await tablet
+		.getByRole('dialog', { name: 'Belohnung einlösen' })
+		.getByRole('button', { name: 'Einlösen' })
+		.click();
+	await expect(tablet.getByText('Eingelöst!')).toBeVisible();
+
+	let notice: Payload | undefined;
+	await expect
+		.poll(async () => {
+			notice = (await messages(parent)).find((m) => m.title.includes('Lina löst ein'));
+			return notice?.actions?.map((a) => a.title);
+		})
+		.toEqual(['✓ Erfüllt']);
+
+	// So führt der Service Worker den Knopf aus
+	const action = notice!.actions![0];
+	const res = await parent.request.post(action.post, {
+		form: action.fields,
+		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+	});
+	expect(((await res.json()) as { type: string }).type).toBe('success');
+	await parent.goto('/app/chores/rewards');
+	await expect(parent.getByTestId('wish')).toHaveCount(0);
+	await tablet.goto('/kiosk');
 });
 
 test('Pinnwand-Mitteilungen lassen sich abbestellen', async () => {

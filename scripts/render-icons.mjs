@@ -26,6 +26,20 @@ const variants = [
 	}
 ];
 
+/** Icons der App-Shortcuts (lange auf das App-Symbol drücken). */
+for (const [name, emoji] of [
+	['shortcut-shopping.png', '🛒'],
+	['shortcut-calendar.png', '📅'],
+	['shortcut-chores.png', '✅'],
+	['shortcut-board.png', '📌']
+]) {
+	variants.push({
+		name,
+		size: 96,
+		body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><circle cx="48" cy="48" r="48" fill="#ccfbf1"/><text x="48" y="50" font-size="52" text-anchor="middle" dominant-baseline="central" font-family="Noto Color Emoji">${emoji}</text></svg>`
+	});
+}
+
 const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const v of variants) {

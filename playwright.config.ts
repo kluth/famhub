@@ -15,7 +15,9 @@ export default defineConfig({
 		baseURL: `http://localhost:${PORT}`,
 		trace: 'off'
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+	// Volles Chromium statt der „headless shell“: Die stürzt ab, sobald ein Service Worker
+	// aktiv ist und das Manifest (mit Shortcuts, Screenshots, Teilen-Ziel) über ~2 KB groß ist.
+	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
 	webServer: [
 		{
 			command: 'node tests/e2e/mock-open-meteo.mjs',

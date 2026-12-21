@@ -420,22 +420,25 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 		);
 	if (!reward) throw new FormError('Belohnung nicht gefunden.');
 
-	const ok = await db.transaction(async (tx) => {
+	const redemptionId = await db.transaction(async (tx) => {
 		// Gleichzeitiges Einlösen desselben Mitglieds serialisieren
 		await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${member.id}))`);
 		const [{ total }] = await tx
 			.select({ total: sql<number>`coalesce(sum(${pointsLedger.delta}), 0)::int` })
 			.from(pointsLedger)
 			.where(and(eq(pointsLedger.familyId, familyId), eq(pointsLedger.memberId, member.id)));
-		if (total < reward.cost) return false;
-		await tx.insert(redemptions).values({
-			familyId,
-			rewardId: reward.id,
-			memberId: member.id,
-			title: reward.title,
-			icon: reward.icon,
-			cost: reward.cost
-		});
+		if (total < reward.cost) return null;
+		const [created] = await tx
+			.insert(redemptions)
+			.values({
+				familyId,
+				rewardId: reward.id,
+				memberId: member.id,
+				title: reward.title,
+				icon: reward.icon,
+				cost: reward.cost
+			})
+			.returning({ id: redemptions.id });
 		await tx.insert(pointsLedger).values({
 			familyId,
 			memberId: member.id,
@@ -444,9 +447,9 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 			reason: `${reward.icon} ${reward.title}`,
 			byMemberId: member.id
 		});
-		return true;
+		return created.id;
 	});
-	if (!ok) throw new FormError('Dafür reichen die Punkte noch nicht.');
+	if (!redemptionId) throw new FormError('Dafür reichen die Punkte noch nicht.');
 	publish(familyId, 'chores');
 	notify(
 		{ familyId, onlyParents: true, exceptMemberId: member.id },
@@ -455,7 +458,15 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 			title: `${reward.icon} ${member.displayName} löst ein`,
 			body: `„${reward.title}“ für ${reward.cost} Punkte`,
 			url: '/app/chores/rewards',
-			tag: 'redemption'
+			tag: 'redemption',
+			actions: [
+				{
+					action: 'fulfill',
+					title: '✓ Erfüllt',
+					post: '/app/chores/rewards?/fulfill',
+					fields: { id: redemptionId }
+				}
+			]
 		}
 	);
 	return reward;

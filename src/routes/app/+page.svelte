@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import InstallCard from '#lib/components/InstallCard.svelte';
 	import Note from '#lib/components/Note.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
 	import EventRow from '#lib/components/EventRow.svelte';
@@ -30,6 +31,7 @@
 {/snippet}
 
 <h1 class="text-2xl font-bold">Hallo {data.user.displayName} 👋</h1>
+<InstallCard dismissible />
 
 {#if data.deviceCount === 0 || meWithoutPin || data.members.length < 2}
 	<section class="space-y-3 card">

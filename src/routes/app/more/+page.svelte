@@ -1,4 +1,6 @@
 <script lang="ts">
+	import InstallCard from '#lib/components/InstallCard.svelte';
+
 	const links = [
 		{ href: '/app/members', label: 'Mitglieder', icon: '👨‍👩‍👧', hint: 'Kinder, Eltern, Einladungen' },
 		{ href: '/app/devices', label: 'Tablets', icon: '📱', hint: 'Kiosk-Tablets koppeln' },
@@ -33,6 +35,7 @@
 <svelte:head><title>Mehr · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">Mehr</h1>
+<InstallCard />
 <ul class="divide-y divide-stone-100 card p-0">
 	{#each links as link (link.href)}
 		<li>

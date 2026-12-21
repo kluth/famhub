@@ -104,7 +104,8 @@ test('Zutaten landen auf der Einkaufsliste – ohne Doppelte', async () => {
 test('Tablet zeigt, was es heute gibt, und den Wochenplan', async () => {
 	await pairTablet(parent, tablet);
 	// Bis 14 Uhr zeigt die Startseite das Mittagessen, danach das Abendessen
-	const lunchTime = Number(berlinHour()) < 14;
+	// parseInt: „08 Uhr“ ergibt mit Number() NaN
+	const lunchTime = parseInt(berlinHour(), 10) < 14;
 	await expect(tablet.getByTestId('today-meal')).toContainText(
 		lunchTime ? 'Heute Mittag: Pfannkuchen' : 'Heute Abend: Spaghetti Bolognese'
 	);

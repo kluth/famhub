@@ -118,6 +118,7 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 9. ✅ **M8 Essensplan** (Woche mittags/abends, Lieblingsgerichte, Zutaten auf die Einkaufsliste)
 10. ✅ **M9 Müllabfuhrkalender** (iCal der Stadt oder fester Rhythmus, Hinweis am Tablet, Mitteilung am Vorabend)
 11. ✅ **M10 Sprachsteuerung** (Aktivierungswort offline am Tablet, Satz-Erkennung mit Whisper auf dem eigenen Server; Fragen beantworten, Aufgaben abhaken, Einkaufsliste, Seiten öffnen. „Name sagen reicht“ für Kinder ohne PIN und freigeschaltete Mitglieder)
+12. ✅ **M11 PWA** (Einkaufsliste offline mit Warteschlange und Background Sync, letzter Stand offline (max. 7 Tage, beim Abmelden gelöscht), Teilen in die App (Einkauf, Pinnwand) und aus der App, Bildschirm anlassen, App-Badge, Aktions-Knöpfe in Mitteilungen, Shortcuts, Install-Hinweis, Update-Hinweis)
 
 ## 8. Offene Punkte / Risiken
 

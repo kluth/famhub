@@ -2,7 +2,10 @@
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
 	"_comment": "Mutationstests: verändert die reine Logik gezielt und prüft, ob die Unit-Tests das merken. Daten-Tabellen (z. B. der Einkaufs-Grundwortschatz) und Datenbank-Code sind ausgenommen.",
 	"testRunner": "vitest",
-	"vitest": { "configFile": "vite.config.ts", "related": false },
+	"vitest": {
+		"configFile": "vite.config.ts",
+		"related": false
+	},
 	"mutate": [
 		"src/lib/calendar/reminders.ts",
 		"src/lib/calendar/view.ts",
@@ -28,15 +31,26 @@
 		"src/lib/server/rate-limit.ts",
 		"src/lib/server/safe-fetch.ts",
 		"src/lib/server/validation.ts",
-		"src/lib/server/weather-parse.ts"
+		"src/lib/server/weather-parse.ts",
+		"src/lib/pwa/routes.ts",
+		"src/lib/pwa/outbox.ts",
+		"src/lib/pwa/share.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,
 	"incrementalFile": "reports/stryker-incremental.json",
 	"reporters": ["clear-text", "progress", "html", "json"],
-	"htmlReporter": { "fileName": "reports/mutation/index.html" },
-	"jsonReporter": { "fileName": "reports/mutation/mutation.json" },
-	"thresholds": { "high": 85, "low": 70, "break": 70 },
+	"htmlReporter": {
+		"fileName": "reports/mutation/index.html"
+	},
+	"jsonReporter": {
+		"fileName": "reports/mutation/mutation.json"
+	},
+	"thresholds": {
+		"high": 85,
+		"low": 70,
+		"break": 70
+	},
 	"concurrency": 4,
 	"timeoutMS": 10000,
 	"tempDirName": ".stryker-tmp"

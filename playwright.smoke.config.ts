@@ -13,5 +13,5 @@ export default defineConfig({
 		baseURL: process.env.FAMHUB_URL ?? 'http://localhost:3000',
 		trace: 'off'
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]
+	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }]
 });

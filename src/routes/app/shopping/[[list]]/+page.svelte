@@ -4,12 +4,50 @@
 	import { enhanced } from '#lib/forms.js';
 	import ShoppingList from '#lib/components/ShoppingList.svelte';
 	import { categoryInfo } from '#lib/shopping/categories.js';
+	import { pwa } from '#lib/pwa/client.svelte.js';
+	import { applyPending } from '#lib/pwa/outbox.js';
+	import { shoppingListText } from '#lib/pwa/share.js';
+	import { ScreenWakeLock } from '#lib/pwa/wake-lock.svelte.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
 	let error = $state<string | null>(null);
 	let managing = $state(false);
+	let shareNote = $state<string | null>(null);
+
+	// Beim Einkaufen den Bildschirm anlassen (Einstellung bleibt auf dem Gerät)
+	const WAKE_KEY = 'famhub:keep-screen-on';
+	const wake = new ScreenWakeLock();
+	$effect(() => {
+		const release = wake.attach();
+		if (localStorage.getItem(WAKE_KEY) === '1') void wake.set(true);
+		return release;
+	});
+	function toggleWake() {
+		const on = !wake.wanted;
+		localStorage.setItem(WAKE_KEY, on ? '1' : '0');
+		void wake.set(on);
+	}
+
+	/** Liste an jemanden schicken, der FamHub nicht hat – oder in die Zwischenablage. */
+	async function shareList() {
+		const text = shoppingListText(
+			data.list.name,
+			applyPending(data.items, pwa.pending, data.list.id)
+		);
+		try {
+			if (navigator.share) {
+				await navigator.share({ title: `Einkaufsliste ${data.list.name}`, text });
+				return;
+			}
+			await navigator.clipboard.writeText(text);
+			shareNote = 'Liste kopiert – einfach einfügen.';
+		} catch (e) {
+			if ((e as Error).name !== 'AbortError') shareNote = 'Teilen hat nicht geklappt.';
+		}
+		setTimeout(() => (shareNote = null), 3000);
+	}
 
 	function submit(onSuccess?: (data: Record<string, unknown> | undefined) => void): SubmitFunction {
 		return () =>
@@ -158,6 +196,24 @@
 		</div>
 	</fieldset>
 {/snippet}
+
+<div class="flex flex-wrap items-center gap-2">
+	<button type="button" class="btn-secondary" onclick={shareList}>📤 Liste teilen</button>
+	{#if wake.supported}
+		<button
+			type="button"
+			class="btn-secondary"
+			aria-pressed={wake.wanted}
+			onclick={toggleWake}
+			title="Der Bildschirm geht nicht aus, solange die Liste offen ist"
+		>
+			{wake.wanted ? '🔆 Bildschirm bleibt an' : '🔅 Bildschirm anlassen'}
+		</button>
+	{/if}
+	{#if shareNote}
+		<span class="text-sm text-stone-600" role="status">{shareNote}</span>
+	{/if}
+</div>
 
 <section class="card">
 	<ShoppingList list={data.list} items={data.items} suggestions={data.suggestions} {submit} />

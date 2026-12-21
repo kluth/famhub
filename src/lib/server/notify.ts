@@ -11,6 +11,16 @@ export type Notice = {
 	tag?: string;
 	/** Art der Benachrichtigung – Nutzer können Arten abbestellen */
 	kind: 'calendar' | 'chores' | 'board' | 'waste';
+	/** Knöpfe in der Benachrichtigung, die direkt eine Form-Action ausführen */
+	actions?: NoticeAction[];
+};
+
+export type NoticeAction = {
+	action: string;
+	title: string;
+	/** Pfad der Form-Action, z. B. `/app/chores/rewards?/fulfill` */
+	post: `/app/${string}`;
+	fields: Record<string, string>;
 };
 
 export type Audience = {

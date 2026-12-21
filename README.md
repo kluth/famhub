@@ -16,7 +16,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen      | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
 | Kalender     | Woche und Monat, Farbe pro Person                         | Terminliste, Google-Konten verbinden                   |
 | Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                     | Aufgaben, Belohnungen und Punkte verwalten             |
-| Einkauf      | Listen nach Gängen sortiert, Vorschläge                   | Dieselben Listen live beim Einkaufen                   |
+| Einkauf      | Listen nach Gängen sortiert, Vorschläge                   | Dieselben Listen live beim Einkaufen, auch ohne Netz   |
 | Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp     | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, Symbole im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                       | Nachrichten schreiben, anheften                        |
@@ -31,6 +31,23 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 11 – Echte App auf dem Handy (PWA) ✅
+
+Was Browser-Apps heute können, nutzt FamHub jetzt auch:
+
+- **Einkaufen ohne Netz**: Im Laden ohne Empfang abhaken, hinzufügen, bearbeiten. Die Änderungen erscheinen sofort, mit ⏳ markiert, und werden nachgereicht, sobald wieder Netz da ist. Unter Android passiert das auch, wenn die App geschlossen ist (Background Sync).
+- **Offline den letzten Stand sehen**: Schon geöffnete Seiten (Übersicht, Kalender, Aufgaben …) gehen auch ohne Verbindung, mit dem Hinweis „Offline“. Startet der Heimserver gerade neu, zeigt das Tablet weiter den letzten Stand statt einer Fehlerseite. Gespeichert wird höchstens eine Woche lang. Beim Abmelden wird alles gelöscht.
+- **Aus anderen Apps teilen**: _Teilen → FamHub_ schickt eine Einkaufsliste aus dem Messenger direkt auf die Einkaufsliste (eine Zeile je Artikel, zum Abwählen) oder einen Link bzw. Text an die Pinnwand.
+- **Liste weiterschicken**: „📤 Liste teilen“ schickt die offenen Artikel an jemanden ohne FamHub, sonst in die Zwischenablage.
+- **Bildschirm anlassen** beim Einkaufen, damit das Handy nicht dauernd ausgeht.
+- **Zahl am App-Symbol** für neue Mitteilungen, die verschwindet, sobald die App offen ist.
+- **Knopf in der Mitteilung**: Löst ein Kind eine Belohnung ein, tippen Eltern direkt in der Mitteilung auf „✓ Erfüllt“.
+- **App-Shortcuts**: Lange auf das Symbol drücken → Einkaufsliste, Neuer Termin, Aufgaben, Pinnwand.
+- **Installieren mit einem Tipp**: Die Übersicht bietet „Installieren“ an. Auf dem iPhone erklärt sie den Weg über _Teilen → Zum Home-Bildschirm_. Der Installationsdialog zeigt Screenshots und eine Beschreibung.
+- **Updates**: Gibt es eine neue Version, zeigt die App „Neu laden“. Das Tablet lädt sie von selbst, sobald niemand davor steht.
+- **Schneller Start**: App-Dateien kommen nach dem ersten Laden aus dem Speicher. Das Sprach-Framework des Tablets (fast 6 MB) lädt nur das Tablet.
+- Nebenbei: Was man tippt, bevor die Seite fertig geladen ist, geht nicht mehr verloren.
 
 ### Meilenstein 10 – Sprachsteuerung ✅
 
@@ -360,7 +377,7 @@ Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerun
 - Abfuhrkalender (vom Server geladene Adressen): nur `https`, keine Adressen im Heimnetz. Das gilt auch für IPv4-in-IPv6-Schreibweisen, nach Weiterleitungen und bei DNS-Rebinding, denn geprüft wird genau die Adresse, zu der verbunden wird. Höchstens 2 MB, 5000 Termine und 15 Sekunden.
 - Ein Tablet kann jederzeit unter _Tablets_ entkoppelt werden.
 - Push-Abos werden nur für bekannte Push-Dienste per HTTPS angenommen. So kann niemand den Server Anfragen an beliebige Adressen im Heimnetz schicken lassen.
-- Der Service Worker speichert keine Seiten zwischen. Auf einem verlorenen Handy liegen also keine Familiendaten im Cache.
+- Offline-Speicher: Damit die App ohne Netz funktioniert, speichert der Service Worker die zuletzt geöffneten Seiten. Er zeigt sie höchstens eine Woche lang an und löscht sie beim Abmelden. Bei einem verlorenen Handy das Passwort ändern: Das beendet alle anderen Sitzungen, und sobald das Handy online ist, löscht es den Speicher. Gepuffert werden nur Änderungen an der Einkaufsliste. Sie gehen mit der normalen Anmeldung und Origin-Prüfung an den Server.
 - Ergebnisse des letzten Sicherheits-Checks: [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md).
 - Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst und wird nicht gespeichert. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
 
@@ -369,13 +386,14 @@ Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerun
 ```
 src/lib/server/      Datenbank, Auth, Kopplung, PIN, Pinnwand, Einkauf, Aufgaben, Kalender, Wetter, Live-Events (nur Server)
 src/lib/shopping/    Kategorien, Mengen-Erkennung, Grundwortschatz (auch im Browser nutzbar)
+src/lib/pwa/         Offline-Regeln, Warteschlange, Teilen, Installieren (Service Worker und Seite)
 src/lib/chores/      Wiederholung und Reihum-Logik der Aufgaben, Bildsymbole
 src/lib/calendar/    Kalender-Ansichten, Formular-Werte, Erinnerungsregeln
 src/lib/voice/       Sprachsteuerung im Browser: Aktivierungswort, Aufnahme, Satz-Erkennung (Intents)
 src/lib/server/voice/   Whisper-Anbindung und Ausführung der Sprachbefehle
 src/lib/server/google/  Google-OAuth, Calendar-API, Abbildung der Termine
 src/lib/server/push/    Web Push (Verschlüsselung, VAPID, Abos)
-src/service-worker/  Service Worker (Push-Mitteilungen, Installierbarkeit)
+src/service-worker/  Service Worker (Offline, Warteschlange, Push mit Badge und Aktions-Knöpfen)
 src/lib/components/  UI-Bausteine (Avatar, PinPad, Clock, …)
 src/routes/admin     Server-Administration
 src/routes/app       Eltern-App (Handy/PC)
