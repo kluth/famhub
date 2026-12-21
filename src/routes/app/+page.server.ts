@@ -17,7 +17,7 @@ import { listSubscriptions } from '#lib/server/push/index.js';
 import { upcomingFor } from '#lib/server/special-days.js';
 import { mealsOn } from '#lib/server/meals.js';
 import { pickupsBetween } from '#lib/server/waste.js';
-import { pickupHint } from '#lib/waste.js';
+import { WASTE_HORIZON_DAYS, pickupHint, upcomingPickupDays } from '#lib/waste.js';
 import { addDays } from '#lib/chores/schedule.js';
 
 export const load: PageServerLoad = async (event) => {
@@ -52,7 +52,7 @@ export const load: PageServerLoad = async (event) => {
 		listSubscriptions(user.id),
 		upcomingFor(family, 14),
 		mealsOn(family.id, today),
-		pickupsBetween(family.id, today, addDays(today, 1))
+		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
 	]);
 	// Offene Aufgaben heute pro Person (null = „wer mag“)
 	const open: Record<string, number> = {};
@@ -82,6 +82,7 @@ export const load: PageServerLoad = async (event) => {
 		pushEnabled: subscriptions.length > 0,
 		special,
 		meals: todayMeals,
-		waste: pickupHint(pickups, today)
+		waste: pickupHint(pickups, today),
+		pickupDays: upcomingPickupDays(pickups, today, 3)
 	};
 };

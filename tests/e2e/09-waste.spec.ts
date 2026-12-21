@@ -72,9 +72,9 @@ test('Abfuhrkalender verbinden – am Vorabend kommt genau eine Mitteilung', asy
 
 	const days = parent.getByTestId('pickup-day');
 	await expect(days.first()).toContainText('Morgen');
-	await expect(days.first()).toContainText('🟡 Gelber Sack');
-	await expect(days.nth(1)).toContainText('⚫ Restmüll');
-	await expect(days.nth(2)).toContainText('🔵 Papier');
+	await expect(days.first()).toContainText('Gelber Sack');
+	await expect(days.nth(1)).toContainText('Restmüll');
+	await expect(days.nth(2)).toContainText('Papier');
 
 	const expected = '🟡 Morgen: Gelber Sack';
 	await expect.poll(pushTitles, { timeout: 15_000 }).toContain(expected);
@@ -89,11 +89,21 @@ test('Fester Rhythmus ergänzt den Kalender', async () => {
 	await expect(parent.getByTestId('waste-rule')).toContainText('Biotonne · jede Woche');
 
 	const tomorrow = parent.getByTestId('pickup-day').first();
-	await expect(tomorrow).toContainText('🟤 Biotonne');
-	await expect(tomorrow).toContainText('🟡 Gelber Sack');
+	await expect(tomorrow).toContainText('Biotonne');
+	await expect(tomorrow).toContainText('Gelber Sack');
 
 	await parent.goto('/app');
 	await expect(parent.getByTestId('app-waste')).toContainText('Morgen: Biotonne, Gelber Sack');
+	// Danach: die nächsten Abholtage, farbig
+	await expect(parent.getByTestId('app-waste').getByTestId('waste-next').first()).toBeVisible();
+	await parent.getByTestId('app-waste').screenshot({ path: 'test-results/app-muell.png' });
+
+	// Auch im Kalender der App
+	await parent.goto('/app/calendar');
+	const calWaste = parent.getByTestId('calendar-waste').first();
+	await expect(calWaste).toContainText('Müllabfuhr: Biotonne, Gelber Sack');
+	await expect(calWaste.getByTestId('waste-chip')).toHaveCount(2);
+	await parent.screenshot({ path: 'test-results/app-muell-kalender.png' });
 
 	// Der Hinweis für morgen ist schon raus – kein zweiter
 	await parent.waitForTimeout(4000);
@@ -104,17 +114,20 @@ test('Tablet zeigt, welche Tonne raus muss – auch im Kalender', async () => {
 	await pairTablet(parent, tablet);
 	await expect(tablet.getByTestId('waste-hint')).toContainText('Morgen rausstellen:');
 	await expect(tablet.getByTestId('waste-hint')).toContainText('Biotonne, Gelber Sack');
-	await expect(tablet.getByTestId('waste-hint')).toContainText('🟤🟡');
+	await expect(tablet.getByTestId('waste-hint').getByTestId('waste-chip')).toHaveCount(2);
+	await expect(tablet.getByTestId('waste-card').getByTestId('waste-next').first()).toBeVisible();
 	await tablet.screenshot({ path: 'test-results/kiosk-muell.png' });
 
 	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
 	await expect(
 		tablet.getByRole('img', { name: 'Müllabfuhr: Biotonne, Gelber Sack' })
 	).toBeVisible();
+	await tablet.screenshot({ path: 'test-results/kiosk-muell-woche.png' });
 	await tablet.goto(`/kiosk/calendar/month/${TOMORROW}`);
 	await expect(
 		tablet.getByRole('img', { name: 'Müllabfuhr: Biotonne, Gelber Sack' })
 	).toBeVisible();
+	await tablet.screenshot({ path: 'test-results/kiosk-muell-monat.png' });
 	await tablet.goto('/kiosk');
 });
 
@@ -128,4 +141,5 @@ test('Rhythmus löschen und Kalender trennen – live am Tablet', async () => {
 	await expect(parent.getByText('Abfuhrkalender entfernt.')).toBeVisible();
 	await expect(parent.getByTestId('pickup-day')).toHaveCount(0);
 	await expect(tablet.getByTestId('waste-hint')).toBeHidden();
+	await expect(tablet.getByTestId('waste-card')).toBeHidden();
 });

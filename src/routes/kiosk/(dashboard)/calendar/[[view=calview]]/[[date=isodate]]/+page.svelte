@@ -25,6 +25,7 @@
 	} from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
 	import { WASTE_TYPES, pickupLabel, pickupsByDay } from '#lib/waste.js';
+	import WasteChip from '#lib/components/WasteChip.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -165,8 +166,8 @@
 						</span>
 						<span class="text-2xl font-bold tabular-nums">{dayOfMonth(day)}.</span>
 						<span class="sr-only">Termin eintragen</span>
-						{@render wasteIcons(day)}
 					</button>
+					{@render wasteIcons(day, 'sm')}
 					<div class="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
 						{#each byDay.get(day) ?? [] as e (e.id)}
 							<button
@@ -204,21 +205,30 @@
 	{/if}
 </div>
 
-{#snippet wasteIcons(day: string)}
+{#snippet wasteIcons(day: string, size: 'xs' | 'sm')}
 	{#if wasteByDay.has(day)}
-		{@render wasteBadge(wasteByDay.get(day) ?? [])}
+		{@render wasteChips(wasteByDay.get(day) ?? [], size)}
 	{/if}
 {/snippet}
 
-{#snippet wasteBadge(list: typeof data.pickups)}
+{#snippet wasteChips(list: typeof data.pickups, size: 'xs' | 'sm')}
 	<span
-		class="ml-auto shrink-0 text-base leading-none"
+		class={size === 'sm'
+			? 'mb-2 flex min-w-0 flex-wrap gap-1'
+			: 'flex min-w-0 items-center gap-1 rounded-full border border-line-strong bg-raised px-1.5 text-xs leading-tight font-semibold'}
 		role="img"
 		aria-label="Müllabfuhr: {list.map(pickupLabel).join(', ')}"
-		title={list.map(pickupLabel).join(', ')}
+		title="Müllabfuhr: {list.map(pickupLabel).join(', ')}"
 		data-testid="waste-icons"
 	>
-		{list.map((p) => WASTE_TYPES[p.type].icon).join('')}
+		{#if size === 'sm'}
+			{#each list as p (p.type)}<WasteChip pickup={p} {size} />{/each}
+		{:else}
+			{#each list as p (p.type)}
+				<span class="size-2.5 shrink-0 rounded-full {WASTE_TYPES[p.type].dot}"></span>
+			{/each}
+			<span class="min-w-0 truncate">{list.map(pickupLabel).join(', ')}</span>
+		{/if}
 	</span>
 {/snippet}
 
@@ -236,18 +246,16 @@
 		<span class="sr-only">
 			{dayLabel(day, data.today)}, {list.length === 1 ? '1 Termin' : `${list.length} Termine`}
 		</span>
-		<span class="flex items-baseline justify-between gap-1">
-			<span class="text-lg font-bold" aria-hidden="true">{dayOfMonth(day)}</span>
-			{@render wasteIcons(day)}
-		</span>
-		{#each list.slice(0, 3) as e (e.id)}
+		<span class="text-lg leading-tight font-bold" aria-hidden="true">{dayOfMonth(day)}</span>
+		{@render wasteIcons(day, 'xs')}
+		{#each list.slice(0, wasteByDay.has(day) ? 2 : 3) as e (e.id)}
 			<span class="flex items-center gap-1 truncate text-sm leading-tight">
 				<span class="size-2.5 shrink-0 rounded-full" style="background: {color(e)}"></span>
 				<span class="truncate">{e.title}</span>
 			</span>
 		{/each}
-		{#if list.length > 3}
-			<span class="text-xs text-muted">+{list.length - 3} mehr</span>
+		{#if list.length > (wasteByDay.has(day) ? 2 : 3)}
+			<span class="text-xs text-muted">+{list.length - (wasteByDay.has(day) ? 2 : 3)} mehr</span>
 		{/if}
 	</button>
 {/snippet}
@@ -256,6 +264,15 @@
 	<div class="scrim" role="dialog" aria-modal="true" aria-label={dayLabel(openDay, data.today)}>
 		<div class="w-[40rem] space-y-4 panel p-8">
 			<h2 class="text-2xl font-bold">{dayLabel(openDay, data.today)}</h2>
+			{#if wasteByDay.has(openDay)}
+				<p class="flex flex-wrap items-center gap-2" data-testid="day-waste">
+					<span class="text-lg font-semibold text-warn">Müllabfuhr:</span>
+					{#each wasteByDay.get(openDay) ?? [] as p, i (p.type)}
+						{#if i > 0}<span class="sr-only">, </span>{/if}
+						<WasteChip pickup={p} size="md" />
+					{/each}
+				</p>
+			{/if}
 			{#if (byDay.get(openDay) ?? []).length === 0}
 				<p class="text-lg text-muted">Keine Termine.</p>
 			{/if}

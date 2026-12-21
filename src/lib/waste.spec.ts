@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EVENTS, MAX_OCCURRENCES, parseIcs } from './ical';
-import { classifyWaste, mergePickups, pickupHint, ruleDates, wasteNotice } from './waste';
+import {
+	classifyWaste,
+	mergePickups,
+	pickupDayLabel,
+	pickupHint,
+	ruleDates,
+	upcomingPickupDays,
+	wasteNotice,
+	type Pickup
+} from './waste';
 
 describe('classifyWaste', () => {
 	it('ordnet typische Bezeichnungen zu', () => {
@@ -174,5 +183,39 @@ describe('parseIcs gegen präparierte Kalender', () => {
 			body += `BEGIN:VEVENT\r\nUID:${i}\r\nDTSTART;VALUE=DATE:20261215\r\nSUMMARY:Bio ${i}\r\nEND:VEVENT\r\n`;
 		}
 		expect(parseIcs(`${body}END:VCALENDAR`, window)).toHaveLength(MAX_EVENTS);
+	});
+});
+
+describe('upcomingPickupDays', () => {
+	const list: Pickup[] = [
+		{ date: '2026-12-28', type: 'paper', label: '' },
+		{ date: '2026-12-20', type: 'rest', label: '' },
+		{ date: '2026-12-22', type: 'bio', label: '' },
+		{ date: '2026-12-22', type: 'plastic', label: '' },
+		{ date: '2026-12-24', type: 'glass', label: '' },
+		{ date: '2027-01-05', type: 'rest', label: '' }
+	];
+
+	it('gruppiert ab heute nach Tag und begrenzt die Anzahl der Tage', () => {
+		const days = upcomingPickupDays(list, '2026-12-21', 3);
+		expect(days.map((d) => d.date)).toEqual(['2026-12-22', '2026-12-24', '2026-12-28']);
+		expect(days[0].pickups.map((p) => p.type)).toEqual(['bio', 'plastic']);
+	});
+
+	it('zählt heute mit und liefert nichts ohne Termine', () => {
+		expect(upcomingPickupDays(list, '2026-12-20', 1)).toEqual([
+			{ date: '2026-12-20', pickups: [list[1]] }
+		]);
+		expect(upcomingPickupDays([], '2026-12-20')).toEqual([]);
+	});
+});
+
+describe('pickupDayLabel', () => {
+	it('nennt nahe Tage beim Namen, spätere mit Wochentag und Datum', () => {
+		expect(pickupDayLabel('2026-12-21', '2026-12-21')).toBe('Heute');
+		expect(pickupDayLabel('2026-12-22', '2026-12-21')).toBe('Morgen');
+		expect(pickupDayLabel('2026-12-23', '2026-12-21')).toBe('Übermorgen');
+		expect(pickupDayLabel('2026-12-25', '2026-12-21')).toBe('Fr 25.12.');
+		expect(pickupDayLabel('2027-01-04', '2026-12-31')).toBe('Mo 4.1.');
 	});
 });

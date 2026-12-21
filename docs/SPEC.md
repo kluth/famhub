@@ -116,7 +116,7 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 7. ✅ **M6 Deployment** (Docker-Image geprüft, Backups mit Wiederherstellung, CI, Doku)
 8. ✅ **M7 Geburtstage & Countdowns**
 9. ✅ **M8 Essensplan** (Woche mittags/abends, Lieblingsgerichte, Zutaten auf die Einkaufsliste; später: Rezeptsuche über TheMealDB, Spoonacular und schema.org-Rezeptseiten mit Portionen-Umrechnung, deutschen metrischen Mengen und zusammengerechneten Mengen auf der Einkaufsliste; Rezeptbuch mit Zubereitung, am Tablet als Kochansicht)
-10. ✅ **M9 Müllabfuhrkalender** (iCal der Stadt oder fester Rhythmus, Hinweis am Tablet, Mitteilung am Vorabend)
+10. ✅ **M9 Müllabfuhrkalender** (iCal der Stadt oder fester Rhythmus, Müllabfuhr-Karte mit den nächsten Abholtagen auf beiden Startseiten, farbige Tonnen in beiden Kalendern, Mitteilung am Vorabend)
 11. ✅ **M10 Sprachsteuerung** (Aktivierungswort offline am Tablet, Satz-Erkennung mit Whisper auf dem eigenen Server; Fragen beantworten, Aufgaben abhaken, Einkaufsliste, Seiten öffnen. „Name sagen reicht“ für Kinder ohne PIN und freigeschaltete Mitglieder)
 12. ✅ **M11 PWA** (Einkaufsliste offline mit Warteschlange und Background Sync, letzter Stand offline (max. 7 Tage, beim Abmelden gelöscht), Teilen in die App (Einkauf, Pinnwand) und aus der App, Bildschirm anlassen, App-Badge, Aktions-Knöpfe in Mitteilungen, Shortcuts, Install-Hinweis, Update-Hinweis)
 13. ✅ **Angebote und Preise** (marktguru-Prospektangebote je Postleitzahl und gewählten Märkten, an passenden Artikeln und frei suchbar; übernommene Angebote mit Markt am Artikel; Preis je Artikel und Summe aus Angebot, eigenem Preis oder typischem Preis)

@@ -6,13 +6,13 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { sleepLabel, specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
-	import { WASTE_TYPES, pickupLabel } from '#lib/waste.js';
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Note from '#lib/components/Note.svelte';
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
+	import WastePanel from '#lib/components/WastePanel.svelte';
 	import { addDays } from '#lib/chores/schedule.js';
 	import { eventColor, groupByDay, timeLabel } from '#lib/calendar/view.js';
 	import type { PageProps } from './$types';
@@ -63,23 +63,15 @@
 				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
 			{/each}
 		</a>
-		{#if data.waste}
-			<p
-				class="flex shrink-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2"
-				data-testid="waste-hint"
+		{#if data.pickupDays.length}
+			<section
+				class="shrink-0 rounded-control border-2 px-4 py-3 {data.waste
+					? 'border-warn bg-warn-soft'
+					: 'border-line bg-raised'}"
+				data-testid="waste-card"
 			>
-				<span class="shrink-0 text-2xl whitespace-nowrap" aria-hidden="true">
-					{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
-				</span>
-				<span class="min-w-0 grow leading-tight">
-					<span class="block text-sm font-bold text-warn">
-						{data.waste.when === 'Morgen' ? 'Morgen rausstellen:' : 'Heute Müllabfuhr:'}
-					</span>
-					<span class="block text-lg font-semibold">
-						{data.waste.pickups.map(pickupLabel).join(', ')}
-					</span>
-				</span>
-			</p>
+				<WastePanel hint={data.waste} days={data.pickupDays} today={data.today} variant="kiosk" />
+			</section>
 		{/if}
 		{#if data.meal}
 			<a

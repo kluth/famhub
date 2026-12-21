@@ -54,6 +54,21 @@
 	--color-note-blue-soft: #1b2331;
 	--color-note-green: #a8d08a;
 	--color-note-green-soft: #20291b;
+	/* Mülltonnen: Kante/Punkt und gedämpfte Fläche (Text darauf bleibt fg) */
+	--color-bin-rest: #a3a59d;
+	--color-bin-rest-soft: #282927;
+	--color-bin-bio: #c89a6a;
+	--color-bin-bio-soft: #2d2319;
+	--color-bin-paper: #8fb8ee;
+	--color-bin-paper-soft: #1b2331;
+	--color-bin-plastic: #e9c26b;
+	--color-bin-plastic-soft: #2c2619;
+	--color-bin-glass: #a8d08a;
+	--color-bin-glass-soft: #20291b;
+	--color-bin-bulky: #c6a6e8;
+	--color-bin-bulky-soft: #261f2e;
+	--color-bin-other: #b0b0a6;
+	--color-bin-other-soft: #262725;
 	/* Punkte/Sterne */
 	--color-star: #f0c35e;
 

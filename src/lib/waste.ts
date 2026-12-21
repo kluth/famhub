@@ -6,14 +6,51 @@ import { addDays, dayNumber } from '#lib/chores/schedule.js';
 
 export type WasteType = 'rest' | 'bio' | 'paper' | 'plastic' | 'glass' | 'bulky' | 'other';
 
-export const WASTE_TYPES: Record<WasteType, { label: string; icon: string; tone: string }> = {
-	rest: { label: 'Restmüll', icon: '⚫', tone: 'bg-raised text-fg' },
-	bio: { label: 'Biotonne', icon: '🟤', tone: 'bg-raised text-fg' },
-	paper: { label: 'Papier', icon: '🔵', tone: 'bg-raised text-fg' },
-	plastic: { label: 'Gelber Sack', icon: '🟡', tone: 'bg-raised text-fg' },
-	glass: { label: 'Glas', icon: '🟢', tone: 'bg-raised text-fg' },
-	bulky: { label: 'Sperrmüll', icon: '🛋️', tone: 'bg-raised text-fg' },
-	other: { label: 'Abholung', icon: '🗑️', tone: 'bg-raised text-fg' }
+/**
+ * `tone`: Rand und Fläche eines Chips, `dot`: der Farbpunkt. Die Klassen stehen ausgeschrieben
+ * hier, damit Tailwind sie findet.
+ */
+export const WASTE_TYPES: Record<
+	WasteType,
+	{ label: string; icon: string; tone: string; dot: string }
+> = {
+	rest: {
+		label: 'Restmüll',
+		icon: '⚫',
+		tone: 'border-bin-rest bg-bin-rest-soft',
+		dot: 'bg-bin-rest'
+	},
+	bio: { label: 'Biotonne', icon: '🟤', tone: 'border-bin-bio bg-bin-bio-soft', dot: 'bg-bin-bio' },
+	paper: {
+		label: 'Papier',
+		icon: '🔵',
+		tone: 'border-bin-paper bg-bin-paper-soft',
+		dot: 'bg-bin-paper'
+	},
+	plastic: {
+		label: 'Gelber Sack',
+		icon: '🟡',
+		tone: 'border-bin-plastic bg-bin-plastic-soft',
+		dot: 'bg-bin-plastic'
+	},
+	glass: {
+		label: 'Glas',
+		icon: '🟢',
+		tone: 'border-bin-glass bg-bin-glass-soft',
+		dot: 'bg-bin-glass'
+	},
+	bulky: {
+		label: 'Sperrmüll',
+		icon: '🛋️',
+		tone: 'border-bin-bulky bg-bin-bulky-soft',
+		dot: 'bg-bin-bulky'
+	},
+	other: {
+		label: 'Abholung',
+		icon: '🗑️',
+		tone: 'border-bin-other bg-bin-other-soft',
+		dot: 'bg-bin-other'
+	}
 };
 
 export const WASTE_TYPE_KEYS = Object.keys(WASTE_TYPES) as WasteType[];
@@ -100,4 +137,36 @@ export function pickupHint(list: Pickup[], today: string) {
 	const now = list.filter((p) => p.date === today);
 	if (now.length) return { when: 'Heute' as const, pickups: now };
 	return null;
+}
+
+/** Wie viele Tage voraus die Startseiten Abholungen zeigen. */
+export const WASTE_HORIZON_DAYS = 14;
+
+export type PickupDay<T extends Pick<Pickup, 'date'> = Pickup> = { date: string; pickups: T[] };
+
+/** Die nächsten `max` Abholtage ab heute (inklusive), nach Datum. */
+export function upcomingPickupDays<T extends Pick<Pickup, 'date'>>(
+	list: T[],
+	today: string,
+	max = 3
+): PickupDay<T>[] {
+	const sorted = list.filter((p) => p.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+	return [...pickupsByDay(sorted)].slice(0, max).map(([date, pickups]) => ({ date, pickups }));
+}
+
+const weekdayShort = new Intl.DateTimeFormat('de-DE', { weekday: 'short', timeZone: 'UTC' });
+const dayMonth = new Intl.DateTimeFormat('de-DE', {
+	day: 'numeric',
+	month: 'numeric',
+	timeZone: 'UTC'
+});
+
+/** „Heute“, „Morgen“, „Übermorgen“, sonst „Fr 25.12.“ */
+export function pickupDayLabel(date: string, today: string) {
+	const diff = dayNumber(date) - dayNumber(today);
+	if (diff === 0) return 'Heute';
+	if (diff === 1) return 'Morgen';
+	if (diff === 2) return 'Übermorgen';
+	const d = new Date(`${date}T00:00:00Z`);
+	return `${weekdayShort.format(d).replace('.', '')} ${dayMonth.format(d)}`;
 }

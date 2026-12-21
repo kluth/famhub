@@ -8,7 +8,7 @@
 	import { addDays } from '#lib/chores/schedule.js';
 	import { specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
-	import { WASTE_TYPES, pickupLabel } from '#lib/waste.js';
+	import WastePanel from '#lib/components/WastePanel.svelte';
 	import type { PageProps } from './$types';
 	import SectionTitle from '#lib/components/SectionTitle.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
@@ -19,7 +19,6 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Utensils from '@lucide/svelte/icons/utensils';
 
 	let { data }: PageProps = $props();
@@ -164,21 +163,15 @@
 			{/if}
 		</a>
 
-		{#if data.waste}
+		{#if data.pickupDays.length}
 			<a
 				href="/app/waste"
-				class="block card transition-colors hover:border-line-strong"
+				class="block card transition-colors hover:border-line-strong {data.waste
+					? 'border-warn/60! bg-warn-soft!'
+					: ''}"
 				data-testid="app-waste"
 			>
-				<SectionTitle icon={Trash2} tone="warn">
-					{data.waste.when}: {data.waste.pickups.map(pickupLabel).join(', ')}
-					<span aria-hidden="true">
-						{data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join('')}
-					</span>
-				</SectionTitle>
-				{#if data.waste.when === 'Morgen'}
-					<p class="mt-1 text-sm text-muted">Heute Abend rausstellen.</p>
-				{/if}
+				<WastePanel hint={data.waste} days={data.pickupDays} today={data.today} variant="app" />
 			</a>
 		{/if}
 

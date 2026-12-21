@@ -1,14 +1,9 @@
 <script lang="ts">
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import WasteChip from '#lib/components/WasteChip.svelte';
 	import { addDays } from '#lib/chores/schedule.js';
-	import {
-		WASTE_INTERVALS,
-		WASTE_TYPES,
-		WASTE_TYPE_KEYS,
-		pickupLabel,
-		pickupsByDay
-	} from '#lib/waste.js';
+	import { WASTE_INTERVALS, WASTE_TYPES, WASTE_TYPE_KEYS, pickupsByDay } from '#lib/waste.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -64,11 +59,9 @@
 					<span class="w-44 shrink-0 text-sm font-semibold text-muted">
 						{when(date)}
 					</span>
-					{#each list as p (p.type)}
-						<span class="rounded-full px-3 py-1 text-sm font-semibold {WASTE_TYPES[p.type].tone}">
-							{WASTE_TYPES[p.type].icon}
-							{pickupLabel(p)}
-						</span>
+					{#each list as p, i (p.type)}
+						{#if i > 0}<span class="sr-only">, </span>{/if}
+						<WasteChip pickup={p} size="sm" />
 					{/each}
 				</li>
 			{/each}
@@ -126,7 +119,10 @@
 			<ul class="divide-y divide-line">
 				{#each data.rules as rule (rule.id)}
 					<li class="flex items-center gap-3 py-2" data-testid="waste-rule">
-						<span class="text-xl" aria-hidden="true">{WASTE_TYPES[rule.type].icon}</span>
+						<span
+							class="size-4 shrink-0 rounded-full {WASTE_TYPES[rule.type].dot}"
+							aria-hidden="true"
+						></span>
 						<span class="grow">
 							<span class="font-semibold">{WASTE_TYPES[rule.type].label}</span>
 							<span class="text-sm text-muted">

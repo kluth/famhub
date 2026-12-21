@@ -4,7 +4,10 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Cake from '@lucide/svelte/icons/cake';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import EventRow from '#lib/components/EventRow.svelte';
+	import WasteChip from '#lib/components/WasteChip.svelte';
+	import { pickupsByDay } from '#lib/waste.js';
 	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
 	import type { PageProps } from './$types';
@@ -13,7 +16,10 @@
 
 	const days = $derived(Array.from({ length: data.days }, (_, i) => addDays(data.from, i)));
 	const byDay = $derived(groupByDay(data.events, days, data.timezone));
-	const withEvents = $derived(days.filter((d) => (byDay.get(d)?.length ?? 0) > 0));
+	const wasteByDay = $derived(pickupsByDay(data.pickups));
+	const withEvents = $derived(
+		days.filter((d) => (byDay.get(d)?.length ?? 0) > 0 || wasteByDay.has(d))
+	);
 </script>
 
 <svelte:head><title>Kalender · FamHub</title></svelte:head>
@@ -65,6 +71,19 @@
 					{dayLabel(day, data.today)}
 				</h2>
 				<div class="space-y-2">
+					{#if wasteByDay.has(day)}
+						<p
+							class="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2"
+							data-testid="calendar-waste"
+						>
+							<Trash2 class="size-4 shrink-0 text-warn" aria-hidden="true" />
+							<span class="text-sm font-semibold text-muted">Müllabfuhr:</span>
+							{#each wasteByDay.get(day) ?? [] as p, i (p.type)}
+								{#if i > 0}<span class="sr-only">, </span>{/if}
+								<WasteChip pickup={p} size="sm" />
+							{/each}
+						</p>
+					{/if}
 					{#each byDay.get(day) ?? [] as event (event.id)}
 						<EventRow
 							{event}

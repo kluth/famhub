@@ -11,18 +11,18 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Auf einen Blick
 
-| Bereich      | Tablet (Kiosk)                                            | Handy/PC (App)                                         |
-| ------------ | --------------------------------------------------------- | ------------------------------------------------------ |
-| Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen      | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
-| Kalender     | Woche und Monat, Farbe pro Person                         | Terminliste, Google-Konten verbinden                   |
-| Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                     | Aufgaben, Belohnungen und Punkte verwalten             |
-| Einkauf      | Listen nach Gängen sortiert, Vorschläge                   | Dieselben Listen live beim Einkaufen, auch ohne Netz   |
-| Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp     | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
-| Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, Symbole im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
-| Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                       | Nachrichten schreiben, anheften                        |
-| Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“                   | Ein-/ausschalten, Aktivierungswort, wer was darf       |
-| Mitteilungen | –                                                         | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
-| Anmeldung    | Avatar antippen, bei Bedarf PIN                           | E-Mail und Passwort                                    |
+| Bereich      | Tablet (Kiosk)                                                   | Handy/PC (App)                                         |
+| ------------ | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen             | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
+| Kalender     | Woche und Monat, Farbe pro Person                                | Terminliste, Google-Konten verbinden                   |
+| Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                            | Aufgaben, Belohnungen und Punkte verwalten             |
+| Einkauf      | Listen nach Gängen sortiert, Vorschläge                          | Dieselben Listen live beim Einkaufen, auch ohne Netz   |
+| Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp            | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
+| Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, farbige Tonnen im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
+| Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
+| Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“                          | Ein-/ausschalten, Aktivierungswort, wer was darf       |
+| Mitteilungen | –                                                                | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
+| Anmeldung    | Avatar antippen, bei Bedarf PIN                                  | E-Mail und Passwort                                    |
 
 ![Kalender am Tablet](docs/screenshots/kiosk-kalender.png)
 
@@ -134,7 +134,8 @@ Die Kleinen müssen nichts antippen: Aktivierungswort sagen, dann den Wunsch.
 
 - **Abfuhrkalender der Stadt** unter _Mehr → Müllabfuhr_: iCal/ICS-Link einfügen (auch `webcal://`). FamHub ordnet die Termine selbst zu (Restmüll ⚫, Bio 🟤, Papier 🔵, Gelber Sack 🟡, Glas 🟢, Sperrmüll 🛋️) und lädt den Kalender zweimal täglich neu. Wiederholungen, Ausnahmen und verschobene Termine (z. B. nach Feiertagen) werden berücksichtigt.
 - **Ohne Link** geht es mit einem festen Rhythmus: „Biotonne ab dem 22.12. jede Woche“.
-- **Am Tablet** steht am Vortag „Morgen rausstellen: Biotonne, Gelber Sack“ auf der Startseite, im Kalender erscheinen die Tonnen-Symbole am Abholtag.
+- **Auf den Startseiten** (Tablet und App) zeigt eine Müllabfuhr-Karte die nächsten Abholtage der kommenden zwei Wochen mit farbigen Tonnen (Restmüll grau, Bio braun, Papier blau, Gelber Sack gelb, Glas grün, Sperrmüll lila). Am Vortag und am Abholtag ist sie gelb hervorgehoben: „Morgen rausstellen: Biotonne, Gelber Sack“.
+- **Im Kalender** stehen die Tonnen mit Farbe und Namen am Abholtag – am Tablet in Wochen- und Monatsansicht, in der App als eigene Zeile über den Terminen.
 - **Mitteilung am Vorabend** (ab `DAILY_NOTICE_HOUR`, Standard 18 Uhr), abbestellbar unter _Mitteilungen_.
 - **Sicherheit**: Der Server lädt nur öffentliche `https`-Adressen, keine Adressen im Heimnetz (auch nicht nach Weiterleitungen), höchstens 2 MB.
 
