@@ -42,7 +42,8 @@ services:
       # Echte Client-IP hinter Cloudflare (wichtig für das Rate-Limiting); leer = ohne Cloudflare
       ADDRESS_HEADER: ${ADDRESS_HEADER-CF-Connecting-IP}
       BODY_SIZE_LIMIT: 1M
-      # Optional: Google Kalender
+      # Google Kalender wird in der Server-Administration eingerichtet (/admin).
+      # Ältere Installationen: steht der Zugang noch in .env, übernimmt FamHub ihn einmalig.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Optional: eigene VAPID-Schlüssel für Push-Mitteilungen

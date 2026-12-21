@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	loginAdmin,
+	newPage,
+	pairTablet
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -117,6 +125,85 @@ test('Kind trägt am Tablet ein, nur Eltern ändern', async () => {
 	await expect(parent.getByRole('region', { name: /^Heute/ })).toContainText('Oma kommt');
 });
 
+test('Server-Admin richtet Google in der Oberfläche ein', async ({ browser }) => {
+	// Vorher: Eltern sehen, dass noch nichts eingerichtet ist, und an wen sie sich wenden
+	await parent.goto('/app/calendar/settings');
+	await expect(parent.getByText('noch nicht eingerichtet')).toBeVisible();
+	await expect(parent.getByText('Server-Admin')).toBeVisible();
+	await expect(parent.getByRole('button', { name: 'Mit Google verbinden' })).toHaveCount(0);
+
+	// Eltern ohne Admin-Rechte dürfen den Zugang nicht setzen – auch nicht am Formular vorbei
+	const sneaky = await parent.request.post('/admin?/saveGoogle', {
+		form: { clientId: 'mock-client', clientSecret: 'mock-secret' },
+		headers: { origin: new URL(parent.url()).origin },
+		maxRedirects: 0
+	});
+	expect(sneaky.status()).toBe(403);
+
+	const admin = await newPage(browser);
+	await loginAdmin(admin);
+	await admin.goto('/admin');
+	const google = admin.getByRole('region', { name: 'Google Kalender' });
+	await expect(google.getByTestId('google-status')).toHaveText('Nicht eingerichtet');
+	await expect(google.getByTestId('google-redirect-uri')).toHaveText(
+		/^http:\/\/localhost:\d+\/app\/calendar\/google\/callback$/
+	);
+	const redirectUri = (await google.getByTestId('google-redirect-uri').textContent()) ?? '';
+
+	// Falsches Secret: Google lehnt ab, nichts wird gespeichert
+	await google.getByLabel('Client-ID').fill('mock-client');
+	await google.getByLabel('Client-Secret').fill('falsch');
+	await google.getByRole('button', { name: 'Prüfen und speichern' }).click();
+	await expect(google.getByRole('alert')).toContainText('Google kennt diese Zugangsdaten nicht');
+	await expect(google.getByTestId('google-status')).toHaveText('Nicht eingerichtet');
+
+	// Die heruntergeladene JSON-Datei – mit einer anderen Weiterleitungs-URI als Warnung
+	await google.getByLabel('JSON-Datei von Google').setInputFiles({
+		name: 'client_secret_123.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from(
+			JSON.stringify({
+				web: {
+					client_id: 'mock-client',
+					client_secret: 'mock-secret',
+					redirect_uris: ['https://anders.example.de/app/calendar/google/callback']
+				}
+			})
+		)
+	});
+	await google.getByRole('button', { name: 'Prüfen und speichern' }).click();
+	await expect(google.getByText('Google-Zugang gespeichert.')).toBeVisible();
+	await expect(
+		google.getByText(`In der Datei fehlt die Weiterleitungs-URI ${redirectUri}`)
+	).toBeVisible();
+	await expect(google.getByTestId('google-status')).toHaveText('Eingerichtet');
+	await expect(google.getByLabel('Client-ID')).toHaveValue('mock-client');
+	// Das Secret selbst kommt nie zurück in den Browser
+	await expect(google.getByLabel('Client-Secret')).toHaveValue('');
+	expect(await admin.content()).not.toContain('mock-secret');
+	await expect(google.getByTestId('google-stats')).toContainText('Noch hat keine Familie');
+
+	// Abgleich-Abstand und Veröffentlichung
+	await google.getByLabel('Termine von Google holen').selectOption({ label: 'alle 10 Minuten' });
+	await google.getByLabel(/Die Google-App ist veröffentlicht/).check();
+	await google.getByRole('button', { name: 'Speichern', exact: true }).click();
+	await expect(google.getByText('Gespeichert', { exact: true })).toBeVisible();
+	await admin.reload();
+	await expect(admin.getByLabel('Termine von Google holen')).toHaveValue('10');
+	await expect(admin.getByLabel(/Die Google-App ist veröffentlicht/)).toBeChecked();
+
+	// Leeres Secret behält das gespeicherte
+	await admin.getByLabel('Client-ID').fill('mock-client');
+	await admin.getByRole('button', { name: 'Prüfen und speichern' }).click();
+	await expect(admin.getByText('Google-Zugang gespeichert.')).toBeVisible();
+	await admin.context().close();
+
+	await parent.goto('/app/calendar/settings');
+	await expect(parent.getByRole('button', { name: 'Mit Google verbinden' })).toBeVisible();
+	await expect(parent.getByText('Abgleich alle 10 Minuten')).toBeVisible();
+	await expect(parent.getByText('Testmodus')).toHaveCount(0);
+});
+
 test('Google verbinden: Kalender werden übernommen, Termine geholt', async () => {
 	// Vorher in Google vorhanden
 	await parent.request.post(`${MOCK_URL}/mock/google/calendars/${GOOGLE_PRIMARY}/events`, {
@@ -229,6 +316,12 @@ test('Widerrufener Zugriff wird angezeigt, Trennen entfernt die Termine', async 
 	await expect(parent.getByTestId('google-account').getByRole('alert')).toContainText(
 		'bitte neu verbinden'
 	);
+
+	// Neu verbinden mit einem Tipp: danach ist der Fehler weg
+	await parent.getByRole('button', { name: 'Neu verbinden' }).click();
+	await expect(parent).toHaveURL(/connected=1/);
+	await expect(parent.getByTestId('google-account').getByRole('alert')).toHaveCount(0);
+	await expect(parent.getByRole('button', { name: 'Neu verbinden' })).toHaveCount(0);
 
 	parent.once('dialog', (d) => void d.accept());
 	await parent.getByRole('button', { name: 'Trennen' }).click();

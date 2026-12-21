@@ -18,11 +18,12 @@ export const variables = defineEnvVars({
 		schema: (value) => value || 'https://geocoding-api.open-meteo.com/v1/search'
 	},
 	GOOGLE_CLIENT_ID: {
-		description: 'Optional: OAuth-Client-ID aus der Google Cloud Console (für den Kalender-Sync)',
+		description:
+			'Veraltet: Google-Zugang wird in der Server-Administration eingetragen. Steht er noch hier, übernimmt FamHub ihn einmalig in die Datenbank.',
 		schema: (value) => value || undefined
 	},
 	GOOGLE_CLIENT_SECRET: {
-		description: 'Optional: OAuth-Client-Secret (gehört zur Client-ID)',
+		description: 'Veraltet: siehe GOOGLE_CLIENT_ID',
 		schema: (value) => value || undefined
 	},
 	GOOGLE_AUTH_URL: {
@@ -40,13 +41,6 @@ export const variables = defineEnvVars({
 	GOOGLE_CALENDAR_API_URL: {
 		description: 'Google-Calendar-API',
 		schema: (value) => value || 'https://www.googleapis.com/calendar/v3'
-	},
-	CALENDAR_SYNC_MINUTES: {
-		description: 'Abstand des Kalender-Abgleichs mit Google in Minuten (Standard: 5)',
-		schema: (value) => {
-			const n = Number(value || 5);
-			return Number.isFinite(n) && n >= 1 ? n : 5;
-		}
 	},
 	VAPID_PUBLIC_KEY: {
 		description:

@@ -102,8 +102,8 @@ export async function handleGoogle(url, req, send, readBody) {
 
 	if (path === '/token' && req.method === 'POST') {
 		const form = new URLSearchParams(await readBody());
-		if (form.get('client_secret') !== 'mock-secret')
-			return (send(401, { error: 'invalid_client' }), true);
+		if (form.get('client_id') !== 'mock-client' || form.get('client_secret') !== 'mock-secret')
+			return (send(401, { error: 'invalid_client', error_description: 'Unauthorized' }), true);
 		if (form.get('grant_type') === 'authorization_code') {
 			const challenge = state.codes.get(form.get('code') ?? '');
 			state.codes.delete(form.get('code') ?? '');

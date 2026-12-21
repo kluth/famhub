@@ -32,6 +32,15 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 13 – Google-Abgleich komplett in der Oberfläche ✅
+
+- **Einrichtung ohne Konfigurationsdatei**: Der Server-Admin richtet den Google-Zugang in der Server-Administration ein, mit verlinkter Schritt-für-Schritt-Anleitung für die Google Cloud Console.
+- **JSON-Datei hochladen** statt abtippen. FamHub prüft die Zugangsdaten direkt bei Google und warnt, wenn die Weiterleitungs-URI fehlt oder Google die Adresse nicht annehmen würde (http, IP-Adresse).
+- **Abgleich-Abstand** (1–60 Minuten) und **Testmodus/veröffentlicht** einstellbar. Der 7-Tage-Hinweis erscheint nur noch im Testmodus.
+- **Neu verbinden** mit einem Tipp, wenn eine Freigabe abgelaufen ist. Google schlägt dabei gleich das richtige Konto vor.
+- Eltern ohne Admin-Rechte sehen, an wen sie sich wenden; der Server-Admin kommt mit einem Tipp zur Einrichtung.
+- Tokens sind jetzt mit einem eigenen Schlüssel des Servers verschlüsselt. Alte Tokens werden beim nächsten Abgleich umgestellt.
+
 ### Meilenstein 12 – Neues Design, dunkel und barrierefrei ✅
 
 - **Dunkles, ruhiges Farbschema** („Abend“): warmes Anthrazit statt grellem Weiß, ein gedämpftes Salbeigrün als Akzent. Angenehm am Abend in der Küche und schont den Akku am Tablet.
@@ -124,7 +133,7 @@ Die Kleinen müssen nichts antippen: Aktivierungswort sagen, dann den Wunsch.
 - **Tablet**: Wochen- und Monatsansicht. Jedes angemeldete Familienmitglied kann Termine eintragen, ändern und löschen dürfen nur Eltern. Die Startseite zeigt die Termine von heute und morgen.
 - **Google Kalender in beide Richtungen**: Eltern verbinden ihr Google-Konto (OAuth mit PKCE). Danach legen sie fest, welche Kalender angezeigt werden, wem sie gehören und wohin neue Termine kommen.
   - Was in FamHub angelegt, geändert oder gelöscht wird, geht sofort zu Google. Ist Google nicht erreichbar, wird es später nachgeholt.
-  - Änderungen aus Google kommen alle 5 Minuten (`CALENDAR_SYNC_MINUTES`) oder per „Jetzt abgleichen“. Abgeglichen wird das Fenster von 30 Tagen zurück bis ein Jahr voraus.
+  - Änderungen aus Google kommen alle 5 Minuten (einstellbar in der Server-Administration) oder per „Jetzt abgleichen“. Abgeglichen wird das Fenster von 30 Tagen zurück bis ein Jahr voraus.
   - Terminserien erscheinen als Einzeltermine. Eine Änderung betrifft nur den jeweiligen Termin.
   - Refresh-Tokens werden mit AES-256-GCM verschlüsselt gespeichert. Ist der Zugriff widerrufen oder abgelaufen, sehen Eltern einen Hinweis.
 
@@ -276,18 +285,24 @@ Der Event-Bus läuft im Prozess, für den Heimserver mit einer Instanz genügt d
 
 ### Google Kalender einrichten
 
-Einmal pro Server, durch den Server-Admin:
+Einmal pro Server, durch den Server-Admin – komplett in der Weboberfläche, ohne Konfigurationsdatei:
 
-1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen und die **Google Calendar API** aktivieren.
-2. _APIs & Dienste → OAuth-Zustimmungsbildschirm_: Typ „Extern“, App-Name „FamHub“, eigene E-Mail. Als Bereiche `…/auth/calendar.events` und `…/auth/calendar.calendarlist.readonly` hinzufügen. Unter _Testnutzer_ die Google-Konten der Eltern eintragen.
-3. _Anmeldedaten → OAuth-Client-ID_: Typ „Webanwendung“. Als autorisierte Weiterleitungs-URI `https://famhub.deinedomain.de/app/calendar/google/callback` eintragen (die genaue Adresse steht auch in FamHub unter _Kalender & Google_).
-4. Client-ID und Client-Secret als `GOOGLE_CLIENT_ID` und `GOOGLE_CLIENT_SECRET` in die `.env` eintragen, dann `docker compose up -d`.
+1. In FamHub die **Server-Administration** öffnen (`/admin`, Abschnitt _Google Kalender_).
+2. Der Anleitung dort folgen. Sie verlinkt jeden Schritt in der Google Cloud Console: Projekt anlegen, Calendar API aktivieren, Zustimmungsbildschirm, Bereiche, Testnutzer, OAuth-Client vom Typ „Webanwendung“. Die Weiterleitungs-URI zeigt FamHub zum Kopieren an.
+3. Die JSON-Datei, die Google beim Anlegen des Clients anbietet, in FamHub auswählen (oder Client-ID und Client-Secret einfügen) und **Prüfen und speichern**. FamHub fragt bei Google nach, ob die Daten stimmen, und warnt, wenn die Weiterleitungs-URI fehlt.
+4. Fertig: Eltern verbinden ihr Google-Konto unter _Kalender → Einstellungen_.
 
-> **Wichtig:** Solange die Google-App im Status „Testen“ ist, laufen die Freigaben nach **7 Tagen** ab, und Eltern müssen das Konto unter _Kalender & Google_ neu verbinden.
+Ebenfalls in der Server-Administration: wie oft Termine von Google geholt werden (1 bis 60 Minuten, Standard 5) und ob die Google-App veröffentlicht ist.
+
+> **Testmodus:** Solange die Google-App im Status „Testen“ ist, können sich nur eingetragene Testnutzer verbinden, und die Freigaben laufen nach **7 Tagen** ab. FamHub zeigt dann einen Hinweis, und Eltern verbinden mit einem Tipp auf **Neu verbinden** erneut.
 > Für den Dauerbetrieb die App auf „In Produktion“ stellen. Weil der Kalender-Zugriff als „sensibel“ gilt, verlangt Google dafür eine Überprüfung.
 > Bei einer rein privaten Nutzung mit wenigen Konten kann man stattdessen damit leben, ab und zu neu zu verbinden.
 
-Das Client-Secret dient gleichzeitig als Schlüssel für die gespeicherten Tokens. Wird es geändert, müssen alle Konten neu verbunden werden.
+> **Adresse:** Google akzeptiert die Weiterleitung nur über **https mit einer echten Domain** (z. B. über den Cloudflare Tunnel), nicht über eine IP-Adresse im Heimnetz. FamHub warnt, wenn `FAMHUB_ORIGIN` nicht passt.
+
+Client-ID und Client-Secret liegen in der Datenbank (Tabelle `server_settings`) und werden nie an den Browser geschickt. Die Refresh-Tokens der Konten sind mit AES-256-GCM verschlüsselt, mit einem zufälligen Schlüssel des Servers. Ein neues Client-Secret kappt deshalb keine Verbindungen. Ein ganz anderer Client schon: Dann müssen Eltern einmal neu verbinden. Wer die Datenbank hat, hat damit auch den Google-Zugang – die Backups also gut aufbewahren.
+
+Stand früher `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` in der `.env`, übernimmt FamHub die Werte beim ersten Start automatisch. Danach können sie aus der `.env` raus.
 
 ### Push-Mitteilungen
 
@@ -338,8 +353,8 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -v ON_E
 docker compose start app
 ```
 
-Im Dump stecken auch die VAPID-Schlüssel und die verschlüsselten Google-Tokens.
-Die Google-Tokens lassen sich nur mit demselben `GOOGLE_CLIENT_SECRET` wieder entschlüsseln. Bewahre die `.env` deshalb zusätzlich sicher auf, z. B. im Passwortmanager.
+Im Dump steckt alles, was zum Wiederherstellen nötig ist: auch die VAPID-Schlüssel, der Google-Zugang des Servers und die verschlüsselten Google-Tokens samt Schlüssel.
+Behandle die Backups deshalb wie ein Passwort: Wer sie hat, kann auf die verbundenen Kalender zugreifen.
 
 ### Aktualisieren
 

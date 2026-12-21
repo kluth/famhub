@@ -24,6 +24,7 @@
 		"src/lib/voice/text.ts",
 		"src/lib/server/crypto.ts",
 		"src/lib/server/events.ts",
+		"src/lib/server/google/client-file.ts",
 		"src/lib/server/google/map.ts",
 		"src/lib/server/pin-policy.ts",
 		"src/lib/server/push/endpoints.ts",

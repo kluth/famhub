@@ -9,7 +9,8 @@ import {
 	syncNow,
 	updateCalendarSettings
 } from '#lib/server/google-accounts.js';
-import { authorizationUrl, googleConfigured } from '#lib/server/google/oauth.js';
+import { authorizationUrl } from '#lib/server/google/oauth.js';
+import { getGoogleConfig } from '#lib/server/google/config.js';
 import { generateToken } from '#lib/server/crypto.js';
 import { publicMember } from '#lib/server/public.js';
 import { formFail, raw } from '#lib/server/validation.js';
@@ -18,16 +19,19 @@ import { liveKey } from '#lib/live-topics.js';
 import { OAUTH_COOKIE, callbackUrl } from '../google/oauth-cookie.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, user } = requireFamilyMember(event);
 	event.depends(liveKey('calendar'), liveKey('members'));
-	const [calendars, accounts, familyMembers] = await Promise.all([
+	const [calendars, accounts, familyMembers, google] = await Promise.all([
 		listCalendars(family.id),
 		listAccounts(family.id),
-		listFamilyMembers(family.id)
+		listFamilyMembers(family.id),
+		getGoogleConfig()
 	]);
 	return {
-		googleConfigured: googleConfigured(),
-		redirectUri: callbackUrl(event.url),
+		googleConfigured: google !== null,
+		googlePublished: google?.published ?? false,
+		syncMinutes: google?.syncMinutes ?? null,
+		isServerAdmin: user.isServerAdmin,
 		calendars,
 		accounts,
 		members: familyMembers.map(publicMember),
@@ -38,9 +42,15 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
-	connect: (event) => {
-		requireParent(event);
-		if (!googleConfigured()) return { error: 'Google ist auf diesem Server nicht eingerichtet.' };
+	connect: async (event) => {
+		const { family } = requireParent(event);
+		const config = await getGoogleConfig();
+		if (!config) return { error: 'Google ist auf diesem Server nicht eingerichtet.' };
+		// „Neu verbinden“: dasselbe Google-Konto bei Google vorschlagen
+		const accountId = raw(await event.request.formData(), 'accountId');
+		const loginHint = accountId
+			? (await listAccounts(family.id)).find((a) => a.id === accountId)?.email
+			: undefined;
 		const state = generateToken();
 		const verifier = generateToken() + generateToken();
 		event.cookies.set(OAUTH_COOKIE, `${state}.${verifier}`, {
@@ -50,7 +60,12 @@ export const actions: Actions = {
 			secure: event.url.protocol === 'https:',
 			maxAge: 600
 		});
-		const target = authorizationUrl({ state, verifier, redirectUri: callbackUrl(event.url) });
+		const target = authorizationUrl(config, {
+			state,
+			verifier,
+			redirectUri: callbackUrl(event.url),
+			loginHint
+		});
 		// Nur genau zum Google-Anmeldeserver weiterleiten
 		redirect(303, target, { external: [new URL(target).origin] });
 	},

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Settings from '@lucide/svelte/icons/settings';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -33,18 +36,25 @@
 	<p class="alert-success" role="status">Abgleich abgeschlossen.</p>
 {/if}
 
-<section class="space-y-4 card">
-	<h2 class="text-lg font-bold">Google Kalender</h2>
+<section class="space-y-4 card" aria-labelledby="google-titel">
+	<h2 id="google-titel" class="text-lg font-bold">Google Kalender</h2>
 	{#if !data.googleConfigured}
-		<div class="space-y-2 text-sm text-muted">
-			<p>
-				Auf diesem Server ist noch kein Google-Zugang eingerichtet. Der Server-Admin trägt dazu
-				<code>GOOGLE_CLIENT_ID</code> und <code>GOOGLE_CLIENT_SECRET</code> ein (siehe README).
-			</p>
-			<p>
-				Weiterleitungs-URI für die Google Cloud Console:
-				<code class="break-all">{data.redirectUri}</code>
-			</p>
+		<div class="space-y-3 text-sm text-muted">
+			<p>Auf diesem Server ist der Google-Abgleich noch nicht eingerichtet.</p>
+			{#if data.isServerAdmin}
+				<p>
+					Als Server-Admin richtest du ihn einmal für alle Familien ein. Eine Anleitung führt
+					Schritt für Schritt durch die Google Cloud Console.
+				</p>
+				<a href="/admin#google" class="btn-primary">
+					<Settings class="size-4" aria-hidden="true" />Google einrichten
+				</a>
+			{:else}
+				<p>
+					Das macht einmal die Person, die FamHub betreibt (Server-Admin), in der
+					Server-Administration. Danach kannst du hier dein Google-Konto verbinden.
+				</p>
+			{/if}
 		</div>
 	{:else}
 		{#if data.accounts.length === 0}
@@ -57,7 +67,7 @@
 			{#each data.accounts as account (account.id)}
 				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="google-account">
 					<div class="min-w-0 grow">
-						<p class="font-semibold">{account.email}</p>
+						<p class="font-semibold break-all">{account.email}</p>
 						<p class="text-xs text-muted">
 							verbunden von {memberName(account.memberId)} ·
 							{account.lastSyncAt
@@ -69,6 +79,15 @@
 						{/if}
 					</div>
 					{#if isParent}
+						{#if account.lastError}
+							<!-- Ohne enhance: der Browser muss zu Google weitergeleitet werden -->
+							<form method="POST" action="?/connect">
+								<input type="hidden" name="accountId" value={account.id} />
+								<button class="btn-primary">
+									<RefreshCw class="size-4" aria-hidden="true" />Neu verbinden
+								</button>
+							</form>
+						{/if}
 						<form method="POST" action="?/sync" {@attach enhanced()}>
 							<input type="hidden" name="accountId" value={account.id} />
 							<button class="btn-secondary">Jetzt abgleichen</button>
@@ -91,15 +110,19 @@
 			{/each}
 		</ul>
 		{#if isParent}
-			<!-- Ohne enhance: der Browser muss zu Google weitergeleitet werden -->
 			<form method="POST" action="?/connect">
-				<button class="btn-primary">
-					{data.accounts.length ? '+ Weiteres Google-Konto' : 'Mit Google verbinden'}
+				<button class={data.accounts.length ? 'btn-secondary' : 'btn-primary'}>
+					{#if data.accounts.length}<Plus class="size-4" aria-hidden="true" />Weiteres Google-Konto
+					{:else}Mit Google verbinden{/if}
 				</button>
 			</form>
 			<p class="text-xs text-muted">
-				Hinweis: Solange die Google-App des Servers im Testmodus ist, muss die Verbindung alle 7
-				Tage erneuert werden.
+				Abgleich alle {data.syncMinutes === 1 ? 'Minute' : `${data.syncMinutes} Minuten`} und sofort,
+				wenn ihr in FamHub etwas ändert.
+				{#if !data.googlePublished}
+					Die Google-App dieses Servers ist noch im Testmodus: Die Verbindung läuft dann nach 7
+					Tagen ab und muss mit „Neu verbinden“ erneuert werden.
+				{/if}
 			</p>
 		{/if}
 	{/if}

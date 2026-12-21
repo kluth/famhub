@@ -2,9 +2,9 @@ import { eq } from 'drizzle-orm';
 import { GOOGLE_CALENDAR_API_URL } from '$app/env/private';
 import { db } from '../db/index.js';
 import { googleAccounts, type GoogleAccount } from '../db/schema.js';
-import { decryptToken } from './crypto.js';
+import { TokenKeyError, decryptToken, encryptToken, isLegacyToken } from './crypto.js';
 import type { GoogleEvent } from './map.js';
-import { refreshAccessToken } from './oauth.js';
+import { GoogleAuthError, refreshAccessToken } from './oauth.js';
 
 export class GoogleApiError extends Error {
 	constructor(
@@ -42,12 +42,27 @@ export class GoogleClient {
 
 	private async token(force = false): Promise<string> {
 		if (!force && this.accessToken && this.expiresAt - Date.now() > 60_000) return this.accessToken;
-		const tokens = await refreshAccessToken(decryptToken(this.account.refreshToken));
+		let refreshToken: string;
+		try {
+			refreshToken = await decryptToken(this.account.refreshToken);
+		} catch (e) {
+			if (!(e instanceof TokenKeyError)) throw e;
+			// z. B. ein Token im alten Format, aber das Client-Secret wurde inzwischen geändert
+			throw new GoogleAuthError('Google-Zugriff nicht mehr lesbar – bitte neu verbinden.', true);
+		}
+		const tokens = await refreshAccessToken(refreshToken);
 		this.accessToken = tokens.access_token;
 		this.expiresAt = Date.now() + tokens.expires_in * 1000;
 		await db
 			.update(googleAccounts)
-			.set({ accessToken: this.accessToken, accessTokenExpiresAt: new Date(this.expiresAt) })
+			.set({
+				accessToken: this.accessToken,
+				accessTokenExpiresAt: new Date(this.expiresAt),
+				// Altes Format auf den Server-Schlüssel umstellen
+				...(isLegacyToken(this.account.refreshToken)
+					? { refreshToken: await encryptToken(refreshToken) }
+					: {})
+			})
 			.where(eq(googleAccounts.id, this.account.id));
 		return this.accessToken;
 	}

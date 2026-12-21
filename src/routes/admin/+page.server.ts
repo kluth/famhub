@@ -5,8 +5,15 @@ import { db } from '#lib/server/db/index.js';
 import { devices, families, invites, members } from '#lib/server/db/schema.js';
 import { requireServerAdmin } from '#lib/server/auth.js';
 import { createInvite } from '#lib/server/families.js';
-import { formFail, str, raw } from '#lib/server/validation.js';
+import { FormError, formFail, str, raw } from '#lib/server/validation.js';
 import { publish } from '#lib/server/events.js';
+import {
+	googleOverview,
+	removeCredentials,
+	saveCredentials,
+	saveOptions
+} from '#lib/server/google/admin.js';
+import { callbackUrl } from '../app/calendar/google/oauth-cookie.js';
 
 export const load: PageServerLoad = async (event) => {
 	requireServerAdmin(event);
@@ -36,8 +43,18 @@ export const load: PageServerLoad = async (event) => {
 		)
 		.orderBy(desc(invites.createdAt));
 
-	return { families: familyRows, invites: openInvites };
+	return {
+		families: familyRows,
+		invites: openInvites,
+		google: await googleOverview(callbackUrl(event.url))
+	};
 };
+
+/** Fehler im Google-Abschnitt dort anzeigen, nicht oben bei den Einladungen */
+function googleFail(e: unknown) {
+	if (e instanceof FormError) return fail(400, { googleError: e.message, field: e.field });
+	throw e;
+}
 
 export const actions: Actions = {
 	createInvite: async (event) => {
@@ -64,6 +81,36 @@ export const actions: Actions = {
 			.delete(invites)
 			.where(and(eq(invites.id, id), eq(invites.kind, 'family'), isNull(invites.usedAt)));
 		return { revoked: true };
+	},
+
+	saveGoogle: async (event) => {
+		requireServerAdmin(event);
+		try {
+			const result = await saveCredentials(await event.request.formData(), callbackUrl(event.url));
+			return {
+				googleSaved: true,
+				googleWarnings: result.warnings,
+				changedClient: result.changedClient
+			};
+		} catch (e) {
+			return googleFail(e);
+		}
+	},
+
+	saveGoogleOptions: async (event) => {
+		requireServerAdmin(event);
+		try {
+			await saveOptions(await event.request.formData());
+			return { googleOptionsSaved: true };
+		} catch (e) {
+			return googleFail(e);
+		}
+	},
+
+	removeGoogle: async (event) => {
+		requireServerAdmin(event);
+		await removeCredentials();
+		return { googleRemoved: true };
 	},
 
 	toggleFamily: async (event) => {

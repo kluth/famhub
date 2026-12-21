@@ -34,7 +34,7 @@ export async function saveAccount(opts: {
 	expiresIn: number;
 }) {
 	const values = {
-		refreshToken: encryptToken(opts.refreshToken),
+		refreshToken: await encryptToken(opts.refreshToken),
 		accessToken: opts.accessToken,
 		accessTokenExpiresAt: new Date(Date.now() + opts.expiresIn * 1000),
 		lastError: null
@@ -83,7 +83,7 @@ export async function disconnectAccount(familyId: string, accountId: string) {
 		.returning();
 	if (!account) throw new FormError('Konto nicht gefunden.');
 	try {
-		await revokeToken(decryptToken(account.refreshToken));
+		await revokeToken(await decryptToken(account.refreshToken));
 	} catch {
 		// Widerrufen ist nett, aber nicht nötig: das Token ist lokal gelöscht
 	}

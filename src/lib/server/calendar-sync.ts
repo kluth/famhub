@@ -1,11 +1,11 @@
 import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
-import { CALENDAR_SYNC_MINUTES } from '$app/env/private';
 import { db } from './db/index.js';
 import { calendars, events, families, googleAccounts, type Calendar } from './db/schema.js';
 import { publish } from './events.js';
 import { GoogleClient, type GoogleCalendarEntry } from './google/api.js';
 import { fromGoogle, toGoogle } from './google/map.js';
-import { GoogleAuthError, googleConfigured } from './google/oauth.js';
+import { DEFAULT_SYNC_MINUTES, getGoogleConfig } from './google/config.js';
+import { GoogleAuthError } from './google/oauth.js';
 import { COLORS } from '#lib/profile.js';
 
 const DAY = 86_400_000;
@@ -234,14 +234,39 @@ export async function syncAll() {
 	for (const a of accounts) await syncAccount(a.id);
 }
 
-let timer: ReturnType<typeof setInterval> | null = null;
+let timer: ReturnType<typeof setTimeout> | null = null;
 
-export function startCalendarSync() {
-	if (timer || !googleConfigured()) return;
-	const run = () => void syncAll().catch((e: unknown) => console.error('Kalender-Abgleich', e));
-	timer = setInterval(run, CALENDAR_SYNC_MINUTES * 60_000);
+function schedule(ms: number) {
+	if (timer) clearTimeout(timer);
+	timer = setTimeout(() => void tick(), ms);
 	timer.unref();
-	setTimeout(run, 5_000).unref();
+}
+
+/** Ein Durchgang: alle Konten abgleichen, dann im eingestellten Abstand wieder. */
+async function tick() {
+	let minutes = DEFAULT_SYNC_MINUTES;
+	try {
+		const config = await getGoogleConfig();
+		if (config) {
+			minutes = config.syncMinutes;
+			await syncAll();
+		}
+	} catch (e) {
+		console.error('Kalender-Abgleich', e);
+	}
+	schedule(minutes * 60_000);
+}
+
+/** Läuft immer; ohne Google-Zugang passiert dabei nichts. */
+export function startCalendarSync() {
+	if (timer) return;
+	schedule(5_000);
+}
+
+/** Nach dem Ändern des Abstands in der Server-Administration: neu takten. */
+export async function rescheduleCalendarSync() {
+	const config = await getGoogleConfig();
+	schedule((config?.syncMinutes ?? DEFAULT_SYNC_MINUTES) * 60_000);
 }
 
 /** Für die Einstellungen: Termine eines Kalenders lokal verwerfen, wenn der Abgleich abgeschaltet wird. */
