@@ -32,6 +32,13 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 14 – Sicherer Zugang von überall ✅
+
+- **Tunnel-Assistent im Installationsskript**: Auswahl zwischen Heimnetz, Cloudflare Tunnel (eigene Domain) und Tailscale Funnel (ohne Domain). Ohne Portfreigabe am Router, auch mit DS-Lite.
+- **Cloudflare automatisch**: Mit einem API-Token legt das Skript Tunnel, Weiterleitung und DNS-Eintrag selbst an. Im Dashboard muss niemand klicken.
+- **Tailscale Funnel**: Das Skript meldet den Server an, gibt ihn frei und übernimmt die `…ts.net`-Adresse.
+- **Nachrüsten** bei bestehenden Installationen: Das Skript erneut ausführen. Es prüft am Ende, ob FamHub über https wirklich erreichbar ist.
+
 ### Meilenstein 13 – Google-Abgleich komplett in der Oberfläche ✅
 
 - **Einrichtung ohne Konfigurationsdatei**: Der Server-Admin richtet den Google-Zugang in der Server-Administration ein, mit verlinkter Schritt-für-Schritt-Anleitung für die Google Cloud Console.
@@ -236,14 +243,15 @@ docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 
 Ohne root-Rechte nutzt das Skript `sudo` und nimmt deinen Benutzer in die Gruppe `docker` auf. Nach dem nächsten Anmelden geht `docker` dann ohne `sudo`. Mit `FAMHUB_INSTALL_DOCKER=0` installiert es nie selbst, sondern bricht mit einem Hinweis ab. Auf macOS und Windows bitte Docker Desktop installieren.
 
-Das Skript holt das fertige Image aus der GitHub-Registry, fragt nach der Adresse und optional nach dem Cloudflare-Tunnel-Token, legt `~/famhub/.env` mit zufälligem Datenbank-Passwort an, startet App, Datenbank und Backup und zeigt den **Einrichtungslink für das erste Konto**.
+Das Skript holt das fertige Image aus der GitHub-Registry, fragt, wie FamHub erreichbar sein soll (siehe [Zugang von überall](#zugang-von-überall-https-tunnel)), legt `~/famhub/.env` mit zufälligem Datenbank-Passwort an, startet App, Datenbank und Backup und zeigt den **Einrichtungslink für das erste Konto**.
 
 - **Aktualisieren**: denselben Befehl erneut ausführen. Die `.env` bleibt, Migrationen laufen beim Start.
 - **Feste Version** statt `latest`: z. B. `ghcr.io/kluth/famhub:1.0.0` im Befehl verwenden. Das Skript installiert dann genau diese Version.
-- **Ohne Rückfragen**: `FAMHUB_ORIGIN=https://famhub.example.de CLOUDFLARE_TUNNEL_TOKEN=… FAMHUB_YES=1` vor `bash` setzen (alle Optionen stehen oben im Skript, `scripts/install.sh`).
+- **Zugang von unterwegs nachrüsten**: Skript erneut ausführen. Läuft FamHub bisher nur im Heimnetz, bietet es den Tunnel-Assistenten an. Den Zugang wechseln: `FAMHUB_TUNNEL=cloudflare` (bzw. `tailscale`, `none`) vor `bash` setzen.
+- **Ohne Rückfragen**: z. B. `FAMHUB_TUNNEL=cloudflare FAMHUB_ORIGIN=https://famhub.example.de CLOUDFLARE_API_TOKEN=… FAMHUB_YES=1` vor `bash` setzen (alle Optionen stehen oben im Skript, `scripts/install.sh`).
 - **Eigenes, privates Image** (z. B. aus einem privaten Fork, per `FAMHUB_IMAGE=ghcr.io/<name>/famhub:latest`): Schlägt der Download fehl, fragt das Skript nach GitHub-Name und Token (Personal Access Token mit `read:packages`). Ohne Rückfragen geht das über `FAMHUB_REGISTRY_USER=… FAMHUB_REGISTRY_TOKEN=…`. Das offizielle Image `ghcr.io/kluth/famhub` ist öffentlich und braucht keine Anmeldung.
 
-Ohne Cloudflare läuft FamHub auch direkt im Heimnetz, z. B. unter `http://192.168.1.10:3000`. Push-Mitteilungen und „Als App installieren“ brauchen allerdings https.
+Ohne Tunnel läuft FamHub direkt im Heimnetz, z. B. unter `http://192.168.1.10:3000`. Push-Mitteilungen, „Als App installieren“ und Google Kalender brauchen allerdings https.
 
 ### Von Hand (aus dem Quellcode)
 
@@ -268,13 +276,36 @@ Der Workflow `.github/workflows/ci.yml` testet jeden Push vollständig und verö
 
 Eine neue Version veröffentlichen: `git tag v1.0.0 && git push origin v1.0.0`.
 
-### Cloudflare Tunnel
+### Zugang von überall (HTTPS-Tunnel)
 
-1. Im Cloudflare-Dashboard unter _Zero Trust → Networks → Tunnels_ einen Tunnel (Typ _cloudflared_) anlegen und das Token in `.env` eintragen.
+Der Assistent im Installationsskript richtet auf Wunsch einen Tunnel ein. Der Server baut die Verbindung nach außen selbst auf. Am Router muss kein Port freigegeben werden, das klappt auch mit DS-Lite oder Mobilfunk. Die Verbindung ist durchgehend verschlüsselt, das Zertifikat kommt automatisch.
+
+|                | Cloudflare Tunnel                             | Tailscale Funnel                          |
+| -------------- | --------------------------------------------- | ----------------------------------------- |
+| Adresse        | `https://famhub.eure-domain.de`               | `https://famhub.<name>.ts.net`            |
+| Voraussetzung  | eigene Domain, deren DNS bei Cloudflare liegt | –                                         |
+| Konto          | Cloudflare (kostenlos)                        | Tailscale (kostenlos für private Nutzung) |
+| Compose-Profil | `tunnel` (Dienst `cloudflared`)               | `tailscale` (Dienst `tailscale`)          |
+
+**Cloudflare, automatisch (empfohlen):** Das Skript fragt nach der Adresse und einem [API-Token](https://dash.cloudflare.com/profile/api-tokens) (benutzerdefiniert, Rechte _Konto → Cloudflare Tunnel → Bearbeiten_ und _Zone → DNS → Bearbeiten_ für die Domain). Damit legt es den Tunnel an, leitet die Adresse auf FamHub (`http://app:3000`) und setzt den DNS-Eintrag. Gespeichert wird nur das Tunnel-Token, der API-Token kann danach gelöscht werden. Ein vorhandener DNS-Eintrag für die Adresse wird nur nach Rückfrage ersetzt. Erneut ausführen ist unbedenklich, der Tunnel wird weiterverwendet.
+
+**Cloudflare, von Hand:**
+
+1. Im Cloudflare-Dashboard unter _Zero Trust → Networks → Tunnels_ einen Tunnel (Typ _cloudflared_) anlegen.
 2. Einen _Public Hostname_ hinzufügen, z. B. `famhub.deinedomain.de` → Service `HTTP`, URL `app:3000`.
-3. `FAMHUB_ORIGIN=https://famhub.deinedomain.de` setzen.
+3. Das Token beim Skript eingeben. Ohne Skript in `.env` eintragen: `CLOUDFLARE_TUNNEL_TOKEN=…`, `COMPOSE_PROFILES=tunnel`, `FAMHUB_ORIGIN=https://famhub.deinedomain.de`.
 
-Mit Tunnel ist die App auf dem Server nur über `127.0.0.1:3000` erreichbar (`FAMHUB_BIND=127.0.0.1`). Tablet und Handys nutzen dann immer die HTTPS-Adresse.
+**Tailscale Funnel:**
+
+1. Konto anlegen und in der [DNS-Verwaltung](https://login.tailscale.com/admin/dns) _MagicDNS_ und _HTTPS Certificates_ aktivieren.
+2. Unter [Keys](https://login.tailscale.com/admin/settings/keys) einen Auth-Key erzeugen (einmal nutzbar reicht) und beim Skript eingeben.
+3. Das Skript meldet den Server als Gerät `famhub` an, gibt ihn per Funnel frei und übernimmt die Adresse (`…ts.net`) als `FAMHUB_ORIGIN`.
+
+Funnel ist in neuen Tailnets erlaubt. In älteren muss die Zugriffsrichtlinie das Attribut `funnel` freigeben. Bis eine neue Funnel-Adresse überall bekannt ist, können ein paar Minuten vergehen.
+
+Zum Schluss ruft das Skript die https-Adresse einmal ab und meldet, ob FamHub von außen erreichbar ist.
+
+Mit Tunnel ist die App auf dem Server nur über `127.0.0.1:3000` erreichbar (`FAMHUB_BIND=127.0.0.1`). Tablet und Handys nutzen dann immer die HTTPS-Adresse, auch zu Hause. Beim Wechsel vom Heimnetz zum Tunnel ändert sich die Adresse. Das Tablet muss dann unter der neuen Adresse neu gekoppelt werden, und die App auf den Handys muss neu installiert werden.
 Läuft FamHub unter `https://`, sind die Cookies `Secure`. Unter `http://` im Heimnetz sind sie es nicht, damit die Anmeldung dort funktioniert.
 
 ### Live-Updates hinter Cloudflare
@@ -330,7 +361,7 @@ Zwei Teile, beide laufen bei euch:
 Einschalten:
 
 - Beim Installieren die Frage nach der Sprachsteuerung mit „j“ beantworten (oder `FAMHUB_VOICE=1`). Das Skript erneut ausführen geht auch: `FAMHUB_VOICE=1 bash install.sh`.
-- Oder von Hand in `.env`: `COMPOSE_PROFILES=voice` (mit Tunnel: `tunnel,voice`) und `VOICE_STT_URL=http://whisper:8000`, dann `docker compose up -d`.
+- Oder von Hand in `.env`: `COMPOSE_PROFILES=voice` (mit Tunnel z. B. `tunnel,voice`) und `VOICE_STT_URL=http://whisper:8000`, dann `docker compose up -d`.
 - In FamHub unter _Einstellungen → Sprachsteuerung am Tablet_ einschalten und das Aktivierungswort wählen. Dort steht auch, ob der Whisper-Dienst erreichbar ist.
 
 Beim ersten Satz lädt Whisper sein Modell herunter, die erste Antwort kann deshalb ein paar Minuten dauern.
@@ -380,6 +411,7 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
   sudo ufw route allow proto tcp from 192.168.178.0/24 to any port 3000
   ```
   Bei `nftables` mit der Beispielregel von Arch (`chain forward … policy drop`) kommt Docker-Verkehr ebenfalls nicht durch.
+- **Von außen nicht erreichbar** (mit Tunnel): `docker compose logs cloudflared` bzw. `docker compose logs tailscale`. Bei Tailscale müssen MagicDNS und HTTPS Certificates im Tailnet aktiviert sein. Das Skript erneut ausführen, es prüft den Zugang am Ende.
 - **Tablet zeigt „offline“**: Die Live-Verbindung wird automatisch wiederhergestellt. Bleibt der Hinweis, die Internetverbindung des Tablets prüfen.
 
 ## Tablet einrichten (Fully Kiosk Browser)

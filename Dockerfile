@@ -39,7 +39,7 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/drizzle ./drizzle
 # Installationsskript und Compose-Datei reisen im Image mit:
 #   docker run --rm ghcr.io/kluth/famhub cat /app/deploy/install.sh | bash
-COPY docker-compose.yml .env.example scripts/install.sh ./deploy/
+COPY docker-compose.yml .env.example scripts/install.sh scripts/cloudflare-tunnel.mjs ./deploy/
 # Beim Veröffentlichen: das Skript installiert genau dieses Image (z. B. ghcr.io/kluth/famhub:1.2.0)
 ARG IMAGE_REF=
 RUN if [ -n "$IMAGE_REF" ]; then \

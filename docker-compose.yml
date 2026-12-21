@@ -8,7 +8,8 @@
 #   2. docker compose pull && docker compose up -d   (fertiges Image aus der GitHub-Registry)
 #      docker compose up -d --build                   (selbst aus dem Quellcode bauen)
 #      Mit Cloudflare Tunnel: COMPOSE_PROFILES=tunnel in .env setzen
-#      Mit Sprachsteuerung:   COMPOSE_PROFILES=voice (beides: tunnel,voice)
+#      Mit Tailscale Funnel:  COMPOSE_PROFILES=tailscale
+#      Mit Sprachsteuerung:   COMPOSE_PROFILES=voice (mehrere mit Komma: tunnel,voice)
 #   3. docker compose logs app  → Einrichtungslink für das erste Konto
 
 services:
@@ -39,7 +40,8 @@ services:
       DATABASE_URL: postgres://famhub:${POSTGRES_PASSWORD}@db:5432/famhub
       # Öffentliche Adresse, z. B. https://famhub.deinedomain.de
       ORIGIN: ${FAMHUB_ORIGIN:?FAMHUB_ORIGIN in .env setzen}
-      # Echte Client-IP hinter Cloudflare (wichtig für das Rate-Limiting); leer = ohne Cloudflare
+      # Echte Client-IP hinter dem Tunnel (wichtig für das Rate-Limiting): CF-Connecting-IP bei
+      # Cloudflare, X-Forwarded-For bei Tailscale; leer = ohne Tunnel
       ADDRESS_HEADER: ${ADDRESS_HEADER-CF-Connecting-IP}
       BODY_SIZE_LIMIT: 1M
       # Google Kalender wird in der Server-Administration eingerichtet (/admin).
@@ -74,6 +76,34 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       - app
+
+  # HTTPS-Zugang von außen ohne eigene Domain: Tailscale Funnel – nur mit COMPOSE_PROFILES=tailscale.
+  # Adresse: https://<TAILSCALE_HOSTNAME>.<euer-tailnet>.ts.net (zeigt install.sh an)
+  tailscale:
+    image: tailscale/tailscale:latest
+    restart: unless-stopped
+    profiles: ['tailscale']
+    environment:
+      TS_AUTHKEY: ${TAILSCALE_AUTHKEY:-}
+      TS_HOSTNAME: ${TAILSCALE_HOSTNAME:-famhub}
+      TS_STATE_DIR: /var/lib/tailscale
+      # Der Key wird nur für die erste Anmeldung gebraucht, danach reicht der gespeicherte Zustand
+      TS_AUTH_ONCE: 'true'
+      TS_USERSPACE: 'true'
+      TS_SERVE_CONFIG: /tmp/serve.json
+      # Funnel: https://… (Port 443) aus dem Internet → FamHub im Docker-Netz.
+      # ${TS_CERT_DOMAIN} setzt Tailscale selbst ein ($$ = für Compose wörtlich).
+      FAMHUB_SERVE: >-
+        {"TCP": {"443": {"HTTPS": true}},
+        "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://app:3000"}}}},
+        "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": true}}
+    # Konfiguration als Datei ablegen, dann wie gewohnt starten
+    entrypoint:
+      - /bin/sh
+      - -c
+      - printf '%s' "$$FAMHUB_SERVE" > /tmp/serve.json && exec /usr/local/bin/containerboot
+    volumes:
+      - tailscale-state:/var/lib/tailscale
 
   # Spracherkennung (Whisper, OpenAI-kompatible Schnittstelle) – nur mit COMPOSE_PROFILES=voice.
   # Läuft nur im Docker-Netz; das Modell (~500 MB) lädt FamHub beim ersten Sprachbefehl.
@@ -121,3 +151,4 @@ services:
 volumes:
   pgdata:
   whisper-models:
+  tailscale-state:

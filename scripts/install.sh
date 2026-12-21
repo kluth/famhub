@@ -14,8 +14,15 @@
 #   FAMHUB_IMAGE    Docker-Image                   (Standard: ghcr.io/kluth/famhub:latest)
 #   FAMHUB_ORIGIN   Adresse, unter der FamHub läuft (z. B. https://famhub.example.de)
 #   FAMHUB_PORT     Port auf dem Server            (Standard: 3000)
-#   FAMHUB_BIND     127.0.0.1 oder 0.0.0.0         (Standard: je nach Adresse)
-#   CLOUDFLARE_TUNNEL_TOKEN  startet zusätzlich den Cloudflare Tunnel
+#   FAMHUB_BIND     127.0.0.1 oder 0.0.0.0         (Standard: je nach Zugang)
+#   FAMHUB_TUNNEL   Zugang von außen: none (nur Heimnetz), cloudflare oder tailscale
+#                   (Standard: nachfragen; bei einer vorhandenen .env bleibt er, wie er ist)
+#   CLOUDFLARE_API_TOKEN     legt den Cloudflare Tunnel samt DNS-Eintrag selbst an (Adresse aus
+#                            FAMHUB_ORIGIN; Rechte: Konto → Cloudflare Tunnel → Bearbeiten, Zone → DNS → Bearbeiten)
+#   CLOUDFLARE_TUNNEL_TOKEN  oder: Token eines im Dashboard angelegten Tunnels
+#   CLOUDFLARE_REPLACE_DNS=1 vorhandenen DNS-Eintrag für die Adresse durch den Tunnel ersetzen
+#   TAILSCALE_AUTHKEY        Tailscale Funnel: Auth-Key (tskey-auth-…), Adresse kommt von Tailscale
+#   TAILSCALE_HOSTNAME       Gerätename im Tailnet  (Standard: famhub)
 #   FAMHUB_VOICE=1  Sprachsteuerung einrichten (Whisper-Dienst, ~3 GB), =0 nicht (Standard: nachfragen, sonst nein)
 #   FAMHUB_INSTALL_DOCKER=0  Docker nie selbst installieren (Standard: nachfragen bzw. mit FAMHUB_YES=1 ja)
 #   FAMHUB_REGISTRY_USER, FAMHUB_REGISTRY_TOKEN
@@ -40,7 +47,11 @@ die() {
 ask() {
 	local prompt="$1" default="$2" answer=""
 	if [[ "${FAMHUB_YES:-}" != "1" ]] && { exec 3</dev/tty; } 2>/dev/null; then
-		printf '%s [%s]: ' "$prompt" "$default" >/dev/tty
+		if [[ -n "$default" ]]; then
+			printf '%s [%s]: ' "$prompt" "$default" >/dev/tty
+		else
+			printf '%s: ' "$prompt" >/dev/tty
+		fi
 		IFS= read -r answer <&3 || true
 		exec 3<&-
 	fi
@@ -71,12 +82,26 @@ set_env() {
 	fi
 }
 
+# Wert aus .env lesen (leer, wenn nicht gesetzt)
+env_get() { grep "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- || true; }
+
+# Compose-Profil in .env ein- oder ausschalten: set_profile voice on|off
+set_profile() {
+	local name="$1" state="$2" profiles="" p
+	local -a list
+	IFS=, read -ra list <<<"$(env_get COMPOSE_PROFILES)"
+	for p in ${list[@]+"${list[@]}"}; do
+		[[ -n "$p" && "$p" != "$name" ]] && profiles="${profiles:+$profiles,}$p"
+	done
+	[[ "$state" == on ]] && profiles="${profiles:+$profiles,}$name"
+	set_env COMPOSE_PROFILES "$profiles"
+}
+
+has_profile() { [[ ",$(env_get COMPOSE_PROFILES)," == *",$1,"* ]]; }
+
 # Sprachsteuerung: Whisper-Dienst (Profil voice) zuschalten
 enable_voice() {
-	local profiles
-	profiles="$(grep '^COMPOSE_PROFILES=' .env | cut -d= -f2- || true)"
-	[[ ",$profiles," == *,voice,* ]] || profiles="${profiles:+$profiles,}voice"
-	set_env COMPOSE_PROFILES "$profiles"
+	set_profile voice on
 	set_env VOICE_STT_URL "http://whisper:8000"
 }
 
@@ -287,9 +312,251 @@ if [[ -f docker-compose.yml ]] && ! cmp -s docker-compose.yml docker-compose.yml
 fi
 mv docker-compose.yml.new docker-compose.yml
 
-# --- .env beim ersten Mal anlegen -------------------------------------------
+# --- Zugang von außen (HTTPS-Tunnel) ----------------------------------------
+# Ergebnis des Assistenten, von apply_access in .env geschrieben
+TUNNEL="" ORIGIN="" CF_TOKEN="" TS_KEY="" TS_HOST=""
+
+tty_say() { printf '%s\n' "$@" >/dev/tty; }
+
+# Welcher Zugang? Aus den Umgebungsvariablen oder per Menü.
+choose_tunnel() {
+	local choice
+	if [[ -n "${FAMHUB_TUNNEL:-}" ]]; then
+		case "$FAMHUB_TUNNEL" in
+		none | cloudflare | tailscale) printf '%s' "$FAMHUB_TUNNEL" ;;
+		*) die "FAMHUB_TUNNEL=$FAMHUB_TUNNEL – erlaubt sind none, cloudflare, tailscale." ;;
+		esac
+		return
+	fi
+	if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}${CLOUDFLARE_API_TOKEN:-}" ]]; then
+		echo cloudflare
+	elif [[ -n "${TAILSCALE_AUTHKEY:-}" ]]; then
+		echo tailscale
+	elif [[ -n "${FAMHUB_ORIGIN:-}" ]] || ! has_tty; then
+		echo none
+	else
+		tty_say "" \
+			"Wie soll FamHub erreichbar sein?" \
+			"  1) Nur im Heimnetz – http://$(lan_ip):$PORT" \
+			"     Push-Mitteilungen, „Als App installieren“ und Google Kalender gehen dann nicht." \
+			"  2) Sicher von überall per Cloudflare Tunnel – https://famhub.eure-domain.de" \
+			"     Braucht eine eigene Domain bei Cloudflare (kostenloses Konto reicht)." \
+			"  3) Sicher von überall per Tailscale Funnel – https://famhub.<name>.ts.net" \
+			"     Ohne eigene Domain, kostenloses Tailscale-Konto reicht." \
+			"  Beide Tunnel brauchen keine Portfreigabe am Router (geht auch mit DS-Lite)." ""
+		choice="$(ask 'Auswahl' 1)"
+		case "$choice" in
+		2) echo cloudflare ;;
+		3) echo tailscale ;;
+		*) echo none ;;
+		esac
+	fi
+}
+
+valid_origin() { [[ "$1" =~ ^https?://[^/]+$ ]]; }
+
+setup_none() {
+	local default_origin
+	default_origin="http://$(lan_ip):$PORT"
+	ORIGIN="${FAMHUB_ORIGIN:-$(ask 'Unter welcher Adresse öffnet ihr FamHub im Heimnetz?' "$default_origin")}"
+	ORIGIN="${ORIGIN%/}"
+	valid_origin "$ORIGIN" || die "Ungültige Adresse: $ORIGIN (Beispiel: http://192.168.1.10:3000)"
+}
+
+# Tunnel über die Cloudflare-API anlegen (Hilfsskript im Image), setzt CF_TOKEN
+cf_create_tunnel() {
+	local host="$1" api="$2" envfile out rc replace="${CLOUDFLARE_REPLACE_DNS:-0}"
+	envfile="$(mktemp)"
+	while :; do
+		# Über eine Datei, damit der Token weder in der Prozessliste steht noch an sudo scheitert
+		{
+			echo "CLOUDFLARE_API_TOKEN=$api"
+			echo "CLOUDFLARE_REPLACE_DNS=$replace"
+			[[ -z "${CLOUDFLARE_API_URL:-}" ]] || echo "CLOUDFLARE_API_URL=$CLOUDFLARE_API_URL"
+		} >"$envfile"
+		say "Richte den Cloudflare Tunnel für $host ein …"
+		rc=0
+		out="$(docker run --rm --env-file "$envfile" "$IMAGE" node /app/deploy/cloudflare-tunnel.mjs "$host")" || rc=$?
+		if [[ $rc -eq 3 && "$replace" != "1" ]] && confirm_no "Den vorhandenen Eintrag durch den Tunnel ersetzen?"; then
+			replace=1
+			continue
+		fi
+		break
+	done
+	rm -f "$envfile"
+	case $rc in
+	0) CF_TOKEN="$(tail -n 1 <<<"$out")" ;;
+	3) die "Abgebrochen: Der DNS-Eintrag für $host bleibt. Andere Adresse wählen oder mit CLOUDFLARE_REPLACE_DNS=1 ersetzen." ;;
+	*) die "Der Tunnel ließ sich nicht anlegen (Meldung oben)." ;;
+	esac
+}
+
+# Tunnel-Token aus dem Dashboard; darf auch der ganze „cloudflared … install <token>“-Befehl sein
+ask_tunnel_token() {
+	local input token
+	for _ in 1 2 3; do
+		input="$(ask_secret 'Tunnel-Token (oder den ganzen angezeigten Befehl)')"
+		token="${input##* }"
+		if [[ "$token" =~ ^eyJ[A-Za-z0-9+/=_-]{40,}$ ]]; then
+			printf '%s' "$token"
+			return 0
+		fi
+		warn "Das sieht nicht wie ein Tunnel-Token aus (beginnt mit „eyJ“ und ist sehr lang)."
+	done
+	die "Kein gültiges Tunnel-Token."
+}
+
+setup_cloudflare() {
+	local host="" mode api
+	if [[ -n "${FAMHUB_ORIGIN:-}" ]]; then
+		host="${FAMHUB_ORIGIN#https://}"
+		host="${host%/}"
+		[[ "$FAMHUB_ORIGIN" == https://* ]] || die "Mit Cloudflare Tunnel muss FAMHUB_ORIGIN mit https:// beginnen."
+	elif has_tty; then
+		tty_say "" "Die Adresse ist eine Subdomain eurer Domain bei Cloudflare, z. B. famhub.eure-domain.de." \
+			"(Eine Ebene unter der Domain – dafür gibt es das Zertifikat von Cloudflare kostenlos.)"
+		while [[ -z "$host" ]]; do
+			host="$(ask 'Adresse für FamHub (ohne https://)' '')"
+			host="${host#https://}"
+			host="${host%/}"
+			host="$(tr '[:upper:]' '[:lower:]' <<<"$host")"
+			[[ "$host" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] || {
+				warn "Bitte eine Adresse wie famhub.eure-domain.de eingeben."
+				host=""
+			}
+		done
+	else
+		die "Für den Cloudflare Tunnel ohne Rückfragen FAMHUB_ORIGIN=https://… setzen."
+	fi
+	ORIGIN="https://$host"
+
+	if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]]; then
+		CF_TOKEN="$CLOUDFLARE_TUNNEL_TOKEN"
+		return
+	fi
+	if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+		mode=auto
+	elif has_tty; then
+		tty_say "" "Wie soll der Tunnel entstehen?" \
+			"  1) Automatisch – ihr erstellt nur einen API-Token, den Rest erledigt dieses Skript" \
+			"  2) Ich habe den Tunnel schon im Cloudflare-Dashboard angelegt und habe das Token" ""
+		mode="$([[ "$(ask 'Auswahl' 1)" == 2 ]] && echo manual || echo auto)"
+	else
+		die "Für den Cloudflare Tunnel ohne Rückfragen CLOUDFLARE_API_TOKEN oder CLOUDFLARE_TUNNEL_TOKEN setzen."
+	fi
+
+	if [[ "$mode" == auto ]]; then
+		api="${CLOUDFLARE_API_TOKEN:-}"
+		if [[ -z "$api" ]]; then
+			tty_say "" "API-Token erstellen:" \
+				"  1. https://dash.cloudflare.com/profile/api-tokens öffnen → „Token erstellen“" \
+				"  2. Unten „Benutzerdefiniertes Token erstellen“ → „Erste Schritte“" \
+				"  3. Berechtigungen (mit „Weitere hinzufügen“):" \
+				"       Konto  → Cloudflare Tunnel → Bearbeiten" \
+				"       Zone   → DNS               → Bearbeiten" \
+				"  4. Zonenressourcen: Einschließen → Bestimmte Zone → ${host#*.}" \
+				"  5. „Weiter zur Zusammenfassung“ → „Token erstellen“ und kopieren" \
+				"  Der Token wird nur jetzt gebraucht und nicht gespeichert; danach dürft ihr ihn löschen." ""
+			api="$(ask_secret 'API-Token')"
+		fi
+		[[ -n "$api" ]] || die "Kein API-Token eingegeben."
+		cf_create_tunnel "$host" "$api"
+	else
+		tty_say "" "Im Cloudflare-Dashboard:" \
+			"  1. Zero Trust → Networks → Tunnels → „Create a tunnel“ → Cloudflared, Name z. B. famhub" \
+			"  2. Bei „Install and run connector“ den angezeigten Befehl kopieren (enthält das Token)" \
+			"  3. Weiter zu „Public Hostname“: Subdomain/Domain = $host," \
+			"     Service: Type HTTP, URL app:3000 → speichern" ""
+		CF_TOKEN="$(ask_tunnel_token)"
+	fi
+}
+
+setup_tailscale() {
+	TS_KEY="${TAILSCALE_AUTHKEY:-}"
+	if [[ -z "$TS_KEY" ]]; then
+		has_tty || die "Für Tailscale ohne Rückfragen TAILSCALE_AUTHKEY setzen."
+		tty_say "" "Tailscale einrichten (einmalig, kostenlos für private Nutzung):" \
+			"  1. Konto anlegen: https://login.tailscale.com/start" \
+			"  2. https://login.tailscale.com/admin/dns → „MagicDNS“ und darunter „HTTPS Certificates“ aktivieren" \
+			"  3. https://login.tailscale.com/admin/settings/keys → „Generate auth key…“ → „Generate key“" \
+			"     (einmal nutzbar reicht) und den Key kopieren" \
+			"  Funnel ist bei neuen Tailnets erlaubt. Sonst unter Access controls das Attribut „funnel“ freigeben." ""
+		for _ in 1 2 3; do
+			TS_KEY="$(ask_secret 'Auth-Key (tskey-auth-…)')"
+			[[ "$TS_KEY" == tskey-* ]] && break
+			warn "Ein Auth-Key beginnt mit „tskey-“."
+			TS_KEY=""
+		done
+		[[ -n "$TS_KEY" ]] || die "Kein gültiger Auth-Key."
+	fi
+	TS_HOST="${TAILSCALE_HOSTNAME:-$(ask 'Gerätename im Tailnet (wird Teil der Adresse)' famhub)}"
+	TS_HOST="$(tr '[:upper:]' '[:lower:]' <<<"$TS_HOST")"
+	[[ "$TS_HOST" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || die "Ungültiger Gerätename: $TS_HOST (nur a-z, 0-9 und -)"
+	# Die echte Adresse (…ts.net) steht erst nach der Anmeldung fest, siehe tailscale_origin
+	ORIGIN="$(env_get FAMHUB_ORIGIN)"
+	[[ "$ORIGIN" == https://*.ts.net ]] || ORIGIN="http://$(lan_ip):$PORT"
+}
+
+# Assistent: setzt TUNNEL und die Werte dazu
+configure_access() {
+	TUNNEL="$(choose_tunnel)"
+	case "$TUNNEL" in
+	none) setup_none ;;
+	cloudflare) setup_cloudflare ;;
+	tailscale) setup_tailscale ;;
+	esac
+}
+
+# Ergebnis des Assistenten in .env schreiben
+apply_access() {
+	local bind
+	set_env FAMHUB_ORIGIN "$ORIGIN"
+	case "$TUNNEL" in
+	none)
+		if [[ "$ORIGIN" == http://localhost* || "$ORIGIN" == http://127.0.0.1* ]]; then bind=127.0.0.1; else bind=0.0.0.0; fi
+		set_profile tunnel off
+		set_profile tailscale off
+		# Ohne Tunnel gibt es keinen Header mit der Client-Adresse; FamHub nimmt die Verbindungsadresse
+		set_env ADDRESS_HEADER ""
+		;;
+	cloudflare)
+		bind=127.0.0.1
+		set_env CLOUDFLARE_TUNNEL_TOKEN "$CF_TOKEN"
+		set_profile tailscale off
+		set_profile tunnel on
+		set_env ADDRESS_HEADER CF-Connecting-IP
+		;;
+	tailscale)
+		bind=127.0.0.1
+		set_env TAILSCALE_AUTHKEY "$TS_KEY"
+		set_env TAILSCALE_HOSTNAME "$TS_HOST"
+		set_profile tunnel off
+		set_profile tailscale on
+		set_env ADDRESS_HEADER X-Forwarded-For
+		;;
+	esac
+	# Mit Tunnel nur auf dem Server selbst: von außen und im Heimnetz geht es über https
+	set_env FAMHUB_BIND "${FAMHUB_BIND:-$bind}"
+	# Abgeschaltete Tunnel-Dienste stoppen
+	has_profile tunnel || docker compose rm -sf cloudflared >/dev/null 2>&1 || true
+	has_profile tailscale || docker compose rm -sf tailscale >/dev/null 2>&1 || true
+}
+
+current_tunnel() {
+	if has_profile tunnel; then
+		echo cloudflare
+	elif has_profile tailscale; then
+		echo tailscale
+	else
+		echo none
+	fi
+}
+
+# --- .env anlegen bzw. ergänzen ---------------------------------------------
+old_origin=""
 if [[ -f .env ]]; then
 	say ".env vorhanden – Einstellungen bleiben, wie sie sind."
+	old_origin="$(env_get FAMHUB_ORIGIN)"
 	# Bei einer anderen Image-Angabe diese übernehmen
 	if [[ -n "${FAMHUB_IMAGE:-}" ]]; then
 		set_env FAMHUB_IMAGE "$IMAGE"
@@ -298,16 +565,22 @@ if [[ -f .env ]]; then
 		enable_voice
 		say "Sprachsteuerung zugeschaltet (Whisper-Dienst)."
 	fi
-else
-	default_origin="http://$(lan_ip):$PORT"
-	origin="${FAMHUB_ORIGIN:-$(ask 'Unter welcher Adresse öffnet ihr FamHub? (https://… mit Cloudflare, sonst http://IP:Port)' "$default_origin")}"
-	origin="${origin%/}"
-	[[ "$origin" =~ ^https?://[^/]+$ ]] || die "Ungültige Adresse: $origin (Beispiel: https://famhub.example.de)"
-
-	tunnel="${CLOUDFLARE_TUNNEL_TOKEN-}"
-	if [[ -z "$tunnel" && "$origin" == https://* && -z "${FAMHUB_ORIGIN:-}" ]]; then
-		tunnel="$(ask 'Cloudflare-Tunnel-Token (leer lassen, wenn ihr keinen Tunnel nutzt)' '')"
+	# Sicherung, falls die Tunnel-Einrichtung unterwegs scheitert (siehe tailscale_abort)
+	cp -p .env .env.vor-tunnel
+	if [[ -n "${FAMHUB_TUNNEL:-}" ]]; then
+		configure_access
+		apply_access
+	elif [[ "$(current_tunnel)" == none ]] && has_tty &&
+		confirm_no "FamHub ist bisher nur im Heimnetz erreichbar ($old_origin). Jetzt sicheren Zugang von überall einrichten (HTTPS-Tunnel)?"; then
+		configure_access
+		if [[ "$TUNNEL" == none ]]; then
+			say "Es bleibt beim Heimnetz."
+		else
+			apply_access
+		fi
 	fi
+else
+	configure_access
 
 	voice="${FAMHUB_VOICE:-}"
 	if [[ -z "$voice" ]]; then
@@ -315,39 +588,78 @@ else
 		confirm_no 'Sprachsteuerung am Tablet einrichten? (lädt ~3 GB, braucht ~1,5 GB RAM)' && voice=1
 	fi
 
-	if [[ -n "${FAMHUB_BIND:-}" ]]; then
-		bind="$FAMHUB_BIND"
-	elif [[ -n "$tunnel" || "$origin" == http://localhost* || "$origin" == http://127.0.0.1* ]]; then
-		bind="127.0.0.1"
-	else
-		bind="0.0.0.0"
-	fi
-
 	umask 077
 	{
 		echo "# Erzeugt von install.sh am $(date '+%Y-%m-%d %H:%M'). Alle Optionen: siehe .env.example"
 		echo "POSTGRES_PASSWORD=$(random_secret)"
-		echo "FAMHUB_ORIGIN=$origin"
 		echo "FAMHUB_IMAGE=$IMAGE"
 		echo "FAMHUB_PORT=$PORT"
-		echo "FAMHUB_BIND=$bind"
-		echo "CLOUDFLARE_TUNNEL_TOKEN=$tunnel"
-		echo "COMPOSE_PROFILES=$([[ -n "$tunnel" ]] && echo tunnel)"
-		# Ohne Cloudflare gibt es den Header nicht; FamHub nimmt dann die Verbindungsadresse
-		[[ -n "$tunnel" ]] || echo "ADDRESS_HEADER="
+		echo "COMPOSE_PROFILES="
 		echo "BACKUP_KEEP_DAYS=14"
 	} >.env
 	umask 022
+	apply_access
 	if [[ "$voice" == "1" ]]; then enable_voice; fi
 	say ".env angelegt (Datenbank-Passwort zufällig erzeugt)."
-	if [[ "$origin" == http://* && "$origin" != http://localhost* ]]; then
+	origin="$(env_get FAMHUB_ORIGIN)"
+	if [[ "$TUNNEL" == none && "$origin" == http://* && "$origin" != http://localhost* ]]; then
 		warn "Ohne https funktionieren Push-Mitteilungen und „Als App installieren“ nicht. Für alles andere reicht es."
+		warn "Zugang von überall lässt sich jederzeit nachrüsten: dieses Skript erneut ausführen."
 	fi
 fi
 
 # --- Starten -----------------------------------------------------------------
+# Ohne Änderung braucht es die Sicherung nicht
+if [[ -f .env.vor-tunnel ]] && cmp -s .env .env.vor-tunnel; then rm -f .env.vor-tunnel; fi
+
+# Tailscale: erst anmelden, dann steht die Adresse (…ts.net) fest, mit der die App startet
+ts_status() { docker compose exec -T tailscale tailscale status --json 2>/dev/null || true; }
+json_str() { { grep -o "\"$1\": *\"[^\"]*\"" || true; } | head -n 1 | sed 's/.*: *"//; s/"$//'; }
+
+# Anmeldung gescheitert: bei einer bestehenden Installation die alten Einstellungen zurück
+tailscale_abort() {
+	docker compose rm -sf tailscale >/dev/null 2>&1 || true
+	if [[ -f .env.vor-tunnel ]] && ! grep -q '^COMPOSE_PROFILES=.*tailscale' .env.vor-tunnel; then
+		mv .env.vor-tunnel .env
+		warn "Einstellungen zurückgesetzt – FamHub läuft weiter wie bisher."
+	fi
+	die "$1"
+}
+
+tailscale_origin() {
+	local st="" state="" dns key
+	say "Melde FamHub bei Tailscale an …"
+	docker compose up -d tailscale >/dev/null
+	while :; do
+		for _ in $(seq 1 45); do
+			st="$(ts_status)"
+			state="$(json_str BackendState <<<"$st")"
+			[[ "$state" == Running ]] && break 2
+			sleep 2
+		done
+		docker compose logs --tail 20 tailscale >&2 || true
+		warn "Die Anmeldung bei Tailscale klappt nicht (Status: ${state:-unbekannt}). Meist ist der Auth-Key abgelaufen oder schon benutzt."
+		has_tty || tailscale_abort "Neuen Auth-Key erzeugen (https://login.tailscale.com/admin/settings/keys) und mit TAILSCALE_AUTHKEY=… FAMHUB_TUNNEL=tailscale erneut starten."
+		key="$(ask_secret 'Neuer Auth-Key (leer = abbrechen)')"
+		[[ -n "$key" ]] || tailscale_abort "Abgebrochen. Tailscale später einrichten: FAMHUB_TUNNEL=tailscale und das Skript erneut starten."
+		set_env TAILSCALE_AUTHKEY "$key"
+		docker compose up -d --force-recreate tailscale >/dev/null
+	done
+	dns="$(json_str DNSName <<<"$st")"
+	dns="${dns%.}"
+	[[ "$dns" == *.* ]] || tailscale_abort "Tailscale hat keine Adresse geliefert. Ist MagicDNS aktiviert? https://login.tailscale.com/admin/dns"
+	if [[ "$(env_get FAMHUB_ORIGIN)" != "https://$dns" ]]; then
+		set_env FAMHUB_ORIGIN "https://$dns"
+		say "Adresse von Tailscale: https://$dns"
+	fi
+	if ! grep -q '"CertDomains"' <<<"$st"; then
+		warn "HTTPS-Zertifikate sind im Tailnet noch aus. Bitte einschalten: https://login.tailscale.com/admin/dns"
+	fi
+}
+
 say "Starte FamHub …"
 docker compose pull --quiet --ignore-pull-failures db backup >/dev/null 2>&1 || true
+if has_profile tailscale; then tailscale_origin; fi
 if ! docker compose up -d --remove-orphans; then
 	docker compose logs --tail 50 app >&2 || true
 	die "Start fehlgeschlagen. Die Logs der App stehen oben (vollständig: cd $DIR && docker compose logs app)."
@@ -372,7 +684,38 @@ setup_link() {
 say "Warte, bis FamHub bereit ist …"
 wait_healthy
 
-origin="$(grep '^FAMHUB_ORIGIN=' .env | cut -d= -f2-)"
+origin="$(env_get FAMHUB_ORIGIN)"
+
+# Mit Tunnel: kommt man über die https-Adresse wirklich bis zur App? (Abruf aus dem App-Container)
+public_ok() {
+	docker compose exec -T app node -e \
+		'fetch(process.argv[1], { signal: AbortSignal.timeout(8000) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))' \
+		"$1/healthz" >/dev/null 2>&1
+}
+reachable=""
+if [[ "$(current_tunnel)" != none ]]; then
+	say "Prüfe den Zugang über $origin (das erste Zertifikat kann etwas dauern) …"
+	for _ in $(seq 1 24); do
+		if public_ok "$origin"; then
+			reachable=1
+			break
+		fi
+		sleep 5
+	done
+	if [[ -n "$reachable" ]]; then
+		say "Von überall erreichbar: $origin ✓"
+	elif [[ "$(current_tunnel)" == cloudflare ]]; then
+		warn "$origin antwortet noch nicht. Prüfen:"
+		warn "  - Tunnel verbunden? cd $DIR && docker compose logs cloudflared"
+		warn "  - Im Dashboard (Zero Trust → Networks → Tunnels) zeigt der Public Hostname auf HTTP app:3000?"
+		warn "  - Neue DNS-Einträge brauchen manchmal ein paar Minuten."
+	else
+		warn "$origin antwortet noch nicht. Prüfen:"
+		warn "  - https://login.tailscale.com/admin/dns: MagicDNS und HTTPS Certificates an?"
+		warn "  - Funnel erlaubt? (Access controls, Attribut „funnel“) – cd $DIR && docker compose logs tailscale"
+		warn "  - Neue Funnel-Adressen brauchen bis zu 10 Minuten, bis sie überall bekannt sind."
+	fi
+fi
 token=""
 # Den Einrichtungslink nur zeigen, solange noch kein Konto existiert
 login_page="$(docker compose exec -T app wget -qO- http://127.0.0.1:3000/login 2>/dev/null || true)"
@@ -392,8 +735,14 @@ say "FamHub läuft: $origin"
 if [[ -n "$token" ]]; then
 	say "Erstes Konto anlegen: $origin/$token"
 fi
+case "$(current_tunnel)" in
+cloudflare) access="von überall per Cloudflare Tunnel" ;;
+tailscale) access="von überall per Tailscale Funnel" ;;
+*) access="nur im Heimnetz (von überall: Skript erneut ausführen)" ;;
+esac
 cat <<EOF
 
+  Zugang:       $access
   Ordner:       $DIR
   Logs:         cd $DIR && docker compose logs -f app
   Stoppen:      cd $DIR && docker compose down
@@ -401,7 +750,14 @@ cat <<EOF
   Backups:      $DIR/backups (täglich)
 
 EOF
+if [[ -n "$old_origin" && "$old_origin" != "$origin" ]]; then
+	warn "Neue Adresse: $origin (vorher $old_origin). Bitte beachten:"
+	warn "  - Tablet: Kiosk-Seite unter der neuen Adresse öffnen und neu koppeln"
+	warn "  - Handys: dort anmelden und die App von der neuen Adresse neu installieren"
+	warn "  - Google Kalender: Weiterleitungs-URI in der Google Cloud Console anpassen (siehe /admin)"
+fi
 if grep -q '^VOICE_STT_URL=.' .env; then
 	say "Sprachsteuerung: in FamHub unter Einstellungen einschalten. Beim ersten Sprachbefehl lädt"
 	say "der Whisper-Dienst sein Modell (~500 MB) – die erste Antwort kann ein paar Minuten dauern."
 fi
+rm -f .env.vor-tunnel
