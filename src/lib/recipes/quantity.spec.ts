@@ -166,4 +166,8 @@ it('Übersetzung', () => {
 	expect(translateIngredient('Gochujang')).toBe('Gochujang');
 	expect(searchTermToEnglish('Hähnchen Curry')).toBe('chicken curry');
 	expect(searchTermToEnglish('Lasagne')).toBe('Lasagne');
+	expect(searchTermToEnglish('Kartoffelsuppe')).toBe('potato soup');
+	expect(searchTermToEnglish('Apfelkuchen')).toBe('apple cake');
+	expect(searchTermToEnglish('Gemüsesuppe')).toBe('vegetable soup');
+	expect(searchTermToEnglish('Quatschwort')).toBe('Quatschwort');
 });

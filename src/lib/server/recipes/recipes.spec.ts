@@ -51,8 +51,11 @@ describe('TheMealDB', () => {
 		);
 		const results = await searchMealDb('Hähnchen');
 		expect(calls.map((c) => c.url)).toEqual([
-			'https://mealdb.test/search.php?s=H%C3%A4hnchen',
-			'https://mealdb.test/search.php?s=chicken'
+			'https://mealdb.test/search.php?s=h%C3%A4hnchen',
+			'https://mealdb.test/search.php?s=chicken',
+			'https://mealdb.test/filter.php?i=chicken',
+			'https://mealdb.test/filter.php?i=chickens',
+			'https://mealdb.test/filter.php?c=Chicken'
 		]);
 		expect(results).toEqual([
 			{
@@ -63,6 +66,34 @@ describe('TheMealDB', () => {
 				info: 'Pasta · Italian'
 			}
 		]);
+	});
+	it('zerlegt zusammengesetzte Wörter und stellt passende Treffer nach vorn', async () => {
+		const meal = (idMeal: string, strMeal: string) => ({ idMeal, strMeal, strMealThumb: null });
+		const calls = fakeFetch((url) => {
+			if (url.endsWith('s=soup'))
+				return Response.json({ meals: [meal('1', 'Fish Soup'), meal('2', 'Potato Soup')] });
+			if (url.endsWith('i=potatoes'))
+				return Response.json({ meals: [meal('3', 'Mash'), meal('1', 'Fish Soup')] });
+			if (url.endsWith('s=potato')) return Response.json({ meals: [meal('2', 'Potato Soup')] });
+			return Response.json({ meals: null });
+		});
+		const results = await searchMealDb('Kartoffelsuppe');
+		expect(calls.map((c) => c.url)).toContain('https://mealdb.test/search.php?s=potato%20soup');
+		expect(results.map((r) => r.title)).toEqual(['Potato Soup', 'Fish Soup', 'Mash']);
+	});
+	it('nennt den Grund, wenn TheMealDB nicht erreichbar ist', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() =>
+				Promise.reject(
+					Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } })
+				)
+			)
+		);
+		await expect(searchMealDb('Pizza')).rejects.toThrow(
+			'TheMealDB ist nicht erreichbar (Adresse nicht auflösbar (DNS), ENOTFOUND).'
+		);
 	});
 	it('kein Treffer: meals = null', async () => {
 		fakeFetch(() => Response.json({ meals: null }));

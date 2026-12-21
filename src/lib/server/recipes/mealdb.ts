@@ -4,7 +4,7 @@
  */
 import { MEALDB_API_URL } from '$app/env/private';
 import { parseMeasure } from '#lib/recipes/quantity.js';
-import { searchTermToEnglish } from '#lib/recipes/translate.js';
+import { searchWordsToEnglish } from '#lib/recipes/translate.js';
 import type { Recipe, RecipeSummary } from '#lib/recipes/types.js';
 import { cleanSteps, RecipeError, unreachable } from './errors.js';
 
@@ -46,18 +46,92 @@ function summary(meal: Meal): RecipeSummary | null {
 	};
 }
 
+/** Englische Suchwörter, die zugleich eine Kategorie von TheMealDB sind */
+const CATEGORIES: Record<string, string> = {
+	vegetarian: 'Vegetarian',
+	vegan: 'Vegan',
+	dessert: 'Dessert',
+	cake: 'Dessert',
+	breakfast: 'Breakfast',
+	pasta: 'Pasta',
+	seafood: 'Seafood',
+	fish: 'Seafood',
+	beef: 'Beef',
+	chicken: 'Chicken',
+	pork: 'Pork',
+	lamb: 'Lamb'
+};
+
+/** Zutatennamen stehen bei TheMealDB oft in der Mehrzahl („Potatoes“). */
+function plural(word: string) {
+	if (/(s|ch|sh|x)$/.test(word)) return `${word}es`;
+	if (/o$/.test(word)) return `${word}es`;
+	return `${word}s`;
+}
+
+/**
+ * TheMealDB sucht nur im Rezepttitel und kennt nur Englisch. Deshalb:
+ * Titel mit dem Suchwort und seiner Übersetzung suchen, zusammengesetzte
+ * Wörter in Teilen („Kartoffelsuppe“ → potato + soup), dazu Rezepte mit der
+ * Hauptzutat oder Kategorie. Treffer, die zu mehr Wörtern passen, kommen zuerst.
+ */
 export async function searchMealDb(query: string): Promise<RecipeSummary[]> {
-	const terms = [...new Set([query.trim(), searchTermToEnglish(query)])];
-	const lists = await Promise.all(terms.map((t) => get(`/search.php?s=${encodeURIComponent(t)}`)));
-	const seen = new Set<string>();
-	const out: RecipeSummary[] = [];
-	for (const meal of lists.flat()) {
-		const s = summary(meal);
-		if (!s || seen.has(s.id)) continue;
-		seen.add(s.id);
-		out.push(s);
+	const words = [
+		...new Set(
+			searchWordsToEnglish(query)
+				.map((w) => w.toLowerCase())
+				.filter((w) => w.length >= 2)
+		)
+	].slice(0, 3);
+	const phrase = words.join(' ');
+	/** Suche → zu welchem Wort sie gehört (null = ganze Anfrage) */
+	const jobs = new Map<string, string | null>();
+	jobs.set(`/search.php?s=${encodeURIComponent(query.trim().toLowerCase())}`, null);
+	if (phrase) jobs.set(`/search.php?s=${encodeURIComponent(phrase)}`, null);
+	if (words.length > 1) {
+		for (const w of words) jobs.set(`/search.php?s=${encodeURIComponent(w)}`, w);
 	}
-	return out.slice(0, 20);
+	for (const w of words) {
+		if (/\s/.test(w)) continue;
+		jobs.set(`/filter.php?i=${encodeURIComponent(w)}`, w);
+		jobs.set(`/filter.php?i=${encodeURIComponent(plural(w))}`, w);
+		if (CATEGORIES[w]) jobs.set(`/filter.php?c=${CATEGORIES[w]}`, w);
+	}
+	const entries = [...jobs.entries()];
+	const settled = await Promise.allSettled(entries.map(([path]) => get(path)));
+	// Ist TheMealDB gar nicht erreichbar, den Grund weitergeben
+	if (settled.every((r) => r.status === 'rejected')) {
+		throw settled[0].reason;
+	}
+
+	const found = new Map<string, { summary: RecipeSummary; words: Set<string>; order: number }>();
+	settled.forEach((r, i) => {
+		if (r.status !== 'fulfilled') return;
+		const word = entries[i][1];
+		for (const meal of r.value) {
+			const s = summary(meal);
+			if (!s) continue;
+			let entry = found.get(s.id);
+			if (!entry) {
+				entry = { summary: s, words: new Set(), order: found.size };
+				found.set(s.id, entry);
+			} else if (!entry.summary.info && s.info) {
+				entry.summary = s;
+			}
+			if (word) entry.words.add(word);
+			else for (const w of words) entry.words.add(w);
+		}
+	});
+	const titleWords = [...words, ...query.toLowerCase().split(/\s+/)].filter((w) => w.length >= 3);
+	const score = (e: { summary: RecipeSummary; words: Set<string> }) => {
+		const title = e.summary.title.toLowerCase();
+		const inTitle = titleWords.filter((w) => title.includes(w)).length;
+		return e.words.size * 2 + inTitle;
+	};
+	return [...found.values()]
+		.sort((a, b) => score(b) - score(a) || a.order - b.order)
+		.slice(0, 24)
+		.map((e) => e.summary);
 }
 
 export async function getMealDb(id: string): Promise<Recipe> {

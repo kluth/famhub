@@ -262,7 +262,7 @@ for (const [de, en] of [
 	['kuchen', 'cake'],
 	['suppe', 'soup'],
 	['eintopf', 'stew'],
-	['auflauf', 'bake'],
+	['auflauf', 'casserole'],
 	['vegetarisch', 'vegetarian'],
 	['nachtisch', 'dessert'],
 	['frühstück', 'breakfast'],
@@ -270,7 +270,57 @@ for (const [de, en] of [
 	['salat', 'salad'],
 	['curry', 'curry'],
 	['kartoffel', 'potato'],
-	['kartoffeln', 'potato']
+	['kartoffeln', 'potato'],
+	['gulasch', 'goulash'],
+	['gemüse', 'vegetable'],
+	['reis', 'rice'],
+	['rindfleisch', 'beef'],
+	['schweinefleisch', 'pork'],
+	['lamm', 'lamb'],
+	['lammfleisch', 'lamb'],
+	['frikadellen', 'meatballs'],
+	['fleischbällchen', 'meatballs'],
+	['hackbällchen', 'meatballs'],
+	['braten', 'roast'],
+	['kekse', 'cookies'],
+	['plätzchen', 'biscuits'],
+	['torte', 'cake'],
+	['brot', 'bread'],
+	['vegan', 'vegan'],
+	['meeresfrüchte', 'seafood'],
+	['garnelen', 'prawns'],
+	['eier', 'egg'],
+	['ei', 'egg'],
+	['bohnen', 'beans'],
+	['linsen', 'lentils'],
+	['kürbis', 'pumpkin'],
+	['spinat', 'spinach'],
+	['pilze', 'mushroom'],
+	['champignons', 'mushroom'],
+	['käse', 'cheese'],
+	['tomaten', 'tomato'],
+	['tomate', 'tomato'],
+	['apfel', 'apple'],
+	['äpfel', 'apple'],
+	['schokolade', 'chocolate'],
+	['schoko', 'chocolate'],
+	['lachs', 'salmon'],
+	['thunfisch', 'tuna'],
+	['pute', 'turkey'],
+	['truthahn', 'turkey'],
+	['ente', 'duck'],
+	['wurst', 'sausage'],
+	['würstchen', 'sausage'],
+	['speck', 'bacon'],
+	['zwiebel', 'onion'],
+	['zwiebeln', 'onion'],
+	['pfanne', 'stir fry'],
+	['spieße', 'kebab'],
+	['eintöpfe', 'stew'],
+	['soße', 'sauce'],
+	['sauce', 'sauce'],
+	['süßkartoffel', 'sweet potato'],
+	['süßkartoffeln', 'sweet potato']
 ] as const) {
 	DE_EN.set(de, en);
 }
@@ -281,11 +331,38 @@ export function translateIngredient(name: string): string {
 	return EN_DE[key] ?? EN_DE[key.replace(/s$/, '')] ?? EN_DE[key.replace(/es$/, '')] ?? name.trim();
 }
 
+/** Fugenlaute zwischen den Teilen zusammengesetzter Wörter („Kartoffel-s-suppe“) */
+const LINKS = ['', 's', 'n', 'en', 'e'];
+
+/**
+ * Ein deutsches Wort auf Englisch, zusammengesetzte Wörter in Teilen:
+ * „Kartoffelsuppe“ → [„potato“, „soup“]. Unbekanntes bleibt, wie es ist.
+ */
+function wordToEnglish(word: string): string[] {
+	const w = word.toLocaleLowerCase('de-DE');
+	const direct = DE_EN.get(w);
+	if (direct) return [direct];
+	// Kopf (letzter Teil) möglichst lang, Bestimmungswort davor ebenfalls bekannt
+	for (let i = 2; i <= w.length - 3; i++) {
+		const head = DE_EN.get(w.slice(i));
+		if (!head) continue;
+		const first = w.slice(0, i);
+		for (const link of LINKS) {
+			if (link && !first.endsWith(link)) continue;
+			const stem = first.slice(0, first.length - link.length);
+			const modifier = stem.length >= 2 ? DE_EN.get(stem) : undefined;
+			if (modifier) return [modifier, head];
+		}
+	}
+	return [word];
+}
+
 /** Suchwort auf Englisch für englische Rezeptquellen („Hähnchen Curry“ → „chicken curry“). */
 export function searchTermToEnglish(query: string): string {
-	return query
-		.trim()
-		.split(/\s+/)
-		.map((w) => DE_EN.get(w.toLocaleLowerCase('de-DE')) ?? w)
-		.join(' ');
+	return searchWordsToEnglish(query).join(' ');
+}
+
+/** Die einzelnen englischen Suchwörter („Kartoffelsuppe“ → [„potato“, „soup“]). */
+export function searchWordsToEnglish(query: string): string[] {
+	return query.trim().split(/\s+/).filter(Boolean).flatMap(wordToEnglish);
 }

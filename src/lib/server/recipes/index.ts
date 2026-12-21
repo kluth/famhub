@@ -31,7 +31,10 @@ export async function searchRecipes(family: KeyFamily, query: string) {
 	settled.forEach((r, i) => {
 		if (r.status === 'fulfilled') results.push(...r.value);
 		else if (r.reason instanceof RecipeError) errors.push(r.reason.message);
-		else errors.push(`${jobs[i][0]}: Suche fehlgeschlagen.`);
+		else {
+			console.warn(`[rezepte] ${jobs[i][0]}: Suche fehlgeschlagen`, r.reason);
+			errors.push(`${jobs[i][0]}: Suche fehlgeschlagen.`);
+		}
 	});
 	return { results, errors };
 }
