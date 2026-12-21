@@ -146,18 +146,22 @@ test('Manifest: Shortcuts, Teilen-Ziel und Screenshots sind vollständig', async
 test('Installieren: Hinweis mit Knopf, solange die App nicht installiert ist', async () => {
 	await parent.goto('/app/more');
 	await expect(parent.getByRole('region', { name: 'App installieren' })).toHaveCount(0);
-	// Chrome meldet, dass die App installierbar ist
-	await parent.evaluate(() => {
-		const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
-			prompt: () => {
-				(window as unknown as { prompted: boolean }).prompted = true;
-				return Promise.resolve();
-			},
-			userChoice: Promise.resolve({ outcome: 'accepted' })
-		});
-		window.dispatchEvent(event);
-	});
+	// Chrome meldet, dass die App installierbar ist – so lange, bis die Seite zuhört
+	// (vor der Hydration ist noch kein Listener da)
 	const card = parent.getByRole('region', { name: 'App installieren' });
+	await expect(async () => {
+		await parent.evaluate(() => {
+			const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+				prompt: () => {
+					(window as unknown as { prompted: boolean }).prompted = true;
+					return Promise.resolve();
+				},
+				userChoice: Promise.resolve({ outcome: 'accepted' })
+			});
+			window.dispatchEvent(event);
+		});
+		await expect(card).toBeVisible({ timeout: 500 });
+	}).toPass({ timeout: 10_000 });
 	await card.getByRole('button', { name: 'Installieren' }).click();
 	await expect(card).toHaveCount(0);
 	expect(await parent.evaluate(() => (window as unknown as { prompted: boolean }).prompted)).toBe(
