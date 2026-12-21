@@ -157,6 +157,7 @@ test('Weiteren Kalender einschalten und einer Person zuordnen', async () => {
 	await fam.getByLabel('In FamHub anzeigen').check();
 	await fam.getByLabel('Gehört zu').selectOption({ label: 'Lina' });
 	await fam.getByRole('button', { name: 'Speichern' }).click();
+	await expect(fam.getByRole('status')).toHaveText('Gespeichert');
 	await expect(async () => {
 		await parent.goto('/app/calendar');
 		await expect(parent.getByText('Schulfest')).toBeVisible({ timeout: 1000 });
@@ -169,6 +170,8 @@ test('Neue Termine landen in Google – Ändern und Löschen auch', async () => 
 	const primary = parent.getByTestId(`calendar-${GOOGLE_PRIMARY}`);
 	await primary.getByLabel('Neue Termine hier').check();
 	await primary.getByRole('button', { name: 'Speichern' }).click();
+	// Erst weiter, wenn der Server gespeichert hat – sonst landet der Termin im alten Kalender
+	await expect(primary.getByRole('status')).toHaveText('Gespeichert');
 	await expect(primary.getByLabel('Neue Termine hier')).toBeChecked();
 
 	await addEvent(parent, { title: 'Zahnarzt', date: TOMORROW, start: '09:00', end: '09:30' });

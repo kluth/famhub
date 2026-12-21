@@ -84,13 +84,14 @@ export const actions: Actions = {
 			const memberIds = (await listFamilyMembers(family.id)).map((m) => m.id);
 			const memberId = raw(form, 'memberId');
 			const color = raw(form, 'color');
-			await updateCalendarSettings(family.id, raw(form, 'calendarId'), {
+			const calendarId = raw(form, 'calendarId');
+			await updateCalendarSettings(family.id, calendarId, {
 				syncEnabled: raw(form, 'syncEnabled') === 'on',
 				memberId: memberIds.includes(memberId) ? memberId : null,
 				isDefault: raw(form, 'isDefault') === 'on',
 				color: isValidColor(color) ? color : null
 			});
-			return { saved: true };
+			return { saved: calendarId };
 		} catch (e) {
 			return formFail(e);
 		}

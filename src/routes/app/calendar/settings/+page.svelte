@@ -180,7 +180,12 @@
 						{/each}
 					</div>
 					{#if isParent}
-						<button class="btn-secondary">Speichern</button>
+						<div class="flex flex-wrap items-center gap-3">
+							<button class="btn-secondary">Speichern</button>
+							<span class="text-sm text-success" role="status">
+								{form && 'saved' in form && form.saved === cal.id ? 'Gespeichert' : ''}
+							</span>
+						</div>
 					{/if}
 				</form>
 			</li>
