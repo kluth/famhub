@@ -40,11 +40,34 @@ export function listDishes(familyId: string) {
 			id: dishes.id,
 			name: dishes.name,
 			icon: dishes.icon,
-			ingredients: dishes.ingredients
+			ingredients: dishes.ingredients,
+			hasRecipe: sql<boolean>`cardinality(${dishes.steps}) > 0 or ${dishes.recipeRef} is not null`,
+			image: dishes.image
 		})
 		.from(dishes)
 		.where(eq(dishes.familyId, familyId))
 		.orderBy(sql`lower(${dishes.name})`);
+}
+
+/** Ein Gericht aus dem Rezeptbuch */
+export async function getDish(familyId: string, id: string) {
+	if (!UUID.test(id)) return null;
+	const [dish] = await db
+		.select()
+		.from(dishes)
+		.where(and(eq(dishes.familyId, familyId), eq(dishes.id, id)));
+	return dish ?? null;
+}
+
+/** Wann das Gericht als Nächstes (ab heute) auf dem Plan steht */
+export async function nextMealOf(familyId: string, dishId: string, today: string) {
+	const [meal] = await db
+		.select({ date: meals.date, slot: meals.slot })
+		.from(meals)
+		.where(and(eq(meals.familyId, familyId), eq(meals.dishId, dishId), gte(meals.date, today)))
+		.orderBy(asc(meals.date), asc(meals.slot))
+		.limit(1);
+	return meal ?? null;
 }
 
 async function dishByName(familyId: string, name: string) {
@@ -129,7 +152,16 @@ export function parseDishForm(form: FormData) {
 /** Legt ein Lieblingsgericht an oder aktualisiert es (gleicher Name, Groß-/Kleinschreibung egal). */
 export async function saveDish(
 	familyId: string,
-	input: ReturnType<typeof parseDishForm> & { servings?: number | null; sourceUrl?: string | null }
+	input: ReturnType<typeof parseDishForm> & {
+		servings?: number | null;
+		sourceUrl?: string | null;
+		/** Aus der Rezeptsuche: fürs Rezeptbuch */
+		steps?: string[];
+		stepsLang?: string | null;
+		image?: string | null;
+		minutes?: number | null;
+		recipeRef?: string | null;
+	}
 ) {
 	const existing = await dishByName(familyId, input.name);
 	let dishId: string;
@@ -149,7 +181,7 @@ export async function saveDish(
 		.set({ dishId, title: input.name })
 		.where(and(eq(meals.familyId, familyId), sql`lower(${meals.title}) = lower(${input.name})`));
 	publish(familyId, 'meals');
-	return { created: !existing };
+	return { created: !existing, id: dishId };
 }
 
 export async function deleteDish(familyId: string, id: string) {

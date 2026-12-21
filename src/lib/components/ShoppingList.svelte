@@ -2,6 +2,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import CloudUpload from '@lucide/svelte/icons/cloud-upload';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import Tag from '@lucide/svelte/icons/tag';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
@@ -9,14 +10,31 @@
 	import { groupItems } from '#lib/shopping/group.js';
 	import { pwa } from '#lib/pwa/client.svelte.js';
 	import { applyPending, PENDING_PREFIX, type ShopItem } from '#lib/pwa/outbox.js';
+	import { formatCents, validUntil } from '#lib/shopping/offers.js';
+	import type { ItemPrice, priceTotal } from '#lib/shopping/prices.js';
 
 	type Item = ShopItem;
+	type Hint = {
+		id: string;
+		retailer: string;
+		name: string;
+		brand: string | null;
+		price: number;
+		oldPrice: number | null;
+		size: string | null;
+		validTo: string | null;
+		url: string;
+	};
+	type Price = ItemPrice & { offer: Hint | null };
 
 	let {
 		list,
 		items,
 		suggestions,
 		large = false,
+		prices = {},
+		total = null,
+		offers = null,
 		submit: makeSubmit
 	}: {
 		list: { id: string; categoryOrder: string[] };
@@ -24,6 +42,10 @@
 		suggestions: { key: string; name: string; category: string }[];
 		/** Große Bedienelemente fürs Tablet */
 		large?: boolean;
+		/** Preise und Angebote je offenem Artikel */
+		prices?: Record<string, Price>;
+		total?: ReturnType<typeof priceTotal> | null;
+		offers?: { enabled: boolean; loading: boolean; today: string } | null;
 		/** Liefert den Submit-Handler; `onSuccess` erhält die Antwortdaten. */
 		submit: (onSuccess?: (data: Record<string, unknown> | undefined) => void) => SubmitFunction;
 	} = $props();
@@ -39,6 +61,26 @@
 	const shown = $derived(applyPending(items, pwa.pending, list.id));
 	const grouped = $derived(groupItems(shown, list.categoryOrder));
 	const editItem = $derived(shown.find((i) => i.id === editId) ?? null);
+	const editPrice = $derived(editItem ? (prices[editItem.id] ?? null) : null);
+	const today = $derived(offers?.today ?? new Date().toISOString().slice(0, 10));
+
+	/** Angebotszeile bündig unter dem Artikelnamen (Kästchen + Abstand) */
+	const indent = $derived(large ? 'pl-14' : 'pl-10');
+
+	/** „Lidl · 1,49 € · bis Sa“ */
+	function takenText(item: Item) {
+		return [
+			item.offerStore,
+			item.offerPriceCents != null ? formatCents(item.offerPriceCents) : null,
+			validUntil(item.offerValidTo ?? null, today)
+		]
+			.filter(Boolean)
+			.join(' · ');
+	}
+
+	function euros(cents: number | null) {
+		return cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
+	}
 
 	/**
 	 * Wurde die Änderung offline gepuffert, nichts neu laden (ginge ohne Netz
@@ -93,6 +135,74 @@
 	);
 </script>
 
+{#snippet priceTag(p: Price)}
+	<span
+		class="shrink-0 tabular-nums {large ? 'text-xl' : 'text-sm'} {p.source === 'typical'
+			? 'text-subtle'
+			: 'text-muted'}"
+		title={p.source === 'typical'
+			? 'Geschätzt'
+			: p.source === 'own'
+				? 'Euer letzter Preis'
+				: 'Angebotspreis'}
+		data-testid="item-price"
+	>
+		{p.source === 'typical' ? 'ca. ' : ''}{formatCents(p.cents)}
+	</span>
+{/snippet}
+
+{#snippet offerLine(item: Item)}
+	{#if item.offerStore}
+		<span
+			class="-mt-2 flex basis-full items-center gap-1 font-semibold text-accent {indent} {large
+				? 'text-lg'
+				: 'text-sm'}"
+			data-testid="item-offer"
+		>
+			<Tag class="size-3.5 shrink-0" aria-hidden="true" />
+			<span>{takenText(item)}</span>
+		</span>
+	{:else if prices[item.id]?.offer}
+		{@render hintLine(prices[item.id].offer!)}
+	{/if}
+{/snippet}
+
+{#snippet offerBox(o: Hint)}
+	<div
+		class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-warn/30 bg-warn-soft px-3 py-2"
+	>
+		<span>
+			<span class="font-semibold">{o.retailer}: {formatCents(o.price)}</span>
+			<span class="text-sm text-muted">
+				{[o.brand, o.name, o.size].filter(Boolean).join(' ')}
+				{validUntil(o.validTo, today) ?? ''}
+			</span>
+		</span>
+		<input type="hidden" name="offerId" value={o.id} />
+		<input type="hidden" name="listId" value={list.id} />
+		<button class="btn-secondary" formaction="?/takeOffer" formnovalidate>
+			Angebot übernehmen
+		</button>
+	</div>
+{/snippet}
+
+{#snippet hintLine(o: Hint)}
+	<span
+		class="-mt-2 flex basis-full items-center gap-1 text-warn {indent} {large
+			? 'text-lg'
+			: 'text-sm'}"
+		data-testid="item-offer-hint"
+	>
+		<Tag class="size-3.5 shrink-0" aria-hidden="true" />
+		<span>
+			Angebot: {o.retailer}
+			{formatCents(o.price)}
+			{#if o.oldPrice}<span class="text-subtle line-through">{formatCents(o.oldPrice)}</span>{/if}
+			{#if validUntil(o.validTo, today)}· {validUntil(o.validTo, today)}{/if}
+		</span>
+	</span>
+{/snippet}
+
 {#snippet row(item: Item)}
 	{#if item.id.startsWith(PENDING_PREFIX)}
 		<li class="flex items-center {sizes.row}" data-testid="item-pending">
@@ -115,7 +225,7 @@
 			</span>
 		</li>
 	{:else}
-		<li class="flex items-center {sizes.row} {item.checked ? 'opacity-60' : ''}">
+		<li class="flex flex-wrap items-center {sizes.row} {item.checked ? 'opacity-60' : ''}">
 			<form method="POST" action="?/toggle" class="flex grow" {@attach enhanced(submit())}>
 				<input type="hidden" name="id" value={item.id} />
 				<input type="hidden" name="checked" value={String(!item.checked)} />
@@ -143,6 +253,9 @@
 					</span>
 				</button>
 			</form>
+			{#if !item.checked && prices[item.id]}
+				{@render priceTag(prices[item.id])}
+			{/if}
 			<button
 				type="button"
 				class="flex shrink-0 items-center justify-center rounded-full text-subtle transition-colors hover:bg-overlay hover:text-fg {large
@@ -159,6 +272,9 @@
 						Wird gesendet, sobald Netz da ist
 					</span>
 				</span>
+			{/if}
+			{#if !item.checked}
+				{@render offerLine(item)}
 			{/if}
 		</li>
 	{/if}
@@ -256,6 +372,28 @@
 	</div>
 
 	<div class="min-h-0 space-y-4 overflow-y-auto">
+		{#if total && total.count > 0 && total.cents > 0}
+			<p
+				class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-control border border-line bg-raised px-4 py-2"
+				data-testid="shopping-total"
+			>
+				<span class="font-bold {large ? 'text-2xl' : 'text-lg'}">
+					Einkauf {total.estimated || total.unknown ? 'ca. ' : ''}{formatCents(total.cents)}
+				</span>
+				<span class="text-muted {large ? 'text-lg' : 'text-sm'}">
+					{[
+						total.offers ? `${total.offers} im Angebot` : null,
+						total.estimated ? `${total.estimated} geschätzt` : null,
+						total.unknown ? `${total.unknown} ohne Preis` : null,
+						offers?.loading ? 'Angebote werden geladen …' : null
+					]
+						.filter(Boolean)
+						.join(' · ')}
+				</span>
+			</p>
+		{:else if offers?.loading}
+			<p class="text-sm text-muted">Angebote werden geladen …</p>
+		{/if}
 		{#if grouped.groups.length === 0}
 			<p class="py-6 text-center text-muted {sizes.text}">
 				{grouped.checked.length ? 'Alles im Wagen!' : 'Die Liste ist leer.'}
@@ -318,6 +456,32 @@
 					<input class="input" name="quantity" value={editItem.quantity ?? ''} maxlength="30" />
 				</label>
 			</div>
+			<label class="block">
+				<span class="label">Bezahlter Preis in € (für diese Menge, wird gemerkt)</span>
+				<input
+					class="input"
+					name="price"
+					inputmode="decimal"
+					value={euros(editPrice?.ownCents ?? null)}
+					placeholder={editPrice ? euros(editPrice.cents) : 'z. B. 1,49'}
+					maxlength="8"
+					data-testid="item-price-input"
+				/>
+			</label>
+			{#if editItem.offerStore}
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-accent/40 bg-accent-soft px-3 py-2"
+				>
+					<span class="font-semibold">
+						<Tag class="inline size-4" aria-hidden="true" />
+						{editItem.offerStore}{#if editItem.offerPriceCents != null}
+							· {formatCents(editItem.offerPriceCents)}{/if}
+					</span>
+					<button class="btn-ghost" formaction="?/dropOffer" formnovalidate>Angebot lösen</button>
+				</div>
+			{:else if editPrice?.offer}
+				{@render offerBox(editPrice.offer)}
+			{/if}
 			<fieldset>
 				<legend class="label">Kategorie (wird für nächstes Mal gemerkt)</legend>
 				<div class="grid grid-cols-2 gap-2">

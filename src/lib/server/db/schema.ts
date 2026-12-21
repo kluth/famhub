@@ -72,6 +72,10 @@ export const families = pgTable('families', {
 	voiceElevenVoice: text('voice_eleven_voice'),
 	/** Spoonacular-API-Schlüssel für die Rezeptsuche, verschlüsselt */
 	recipeSpoonKey: text('recipe_spoon_key'),
+	/** Postleitzahl für Supermarkt-Angebote (marktguru); leer = aus */
+	offersZip: text('offers_zip'),
+	/** Gewählte Märkte (marktguru-Kennung, z. B. „lidl“); leer = alle */
+	offersRetailers: text('offers_retailers').array().notNull().default([]),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -234,6 +238,10 @@ export const shoppingItems = pgTable(
 		category: text('category').notNull(),
 		checked: boolean('checked').notNull().default(false),
 		checkedAt: tstz('checked_at'),
+		/** Aus den Angeboten übernommen: Markt, Preis (Cent) und letzter Angebotstag */
+		offerStore: text('offer_store'),
+		offerPriceCents: integer('offer_price_cents'),
+		offerValidTo: text('offer_valid_to'),
 		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
 			onDelete: 'set null'
 		}),
@@ -254,7 +262,11 @@ export const shoppingCatalog = pgTable(
 		name: text('name').notNull(),
 		category: text('category').notNull(),
 		timesUsed: integer('times_used').notNull().default(0),
-		lastUsedAt: tstz('last_used_at').notNull().defaultNow()
+		lastUsedAt: tstz('last_used_at').notNull().defaultNow(),
+		/** Zuletzt bezahlter Preis in Cent, für die Menge in `priceQuantity` */
+		priceCents: integer('price_cents'),
+		priceQuantity: text('price_quantity'),
+		priceAt: tstz('price_at')
 	},
 	(t) => [uniqueIndex('shopping_catalog_family_key_uq').on(t.familyId, t.key)]
 );
@@ -510,6 +522,17 @@ export const dishes = pgTable(
 		servings: integer('servings'),
 		/** Woher das Rezept stammt (Webseite) */
 		sourceUrl: text('source_url'),
+		/** Rezeptbuch: Zubereitung, Bild und Herkunft eines übernommenen Rezepts */
+		steps: text('steps')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		/** Sprache der Schritte (TheMealDB/Spoonacular: en) */
+		stepsLang: text('steps_lang'),
+		image: text('image'),
+		minutes: integer('minutes'),
+		/** Quelle und ID in der Rezeptsuche, z. B. „mealdb/52844“ */
+		recipeRef: text('recipe_ref'),
 		createdAt: createdAt()
 	},
 	(t) => [uniqueIndex('dishes_family_name_idx').on(t.familyId, sql`lower(${t.name})`)]

@@ -1,7 +1,26 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { FormError, formFail, raw } from './validation.js';
 import * as shopping from './shopping.js';
+import type { Family } from './db/schema.js';
+import { cachedOffer, offerSettings, offersForItems } from './offers/index.js';
+import { todayFor } from './today.js';
 import { CATEGORY_KEYS, normalizeOrder } from '#lib/shopping/categories.js';
+import { itemKey } from '#lib/shopping/parse.js';
+import { bestOffer, itemWords, offerMatches } from '#lib/shopping/offers.js';
+import { parsePrice, priceItem, priceTotal, type ItemPrice } from '#lib/shopping/prices.js';
+
+/** Was die Liste zu einem Angebot zeigt */
+export type OfferHint = {
+	id: string;
+	retailer: string;
+	name: string;
+	brand: string | null;
+	price: number;
+	oldPrice: number | null;
+	size: string | null;
+	validTo: string | null;
+	url: string;
+};
 
 export type ShoppingActor = { familyId: string; memberId: string | null; canManage: boolean };
 
@@ -62,13 +81,52 @@ export function shoppingActions(
 
 		update: (event: RequestEvent) =>
 			run(event, async (a, form) => {
+				let price: number | null | undefined;
+				if (form.has('price')) {
+					price = parsePrice(raw(form, 'price'));
+					if (Number.isNaN(price)) {
+						throw new FormError('Preis bitte als Zahl, z. B. 1,49.', 'price');
+					}
+				}
 				const ok = await shopping.updateItem(a.familyId, raw(form, 'id'), {
 					name: raw(form, 'name'),
 					quantity: raw(form, 'quantity'),
-					category: raw(form, 'category')
+					category: raw(form, 'category'),
+					price
 				});
 				if (!ok) throw new FormError('Artikel nicht gefunden.');
 				return { updated: true };
+			}),
+
+		/** Angebot aus der Nähe an einen Artikel der Liste hängen */
+		takeOffer: (event: RequestEvent) =>
+			run(event, async (a, form) => {
+				const family = await offerSettings(a.familyId);
+				const found = cachedOffer(family.offersZip, raw(form, 'offerId'));
+				if (!found) throw new FormError('Das Angebot ist nicht mehr da – bitte neu laden.');
+				const { offer, term } = found;
+				const { name } = await shopping.addOfferItem({
+					familyId: a.familyId,
+					listId: raw(form, 'listId'),
+					itemId: raw(form, 'id') || null,
+					offer: {
+						name: [offer.brand, offer.name].filter(Boolean).join(' '),
+						quantity: offer.size,
+						store: offer.retailer,
+						cents: offer.price,
+						validTo: offer.validTo,
+						term
+					},
+					matches: (itemName) => offerMatches(itemWords(itemName), offer),
+					memberId: a.memberId
+				});
+				return { added: name, store: offer.retailer };
+			}),
+
+		dropOffer: (event: RequestEvent) =>
+			run(event, async (a, form) => {
+				const ok = await shopping.dropOffer(a.familyId, raw(form, 'id'));
+				if (!ok) throw new FormError('Artikel nicht gefunden.');
 			}),
 
 		remove: (event: RequestEvent) =>
@@ -133,7 +191,10 @@ export function shoppingActions(
 }
 
 /** Lädt Listen, gewählte Liste, Artikel und Vorschläge. */
-export async function loadShopping(familyId: string, selected: string | null) {
+type ShoppingFamily = Pick<Family, 'id' | 'timezone' | 'offersZip' | 'offersRetailers'>;
+
+export async function loadShopping(family: ShoppingFamily, selected: string | null) {
+	const familyId = family.id;
 	const lists = await shopping.listLists(familyId);
 	const current =
 		(selected && (await shopping.getList(familyId, selected))) ||
@@ -152,6 +213,70 @@ export async function loadShopping(familyId: string, selected: string | null) {
 			categoryOrder: current.categoryOrder
 		},
 		items,
-		suggestions
+		suggestions,
+		...(await pricing(family, items))
+	};
+}
+
+/** Angebote und Preise für die offenen Artikel */
+async function pricing(
+	family: ShoppingFamily,
+	items: {
+		id: string;
+		name: string;
+		quantity: string | null;
+		checked: boolean;
+		offerPriceCents: number | null;
+	}[]
+) {
+	const open = items.filter((i) => !i.checked);
+	const today = todayFor(family);
+	const { byName, loading } = offersForItems(
+		family,
+		open.filter((i) => i.offerPriceCents === null).map((i) => i.name)
+	);
+	const own = await shopping.ownPrices(
+		family.id,
+		open.map((i) => i.name)
+	);
+	const prices: Record<string, ItemPrice & { offer: OfferHint | null }> = {};
+	const all: (ItemPrice | null)[] = [];
+	for (const item of open) {
+		const offer =
+			item.offerPriceCents === null
+				? bestOffer(item.name, byName.get(item.name) ?? [], {
+						day: today,
+						retailers: family.offersRetailers
+					})
+				: null;
+		const price = priceItem(item, {
+			offer,
+			taken: item.offerPriceCents !== null ? { cents: item.offerPriceCents } : null,
+			own: own.get(itemKey(item.name)) ?? null
+		});
+		all.push(price);
+		if (price) {
+			prices[item.id] = {
+				...price,
+				offer: offer
+					? {
+							id: offer.id,
+							retailer: offer.retailer,
+							name: offer.name,
+							brand: offer.brand,
+							price: offer.price,
+							oldPrice: offer.oldPrice,
+							size: offer.size,
+							validTo: offer.validTo,
+							url: offer.url
+						}
+					: null
+			};
+		}
+	}
+	return {
+		prices,
+		total: priceTotal(all),
+		offers: { enabled: !!family.offersZip, loading, today }
 	};
 }

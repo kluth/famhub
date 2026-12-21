@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import { enhanced } from '#lib/forms.js';
@@ -15,6 +16,7 @@
 
 	let editing = $state<{ date: string; slot: MealSlot } | null>(null);
 
+	const withRecipe = $derived(new Set(data.withRecipe));
 	const mealMap = $derived(new Map(data.meals.map((m) => [mealKey(m.date, m.slot), m])));
 	const me = $derived(ctx.activeMember);
 	const editingMeal = $derived(editing ? mealMap.get(mealKey(editing.date, editing.slot)) : null);
@@ -74,28 +76,40 @@
 </section>
 
 {#snippet cell(day: string, slot: MealSlot, meal: Meal | undefined)}
-	<button
-		type="button"
-		class="flex min-h-0 flex-col items-center justify-center gap-2 rounded-card p-3 text-center transition-transform active:scale-95 {meal
-			? 'border border-line bg-raised'
-			: 'border-2 border-dashed border-line text-subtle'} {day === data.today
-			? 'ring-1 ring-accent/60'
-			: ''}"
-		onclick={() => tap(day, slot)}
-		aria-label="{SLOT_LABELS[slot]} {dayLabel(day, data.today)}: {meal
-			? meal.title
-			: 'nichts geplant'}"
-		data-testid="kiosk-meal"
-	>
-		{#if meal}
-			<span class="text-5xl" aria-hidden="true">{meal.icon}</span>
-			<span class="text-lg leading-tight font-semibold break-words hyphens-auto">
-				{meal.title}
-			</span>
-		{:else}
-			<Plus class="size-7" aria-hidden="true" />
+	<div class="relative flex min-h-0">
+		<button
+			type="button"
+			class="flex min-h-0 grow flex-col items-center justify-center gap-2 rounded-card p-3 text-center transition-transform active:scale-95 {meal
+				? 'border border-line bg-raised'
+				: 'border-2 border-dashed border-line text-subtle'} {day === data.today
+				? 'ring-1 ring-accent/60'
+				: ''} {meal?.dishId && withRecipe.has(meal.dishId) ? 'pb-14' : ''}"
+			onclick={() => tap(day, slot)}
+			aria-label="{SLOT_LABELS[slot]} {dayLabel(day, data.today)}: {meal
+				? meal.title
+				: 'nichts geplant'}"
+			data-testid="kiosk-meal"
+		>
+			{#if meal}
+				<span class="text-5xl" aria-hidden="true">{meal.icon}</span>
+				<span class="text-lg leading-tight font-semibold break-words hyphens-auto">
+					{meal.title}
+				</span>
+			{:else}
+				<Plus class="size-7" aria-hidden="true" />
+			{/if}
+		</button>
+		{#if meal?.dishId && withRecipe.has(meal.dishId)}
+			<a
+				href="/kiosk/meals/rezept/{meal.dishId}"
+				class="absolute inset-x-2 bottom-2 flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent-soft font-semibold text-accent"
+				aria-label="Rezept für {meal.title}"
+				data-testid="kiosk-recipe-link"
+			>
+				<BookOpen class="size-5" aria-hidden="true" />Rezept
+			</a>
 		{/if}
-	</button>
+	</div>
 {/snippet}
 
 {#if editing && me}

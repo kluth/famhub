@@ -32,6 +32,18 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 18 – Angebote, Preise und Rezeptbuch ✅
+
+- **Angebote aus der Nähe**: Unter _Einkauf → Angebote_ eure Postleitzahl eintragen und auf Wunsch die Märkte wählen (Lidl, Aldi, Rewe …). FamHub holt die aktuellen Prospekt-Angebote von marktguru.de.
+  - An passenden Artikeln der Liste steht das günstigste gültige Angebot, z. B. „Angebot: Lidl 0,99 € · bis Sa“. „Milch“ passt zu „Vollmilch“, aber nicht zu „Milchschokolade“.
+  - Freie Suche („Kaffee“) und eine Übersicht, was von euren oft gekauften Sachen gerade im Angebot ist.
+  - **Angebot auf die Liste**: Der Artikel trägt dann den Markt mit Preis und letztem Angebotstag. Steht ein passender Artikel schon drauf, bekommt er den Markt dazu, statt doppelt dazustehen.
+  - Die Angebote werden 6 Stunden zwischengespeichert und im Hintergrund nachgeladen, die Liste wartet nie darauf. Die Schlüssel für marktguru liest FamHub wie die Webseite selbst von deren Startseite.
+- **Preisliste**: Über der Liste steht, was der Einkauf ungefähr kostet, und jeder Artikel hat einen Preis, umgerechnet auf die Menge auf der Liste (500 g Butter = 2 Packungen). Der Preis kommt aus dem Angebot, sonst aus eurem eigenen letzten Preis (_Artikel bearbeiten → Bezahlter Preis_; bei Angeboten automatisch beim Abhaken), sonst aus typischen Discounter-Preisen („ca.“).
+- **Rezeptbuch** unter _Essensplan → Rezeptbuch_: Übernommene Rezepte werden ganz gespeichert, mit Zutaten, Zubereitung, Bild und Portionen. Im Essensplan öffnet ein Tipp auf das Gericht das Rezept. Dort lassen sich die Zutaten für andere Portionen umrechnen und auf die Einkaufsliste setzen.
+- **Am Tablet** hat jedes geplante Gericht mit Rezept einen „Rezept“-Knopf: Zutaten und Schritte in großer Schrift. Portionen lassen sich umstellen, erledigte Schritte abhaken.
+- Rezeptsuche: Deutsche Begriffe finden mehr („Kartoffelsuppe“ sucht nach Kartoffel und Suppe, auch nach Hauptzutat). Ist ein Dienst nicht erreichbar, nennt die Meldung den Grund (DNS, Zeitüberschreitung, Zertifikat …).
+
 ### Meilenstein 17 – Rezepte suchen und übernehmen ✅
 
 - Unter _Essensplan → Rezepte_ (oder beim Eintragen über „Oder ein Rezept suchen“) Rezepte finden:

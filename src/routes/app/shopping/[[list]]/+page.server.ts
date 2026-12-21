@@ -7,7 +7,7 @@ export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('shopping'));
 	return {
-		...(await loadShopping(family.id, event.params.list ?? null)),
+		...(await loadShopping(family, event.params.list ?? null)),
 		canManage: member.role === 'parent',
 		listIcons: LIST_ICONS
 	};

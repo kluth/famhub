@@ -56,6 +56,9 @@
 		<a class="underline" href="/app/meals/{form.date ? weekStart(form.date) : ''}">
 			Zum Essensplan
 		</a>
+		{#if form.dishId}
+			· <a class="underline" href="/app/meals/rezeptbuch/{form.dishId}">Im Rezeptbuch</a>
+		{/if}
 	</p>
 {/if}
 
@@ -176,7 +179,10 @@
 		{/if}
 		<label class="flex items-center gap-3">
 			<input type="checkbox" name="dish" class="size-5 rounded" checked />
-			<span>Als Lieblingsgericht speichern (mit Zutaten für {portions} Portionen)</span>
+			<span>
+				Ins Rezeptbuch (mit Zutaten für {portions} Portionen und Zubereitung) – geplante Rezepte kommen
+				immer hinein
+			</span>
 		</label>
 		<div>
 			<label class="label" for="listId">Angehakte Zutaten auf die Einkaufsliste</label>

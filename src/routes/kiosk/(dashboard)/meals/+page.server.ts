@@ -29,7 +29,9 @@ export const load: PageServerLoad = async (event) => {
 		today,
 		days,
 		meals: mealList,
-		dishes: dishList.map((d) => ({ id: d.id, name: d.name, icon: d.icon }))
+		dishes: dishList.map((d) => ({ id: d.id, name: d.name, icon: d.icon })),
+		/** Gerichte, zu denen es am Tablet etwas zum Nachlesen gibt */
+		withRecipe: dishList.filter((d) => d.hasRecipe || d.ingredients.length > 0).map((d) => d.id)
 	};
 };
 

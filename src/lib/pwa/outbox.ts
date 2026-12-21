@@ -37,6 +37,10 @@ export type ShopItem = {
 	category: string;
 	checked: boolean;
 	checkedAt: Date | null;
+	/** Aus den Angeboten übernommen: Markt, Preis in Cent, letzter Tag */
+	offerStore?: string | null;
+	offerPriceCents?: number | null;
+	offerValidTo?: string | null;
 	/** Noch nicht beim Server angekommen */
 	pending?: boolean;
 };

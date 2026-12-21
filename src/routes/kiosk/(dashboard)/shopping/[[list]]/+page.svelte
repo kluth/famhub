@@ -41,6 +41,9 @@
 			list={data.list}
 			items={data.items}
 			suggestions={data.suggestions}
+			prices={data.prices}
+			total={data.total}
+			offers={data.offers}
 			large
 			{submit}
 		/>

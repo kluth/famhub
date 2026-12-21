@@ -3,6 +3,7 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import Sun from '@lucide/svelte/icons/sun';
+	import Tag from '@lucide/svelte/icons/tag';
 	import SunDim from '@lucide/svelte/icons/sun-dim';
 	import type { SubmitFunction } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -210,6 +211,9 @@
 {/snippet}
 
 <div class="flex flex-wrap items-center gap-2">
+	<a class="btn-secondary" href="/app/shopping/angebote" data-testid="offers-link">
+		<Tag class="size-4" aria-hidden="true" />Angebote
+	</a>
 	<button type="button" class="btn-secondary" onclick={shareList}>
 		<Share2 class="size-4" aria-hidden="true" />Liste teilen
 	</button>
@@ -234,5 +238,13 @@
 
 <section class="card p-4 sm:p-6" aria-labelledby="artikel">
 	<h2 id="artikel" class="sr-only">Artikel auf „{data.list.name}“</h2>
-	<ShoppingList list={data.list} items={data.items} suggestions={data.suggestions} {submit} />
+	<ShoppingList
+		list={data.list}
+		items={data.items}
+		suggestions={data.suggestions}
+		prices={data.prices}
+		total={data.total}
+		offers={data.offers}
+		{submit}
+	/>
 </section>

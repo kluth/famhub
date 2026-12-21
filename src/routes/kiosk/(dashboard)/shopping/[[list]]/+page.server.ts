@@ -6,7 +6,7 @@ import { liveKey } from '#lib/live-topics.js';
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('shopping'));
-	return loadShopping(family.id, event.params.list ?? null);
+	return loadShopping(family, event.params.list ?? null);
 };
 
 /**

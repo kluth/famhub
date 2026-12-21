@@ -50,7 +50,9 @@ export default defineConfig({
 				VOICE_STT_URL: `http://localhost:${MOCK_PORT}`,
 				ELEVENLABS_API_URL: `http://localhost:${MOCK_PORT}/eleven`,
 				MEALDB_API_URL: `http://localhost:${MOCK_PORT}/mealdb`,
-				SPOONACULAR_API_URL: `http://localhost:${MOCK_PORT}/spoon`
+				SPOONACULAR_API_URL: `http://localhost:${MOCK_PORT}/spoon`,
+				MARKTGURU_WEB_URL: `http://localhost:${MOCK_PORT}/mg-web`,
+				MARKTGURU_API_URL: `http://localhost:${MOCK_PORT}/mg-api`
 			}
 		}
 	]

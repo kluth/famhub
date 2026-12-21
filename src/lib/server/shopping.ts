@@ -71,6 +71,9 @@ export async function listItems(familyId: string, listId: string) {
 			category: shoppingItems.category,
 			checked: shoppingItems.checked,
 			checkedAt: shoppingItems.checkedAt,
+			offerStore: shoppingItems.offerStore,
+			offerPriceCents: shoppingItems.offerPriceCents,
+			offerValidTo: shoppingItems.offerValidTo,
 			createdAt: shoppingItems.createdAt
 		})
 		.from(shoppingItems)
@@ -96,6 +99,16 @@ export async function suggestions(familyId: string, listId: string, limit = 40) 
 		.orderBy(desc(shoppingCatalog.timesUsed), desc(shoppingCatalog.lastUsedAt))
 		.limit(limit + openKeys.size);
 	return rows.filter((r) => !openKeys.has(r.key)).slice(0, limit);
+}
+
+/** Am häufigsten gekaufte Artikel der Familie */
+export async function topCatalog(familyId: string, limit = 12) {
+	return db
+		.select({ name: shoppingCatalog.name })
+		.from(shoppingCatalog)
+		.where(and(eq(shoppingCatalog.familyId, familyId), sql`${shoppingCatalog.timesUsed} > 0`))
+		.orderBy(desc(shoppingCatalog.timesUsed), desc(shoppingCatalog.lastUsedAt))
+		.limit(limit);
 }
 
 /** Kategorie: gelernter Katalog der Familie → Grundwortschatz → Sonstiges. */
@@ -242,6 +255,126 @@ export async function setChecked(familyId: string, itemId: string, checked: bool
 		.update(shoppingItems)
 		.set({ checked, checkedAt: checked ? new Date() : null })
 		.where(eq(shoppingItems.id, item.id));
+	// Im Angebot gekauft: Preis fürs nächste Mal merken
+	if (checked && item.offerPriceCents !== null) {
+		await setOwnPrice(familyId, item.name, item.offerPriceCents, item.quantity);
+	}
+	publish(familyId, 'shopping');
+	return true;
+}
+
+/** Selbst bezahlte Preise (Katalog) zu Artikelnamen */
+export async function ownPrices(familyId: string, names: string[]) {
+	const keys = [...new Set(names.map(itemKey))];
+	if (!keys.length) return new Map<string, { cents: number; quantity: string | null }>();
+	const rows = await db
+		.select({
+			key: shoppingCatalog.key,
+			cents: shoppingCatalog.priceCents,
+			quantity: shoppingCatalog.priceQuantity
+		})
+		.from(shoppingCatalog)
+		.where(and(eq(shoppingCatalog.familyId, familyId), inArray(shoppingCatalog.key, keys)));
+	return new Map(
+		rows
+			.filter((r): r is typeof r & { cents: number } => r.cents !== null)
+			.map((r) => [r.key, { cents: r.cents, quantity: r.quantity }])
+	);
+}
+
+/** Bezahlten Preis für einen Artikel merken (null = vergessen) */
+export async function setOwnPrice(
+	familyId: string,
+	name: string,
+	cents: number | null,
+	quantity: string | null
+) {
+	await db
+		.update(shoppingCatalog)
+		.set({
+			priceCents: cents,
+			priceQuantity: cents === null ? null : quantity,
+			priceAt: cents === null ? null : new Date()
+		})
+		.where(and(eq(shoppingCatalog.familyId, familyId), eq(shoppingCatalog.key, itemKey(name))));
+}
+
+export type TakenOffer = {
+	name: string;
+	quantity: string | null;
+	store: string;
+	cents: number;
+	validTo: string | null;
+	/** Suchbegriff, falls der Produktname keine Kategorie verrät */
+	term: string | null;
+};
+
+/**
+ * Angebot auf die Liste: steht ein passender Artikel schon offen drauf, bekommt
+ * er Markt und Preis dazu; sonst kommt das Produkt neu auf die Liste.
+ */
+export async function addOfferItem(opts: {
+	familyId: string;
+	listId: string;
+	offer: TakenOffer;
+	/** Offener Artikel, an den das Angebot soll (sonst wird einer gesucht oder angelegt) */
+	itemId?: string | null;
+	matches: (itemName: string) => boolean;
+	memberId: string | null;
+}): Promise<{ name: string; attached: boolean }> {
+	const list = await getList(opts.familyId, opts.listId);
+	if (!list) throw new FormError('Liste nicht gefunden.', 'listId');
+	const set = {
+		offerStore: opts.offer.store.slice(0, 40),
+		offerPriceCents: opts.offer.cents,
+		offerValidTo: opts.offer.validTo?.slice(0, 10) ?? null
+	};
+	const open = await db
+		.select({ id: shoppingItems.id, name: shoppingItems.name })
+		.from(shoppingItems)
+		.where(
+			and(
+				eq(shoppingItems.familyId, opts.familyId),
+				eq(shoppingItems.listId, list.id),
+				eq(shoppingItems.checked, false)
+			)
+		);
+	const target = opts.itemId
+		? open.find((i) => i.id === opts.itemId)
+		: open.find((i) => itemKey(i.name) === itemKey(opts.offer.name) || opts.matches(i.name));
+	if (opts.itemId && !target) throw new FormError('Artikel nicht gefunden.');
+	if (target) {
+		await db.update(shoppingItems).set(set).where(eq(shoppingItems.id, target.id));
+		publish(opts.familyId, 'shopping');
+		return { name: target.name, attached: true };
+	}
+	const name = opts.offer.name.slice(0, MAX_ITEM_LENGTH);
+	let category = await guessCategory(opts.familyId, name);
+	if (category === DEFAULT_CATEGORY && opts.offer.term) {
+		category = await guessCategory(opts.familyId, opts.offer.term);
+	}
+	await db.insert(shoppingItems).values({
+		familyId: opts.familyId,
+		listId: list.id,
+		name,
+		quantity: opts.offer.quantity?.slice(0, 30) ?? null,
+		category,
+		addedByMemberId: opts.memberId,
+		...set
+	});
+	await learn(opts.familyId, name, category, true);
+	publish(opts.familyId, 'shopping');
+	return { name, attached: false };
+}
+
+/** Angebot vom Artikel wieder lösen */
+export async function dropOffer(familyId: string, itemId: string) {
+	const item = await getItem(familyId, itemId);
+	if (!item) return false;
+	await db
+		.update(shoppingItems)
+		.set({ offerStore: null, offerPriceCents: null, offerValidTo: null })
+		.where(eq(shoppingItems.id, item.id));
 	publish(familyId, 'shopping');
 	return true;
 }
@@ -250,7 +383,7 @@ export async function setChecked(familyId: string, itemId: string, checked: bool
 export async function updateItem(
 	familyId: string,
 	itemId: string,
-	input: { name: string; quantity: string | null; category: string }
+	input: { name: string; quantity: string | null; category: string; price?: number | null }
 ) {
 	const item = await getItem(familyId, itemId);
 	if (!item) return false;
@@ -263,6 +396,7 @@ export async function updateItem(
 		.set({ name, quantity, category: input.category })
 		.where(eq(shoppingItems.id, item.id));
 	await learn(familyId, name, input.category, false);
+	if (input.price !== undefined) await setOwnPrice(familyId, name, input.price, quantity);
 	publish(familyId, 'shopping');
 	return true;
 }

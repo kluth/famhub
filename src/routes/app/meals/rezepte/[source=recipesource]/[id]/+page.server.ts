@@ -85,9 +85,10 @@ export const actions: Actions = {
 			}
 
 			const done: string[] = [];
+			let dishId: string | null = null;
 			if (keepDish || plan) {
-				// Ein geplantes Rezept wird immer auch Lieblingsgericht – sonst fehlen später die Zutaten
-				await saveDish(family.id, {
+				// Ein geplantes Rezept kommt immer ins Rezeptbuch – sonst fehlt es am Tag selbst
+				({ id: dishId } = await saveDish(family.id, {
 					name: title,
 					icon: guessMealIcon(`${title} ${recipe.title}`),
 					ingredients: scaled
@@ -95,9 +96,14 @@ export const actions: Actions = {
 						.map((t) => t.slice(0, MAX_INGREDIENT_LENGTH))
 						.slice(0, MAX_INGREDIENTS),
 					servings: portions,
-					sourceUrl: recipe.sourceUrl
-				});
-				done.push('als Lieblingsgericht gespeichert');
+					sourceUrl: recipe.sourceUrl,
+					steps: recipe.steps,
+					stepsLang: recipe.lang,
+					image: recipe.image,
+					minutes: recipe.minutes,
+					recipeRef: `${recipe.source}/${recipe.id}`
+				}));
+				done.push('im Rezeptbuch gespeichert');
 			}
 			if (plan) {
 				await setMeal(family.id, { date, slot, title, icon: null });
@@ -115,7 +121,7 @@ export const actions: Actions = {
 						(merged ? ` (${merged} mit schon vorhandenen zusammengerechnet)` : '')
 				);
 			}
-			return { saved: `${title}: ${done.join(', ')}.`, date: plan ? date : null };
+			return { saved: `${title}: ${done.join(', ')}.`, date: plan ? date : null, dishId };
 		} catch (e) {
 			return formFail(e);
 		}

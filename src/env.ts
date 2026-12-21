@@ -84,6 +84,14 @@ export const variables = defineEnvVars({
 			'Nur für Tests: Adresse von TheMealDB (Standard: https://www.themealdb.com/api/json/v1/1)',
 		schema: (value) => (value || 'https://www.themealdb.com/api/json/v1/1').replace(/\/+$/, '')
 	},
+	MARKTGURU_WEB_URL: {
+		description: 'Nur für Tests: Webseite von marktguru (Standard: https://www.marktguru.de)',
+		schema: (value) => (value || 'https://www.marktguru.de').replace(/\/+$/, '')
+	},
+	MARKTGURU_API_URL: {
+		description: 'Nur für Tests: API von marktguru (Standard: https://api.marktguru.de/api/v1)',
+		schema: (value) => (value || 'https://api.marktguru.de/api/v1').replace(/\/+$/, '')
+	},
 	SPOONACULAR_API_URL: {
 		description:
 			'Nur für Tests: Adresse der Spoonacular-API (Standard: https://api.spoonacular.com)',

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MOCK_URL, addChild, createFamily } from './helpers';
+import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -60,7 +60,7 @@ test('Rezept suchen, auf Portionen umrechnen, einplanen und einkaufen', async ()
 	await parent.getByLabel('Mahlzeit').selectOption('dinner');
 	await parent.getByRole('button', { name: 'Übernehmen' }).click();
 	await expect(parent.getByTestId('recipe-saved')).toContainText(
-		'Lasagne al forno: als Lieblingsgericht gespeichert, eingeplant, 3 Zutaten auf der Einkaufsliste.'
+		'Lasagne al forno: im Rezeptbuch gespeichert, eingeplant, 3 Zutaten auf der Einkaufsliste.'
 	);
 
 	// Im Plan, als Lieblingsgericht mit Zutaten für 3 Portionen
@@ -71,6 +71,22 @@ test('Rezept suchen, auf Portionen umrechnen, einplanen und einkaufen', async ()
 	const dish = parent.getByTestId('dish').filter({ hasText: 'Lasagne al forno' });
 	await dish.locator('summary').click();
 	await expect(dish.getByRole('textbox')).toHaveValue(/375 g Rinderhack/);
+
+	// Rezeptbuch: am Tag selbst aus dem Plan zu öffnen, mit Zubereitung
+	await parent.getByTestId('meal-recipe-link').filter({ hasText: 'Lasagne al forno' }).click();
+	await expect(parent).toHaveURL(/\/app\/meals\/rezeptbuch\/[0-9a-f-]{36}$/);
+	await expect(parent.getByRole('heading', { name: 'Lasagne al forno' })).toBeVisible();
+	await expect(parent.getByTestId('dish-next')).toContainText('Abend');
+	await expect(parent.getByTestId('dish-steps')).toContainText('Heat the oil and fry the onion.');
+	await expect(parent.getByTestId('dish-portions')).toHaveValue('3');
+	const dishRows = parent.getByTestId('dish-ingredient');
+	await expect(dishRows.filter({ hasText: 'Rinderhack' })).toContainText('375 g');
+	await parent.getByRole('button', { name: 'Eine Portion mehr' }).click();
+	await expect(dishRows.filter({ hasText: 'Rinderhack' })).toContainText('500 g');
+	await parent.goto('/app/meals/rezeptbuch');
+	await expect(
+		parent.getByTestId('cookbook-entry').filter({ hasText: 'Lasagne al forno' })
+	).toContainText('mit Rezept');
 
 	// Einkaufsliste: Stückzahlen aufgerundet, Salz und Öl nicht drauf
 	await expect(await shoppingItem('Rinderhack')).toContainText('375 g');
@@ -95,13 +111,13 @@ test('Rezept per Link (Chefkoch & Co.) – Mengen werden zusammengerechnet', asy
 	await expect(rows.filter({ hasText: 'Zwiebel' })).toContainText('1');
 	await expect(parent.getByText('Zwiebeln würfeln und mit dem Hack anbraten.')).toBeVisible();
 
-	await parent.getByLabel('Als Lieblingsgericht speichern').uncheck();
+	await parent.getByLabel('Ins Rezeptbuch').uncheck();
 	await parent.getByRole('button', { name: 'Übernehmen' }).click();
 	await expect(parent.getByTestId('recipe-saved')).toContainText('4 Zutaten auf der Einkaufsliste');
 
 	// Noch einmal für 4 Portionen: 250 g + 500 g
 	await parent.getByTestId('recipe-portions').fill('4');
-	await parent.getByLabel('Als Lieblingsgericht speichern').uncheck();
+	await parent.getByLabel('Ins Rezeptbuch').uncheck();
 	await parent.getByRole('button', { name: 'Übernehmen' }).click();
 	await expect(parent.getByTestId('recipe-saved')).toContainText('zusammengerechnet');
 	await expect(await shoppingItem('Hackfleisch')).toContainText('750 g');
@@ -158,4 +174,49 @@ test('Unbekannte Quellen und Rezepte: 404', async () => {
 	// Ungültige Quelle → 404
 	expect((await parent.request.get('/app/meals/rezepte/chefkoch/1')).status()).toBe(404);
 	expect((await parent.request.get('/app/meals/rezepte/mealdb/999')).status()).toBe(404);
+});
+
+test('Rezeptbuch: Zutaten neu umrechnen und einkaufen; am Tablet nachlesen', async ({
+	browser
+}) => {
+	await parent.goto('/app/meals/rezeptbuch');
+	await parent.getByTestId('cookbook-entry').filter({ hasText: 'Lasagne al forno' }).click();
+	await parent.getByTestId('dish-portions').fill('6');
+	const rows = parent.getByTestId('dish-ingredient');
+	await expect(rows.filter({ hasText: 'Rinderhack' })).toContainText('750 g');
+	for (const name of ['Lasagneplatten', 'Zwiebel']) {
+		await rows.filter({ hasText: name }).getByRole('checkbox').uncheck();
+	}
+	await parent.getByRole('button', { name: 'Auf die Einkaufsliste' }).click();
+	await expect(parent.getByRole('status')).toContainText(
+		'1 Zutat auf der Einkaufsliste (1 mit schon vorhandenen zusammengerechnet).'
+	);
+	// 375 g (vom Übernehmen) + 750 g
+	await expect(await shoppingItem('Rinderhack')).toContainText('1,13 kg');
+
+	const tablet = await newPage(browser, TABLET);
+	await pairTablet(parent, tablet);
+	await tablet.goto('/kiosk/meals');
+	await tablet.getByRole('link', { name: 'Rezept für Lasagne al forno' }).click();
+	await expect(tablet).toHaveURL(/\/kiosk\/meals\/rezept\//);
+	await expect(tablet.getByRole('heading', { name: 'Lasagne al forno' })).toBeVisible();
+	await expect(
+		tablet.getByTestId('kiosk-ingredient').filter({ hasText: 'Rinderhack' })
+	).toContainText('375 g');
+	await tablet.getByRole('button', { name: 'Eine Portion mehr' }).click();
+	await expect(tablet.getByTestId('kiosk-portions')).toHaveText('4 Port.');
+	await expect(
+		tablet.getByTestId('kiosk-ingredient').filter({ hasText: 'Rinderhack' })
+	).toContainText('500 g');
+	const step = tablet.getByRole('button', { name: /Heat the oil/ });
+	await step.click();
+	await expect(step).toHaveAttribute('aria-pressed', 'true');
+	await tablet.close();
+
+	expect(
+		(
+			await parent.request.get('/app/meals/rezeptbuch/00000000-0000-0000-0000-000000000000')
+		).status()
+	).toBe(404);
+	expect((await parent.request.get('/app/meals/rezeptbuch/kaputt')).status()).toBe(404);
 });

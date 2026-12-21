@@ -4,6 +4,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ListIcon from '@lucide/svelte/icons/scroll-text';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import { dayLabel, rangeLabel } from '#lib/calendar/view.js';
@@ -53,9 +54,12 @@
 		{#if !hasCurrentWeek}
 			<a class="btn-secondary" href="/app/meals">Heute</a>
 		{/if}
+		<a class="btn-secondary" href="/app/meals/rezeptbuch" data-testid="cookbook-link">
+			<BookOpen class="size-4" aria-hidden="true" /> Rezeptbuch
+		</a>
 		{#if data.canPlan}
 			<a class="btn-secondary" href="/app/meals/rezepte" data-testid="recipes-link">
-				<BookOpen class="size-4" aria-hidden="true" /> Rezepte
+				<Search class="size-4" aria-hidden="true" /> Rezepte suchen
 			</a>
 		{/if}
 	</nav>
@@ -97,13 +101,23 @@
 		</span>
 		{#if meal}
 			<span class="text-2xl" aria-hidden="true">{meal.icon}</span>
-			<span class="min-w-0 grow truncate font-semibold">
-				<span data-testid="meal-title">{meal.title}</span>
-				{#if meal.dishId}<span class="text-subtle" title="Mit Zutaten">
-						<ListIcon class="inline size-3.5" aria-hidden="true" /><span class="sr-only">
-							Mit Zutaten
+			<span class="min-w-0 grow font-semibold break-words hyphens-auto">
+				{#if meal.dishId}
+					<a
+						class="underline decoration-line-strong underline-offset-4 hover:decoration-accent"
+						href="/app/meals/rezeptbuch/{meal.dishId}"
+						data-testid="meal-recipe-link"
+					>
+						<span data-testid="meal-title">{meal.title}</span>
+						<ListIcon class="inline size-3.5 text-subtle" aria-hidden="true" /><span
+							class="sr-only"
+						>
+							– Rezept öffnen
 						</span>
-					</span>{/if}
+					</a>
+				{:else}
+					<span data-testid="meal-title">{meal.title}</span>
+				{/if}
 			</span>
 		{:else}
 			<span class="grow text-sm text-subtle">–</span>
@@ -159,7 +173,8 @@
 	<div>
 		<h2 class="text-lg font-bold">Lieblingsgerichte</h2>
 		<p class="text-sm text-muted">
-			Am Tablet zum Antippen. Mit Zutaten wandern sie per Knopfdruck auf die Einkaufsliste.
+			Am Tablet zum Antippen. Mit Zutaten wandern sie per Knopfdruck auf die Einkaufsliste. Alle
+			stehen auch im <a class="underline" href="/app/meals/rezeptbuch">Rezeptbuch</a>.
 		</p>
 	</div>
 	{#if data.dishes.length === 0}
@@ -178,6 +193,13 @@
 									: `${dish.ingredients.length} ${dish.ingredients.length === 1 ? 'Zutat' : 'Zutaten'}`}
 							</span>
 						</summary>
+						<a
+							class="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent underline"
+							href="/app/meals/rezeptbuch/{dish.id}"
+						>
+							<BookOpen class="size-4" aria-hidden="true" />
+							{dish.hasRecipe ? 'Rezept öffnen' : 'Im Rezeptbuch öffnen'}
+						</a>
 						{#if data.canPlan}
 							<form method="POST" action="?/saveDish" class="mt-3 space-y-3" {@attach enhanced()}>
 								<input type="hidden" name="name" value={dish.name} />
