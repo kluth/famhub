@@ -8,9 +8,13 @@ export function hourIn(date: Date, timeZone: string): number {
 	return Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
 }
 
-/** Nachtruhe am Tablet: 22:00 bis 5:59 Uhr wird der Bildschirm abgedunkelt. */
-export function isNightHour(hour: number): boolean {
-	return hour >= 22 || hour < 6;
+/**
+ * Nachtruhe am Tablet (Standard 22:00 bis 5:59 Uhr): Bildschirm abgedunkelt, keine Fotos.
+ * `start === end` heißt: keine Nachtruhe.
+ */
+export function isNightHour(hour: number, start = 22, end = 6): boolean {
+	if (start === end) return false;
+	return start > end ? hour >= start || hour < end : hour >= start && hour < end;
 }
 
 export function greetingFor(hour: number): string {

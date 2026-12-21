@@ -127,7 +127,7 @@ test('Manifest: Shortcuts, Teilen-Ziel und Screenshots sind vollständig', async
 		screenshots: { src: string; sizes: string; form_factor: string }[];
 		icons: { src: string; purpose?: string }[];
 	};
-	expect(manifest.share_target).toMatchObject({ action: '/app/share', method: 'GET' });
+	expect(manifest.share_target).toMatchObject({ action: '/app/share/receive', method: 'POST' });
 	expect(manifest.icons.some((i) => i.purpose === 'maskable')).toBe(true);
 	expect(manifest.screenshots.map((s) => s.form_factor).sort()).toEqual(['narrow', 'wide', 'wide']);
 	const files = [

@@ -2,6 +2,7 @@
 	import InstallCard from '#lib/components/InstallCard.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Cake from '@lucide/svelte/icons/cake';
+	import Images from '@lucide/svelte/icons/images';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Tablet from '@lucide/svelte/icons/tablet';
@@ -29,6 +30,12 @@
 			label: 'Müllabfuhr',
 			icon: Trash2,
 			hint: 'Abfuhrkalender, welche Tonne wann raus muss'
+		},
+		{
+			href: '/app/photos',
+			label: 'Fotos & Bildschirmschoner',
+			icon: Images,
+			hint: 'Diashow am Tablet, Fotos vom Handy oder aus Google Fotos'
 		},
 		{
 			href: '/app/notifications',

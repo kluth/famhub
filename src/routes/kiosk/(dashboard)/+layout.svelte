@@ -12,6 +12,8 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Clock from '#lib/components/Clock.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
+	import Screensaver from '#lib/components/Screensaver.svelte';
+	import { saverDue, type SaverData } from '#lib/screensaver.js';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
 	import {
 		kioskSession,
@@ -32,6 +34,8 @@
 	const PING_EVERY_MS = 45_000;
 	/** Nachts wird nach so viel Ruhe abgedunkelt */
 	const NIGHT_DIM_AFTER_MS = 30_000;
+	/** Hinweise und Wetter im Bildschirmschoner auffrischen */
+	const SAVER_REFRESH_MS = 10 * 60_000;
 	/** Sicherheitsnetz, falls Live-Updates ausfallen */
 	const REFRESH_EVERY_MS = 5 * 60_000;
 
@@ -55,6 +59,9 @@
 	let pinError = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let dimmed = $state(false);
+	let saver = $state<SaverData | null>(null);
+	let saverLoading = false;
+	let saverLoadedAt = 0;
 	let afterSignIn: (() => void) | null = null;
 	let lastActivity = Date.now();
 	let lastPing = Date.now();
@@ -109,7 +116,28 @@
 					void kioskSession('PUT');
 				}
 			}
-			dimmed = idle > NIGHT_DIM_AFTER_MS && isNightHour(hourIn(now, data.family.timezone));
+			const night = isNightHour(
+				hourIn(now, data.family.timezone),
+				data.screensaver.nightStart,
+				data.screensaver.nightEnd
+			);
+			dimmed = idle > NIGHT_DIM_AFTER_MS && night;
+			if (saver && (night || data.screensaver.minutes === 0 || data.screensaver.photos === 0)) {
+				saver = null;
+			} else if (saver && t - saverLoadedAt > SAVER_REFRESH_MS) {
+				void loadSaver();
+			} else if (
+				!saver &&
+				!pinFor &&
+				saverDue({
+					idleMs: idle,
+					minutes: data.screensaver.minutes,
+					photos: data.screensaver.photos,
+					night
+				})
+			) {
+				void loadSaver();
+			}
 			// Neue Version auf dem Server: neu laden, sobald niemand am Tablet ist
 			if (updated.current && idle > IDLE_LOGOUT_MS && !activeMember) {
 				location.reload();
@@ -130,6 +158,32 @@
 	function onActivity() {
 		lastActivity = Date.now();
 		dimmed = false;
+	}
+
+	async function loadSaver() {
+		if (saverLoading) return;
+		saverLoading = true;
+		saverLoadedAt = Date.now();
+		try {
+			const res = await fetch('/kiosk/screensaver');
+			if (!res.ok) return;
+			const next = (await res.json()) as SaverData;
+			const starting = !saver;
+			// Inzwischen jemand am Tablet? Dann nicht mehr starten
+			if (starting && Date.now() - lastActivity < data.screensaver.minutes * 60_000) return;
+			saver = next.photos.length ? next : null;
+			if (starting && saver && page.url.pathname !== '/kiosk') void goto('/kiosk');
+		} catch {
+			// Kein Server: dann eben kein Bildschirmschoner
+		} finally {
+			saverLoading = false;
+		}
+	}
+
+	/** Bildschirmschoner beenden (Antippen, Taste, Sprache) */
+	function wake() {
+		onActivity();
+		saver = null;
 	}
 
 	async function signedIn() {
@@ -176,7 +230,7 @@
 	/>
 </svelte:head>
 
-<svelte:window onpointerdown={onActivity} onkeydown={onActivity} />
+<svelte:window onpointerdown={onActivity} onkeydown={wake} />
 
 <div
 	class="flex h-screen overflow-hidden bg-canvas text-fg select-none"
@@ -251,7 +305,7 @@
 					<VoiceControl
 						config={data.voice}
 						onnavigate={(target: string) => void goto(target)}
-						onactivity={onActivity}
+						onactivity={wake}
 						onchanged={() => void invalidateAll()}
 					/>
 				{/if}
@@ -308,6 +362,16 @@
 		</footer>
 	</div>
 </div>
+
+{#if saver}
+	<Screensaver
+		data={saver}
+		seconds={data.screensaver.seconds}
+		{now}
+		timezone={data.family.timezone}
+		onwake={wake}
+	/>
+{/if}
 
 {#if dimmed}
 	<!-- Nachtmodus: Uhr bleibt lesbar, das erste Antippen weckt nur auf -->

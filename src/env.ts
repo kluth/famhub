@@ -42,6 +42,10 @@ export const variables = defineEnvVars({
 		description: 'Google-Calendar-API',
 		schema: (value) => value || 'https://www.googleapis.com/calendar/v3'
 	},
+	GOOGLE_PHOTOS_PICKER_URL: {
+		description: 'Google-Photos-Picker-API (Fotos für den Bildschirmschoner)',
+		schema: (value) => value || 'https://photospicker.googleapis.com/v1'
+	},
 	VAPID_PUBLIC_KEY: {
 		description:
 			'Optional: öffentlicher VAPID-Schlüssel für Web Push (sonst wird ein Paar erzeugt und in der Datenbank gespeichert)',

@@ -4,6 +4,8 @@ import { getGoogleConfig, type GoogleConfig } from './config.js';
 
 export { googleConfigured } from './config.js';
 
+export const PHOTOS_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
+
 export const GOOGLE_SCOPES = [
 	'openid',
 	'email',
@@ -17,18 +19,33 @@ export function pkceChallenge(verifier: string) {
 
 export function authorizationUrl(
 	config: Pick<GoogleConfig, 'clientId'>,
-	opts: { state: string; verifier: string; redirectUri: string; loginHint?: string }
+	opts: {
+		state: string;
+		verifier: string;
+		redirectUri: string;
+		loginHint?: string;
+		/** Nur Google Fotos (Auswahl): einmaliger Zugriff, kein Refresh-Token, kein Kalender */
+		photos?: boolean;
+	}
 ) {
 	const url = new URL(GOOGLE_AUTH_URL);
 	url.search = new URLSearchParams({
 		client_id: config.clientId,
 		redirect_uri: opts.redirectUri,
 		response_type: 'code',
-		scope: GOOGLE_SCOPES.join(' '),
-		access_type: 'offline',
-		// Nur so liefert Google zuverlässig ein Refresh-Token
-		prompt: 'consent',
-		include_granted_scopes: 'true',
+		...(opts.photos
+			? {
+					scope: PHOTOS_SCOPE,
+					access_type: 'online',
+					prompt: 'select_account'
+				}
+			: {
+					scope: GOOGLE_SCOPES.join(' '),
+					access_type: 'offline',
+					// Nur so liefert Google zuverlässig ein Refresh-Token
+					prompt: 'consent',
+					include_granted_scopes: 'true'
+				}),
 		state: opts.state,
 		code_challenge: pkceChallenge(opts.verifier),
 		code_challenge_method: 'S256',

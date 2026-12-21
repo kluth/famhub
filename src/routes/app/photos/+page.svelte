@@ -1,0 +1,295 @@
+<script lang="ts">
+	import ImagePlus from '@lucide/svelte/icons/image-plus';
+	import Images from '@lucide/svelte/icons/images';
+	import Share2 from '@lucide/svelte/icons/share-2';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { onMount } from 'svelte';
+	import { invalidateAll, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { enhanced } from '#lib/forms.js';
+	import FormError from '#lib/components/FormError.svelte';
+	import { SCREENSAVER_MINUTES, SLIDE_SECONDS } from '#lib/photos.js';
+	import { takeSharedFiles, uploadPhoto } from '#lib/photos-client.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	type Pick = {
+		status: 'waiting' | 'importing' | 'done' | 'error';
+		total: number;
+		imported: number;
+		skipped: number;
+		error: string | null;
+		pickerUri: string;
+	};
+
+	let upload = $state<{ total: number; done: number; failed: string[] } | null>(null);
+	// Startwert vom Server, danach fragt die Seite selbst nach
+	// svelte-ignore state_referenced_locally
+	let pick = $state<Pick | null>(data.pick);
+
+	const busy = $derived(!!upload && upload.done < upload.total);
+	const hours = Array.from({ length: 24 }, (_, i) => i);
+
+	function minutesLabel(m: number) {
+		return m === 0 ? 'aus' : m === 1 ? 'nach 1 Minute' : `nach ${m} Minuten`;
+	}
+
+	async function uploadAll(files: File[]) {
+		const images = files.filter((f) => f.type.startsWith('image/') || f.type === '');
+		if (!images.length) return;
+		upload = { total: images.length, done: 0, failed: [] };
+		for (const file of images) {
+			const result = await uploadPhoto(file, file.lastModified);
+			if (!result.ok) upload.failed.push(`${file.name}: ${result.error}`);
+			upload.done++;
+		}
+		await invalidateAll();
+	}
+
+	function onFiles(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		void uploadAll([...(input.files ?? [])]).finally(() => (input.value = ''));
+	}
+
+	// Vom Handy geteilte Bilder liegen im Service-Worker-Cache bereit
+	onMount(() => {
+		if (!data.shared) return;
+		takeSharedFiles()
+			.then(uploadAll)
+			.catch(() => undefined);
+		const url = new URL(page.url.href);
+		url.searchParams.delete('shared');
+		void replaceState(url, page.state);
+	});
+
+	// Google-Fotos-Auswahl: Stand abfragen, bis alles übernommen ist
+	$effect(() => {
+		const id = page.url.searchParams.get('pick');
+		if (!id || !pick || pick.status === 'done' || pick.status === 'error') return;
+		async function poll() {
+			const res = await fetch(`/app/photos/pick/${encodeURIComponent(id!)}`).catch(() => null);
+			if (!res?.ok) return;
+			const next = (await res.json()) as Pick;
+			const finished = next.status === 'done' || next.status === 'error';
+			pick = next;
+			if (finished) await invalidateAll();
+		}
+		const timer = setInterval(() => void poll(), 2000);
+		return () => clearInterval(timer);
+	});
+</script>
+
+<svelte:head><title>Fotos · FamHub</title></svelte:head>
+
+<h1 class="text-2xl font-bold">Fotos & Bildschirmschoner</h1>
+<p class="text-sm text-muted">
+	Wenn am Tablet eine Weile niemand tippt, zeigt es eure Fotos als Diashow – mit Uhrzeit, Wetter und
+	was heute ansteht. Antippen weckt es wieder auf.
+</p>
+
+<FormError {form} />
+{#if form && 'saved' in form}
+	<p class="alert-success" role="status">{form.saved}</p>
+{/if}
+{#if data.oauthError}
+	<p class="alert-error" role="alert">{data.oauthError}</p>
+{/if}
+
+<section class="space-y-4 card" aria-labelledby="add-heading">
+	<h2 id="add-heading" class="flex items-center gap-2 text-lg font-bold">
+		<ImagePlus class="size-5 text-accent" aria-hidden="true" />Fotos hinzufügen
+	</h2>
+	<div class="flex flex-wrap gap-2">
+		<label class="btn-primary cursor-pointer {busy ? 'pointer-events-none opacity-60' : ''}">
+			<ImagePlus class="size-4" aria-hidden="true" />Fotos hochladen
+			<input
+				class="sr-only"
+				type="file"
+				accept="image/*"
+				multiple
+				disabled={busy}
+				onchange={onFiles}
+				data-testid="photo-input"
+			/>
+		</label>
+		{#if data.google}
+			<form method="POST" action="?/google">
+				<button class="btn-secondary" data-testid="google-photos">
+					<Images class="size-4" aria-hidden="true" />Aus Google Fotos auswählen
+				</button>
+			</form>
+		{/if}
+	</div>
+	<p class="flex items-start gap-2 text-sm text-muted">
+		<Share2 class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+		<span>
+			Auf dem Handy geht es auch aus der Galerie: Fotos markieren, <strong>Teilen → FamHub</strong>
+			(dafür FamHub als App installieren).
+		</span>
+	</p>
+	{#if !data.google}
+		<p class="text-sm text-muted">
+			Google Fotos lässt sich nutzen, sobald Google auf diesem Server eingerichtet ist (Kalender →
+			Einstellungen).
+		</p>
+	{/if}
+
+	{#if upload}
+		<div class="space-y-1" role="status" data-testid="upload-status">
+			<p class="font-semibold">
+				{upload.done < upload.total
+					? `Lade hoch … ${upload.done} von ${upload.total}`
+					: `${upload.total - upload.failed.length} von ${upload.total} Fotos hinzugefügt.`}
+			</p>
+			<progress class="w-full accent-accent" max={upload.total} value={upload.done}></progress>
+			{#each upload.failed as line (line)}
+				<p class="text-sm text-danger">{line}</p>
+			{/each}
+		</div>
+	{/if}
+
+	{#if pick}
+		<div
+			class="space-y-2 rounded-control border border-line bg-raised p-4"
+			role="status"
+			data-testid="pick-status"
+		>
+			{#if pick.status === 'waiting'}
+				<p class="font-semibold">Wähle jetzt in Google Fotos die Bilder aus.</p>
+				<p class="text-sm text-muted">
+					Danach einfach hierher zurückkommen – FamHub übernimmt die Fotos von selbst.
+				</p>
+				<a
+					class="btn-primary"
+					href="{pick.pickerUri}/autoclose"
+					target="_blank"
+					rel="noopener noreferrer"
+					data-testid="picker-link"
+				>
+					<Images class="size-4" aria-hidden="true" />Google Fotos öffnen
+				</a>
+			{:else if pick.status === 'importing'}
+				<p class="font-semibold">Übernehme Fotos … {pick.imported} von {pick.total}</p>
+				<progress class="w-full accent-accent" max={pick.total || 1} value={pick.imported}
+				></progress>
+			{:else if pick.status === 'done'}
+				<p class="font-semibold text-success">
+					{pick.imported === 1 ? '1 Foto' : `${pick.imported} Fotos`} aus Google Fotos übernommen.
+				</p>
+				{#if pick.skipped > 0}
+					<p class="text-sm text-muted">
+						{pick.skipped} übersprungen (Videos oder schon vorhanden).
+					</p>
+				{/if}
+			{:else}
+				<p class="text-danger">{pick.error}</p>
+			{/if}
+		</div>
+	{/if}
+</section>
+
+{#if data.isParent}
+	<section class="space-y-4 card" aria-labelledby="saver-heading">
+		<h2 id="saver-heading" class="text-lg font-bold">Bildschirmschoner</h2>
+		<form method="POST" action="?/settings" class="grid gap-3 sm:grid-cols-2" {@attach enhanced()}>
+			<div>
+				<label class="label" for="minutes">Starten</label>
+				<select class="input" id="minutes" name="minutes">
+					{#each SCREENSAVER_MINUTES as m (m)}
+						<option value={m} selected={m === data.settings.minutes}>{minutesLabel(m)}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label class="label" for="seconds">Jedes Foto zeigen</label>
+				<select class="input" id="seconds" name="seconds">
+					{#each SLIDE_SECONDS as s (s)}
+						<option value={s} selected={s === data.settings.seconds}>{s} Sekunden</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label class="label" for="nightStart">Nachtruhe ab</label>
+				<select class="input" id="nightStart" name="nightStart">
+					{#each hours as h (h)}
+						<option value={h} selected={h === data.settings.nightStart}>{h} Uhr</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label class="label" for="nightEnd">Nachtruhe bis</label>
+				<select class="input" id="nightEnd" name="nightEnd">
+					{#each hours as h (h)}
+						<option value={h} selected={h === data.settings.nightEnd}>{h} Uhr</option>
+					{/each}
+				</select>
+			</div>
+			<p class="text-sm text-muted sm:col-span-2">
+				In der Nachtruhe zeigt das Tablet keine Fotos, sondern dunkelt den Bildschirm ab. Gleiche
+				Uhrzeit bei Beginn und Ende heißt: keine Nachtruhe.
+			</p>
+			<div class="sm:col-span-2">
+				<button class="btn-primary">Speichern</button>
+			</div>
+		</form>
+	</section>
+{/if}
+
+<section class="space-y-3" aria-labelledby="photos-heading">
+	<div class="flex items-center justify-between gap-2">
+		<h2 id="photos-heading" class="text-lg font-bold">
+			{data.photos.length === 1 ? '1 Foto' : `${data.photos.length} Fotos`}
+			<span class="text-sm font-normal text-muted">(höchstens {data.max})</span>
+		</h2>
+		{#if data.isParent && data.photos.length > 0}
+			<form
+				method="POST"
+				action="?/deleteAll"
+				{@attach enhanced(({ cancel }) => {
+					if (!confirm('Wirklich alle Fotos löschen?')) cancel();
+				})}
+			>
+				<button class="btn-ghost text-danger">Alle löschen</button>
+			</form>
+		{/if}
+	</div>
+	{#if data.photos.length === 0}
+		<p class="card text-center text-muted">
+			Noch keine Fotos. Ohne Fotos bleibt das Tablet einfach beim Startbildschirm.
+		</p>
+	{:else}
+		<ul class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+			{#each data.photos as photo (photo.id)}
+				<li
+					class="group relative aspect-square overflow-hidden rounded-control bg-raised"
+					data-testid="photo"
+				>
+					<img
+						src="/media/photo/{photo.id}?thumb"
+						alt={photo.by ? `Foto von ${photo.by}` : 'Foto'}
+						loading="lazy"
+						class="size-full object-cover"
+					/>
+					{#if photo.canDelete}
+						<form
+							method="POST"
+							action="?/delete"
+							class="absolute top-1 right-1"
+							{@attach enhanced()}
+						>
+							<input type="hidden" name="id" value={photo.id} />
+							<button
+								class="flex size-9 items-center justify-center rounded-full bg-black/70 text-white"
+								aria-label="Foto löschen"
+								title="Foto löschen"
+							>
+								<Trash2 class="size-4" aria-hidden="true" />
+							</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>

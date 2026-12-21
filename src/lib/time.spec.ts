@@ -83,6 +83,26 @@ describe('zonedToUtc / localTime', () => {
 
 describe('isNightHour', () => {
 	it('dunkelt von 22 bis 6 Uhr ab', () => {
-		expect([21, 22, 23, 0, 5, 6].map(isNightHour)).toEqual([false, true, true, true, true, false]);
+		expect([21, 22, 23, 0, 5, 6].map((h) => isNightHour(h))).toEqual([
+			false,
+			true,
+			true,
+			true,
+			true,
+			false
+		]);
+	});
+
+	it('nimmt eigene Zeiten, auch ohne Mitternacht dazwischen', () => {
+		expect([20, 21, 23, 0, 7, 8].map((h) => isNightHour(h, 21, 7))).toEqual([
+			false,
+			true,
+			true,
+			true,
+			false,
+			false
+		]);
+		expect([12, 13, 14, 15].map((h) => isNightHour(h, 13, 15))).toEqual([false, true, true, false]);
+		expect([0, 12, 22].map((h) => isNightHour(h, 22, 22))).toEqual([false, false, false]);
 	});
 });

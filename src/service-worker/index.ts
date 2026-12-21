@@ -30,6 +30,10 @@ const OFFLINE_PAGE = '/offline.html';
 /** So lange wird aufs Netz gewartet, bevor der gespeicherte Stand kommt. */
 const NETWORK_TIMEOUT_MS = 4000;
 const SYNC_TAG = 'famhub-outbox';
+/** Vom Handy geteilte Bilder, bis die Foto-Seite sie hochlädt (siehe photos-client.ts) */
+const SHARE_INBOX = 'famhub-share-inbox';
+/** Ziel von „Teilen → FamHub“ (share_target.action im Manifest) */
+const SHARE_TARGET = '/app/share/receive';
 
 /** Pfade im Manifest sind relativ zur Basis – hier als absolute Pfade. */
 const absolute = (entries: { path: string }[]) =>
@@ -80,6 +84,16 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
 	const request = event.request;
 	const url = new URL(request.url);
+
+	// „Teilen → FamHub“ (share_target im Manifest)
+	if (
+		request.method === 'POST' &&
+		url.origin === self.location.origin &&
+		url.pathname === SHARE_TARGET
+	) {
+		event.respondWith(receiveShare(request));
+		return;
+	}
 	const strategy: Strategy = strategyFor(
 		{ method: request.method, url, mode: request.mode },
 		self.location.origin,
@@ -105,6 +119,48 @@ self.addEventListener('fetch', (event) => {
 			break;
 	}
 });
+
+/**
+ * Geteilte Inhalte: Bilder kommen in einen Zwischenspeicher, die Foto-Seite lädt sie
+ * verkleinert hoch. Text und Links gehen wie bisher an /app/share.
+ */
+async function receiveShare(request: Request): Promise<Response> {
+	const go = (path: string) => Response.redirect(new URL(path, self.location.origin).href, 303);
+	let form: FormData;
+	try {
+		form = await request.formData();
+	} catch {
+		return go('/app/share');
+	}
+	const files = form
+		.getAll('photos')
+		.filter((f): f is File => f instanceof File && f.size > 0 && f.type.startsWith('image/'));
+	if (files.length) {
+		await caches.delete(SHARE_INBOX);
+		const inbox = await caches.open(SHARE_INBOX);
+		await Promise.all(
+			files.slice(0, 100).map((file, i) =>
+				inbox.put(
+					`/__share-inbox/${i}`,
+					new Response(file, {
+						headers: {
+							'content-type': file.type,
+							'x-name': encodeURIComponent(file.name),
+							'x-modified': String(file.lastModified)
+						}
+					})
+				)
+			)
+		);
+		return go('/app/photos?shared=1');
+	}
+	const params = new URLSearchParams();
+	for (const key of ['title', 'text', 'url']) {
+		const value = form.get(key);
+		if (typeof value === 'string' && value) params.set(key, value);
+	}
+	return go(`/app/share?${params}`);
+}
 
 async function fromCacheFirst(cacheName: string, request: Request): Promise<Response> {
 	const cache = await caches.open(cacheName);
@@ -164,6 +220,7 @@ async function networkFirst(event: FetchEvent, request: Request): Promise<Respon
 /** Abgemeldet: nichts von der vorherigen Person offline zurücklassen. */
 async function purge() {
 	await caches.delete(PAGES);
+	await caches.delete(SHARE_INBOX);
 	await outbox.clear().catch(() => undefined);
 	await setBadge(0);
 }

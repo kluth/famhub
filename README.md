@@ -21,6 +21,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, farbige Tonnen im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
 | Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“                          | Ein-/ausschalten, Aktivierungswort, wer was darf       |
+| Fotos        | Diashow als Bildschirmschoner, mit Uhr und Hinweisen             | Fotos hochladen, teilen oder aus Google Fotos wählen   |
 | Mitteilungen | –                                                                | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
 | Anmeldung    | Avatar antippen, bei Bedarf PIN                                  | E-Mail und Passwort                                    |
 
@@ -31,6 +32,17 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 19 – Bildschirmschoner mit Fotos ✅
+
+- **Diashow am Tablet**: Tippt eine Weile niemand (Standard 5 Minuten), zeigt das Tablet eure Fotos – gemischt, sanft überblendet und langsam heranzoomend, mit großer Uhr, Datum, Wetter und bis zu drei Hinweisen („Morgen rausstellen: Papier“, „16:00 Klavier“). Hochkant-Fotos bekommen einen unscharfen Hintergrund statt schwarzer Ränder. Antippen, eine Taste oder das Aktivierungswort weckt es auf; das Antippen löst sonst nichts aus. Dahinter geht es zurück zum Startbildschirm.
+- **Fotos** unter _Mehr → Fotos & Bildschirmschoner_:
+  - **Hochladen** vom Handy oder PC. Der Browser verkleinert jedes Foto vorher auf höchstens 1920 Pixel (Handy-Fotos haben oft 5–10 MB).
+  - **Teilen → FamHub** direkt aus der Galerie (FamHub als App installiert). Text und Links gehen wie bisher an Einkauf oder Pinnwand.
+  - **Aus Google Fotos auswählen**: Google erlaubt Apps seit 2025 nicht mehr, Alben selbst zu lesen. Stattdessen wählt man in Googles eigener Auswahl Fotos aus (bis zu 200 auf einmal), FamHub lädt genau diese herunter. Neue Fotos im Album kommen nicht von selbst dazu – bei Bedarf einfach wieder auswählen; doppelte werden erkannt, Videos übersprungen. FamHub speichert dafür keinen dauerhaften Google-Zugang. Nötig: Google ist auf dem Server eingerichtet und die _Google Photos Picker API_ im Cloud-Projekt aktiviert (siehe Server-Administration).
+  - Alle Fotos liegen verkleinert in der eigenen Datenbank (höchstens 1000 je Familie); das Tablet braucht keine Verbindung zu Google. Löschen dürfen Eltern und wer das Foto hinzugefügt hat.
+- **Einstellbar** (Eltern): Wartezeit (aus, 1–30 Minuten), Anzeigedauer je Foto und die **Nachtruhe** (Standard 22 bis 6 Uhr). Nachts gibt es keine Fotos; der Bildschirm wird wie bisher abgedunkelt.
+- Den Bildschirmschoner von Fully Kiosk dafür ausgeschaltet lassen.
 
 ### Meilenstein 18 – Angebote, Preise und Rezeptbuch ✅
 
@@ -172,7 +184,7 @@ Die Kleinen müssen nichts antippen: Aktivierungswort sagen, dann den Wunsch.
   - Die Mitteilungen gehen an Erwachsene mit Konto. Kinder sehen alles am Tablet.
 - **Eigene Web-Push-Umsetzung** ohne Zusatzbibliothek (zugestellt wird über die Push-Dienste der Browser): Verschlüsselung nach RFC 8291, Absenderkennung VAPID nach RFC 8292. Die VAPID-Schlüssel erzeugt der Server beim ersten Start und speichert sie in der Datenbank. Abgelaufene Abos räumt er selbst auf.
 - **Übersicht in der App**: Termine heute und morgen, offene Aufgaben pro Person und offene Einkaufslisten auf einen Blick.
-- **Nachtmodus am Tablet**: Von 22 bis 6 Uhr wird der Bildschirm nach 30 Sekunden ohne Berührung abgedunkelt. Das erste Antippen hellt nur auf und löst nichts aus.
+- **Nachtmodus am Tablet**: Von 22 bis 6 Uhr (einstellbar unter _Fotos & Bildschirmschoner_) wird der Bildschirm nach 30 Sekunden ohne Berührung abgedunkelt. Das erste Antippen hellt nur auf und löst nichts aus.
 
 ### Meilenstein 4 – Familienkalender mit Google-Abgleich ✅
 
@@ -360,7 +372,7 @@ Der Event-Bus läuft im Prozess, für den Heimserver mit einer Instanz genügt d
 Einmal pro Server, durch den Server-Admin – komplett in der Weboberfläche, ohne Konfigurationsdatei:
 
 1. In FamHub die **Server-Administration** öffnen (`/admin`, Abschnitt _Google Kalender_).
-2. Der Anleitung dort folgen. Sie verlinkt jeden Schritt in der Google Cloud Console: Projekt anlegen, Calendar API aktivieren, Zustimmungsbildschirm, Bereiche, Testnutzer, OAuth-Client vom Typ „Webanwendung“. Die Weiterleitungs-URI zeigt FamHub zum Kopieren an.
+2. Der Anleitung dort folgen. Sie verlinkt jeden Schritt in der Google Cloud Console: Projekt anlegen, Calendar API (und für Fotos die Photos Picker API) aktivieren, Zustimmungsbildschirm, Bereiche, Testnutzer, OAuth-Client vom Typ „Webanwendung“. Die Weiterleitungs-URI zeigt FamHub zum Kopieren an.
 3. Die JSON-Datei, die Google beim Anlegen des Clients anbietet, in FamHub auswählen (oder Client-ID und Client-Secret einfügen) und **Prüfen und speichern**. FamHub fragt bei Google nach, ob die Daten stimmen, und warnt, wenn die Weiterleitungs-URI fehlt.
 4. Fertig: Eltern verbinden ihr Google-Konto unter _Kalender → Einstellungen_.
 
@@ -485,7 +497,7 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
    - Zeigt das Mikrofon oben rechts „Antippen“, einmal auf den Bildschirm tippen. Danach hört das Tablet zu, bis die Seite neu lädt. Falls das nach jedem Neuladen nötig ist, kann in Fully _Web Content Settings → Autoplay Videos_ helfen.
    - Das Tablet hört zu, solange FamHub in Fully offen ist. Bei ausgeschaltetem Bildschirm hört es je nach Android-Version nicht. Mit der Bewegungserkennung geht das Display an, sobald jemand davorsteht.
 
-Unabhängig von Fully dunkelt FamHub den Bildschirm nachts selbst ab (22 bis 6 Uhr, nach 30 Sekunden ohne Berührung).
+Unabhängig von Fully dunkelt FamHub den Bildschirm nachts selbst ab (Standard 22 bis 6 Uhr, nach 30 Sekunden ohne Berührung) und zeigt tagsüber nach einer Weile eure Fotos als Diashow. Den _Screensaver_ von Fully deshalb ausgeschaltet lassen.
 Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerung von Fully (Plus) zum Aus- und Einschalten des Bildschirms.
 
 ## Sicherheit (Überblick)

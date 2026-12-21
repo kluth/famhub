@@ -42,6 +42,7 @@ export default defineConfig({
 				GOOGLE_TOKEN_URL: `http://localhost:${MOCK_PORT}/token`,
 				GOOGLE_REVOKE_URL: `http://localhost:${MOCK_PORT}/revoke`,
 				GOOGLE_CALENDAR_API_URL: `http://localhost:${MOCK_PORT}/calendar/v3`,
+				GOOGLE_PHOTOS_PICKER_URL: `http://localhost:${MOCK_PORT}/photospicker/v1`,
 				PUSH_ALLOW_ANY_ENDPOINT: 'true',
 				ALLOW_PRIVATE_FETCH: 'true',
 				VAPID_SUBJECT: 'mailto:e2e@example.test',

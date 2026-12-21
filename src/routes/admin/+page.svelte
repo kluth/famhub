@@ -174,7 +174,13 @@
 						'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com',
 						'Google Calendar API'
 					)}
-					öffnen und auf <strong>Aktivieren</strong> tippen.
+					öffnen und auf <strong>Aktivieren</strong> tippen. Für Fotos im Bildschirmschoner
+					zusätzlich die
+					{@render extern(
+						'https://console.cloud.google.com/apis/library/photospicker.googleapis.com',
+						'Google Photos Picker API'
+					)}
+					aktivieren (optional).
 				</li>
 				<li>
 					Unter
@@ -190,6 +196,8 @@
 						<li>…/auth/calendar.events</li>
 						<li>…/auth/calendar.calendarlist.readonly</li>
 					</ul>
+					Für Google Fotos zusätzlich
+					<span class="font-mono text-xs break-all">…/auth/photospicker.mediaitems.readonly</span>.
 				</li>
 				<li>
 					Unter

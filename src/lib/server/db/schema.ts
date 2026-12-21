@@ -9,12 +9,14 @@ import {
 	timestamp,
 	uniqueIndex,
 	index,
-	primaryKey
+	primaryKey,
+	customType
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
 export const memberRole = pgEnum('member_role', ['parent', 'child']);
 export const inviteKind = pgEnum('invite_kind', ['family', 'member']);
@@ -76,6 +78,13 @@ export const families = pgTable('families', {
 	offersZip: text('offers_zip'),
 	/** Gewählte Märkte (marktguru-Kennung, z. B. „lidl“); leer = alle */
 	offersRetailers: text('offers_retailers').array().notNull().default([]),
+	/** Bildschirmschoner am Tablet: nach so vielen Minuten ohne Berührung (0 = aus) */
+	screensaverMinutes: integer('screensaver_minutes').notNull().default(5),
+	/** Sekunden je Foto in der Diashow */
+	slideSeconds: integer('slide_seconds').notNull().default(15),
+	/** Nachtruhe (volle Stunden): Bildschirm dunkel statt Fotos */
+	nightStart: integer('night_start').notNull().default(22),
+	nightEnd: integer('night_end').notNull().default(6),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -651,3 +660,30 @@ export type Countdown = typeof countdowns.$inferSelect;
 export type Dish = typeof dishes.$inferSelect;
 export type Meal = typeof meals.$inferSelect;
 export type WasteRuleRow = typeof wasteRules.$inferSelect;
+
+/** Fotos für den Bildschirmschoner (verkleinert, als JPEG/PNG/WebP in der Datenbank) */
+export const photos = pgTable(
+	'photos',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		addedBy: uuid('added_by').references(() => members.id, { onDelete: 'set null' }),
+		/** upload | google */
+		source: text('source').notNull(),
+		/** Google-Fotos-ID, damit dasselbe Foto nicht doppelt kommt */
+		sourceRef: text('source_ref'),
+		mime: text('mime').notNull(),
+		width: integer('width'),
+		height: integer('height'),
+		takenAt: tstz('taken_at'),
+		data: bytea('data').notNull(),
+		thumb: bytea('thumb').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('photos_family_idx').on(t.familyId, t.createdAt),
+		uniqueIndex('photos_source_ref_idx').on(t.familyId, t.sourceRef)
+	]
+);

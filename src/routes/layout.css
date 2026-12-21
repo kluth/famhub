@@ -72,6 +72,17 @@
 	/* Punkte/Sterne */
 	--color-star: #f0c35e;
 
+	/* Bildschirmschoner: Fotos zoomen langsam heran */
+	--animate-saver-zoom: saver-zoom 15s ease-out forwards;
+	@keyframes saver-zoom {
+		from {
+			transform: scale(1);
+		}
+		to {
+			transform: scale(1.07);
+		}
+	}
+
 	--radius-card: 0.875rem;
 	--radius-control: 0.625rem;
 }

@@ -8,6 +8,7 @@ import { todayFor } from '#lib/server/today.js';
 import { liveKey } from '#lib/live-topics.js';
 import { upcomingFor } from '#lib/server/special-days.js';
 import { serverHears, serverSpeaks } from '#lib/server/voice/speech.js';
+import { photoCount } from '#lib/server/photos.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -17,15 +18,17 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('devices'),
 		liveKey('shopping'),
 		liveKey('chores'),
-		liveKey('calendar')
+		liveKey('calendar'),
+		liveKey('photos')
 	);
-	const [familyMembers, activeMember, lists, board, points, special] = await Promise.all([
+	const [familyMembers, activeMember, lists, board, points, special, photos] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
 		listLists(family.id),
 		choreBoard(family.id, todayFor(family)),
 		balances(family.id),
-		upcomingFor(family, 30)
+		upcomingFor(family, 30),
+		photoCount(family.id)
 	]);
 	// Aktivität verlängert die PIN-Anmeldung
 	if (activeMember) await setKioskMember(device.id, activeMember.id);
@@ -46,6 +49,13 @@ export const load: LayoutServerLoad = async (event) => {
 			/** Liest der Server die Antworten vor (Piper/ElevenLabs), oder das Tablet selbst? */
 			speech: serverSpeaks(family),
 			modelUrl: '/voice/vosk-model-small-de-0.15.tar.gz'
+		},
+		screensaver: {
+			minutes: family.screensaverMinutes,
+			seconds: family.slideSeconds,
+			nightStart: family.nightStart,
+			nightEnd: family.nightEnd,
+			photos
 		},
 		badges: {
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
