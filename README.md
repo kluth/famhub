@@ -343,6 +343,13 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
 - `docker compose ps`: Die App sollte `healthy` sein (`/healthz` prüft die Datenbank).
 - `docker compose logs -f app` zeigt Fehler beim Kalender-Abgleich oder beim Push-Versand.
 - **Anmeldung klappt nicht**: `FAMHUB_ORIGIN` muss genau der Adresse im Browser entsprechen (mit `https://` bzw. `http://` und Port, ohne `/` am Ende). Nach einer Änderung: `docker compose up -d`.
+- **Einrichtungslink verloren**: Er steht nur im Log der laufenden App. `docker compose restart app`, danach `docker compose logs app | grep setup` (nur solange es noch kein Konto gibt).
+- **Im Heimnetz nicht erreichbar** (auf dem Server selbst aber schon): Zuerst auf dem Handy oder Tablet `http://<server-ip>:3000/healthz` öffnen, dort sollte „ok“ stehen. Prüfen, ob `FAMHUB_BIND=0.0.0.0` in `.env` steht und das Gerät nicht im Gast-WLAN ist. Eine Firewall auf dem Server muss Port 3000 für das Heimnetz freigeben, bei `ufw` z. B.:
+  ```bash
+  sudo ufw allow from 192.168.178.0/24 to any port 3000 proto tcp
+  sudo ufw route allow proto tcp from 192.168.178.0/24 to any port 3000
+  ```
+  Bei `nftables` mit der Beispielregel von Arch (`chain forward … policy drop`) kommt Docker-Verkehr ebenfalls nicht durch.
 - **Tablet zeigt „offline“**: Die Live-Verbindung wird automatisch wiederhergestellt. Bleibt der Hinweis, die Internetverbindung des Tablets prüfen.
 
 ## Tablet einrichten (Fully Kiosk Browser)
