@@ -179,7 +179,9 @@
 								<span class="block text-xs text-muted tabular-nums">
 									{timeLabel(e, day, tz)}
 								</span>
-								<span class="line-clamp-2 text-base leading-tight font-semibold">{e.title}</span>
+								<span class="block text-base leading-tight font-semibold break-words hyphens-auto">
+									{e.title}
+								</span>
 							</button>
 						{/each}
 					</div>

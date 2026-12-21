@@ -106,7 +106,7 @@
 					<header class="flex items-center gap-3">
 						<Avatar member={col.member} size="md" />
 						<div class="min-w-0">
-							<p class="truncate text-xl font-bold">{col.member.displayName}</p>
+							<p class="text-xl font-bold break-words hyphens-auto">{col.member.displayName}</p>
 							<p class="font-bold text-star tabular-nums">⭐ {data.points[col.member.id] ?? 0}</p>
 						</div>
 					</header>

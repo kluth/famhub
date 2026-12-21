@@ -89,7 +89,7 @@
 	>
 		{#if meal}
 			<span class="text-5xl" aria-hidden="true">{meal.icon}</span>
-			<span class="line-clamp-2 text-lg leading-tight font-semibold break-words hyphens-auto">
+			<span class="text-lg leading-tight font-semibold break-words hyphens-auto">
 				{meal.title}
 			</span>
 		{:else}

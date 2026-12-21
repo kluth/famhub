@@ -34,7 +34,7 @@
 				<p class="text-5xl leading-none font-light tracking-tight tabular-nums">
 					{weather.current.temperature}°
 				</p>
-				<p class="mt-1 truncate text-lg text-muted">{weather.current.label}</p>
+				<p class="mt-1 text-lg break-words hyphens-auto text-muted">{weather.current.label}</p>
 			</div>
 		</div>
 		{#if weather.days[0]}

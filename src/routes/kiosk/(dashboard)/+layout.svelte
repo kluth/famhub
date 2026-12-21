@@ -290,7 +290,7 @@
 								</span>
 							{/if}
 						</span>
-						<span class="w-full truncate text-base leading-tight font-semibold">
+						<span class="w-full text-base leading-tight font-semibold break-words hyphens-auto">
 							{member.displayName}
 						</span>
 					</button>

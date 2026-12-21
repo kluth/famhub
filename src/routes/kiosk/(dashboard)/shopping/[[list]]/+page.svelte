@@ -21,7 +21,7 @@
 				aria-current={l.id === data.list.id ? 'page' : undefined}
 			>
 				<span class="text-2xl" aria-hidden="true">{l.icon}</span>
-				<span class="grow truncate">{l.name}</span>
+				<span class="min-w-0 grow break-words hyphens-auto">{l.name}</span>
 				{#if l.openCount > 0}
 					<span class="count">{l.openCount}</span>
 				{/if}

@@ -88,11 +88,13 @@
 				data-testid="today-meal"
 			>
 				<span class="text-2xl" aria-hidden="true">{data.meal.icon}</span>
-				<span class="min-w-0 grow truncate">
+				<span class="min-w-0 grow">
 					<span class="block text-sm font-bold text-accent">
 						Heute {SLOT_LABELS[data.meal.slot]}:
 					</span>
-					<span class="block truncate text-lg font-semibold">{data.meal.title}</span>
+					<span class="block text-lg font-semibold break-words hyphens-auto">
+						{data.meal.title}
+					</span>
 				</span>
 			</a>
 		{/if}
@@ -106,7 +108,9 @@
 						data-testid="special-chip"
 					>
 						<span class="text-2xl" aria-hidden="true">{day.icon}</span>
-						<span class="min-w-0 grow truncate font-semibold">{specialTitle(day)}</span>
+						<span class="min-w-0 grow font-semibold break-words hyphens-auto">
+							{specialTitle(day)}
+						</span>
 						<span class="shrink-0 text-muted">{sleepLabel(day.days)}</span>
 					</li>
 				{/each}
@@ -183,7 +187,7 @@
 					<span class="w-28 shrink-0 text-sm whitespace-nowrap text-muted tabular-nums">
 						{timeLabel(e, day, data.family.timezone)}
 					</span>
-					<span class="truncate text-lg">{e.title}</span>
+					<span class="min-w-0 text-lg break-words hyphens-auto">{e.title}</span>
 				</li>
 			{/each}
 		</ul>

@@ -105,7 +105,7 @@
 				{#each data.members as m (m.id)}
 					<li class="flex items-center gap-3">
 						<Avatar member={m} size="sm" />
-						<span class="grow truncate text-lg">{m.displayName}</span>
+						<span class="min-w-0 grow text-lg break-words hyphens-auto">{m.displayName}</span>
 						<span class="text-lg font-bold text-star tabular-nums">
 							⭐ {data.points[m.id] ?? 0}
 						</span>
@@ -135,7 +135,7 @@
 	<li class="flex items-center gap-2">
 		{#if m}<Avatar member={m} size="sm" />{/if}
 		<span class="text-2xl" aria-hidden="true">{wish.icon}</span>
-		<span class="truncate">{wish.title}</span>
+		<span class="min-w-0 break-words hyphens-auto">{wish.title}</span>
 	</li>
 {/snippet}
 

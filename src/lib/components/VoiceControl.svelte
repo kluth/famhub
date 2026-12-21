@@ -85,7 +85,9 @@
 			{#if voice.status === 'error'}<MicOff class="size-6" />{:else}<Mic class="size-6" />{/if}
 		</span>
 	</span>
-	<span class="w-full truncate text-center leading-tight">{STATUS_TEXT[voice.status]}</span>
+	<span class="w-full text-center leading-tight break-words hyphens-auto">
+		{STATUS_TEXT[voice.status]}
+	</span>
 </button>
 
 {#if voice.overlay}

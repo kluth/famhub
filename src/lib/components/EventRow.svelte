@@ -39,9 +39,9 @@
 		{timeLabel(event, day, timezone)}
 	</span>
 	<span class="min-w-0 grow">
-		<span class="block truncate font-bold">{event.title}</span>
+		<span class="block font-bold break-words hyphens-auto">{event.title}</span>
 		{#if event.location}
-			<span class="flex items-center gap-1 truncate text-xs text-muted">
+			<span class="flex items-start gap-1 text-xs break-words hyphens-auto text-muted">
 				<MapPin class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">Ort:</span>
 				{event.location}
 			</span>
