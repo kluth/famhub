@@ -97,8 +97,15 @@ test('Kinder ohne PIN haken per Name ab, Kinder mit PIN brauchen die Freigabe', 
 	expect(who.pending).toBeTruthy();
 	expect((await say('Tom', who.pending)).say).toContain('dafür musst du dich bitte erst');
 
+	// Kinder ohne PIN: deutlich als eingeschaltet erkennbar, kein ausgegrautes Häkchen
+	await parent.goto('/app/members');
+	await parent.getByRole('link', { name: /Lina/ }).click();
+	await expect(parent.getByTestId('voice-by-name-auto')).toContainText('Eingeschaltet');
+	await expect(parent.getByTestId('voice-by-name')).toHaveCount(0);
+
 	await parent.goto('/app/members');
 	await parent.getByRole('link', { name: /Tom/ }).click();
+	await expect(parent.getByTestId('voice-by-name-auto')).toHaveCount(0);
 	await parent.getByTestId('voice-by-name').check();
 	await parent
 		.getByTestId('voice-by-name')

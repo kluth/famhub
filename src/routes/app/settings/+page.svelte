@@ -140,9 +140,16 @@
 					Der Whisper-Dienst ist eingetragen, antwortet aber nicht. Läuft der Container „whisper“?
 				{:else}
 					Auf dem Server ist noch keine Spracherkennung eingerichtet. Im Fully Kiosk Browser braucht
-					es den Whisper-Dienst (siehe README, „Sprachsteuerung“).
+					es dafür den Whisper-Dienst. Nachrüsten auf dem Server (lädt ~3 GB):
 				{/if}
 			</p>
+			{#if data.stt === 'off'}
+				<pre
+					class="overflow-x-auto rounded-control bg-canvas p-3 text-xs ring-1 ring-line"
+					data-testid="voice-install-command"><code
+						>docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | FAMHUB_VOICE=1 bash</code
+					></pre>
+			{/if}
 			<p class="text-xs text-muted">
 				Kinder ohne PIN dürfen per Sprache Aufgaben abhaken, indem sie ihren Namen sagen. Für alle
 				anderen lässt sich das bei <a class="underline" href="/app/members">Mitglieder</a> freischalten.

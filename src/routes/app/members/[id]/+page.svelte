@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -131,31 +132,42 @@
 
 {#if data.can.edit}
 	<section class="card">
-		<form method="POST" action="?/voice" {@attach enhanced()} class="space-y-3">
-			<h2 class="text-lg font-bold">Sprachsteuerung</h2>
-			<label class="flex items-start gap-3">
-				<input
-					type="checkbox"
-					name="voiceByName"
-					class="mt-1 size-5 rounded"
-					checked={data.voiceByName || (data.target.role === 'child' && !data.target.hasPin)}
-					disabled={data.target.role === 'child' && !data.target.hasPin}
-					data-testid="voice-by-name"
-				/>
-				<span>
-					Darf am Tablet per Sprache Aufgaben abhaken, wenn {data.target.displayName} den eigenen Namen
-					sagt („Ich bin {data.target.displayName}, ich habe Zähne geputzt“) – ohne PIN.
-					{#if data.target.role === 'child' && !data.target.hasPin}
+		{#if data.target.role === 'child' && !data.target.hasPin}
+			<!-- Kinder ohne PIN: immer erlaubt – ein ausgegrautes Häkchen sähe aus wie „aus“ -->
+			<div class="space-y-2" data-testid="voice-by-name-auto">
+				<h2 class="text-lg font-bold">Sprachsteuerung</h2>
+				<p class="flex items-start gap-2">
+					<CircleCheck class="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
+					<span>
+						<strong>Eingeschaltet:</strong>
+						{data.target.displayName} kann am Tablet per Sprache Aufgaben abhaken, z. B. „Ich bin {data
+							.target.displayName}, ich habe Zähne geputzt“.
 						<span class="block text-sm text-muted">
-							Gilt automatisch, weil {data.target.displayName} keine PIN hat.
+							Das gilt automatisch, weil {data.target.displayName} keine PIN hat. Mit PIN lässt es sich
+							hier ein- und ausschalten.
 						</span>
-					{/if}
-				</span>
-			</label>
-			{#if !(data.target.role === 'child' && !data.target.hasPin)}
+					</span>
+				</p>
+			</div>
+		{:else}
+			<form method="POST" action="?/voice" {@attach enhanced()} class="space-y-3">
+				<h2 class="text-lg font-bold">Sprachsteuerung</h2>
+				<label class="flex items-start gap-3">
+					<input
+						type="checkbox"
+						name="voiceByName"
+						class="mt-1 size-5 rounded"
+						checked={data.voiceByName}
+						data-testid="voice-by-name"
+					/>
+					<span>
+						Darf am Tablet per Sprache Aufgaben abhaken, wenn {data.target.displayName} den eigenen Namen
+						sagt („Ich bin {data.target.displayName}, ich habe Zähne geputzt“) – ohne PIN.
+					</span>
+				</label>
 				<button class="btn-secondary">Speichern</button>
-			{/if}
-		</form>
+			</form>
+		{/if}
 	</section>
 {/if}
 
