@@ -3,6 +3,8 @@
  * auf dem Server nutzbar; die Angebote selbst kommen von marktguru.
  */
 
+import { parseQuantity } from '#lib/recipes/quantity.js';
+
 /** Was die Oberfläche von einem Angebot braucht (ohne Server-Typen) */
 export type OfferLike = {
 	id: string;
@@ -80,21 +82,71 @@ export function searchTerm(name: string): string | null {
 	return words.length ? words.join(' ') : null;
 }
 
-/**
- * Passt das Angebot zum Artikel? Jedes Suchwort muss im Produktnamen oder in
- * der Marke stecken – als eigenes Wort oder als Ende eines zusammengesetzten
- * („Milch“ passt zu „Vollmilch“, aber nicht zu „Milchschokolade“).
- */
-export function offerMatches(words: string[], offer: Pick<OfferLike, 'name' | 'brand'>): boolean {
-	if (!words.length) return false;
-	const tokens = fold(`${offer.name} ${offer.brand ?? ''}`)
+/** Aussagekräftige Wörter eines Produktnamens (ohne Zahlen, Prozente, Kürzel) */
+function tokens(text: string | null): string[] {
+	return fold(text ?? '')
 		.split(' ')
-		.filter(Boolean)
+		.filter((t) => t.length >= 2 && !/^\d/.test(t))
 		.map(stem);
-	return words.every((w) => {
-		const s = stem(w);
-		return tokens.some((t) => t === s || (s.length >= 4 && t.endsWith(s)));
-	});
+}
+
+function fits(token: string, word: string) {
+	const s = stem(word);
+	return token === s || (s.length >= 4 && token.endsWith(s));
+}
+
+/**
+ * Wie gut passt das Angebot zum Artikel? Deutsche Wörter tragen ihre
+ * Bedeutung am Ende: „Vollmilch“ ist Milch, „Milchschokolade“ und
+ * „Schoko-Milch-Riegel“ sind es nicht.
+ * - 2: Das letzte Wort des Produkts passt (und alle Wörter des Artikels stehen da)
+ * - 1: Die Kategorie passt (Kerrygold „Extra“ in „Butter“)
+ * - 0: passt nicht
+ */
+export function matchScore(
+	words: string[],
+	offer: Pick<OfferLike, 'name' | 'brand' | 'category'>
+): number {
+	if (!words.length) return 0;
+	const name = tokens(offer.name);
+	const all = [...name, ...tokens(offer.brand)];
+	const head = name.at(-1);
+	const core = words.at(-1) as string;
+	if (head && fits(head, core) && words.every((w) => all.some((t) => fits(t, w)))) return 2;
+	// Kategorien wie „Sahne, Schmand und Crème fraîche“: je Teil zählt das letzte Wort,
+	// „Eier-Teigwaren“ sind also Teigwaren und keine Eier
+	const parts = (offer.category ?? '').split(/,|&|\bund\b/i).map(tokens);
+	const category = parts.flat();
+	if (
+		parts.some((part) => part.length > 0 && fits(part.at(-1) as string, core)) &&
+		words.slice(0, -1).every((w) => [...all, ...category].some((t) => fits(t, w)))
+	) {
+		return 1;
+	}
+	return 0;
+}
+
+const UNIT_BASE: Record<string, number> = { g: 1, kg: 1000, ml: 1, l: 1000 };
+
+/**
+ * Preis je kg/l (bzw. je Stück), um verschieden große Packungen zu vergleichen:
+ * 1 l Milch für 0,99 € schlägt 0,4 l Milchgetränk für 0,79 €.
+ */
+export function unitPrice(offer: Pick<OfferLike, 'price' | 'pack'>): number {
+	const q = offer.pack ? parseQuantity(offer.pack) : null;
+	if (!q || !(q.amount > 0)) return offer.price;
+	const base = q.unit ? UNIT_BASE[q.unit] : 1;
+	if (!base) return offer.price;
+	const amount = q.amount * base;
+	return q.unit ? (offer.price / amount) * 1000 : offer.price / amount;
+}
+
+/** Passt das Angebot überhaupt zum Artikel? */
+export function offerMatches(
+	words: string[],
+	offer: Pick<OfferLike, 'name' | 'brand' | 'category'>
+): boolean {
+	return matchScore(words, offer) > 0;
 }
 
 /** Läuft das Angebot an diesem Tag (yyyy-mm-dd, Ortszeit der Familie)? */
@@ -124,7 +176,20 @@ export function bestOffer<T extends OfferLike>(
 	opts: { day: string; retailers: string[] }
 ): T | null {
 	const words = itemWords(name);
-	return relevantOffers(offers, opts).find((o) => offerMatches(words, o)) ?? null;
+	let best: T | null = null;
+	let bestScore = 0;
+	// Bessere Übereinstimmung zuerst, dann der günstigste Preis je kg/l
+	for (const o of relevantOffers(offers, opts)) {
+		const score = matchScore(words, o);
+		if (
+			score > bestScore ||
+			(score > 0 && score === bestScore && best && unitPrice(o) < unitPrice(best))
+		) {
+			best = o;
+			bestScore = score;
+		}
+	}
+	return best;
 }
 
 const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });

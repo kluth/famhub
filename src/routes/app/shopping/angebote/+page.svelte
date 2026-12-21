@@ -92,6 +92,9 @@
 		{#if data.zip}
 			<fieldset>
 				<legend class="label">Nur diese Märkte (keiner angehakt = alle)</legend>
+				<p class="mb-2 text-xs text-muted">
+					Tipp: Großhändler wie METRO (nur mit Kundenkarte) oder Möbelhäuser einfach weglassen.
+				</p>
 				{#if data.retailers.length === 0}
 					<p class="text-sm text-muted">
 						Die Märkte erscheinen hier, sobald die ersten Angebote geladen sind.

@@ -228,13 +228,12 @@ function amount(text: string | null): Amount | null {
 /**
  * Preis für die gewünschte Menge, ausgehend vom Preis einer Packung.
  * `each`: Gewicht eines Stücks in g (Obst/Gemüse), um Stück und kg umzurechnen.
- * `wholePacks`: nur ganze Packungen (Angebote: man kauft keine halbe Packung).
  */
 export function scalePrice(
 	cents: number,
 	pack: string | null,
 	want: string | null,
-	opts: { each?: number; wholePacks?: boolean } = {}
+	opts: { each?: number } = {}
 ): number {
 	const w = amount(want);
 	if (!w) return cents;
@@ -248,7 +247,6 @@ export function scalePrice(
 		packs = w.value / opts.each / p.value;
 	} else if (w.kind === 'count') packs = w.value;
 	else packs = 1;
-	if (opts.wholePacks) packs = Math.max(1, Math.ceil(packs - 0.01));
 	return Math.max(1, Math.round(cents * packs));
 }
 
@@ -275,14 +273,16 @@ export function priceItem(
 	if (known.taken) {
 		return { cents: known.taken.cents, source: 'offer', ownCents };
 	}
+	const typical = typicalPrice(item.name);
 	if (known.offer) {
+		// Ohne Menge auf der Liste: die übliche Menge (12 × 1 l Milch im Angebot → 1 l)
+		const want = item.quantity ?? typical?.pack ?? null;
 		return {
-			cents: scalePrice(known.offer.price, known.offer.pack, item.quantity, { wholePacks: true }),
+			cents: scalePrice(known.offer.price, known.offer.pack, want, { each: typical?.each }),
 			source: 'offer',
 			ownCents
 		};
 	}
-	const typical = typicalPrice(item.name);
 	if (known.own) {
 		return {
 			cents: scalePrice(known.own.cents, known.own.quantity, item.quantity, {

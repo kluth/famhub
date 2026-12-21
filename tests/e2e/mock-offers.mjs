@@ -8,9 +8,9 @@ const iso = (/** @type {number} */ offset) => new Date(Date.now() + offset * day
 /**
  * @param {number} id @param {string} name @param {string|null} brand
  * @param {string} key @param {string} retailer @param {number} price @param {number|null} oldPrice
- * @param {number} volume @param {string} unit
+ * @param {number} volume @param {string} unit @param {string} category
  */
-function offer(id, name, brand, key, retailer, price, oldPrice, volume, unit) {
+function offer(id, name, brand, key, retailer, price, oldPrice, volume, unit, category) {
 	return {
 		id,
 		price,
@@ -19,7 +19,7 @@ function offer(id, name, brand, key, retailer, price, oldPrice, volume, unit) {
 		product: { id: id + 1000, name, description: null },
 		brand: brand ? { name: brand } : null,
 		advertisers: [{ uniqueName: key, name: retailer }],
-		categories: [{ name: 'Lebensmittel' }],
+		categories: [{ name: category }],
 		validityDates: [{ from: iso(-1), to: iso(5) }],
 		unit: { shortName: unit, name: unit },
 		description: null,
@@ -31,16 +31,19 @@ function offer(id, name, brand, key, retailer, price, oldPrice, volume, unit) {
 
 const OFFERS = {
 	milch: [
-		offer(9001, 'Frische Vollmilch 3,5 %', 'Milbona', 'lidl', 'Lidl', 0.99, 1.19, 1, 'l'),
-		offer(9002, 'H-Milch 1,5 %', 'Milsani', 'aldi-sued', 'Aldi Süd', 1.05, null, 1, 'l'),
-		offer(9003, 'Milchschokolade', 'Milka', 'penny', 'Penny', 0.79, 1.29, 100, 'g')
+		offer(9001, 'Frische Vollmilch 3,5 %', 'Milbona', 'lidl', 'Lidl', 0.99, 1.19, 1, 'l', 'Milch'),
+		offer(9002, 'H-Milch 1,5 %', 'Milsani', 'aldi-sued', 'Aldi Süd', 1.05, null, 1, 'l', 'Milch'),
+		offer(9003, 'Milchschokolade', 'Milka', 'penny', 'Penny', 0.79, 1.29, 100, 'g', 'Schokoladen'),
+		offer(9005, 'Milch Reis', 'Müller', 'penny', 'Penny', 0.39, null, 200, 'g', 'Desserts')
 	],
-	kaffee: [offer(9010, 'Krönung Kaffee gemahlen', 'Jacobs', 'lidl', 'Lidl', 4.99, 6.99, 500, 'g')]
+	kaffee: [
+		offer(9010, 'Krönung Kaffee gemahlen', 'Jacobs', 'lidl', 'Lidl', 4.99, 6.99, 500, 'g', 'Kaffee')
+	]
 };
 
 /** Abgelaufen: darf nicht erscheinen */
 OFFERS.milch.push({
-	...offer(9004, 'Weidemilch', 'Alt', 'rewe', 'Rewe', 0.5, 1.29, 1, 'l'),
+	...offer(9004, 'Weidemilch', 'Alt', 'rewe', 'Rewe', 0.5, 1.29, 1, 'l', 'Milch'),
 	validityDates: [{ from: iso(-9), to: iso(-2) }]
 });
 

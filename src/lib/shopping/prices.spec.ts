@@ -3,9 +3,11 @@ import {
 	bestOffer,
 	fold,
 	itemWords,
+	matchScore,
 	offerMatches,
 	offerValidOn,
 	searchTerm,
+	unitPrice,
 	validUntil,
 	type OfferLike
 } from './offers.js';
@@ -40,13 +42,38 @@ describe('Angebote zuordnen', () => {
 		expect(searchTerm('2 Packungen')).toBe(null);
 		expect(searchTerm('H-Milch')).toBe('milch');
 	});
-	it('passt auf Wort oder Ende eines zusammengesetzten Worts', () => {
-		const words = itemWords('Milch');
-		expect(offerMatches(words, { name: 'Frische Vollmilch 3,5 %', brand: null })).toBe(true);
-		expect(offerMatches(words, { name: 'Milchschokolade', brand: 'Milka' })).toBe(false);
-		expect(offerMatches(itemWords('Tomaten'), { name: 'Rispentomate', brand: null })).toBe(true);
-		expect(offerMatches(itemWords('Kaffee'), { name: 'Krönung', brand: 'Jacobs' })).toBe(false);
-		expect(offerMatches([], { name: 'x', brand: null })).toBe(false);
+	it('passt auf das Kernwort am Ende oder die Kategorie', () => {
+		const milk = itemWords('Milch');
+		const o = (name: string, brand: string | null = null, category: string | null = null) => ({
+			name,
+			brand,
+			category
+		});
+		expect(matchScore(milk, o('Frische Vollmilch 3,5 %'))).toBe(2);
+		expect(matchScore(milk, o('Haltbare Milch', 'Weihenstephan', 'Milch'))).toBe(2);
+		expect(matchScore(milk, o('Milchschokolade', 'Milka'))).toBe(0);
+		expect(matchScore(milk, o('Schoko-Milch-Riegel', 'Choceur', 'Schokoladen'))).toBe(0);
+		expect(matchScore(milk, o('Milch Reis', 'Müller', 'Desserts'))).toBe(0);
+		// Marke allein reicht nicht
+		expect(matchScore(milk, o('Hartkäse', 'Salzburg Milch', 'Käse'))).toBe(0);
+		const butter = itemWords('Butter');
+		expect(matchScore(butter, o('Extra', 'Kerrygold', 'Butter'))).toBe(1);
+		expect(matchScore(butter, o('Kräuter-Butter', 'Meggle', 'Butter'))).toBe(2);
+		expect(matchScore(butter, o('Butter Croissant', 'Bridor', 'Tiefkühlbackwaren'))).toBe(0);
+		expect(matchScore(itemWords('Eier'), o('Eierlikör', 'Verpoorten', 'Liköre'))).toBe(0);
+		expect(offerMatches(itemWords('Tomaten'), o('Rispentomate'))).toBe(true);
+		expect(offerMatches(itemWords('Kaffee'), o('Krönung', 'Jacobs', 'Kaffee'))).toBe(true);
+		expect(offerMatches(itemWords('Kaffee'), o('Krönung', 'Jacobs'))).toBe(false);
+		expect(matchScore(itemWords('Haltbare Milch'), o('H-Milch', null, 'Milch'))).toBe(0);
+		expect(matchScore(itemWords('Haltbare Milch'), o('Haltbare Vollmilch'))).toBe(2);
+		expect(offerMatches([], o('x'))).toBe(false);
+		expect(matchScore(itemWords('Eier'), o('Croissants', 'Knack & Back', 'Eier-Teigwaren'))).toBe(
+			0
+		);
+		expect(matchScore(itemWords('Eier'), o('Freilandeier M', 'Gut Bio', 'Eier'))).toBe(1);
+		expect(
+			matchScore(itemWords('Schmand'), o('Original', 'Milram', 'Sahne, Schmand und Crème fraîche'))
+		).toBe(1);
 	});
 	it('Gültigkeit und günstigstes Angebot der gewählten Märkte', () => {
 		const old = offer({ id: '2', price: 50, validTo: '2026-12-19T22:59:59.000Z' });
@@ -59,6 +86,24 @@ describe('Angebote zuordnen', () => {
 		expect(bestOffer('Milch', [aldi, old, lidl], { day, retailers: [] })?.id).toBe('4');
 		expect(bestOffer('Milch', [aldi, old, lidl], { day, retailers: ['aldi-sued'] })?.id).toBe('3');
 		expect(bestOffer('Butter', [aldi, lidl], { day, retailers: [] })).toBe(null);
+		// Name schlägt Kategorie, auch wenn die Kategorie-Treffer billiger sind
+		const marge = offer({
+			id: '5',
+			name: 'Original',
+			brand: 'Lätta',
+			category: 'Butter',
+			price: 99
+		});
+		const butter = offer({ id: '6', name: 'Markenbutter', category: 'Butter', price: 149 });
+		expect(bestOffer('Butter', [marge, butter], { day, retailers: [] })?.id).toBe('6');
+		expect(bestOffer('Butter', [marge], { day, retailers: [] })?.id).toBe('5');
+		// Preis je Liter entscheidet, nicht der Packungspreis
+		const drink = offer({ id: '7', name: 'Müllermilch', price: 79, pack: '0.4 l' });
+		const milk = offer({ id: '8', name: 'Haltbare Milch', price: 99, pack: '1 l' });
+		expect(bestOffer('Milch', [drink, milk], { day, retailers: [] })?.id).toBe('8');
+		expect(unitPrice(drink)).toBeCloseTo(197.5);
+		expect(unitPrice(offer({ price: 299, pack: '8 Stk' }))).toBeCloseTo(37.375);
+		expect(unitPrice(offer({ price: 299, pack: null }))).toBe(299);
 	});
 	it('„bis Sa“', () => {
 		expect(validUntil('2026-12-26T22:59:59.000Z', '2026-12-21')).toBe('bis Sa');
@@ -88,9 +133,6 @@ describe('Preise', () => {
 		expect(scalePrice(99, '500 g', '2x')).toBe(198);
 		expect(scalePrice(99, '500 g', null)).toBe(99);
 		expect(scalePrice(99, '500 g', 'etwas')).toBe(99);
-		// Angebote: nur ganze Packungen
-		expect(scalePrice(499, '500 g', '600 g', { wholePacks: true })).toBe(998);
-		expect(scalePrice(499, '500 g', '250 g', { wholePacks: true })).toBe(499);
 	});
 	it('Reihenfolge: übernommenes Angebot, Angebot, eigener Preis, typischer Preis', () => {
 		const milk = { name: 'Milch', quantity: '2 l' };
@@ -100,6 +142,10 @@ describe('Preise', () => {
 			ownCents: null
 		});
 		expect(priceItem(milk, { offer: { price: 99, pack: '1 l' } })?.cents).toBe(198);
+		// Großpackung im Angebot, keine Menge auf der Liste: übliche Menge (1 l)
+		expect(
+			priceItem({ name: 'Milch', quantity: null }, { offer: { price: 800, pack: '12 l' } })?.cents
+		).toBe(67);
 		expect(priceItem(milk, { own: { cents: 115, quantity: '1 l' } })).toEqual({
 			cents: 230,
 			source: 'own',
