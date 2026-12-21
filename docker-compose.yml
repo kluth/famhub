@@ -1,7 +1,7 @@
 # FamHub auf dem Heimserver
 #
 # Am einfachsten mit dem Installationsskript (legt .env an, startet alles, zeigt den Einrichtungslink):
-#   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+#   docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 #
 # Von Hand:
 #   1. cp .env.example .env  und Werte anpassen

@@ -4,7 +4,7 @@
 # FamHub installieren oder aktualisieren – mit Docker, ohne den Quellcode.
 # Fehlt Docker (Linux), wird es auf Nachfrage installiert: get.docker.com bzw. pacman (Arch), apk, zypper.
 #
-#   Docker schon da:   docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+#   Docker schon da:   docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 #   Frischer Server:   curl -fsSL <Adresse dieses Skripts> | bash      (siehe README)
 #
 # Erneut ausführen = aktualisieren (neues Image ziehen, .env bleibt erhalten).
@@ -31,6 +31,8 @@
 #                   liegt dort famhub-image.tar, wird das Image daraus geladen
 #   FAMHUB_YES=1    keine Rückfragen, Standardwerte nehmen
 set -euo pipefail
+# Nach dem Neustart mit dem frischen Skript (siehe unten) die Kopie wieder aufräumen
+if [[ -f "${FAMHUB_INSTALL_FRESH:-}" ]]; then trap 'rm -f "$FAMHUB_INSTALL_FRESH"' EXIT; fi
 
 IMAGE="${FAMHUB_IMAGE:-ghcr.io/kluth/famhub:latest}"
 DIR="${FAMHUB_DIR:-$HOME/famhub}"
@@ -297,6 +299,15 @@ else
   echo <TOKEN> | docker login ghcr.io -u <github-name> --password-stdin
 (Token mit dem Recht „read:packages“ unter GitHub → Settings → Developer settings → Tokens)"
 		fi
+	fi
+	# Kam dieses Skript aus einem älteren, zwischengespeicherten Image? Einmal mit dem Skript
+	# aus dem eben geladenen Image neu starten, damit Skript und Image zusammenpassen.
+	if [[ -z "${FAMHUB_INSTALL_FRESH:-}" ]]; then
+		fresh="$(mktemp)"
+		if docker run --rm "$IMAGE" cat /app/deploy/install.sh >"$fresh" 2>/dev/null && [[ -s "$fresh" ]]; then
+			FAMHUB_INSTALL_FRESH="$fresh" exec bash "$fresh"
+		fi
+		rm -f "$fresh"
 	fi
 	docker run --rm "$IMAGE" cat /app/deploy/docker-compose.yml >docker-compose.yml.new
 	docker run --rm "$IMAGE" cat /app/deploy/.env.example >.env.example

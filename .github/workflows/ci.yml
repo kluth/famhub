@@ -324,7 +324,7 @@ jobs:
             echo "Installieren oder aktualisieren auf dem Server:"
             echo
             echo '```bash'
-            echo "docker run --rm $IMAGE cat /app/deploy/install.sh | bash"
+            echo "docker run --rm --pull always $IMAGE cat /app/deploy/install.sh | bash"
             echo '```'
             echo
             echo "Tags:"
@@ -354,7 +354,7 @@ jobs:
             echo "## Installieren / Aktualisieren"
             echo
             echo '```bash'
-            echo "docker run --rm $IMAGE cat /app/deploy/install.sh | bash"
+            echo "docker run --rm --pull always $IMAGE cat /app/deploy/install.sh | bash"
             echo '```'
             echo
             echo 'Oder mit den angehängten Dateien: `bash install.sh`'

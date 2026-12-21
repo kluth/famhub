@@ -238,7 +238,7 @@ less install.sh && bash install.sh
 **Docker ist schon da**: Das Skript liegt auch im Image:
 
 ```sh
-docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 ```
 
 Ohne root-Rechte nutzt das Skript `sudo` und nimmt deinen Benutzer in die Gruppe `docker` auf. Nach dem nächsten Anmelden geht `docker` dann ohne `sudo`. Mit `FAMHUB_INSTALL_DOCKER=0` installiert es nie selbst, sondern bricht mit einem Hinweis ab. Auf macOS und Windows bitte Docker Desktop installieren.
@@ -391,7 +391,7 @@ Behandle die Backups deshalb wie ein Passwort: Wer sie hat, kann auf die verbund
 
 ```sh
 docker compose restart backup                        # Sicherheitskopie
-docker run --rm ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
+docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 ```
 
 Aus dem Quellcode: `git pull && docker compose up -d --build`.
