@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
-import { families, members, users } from '#lib/server/db/schema.js';
+import { families, members, users, type Family } from '#lib/server/db/schema.js';
 import {
 	invalidateUserSessions,
 	requireFamilyMember,
@@ -14,17 +14,55 @@ import { publish } from '#lib/server/events.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { searchLocation } from '#lib/server/weather.js';
 import { sttStatus } from '#lib/server/voice/stt.js';
+import { encryptToken } from '#lib/server/google/crypto.js';
+import { ElevenLabsError, elevenVoices, type ElevenVoice } from '#lib/server/voice/elevenlabs.js';
+import { elevenKey, isSttProvider } from '#lib/server/voice/speech.js';
+import { isTtsProvider, serverVoiceConfigured } from '#lib/server/voice/tts.js';
 import { isWakeWord } from '#lib/voice/intents.js';
 
 const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
 const searchLimiter = new RateLimiter(30, 5 * 60 * 1000);
 
+/** Stimmenliste je Familie kurz merken – sonst fragt jeder Seitenaufruf bei ElevenLabs an */
+const voiceCache = new Map<string, { at: number; voices: ElevenVoice[] }>();
+const VOICE_CACHE_MS = 10 * 60_000;
+
+async function loadElevenVoices(family: Family) {
+	const cached = voiceCache.get(family.id);
+	if (cached && Date.now() - cached.at < VOICE_CACHE_MS)
+		return { voices: cached.voices, error: null };
+	const key = await elevenKey(family);
+	if (!key) return { voices: [], error: 'Der gespeicherte Schlüssel lässt sich nicht lesen.' };
+	try {
+		const voices = await elevenVoices(key);
+		voiceCache.set(family.id, { at: Date.now(), voices });
+		return { voices, error: null };
+	} catch (e) {
+		if (!(e instanceof ElevenLabsError)) throw e;
+		return { voices: [], error: e.message };
+	}
+}
+
+const VOICE_ID = /^[\w-]{1,64}$/;
+
 export const load: PageServerLoad = async (event) => {
-	const { member } = requireFamilyMember(event);
+	const { member, family } = requireFamilyMember(event);
+	const parent = member.role === 'parent';
 	return {
 		timezones: [...TIMEZONES],
 		/** Whisper-Dienst für die Sprachsteuerung (nur für Eltern interessant) */
-		stt: member.role === 'parent' ? await sttStatus() : null
+		stt: parent ? await sttStatus() : null,
+		/** Spracherkennung und -ausgabe; der Schlüssel selbst verlässt den Server nie */
+		speech: parent
+			? {
+					stt: family.voiceStt,
+					tts: family.voiceTts,
+					serverVoice: serverVoiceConfigured(),
+					hasKey: !!family.voiceElevenKey,
+					voice: family.voiceElevenVoice,
+					eleven: family.voiceElevenKey ? await loadElevenVoices(family) : null
+				}
+			: null
 	};
 };
 
@@ -119,6 +157,81 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	speech: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const stt = raw(form, 'stt');
+			const tts = raw(form, 'tts');
+			if (!isSttProvider(stt)) throw new FormError('Unbekannte Spracherkennung.', 'stt');
+			if (!isTtsProvider(tts)) throw new FormError('Unbekannte Sprachausgabe.', 'tts');
+			const newKey = raw(form, 'elevenKey').trim();
+			let sealed = family.voiceElevenKey;
+			let voices: ElevenVoice[] | null = null;
+			if (newKey) {
+				if (!/^[\x21-\x7e]{10,200}$/.test(newKey)) {
+					throw new FormError('Der API-Schlüssel sieht nicht vollständig aus.', 'elevenKey');
+				}
+				try {
+					voices = await elevenVoices(newKey);
+				} catch (e) {
+					if (e instanceof ElevenLabsError) throw new FormError(e.message, 'elevenKey');
+					throw e;
+				}
+				sealed = await encryptToken(newKey);
+				voiceCache.set(family.id, { at: Date.now(), voices });
+			}
+			if ((stt === 'elevenlabs' || tts === 'elevenlabs') && !sealed) {
+				throw new FormError('Für ElevenLabs fehlt noch der API-Schlüssel.', 'elevenKey');
+			}
+			let voice = raw(form, 'elevenVoice') || family.voiceElevenVoice || '';
+			if (tts === 'elevenlabs' && !voice) {
+				voices ??= (await loadElevenVoices({ ...family, voiceElevenKey: sealed })).voices;
+				voice = voices[0]?.id ?? '';
+				if (!voice) {
+					throw new FormError(
+						'Im ElevenLabs-Konto ist keine Stimme zu finden. Bitte dort eine Stimme hinzufügen.',
+						'elevenVoice'
+					);
+				}
+			}
+			if (voice && !VOICE_ID.test(voice)) throw new FormError('Unbekannte Stimme.', 'elevenVoice');
+			await db
+				.update(families)
+				.set({
+					voiceStt: stt,
+					voiceTts: tts,
+					voiceElevenKey: sealed,
+					voiceElevenVoice: voice || null
+				})
+				.where(eq(families.id, family.id));
+			publish(family.id, 'family');
+			return {
+				saved: newKey
+					? 'ElevenLabs-Schlüssel geprüft und gespeichert.'
+					: 'Spracherkennung und Sprachausgabe gespeichert.'
+			};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	forgetElevenKey: async (event) => {
+		const { family } = requireParent(event);
+		await db
+			.update(families)
+			.set({
+				voiceElevenKey: null,
+				voiceElevenVoice: null,
+				voiceStt: 'server',
+				voiceTts: family.voiceTts === 'elevenlabs' ? 'server' : family.voiceTts
+			})
+			.where(eq(families.id, family.id));
+		voiceCache.delete(family.id);
+		publish(family.id, 'family');
+		return { saved: 'ElevenLabs-Schlüssel gelöscht.' };
 	},
 
 	clearLocation: async (event) => {

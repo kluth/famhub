@@ -8,6 +8,7 @@
  */
 import { concat, downsample, encodeWav, Endpointer, NoiseFloor, RingBuffer, rms } from './audio.js';
 import { containsWakeWord, type KioskPage } from './intents.js';
+import { VOICE_PHRASES } from './phrases.js';
 
 export type VoiceStatus =
 	'off' | 'loading' | 'needs-tap' | 'listening' | 'recording' | 'thinking' | 'speaking' | 'error';
@@ -16,6 +17,8 @@ export type VoiceConfig = {
 	wakeWord: string;
 	/** Whisper-Dienst auf dem Server eingerichtet? */
 	server: boolean;
+	/** Liest der Server die Antworten vor (Piper/ElevenLabs)? Sonst spricht das Tablet selbst. */
+	speech: boolean;
 	modelUrl: string;
 };
 
@@ -67,6 +70,8 @@ export class VoiceAssistant {
 	reply = $state('');
 	overlay = $state(false);
 	level = $state(0);
+	/** Womit zuletzt gesprochen wurde – für Tests und die Fehlersuche am Tablet */
+	spokenVia: 'server' | 'fully' | 'browser' | 'none' | null = null;
 
 	private stream: MediaStream | null = null;
 	private ctx: AudioContext | null = null;
@@ -87,13 +92,18 @@ export class VoiceAssistant {
 	private unlock = () => void this.resume();
 
 	constructor(
-		private readonly config: VoiceConfig,
+		private config: VoiceConfig,
 		private readonly hooks: {
 			navigate: (page: KioskPage) => void;
 			activity: () => void;
 			changed: () => void;
 		}
 	) {}
+
+	/** Neue Einstellungen (Erkennung/Ausgabe) ohne Neuladen übernehmen */
+	configure(config: VoiceConfig) {
+		this.config = config;
+	}
 
 	get sampleRate() {
 		return this.ctx?.sampleRate ?? 48000;
@@ -316,7 +326,7 @@ export class VoiceAssistant {
 		} catch {
 			reply = {
 				transcript: this.transcript,
-				say: 'Das hat leider nicht geklappt. Versuch es bitte noch einmal.',
+				say: VOICE_PHRASES.failed,
 				understood: false
 			};
 		}
@@ -339,9 +349,7 @@ export class VoiceAssistant {
 	private async nothingHeard() {
 		this.mode = 'idle';
 		this.recorded = [];
-		const say = this.pending
-			? 'Ich habe nichts gehört. Frag mich einfach noch einmal.'
-			: 'Ich habe nichts gehört.';
+		const say = this.pending ? VOICE_PHRASES.nothingHeardAgain : VOICE_PHRASES.nothingHeard;
 		this.pending = null;
 		this.reply = say;
 		await this.speak(say);
@@ -360,10 +368,14 @@ export class VoiceAssistant {
 		const estimate = 900 + text.length * 70;
 		const fully = (window as unknown as { fully?: Fully }).fully;
 		try {
-			if (fully?.textToSpeech) {
+			if (this.config.speech && (await this.playFromServer(text))) {
+				this.spokenVia = 'server';
+			} else if (fully?.textToSpeech) {
+				this.spokenVia = 'fully';
 				fully.textToSpeech(text, 'de_DE');
 				await sleep(estimate);
 			} else if ('speechSynthesis' in window) {
+				this.spokenVia = 'browser';
 				await new Promise<void>((resolve) => {
 					const u = new SpeechSynthesisUtterance(text);
 					u.lang = 'de-DE';
@@ -380,10 +392,64 @@ export class VoiceAssistant {
 					speechSynthesis.speak(u);
 				});
 			} else {
+				this.spokenVia = 'none';
 				await sleep(Math.min(estimate, 4000));
 			}
 		} finally {
 			this.muteUntil = performance.now() + 700;
+		}
+	}
+
+	/**
+	 * Stimme vom Server (Piper oder ElevenLabs) abspielen. Über den AudioContext des Mikrofons,
+	 * der schon läuft – so braucht es keinen Fingertipp. false = selbst sprechen.
+	 */
+	private async playFromServer(text: string): Promise<boolean> {
+		let audio: ArrayBuffer;
+		try {
+			const res = await fetch('/kiosk/voice/speech', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ text }),
+				// Beim ersten Mal lädt der Server die Stimme herunter – dann lieber selbst sprechen
+				signal: AbortSignal.timeout(15_000)
+			});
+			if (res.status !== 200) return false;
+			audio = await res.arrayBuffer();
+		} catch {
+			return false;
+		}
+		const ctx = this.ctx?.state === 'running' ? this.ctx : null;
+		if (ctx) {
+			try {
+				const buffer = await ctx.decodeAudioData(audio);
+				const source = ctx.createBufferSource();
+				source.buffer = buffer;
+				source.connect(ctx.destination);
+				await new Promise<void>((resolve) => {
+					source.onended = () => resolve();
+					setTimeout(resolve, buffer.duration * 1000 + 1500);
+					source.start();
+				});
+				return true;
+			} catch {
+				// unten mit <audio> versuchen
+			}
+		}
+		const url = URL.createObjectURL(new Blob([audio], { type: 'audio/mpeg' }));
+		try {
+			const el = new Audio(url);
+			await new Promise<void>((resolve, reject) => {
+				el.onended = () => resolve();
+				el.onerror = () => reject(new Error('audio'));
+				setTimeout(resolve, 60_000);
+				el.play().catch(reject);
+			});
+			return true;
+		} catch {
+			return false;
+		} finally {
+			URL.revokeObjectURL(url);
 		}
 	}
 

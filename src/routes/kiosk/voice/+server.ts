@@ -2,10 +2,12 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
-import { SttError, transcribe } from '#lib/server/voice/stt.js';
+import { rememberSpoken, transcribeFor } from '#lib/server/voice/speech.js';
+import { SttError } from '#lib/server/voice/stt.js';
 import {
 	handleTranscript,
 	sttPrompt,
+	sttTerms,
 	voiceContext,
 	type VoicePending
 } from '#lib/server/voice/handle.js';
@@ -81,8 +83,13 @@ function parsePending(value: unknown): VoicePending | null {
 export const POST: RequestHandler = async (event) => {
 	const { device, family } = requireDevice(event);
 	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
+	/** Antwort ans Tablet; den Text darf es danach vorlesen lassen (/kiosk/voice/speech) */
+	const reply = (body: { say: string } & Record<string, unknown>, init?: ResponseInit) => {
+		rememberSpoken(device.id, body.say);
+		return json(body, init);
+	};
 	if (!limiter.consume(device.id)) {
-		return json(
+		return reply(
 			{
 				transcript: '',
 				say: 'Moment, nicht so schnell. Versuch es gleich noch einmal.',
@@ -104,11 +111,14 @@ export const POST: RequestHandler = async (event) => {
 		if (!(audio instanceof Blob) || audio.size === 0) error(400, 'Aufnahme fehlt');
 		if (audio.size > MAX_AUDIO_BYTES) error(413, 'Aufnahme zu lang');
 		try {
-			transcript = await transcribe(audio, sttPrompt(ctx));
+			transcript = await transcribeFor(family, audio, {
+				prompt: sttPrompt(ctx),
+				terms: sttTerms(ctx)
+			});
 		} catch (e) {
 			if (!(e instanceof SttError)) throw e;
 			console.warn('Sprachsteuerung:', e.message);
-			return json(
+			return reply(
 				{
 					transcript: '',
 					say: 'Die Spracherkennung ist gerade nicht erreichbar. Bitte später noch einmal.',
@@ -128,5 +138,5 @@ export const POST: RequestHandler = async (event) => {
 		error(415, 'Aufnahme oder JSON erwartet');
 	}
 
-	return json(await handleTranscript(ctx, transcript, pending));
+	return reply(await handleTranscript(ctx, transcript, pending));
 };

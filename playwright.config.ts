@@ -47,7 +47,8 @@ export default defineConfig({
 				VAPID_SUBJECT: 'mailto:e2e@example.test',
 				REMINDER_INTERVAL_SECONDS: '2',
 				DAILY_NOTICE_HOUR: '0',
-				VOICE_STT_URL: `http://localhost:${MOCK_PORT}`
+				VOICE_STT_URL: `http://localhost:${MOCK_PORT}`,
+				ELEVENLABS_API_URL: `http://localhost:${MOCK_PORT}/eleven`
 			}
 		}
 	]

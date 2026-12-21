@@ -63,9 +63,23 @@ test('Aktivierungswort am Tablet erkannt, Satz danach per Whisper verstanden', a
 	await expect(tablet.getByTestId('voice-reply')).toContainText(/Es ist .+\./, {
 		timeout: 30_000
 	});
+	// Vorgelesen mit der Stimme vom Server, abgespielt über den laufenden AudioContext
 	await expect
-		.poll(() => tablet.evaluate(() => (window as unknown as { spoken: string[] }).spoken))
+		.poll(async () => {
+			const log = (await (await parent.request.get(`${MOCK_URL}/mock/tts`)).json()) as {
+				spoken: { via: string; text: string }[];
+			};
+			return log.spoken.filter((s) => s.via === 'server').map((s) => s.text);
+		})
 		.toContainEqual(expect.stringMatching(/^Es ist /));
+	await expect
+		.poll(() =>
+			tablet.evaluate(
+				() =>
+					(window as unknown as { famhubVoice: { spokenVia: string | null } }).famhubVoice.spokenVia
+			)
+		)
+		.toBe('server');
 
 	const received = (await (await parent.request.get(`${MOCK_URL}/mock/stt`)).json()) as {
 		wav: boolean;

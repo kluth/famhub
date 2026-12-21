@@ -32,6 +32,14 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 16 – Das Tablet antwortet mit Stimme ✅
+
+- Antworten der Sprachsteuerung liest das Tablet jetzt laut vor. Das klappt auch ohne Fully PLUS, weil die Stimme vom Server kommt.
+- **Stimme auf eurem Server** (Standard): Piper im vorhandenen Whisper-Dienst (deutsche Stimme „Thorsten“). Alles bleibt im Haus.
+- **ElevenLabs** (optional): natürlichere Stimmen und eine Spracherkennung (Scribe), die ohne den 3-GB-Whisper-Dienst auskommt. API-Schlüssel und Stimme stellt ihr unter _Einstellungen → Erkennen und antworten_ ein. Der Schlüssel wird beim Speichern geprüft und verschlüsselt abgelegt. Fällt ElevenLabs aus, springt der eigene Server ein, falls eingerichtet.
+- Eine **Hörprobe** gibt es direkt in den Einstellungen.
+- Vorlesen lassen kann das Tablet nur die eigenen, frischen Antworten des Servers und ein paar feste Sätze. So lässt sich über FamHub kein ElevenLabs-Guthaben für beliebige Texte verbrauchen.
+
 ### Meilenstein 15 – Termine ausblenden ✅
 
 - **Regeln „Titel enthält …“** unter _Kalender → Einstellungen → Termine ausblenden_, z. B. für Lernzeiten, die nur einen selbst betreffen. In Google bleibt alles, wie es ist.
@@ -374,6 +382,10 @@ Einschalten:
 Beim ersten Satz lädt Whisper sein Modell herunter, die erste Antwort kann deshalb ein paar Minuten dauern.
 Andere Modelle über `VOICE_STT_MODEL`: `Systran/faster-whisper-base` ist schneller (z. B. Raspberry Pi), `Systran/faster-whisper-medium` genauer, braucht aber mehr RAM und Zeit.
 
+**Antworten vorlesen:** Die Stimme kommt standardmäßig ebenfalls aus dem Whisper-Dienst (Piper, `VOICE_TTS_MODEL`, Standard `speaches-ai/piper-de_DE-thorsten-medium`, ~60 MB, wird beim ersten Vorlesen geladen). Piper läuft nur auf x86-64-Rechnern; auf einem Raspberry Pi spricht das Tablet selbst oder ElevenLabs.
+
+**ElevenLabs statt eigenem Server:** Unter _Einstellungen → Erkennen und antworten_ einen ElevenLabs-API-Schlüssel eintragen (elevenlabs.io → Developers → API Keys; Rechte: Text to Speech, Speech to Text, Voices lesen). Dann lassen sich Spracherkennung und Sprachausgabe getrennt auf ElevenLabs umstellen. Mit ElevenLabs für die Erkennung braucht es den Whisper-Dienst gar nicht. Ist er trotzdem da, übernimmt er, wenn ElevenLabs nicht antwortet oder das Kontingent aufgebraucht ist. Kosten: Jeder Satz und jede Antwort zählt bei ElevenLabs; feste Ansagen werden zwischengespeichert. Aufnahmen und Antworttexte gehen dabei an ElevenLabs.
+
 Voraussetzungen am Tablet: FamHub über **https** öffnen (sonst gibt der Browser das Mikrofon nicht frei) und in Fully das Mikrofon erlauben (siehe [Tablet einrichten](#tablet-einrichten-fully-kiosk-browser)).
 
 ### Backups
@@ -435,7 +447,7 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
 5. In den Android-Einstellungen die Akku-Optimierung für Fully deaktivieren.
 6. Für die [Sprachsteuerung](#sprachsteuerung):
    - Fully unter _Android-Einstellungen → Apps → Fully Kiosk Browser → Berechtigungen_ das **Mikrofon** erlauben und in Fully unter _Web Content Settings_ **Enable Microphone Access** einschalten.
-   - Für die **Sprachausgabe** unter _Advanced Web Settings_ **Enable JavaScript Interface** einschalten (Plus). Ohne steht die Antwort nur auf dem Bildschirm.
+   - Die **Sprachausgabe** kommt vom Server (Piper oder ElevenLabs) und braucht keine Einstellung in Fully. Nur wenn unter _Einstellungen → Erkennen und antworten_ „Das Tablet spricht selbst“ gewählt ist: unter _Advanced Web Settings_ **Enable JavaScript Interface** einschalten (Plus).
    - Zeigt das Mikrofon oben rechts „Antippen“, einmal auf den Bildschirm tippen. Danach hört das Tablet zu, bis die Seite neu lädt. Falls das nach jedem Neuladen nötig ist, kann in Fully _Web Content Settings → Autoplay Videos_ helfen.
    - Das Tablet hört zu, solange FamHub in Fully offen ist. Bei ausgeschaltetem Bildschirm hört es je nach Android-Version nicht. Mit der Bewegungserkennung geht das Display an, sobald jemand davorsteht.
 
@@ -455,7 +467,7 @@ Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerun
 - Push-Abos werden nur für bekannte Push-Dienste per HTTPS angenommen. So kann niemand den Server Anfragen an beliebige Adressen im Heimnetz schicken lassen.
 - Offline-Speicher: Damit die App ohne Netz funktioniert, speichert der Service Worker die zuletzt geöffneten Seiten. Er zeigt sie höchstens eine Woche lang an und löscht sie beim Abmelden. Bei einem verlorenen Handy das Passwort ändern: Das beendet alle anderen Sitzungen, und sobald das Handy online ist, löscht es den Speicher. Gepuffert werden nur Änderungen an der Einkaufsliste. Sie gehen mit der normalen Anmeldung und Origin-Prüfung an den Server.
 - Ergebnisse des letzten Sicherheits-Checks: [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md).
-- Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst und wird nicht gespeichert. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
+- Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst (oder, falls so eingestellt, an ElevenLabs) und wird nicht gespeichert. Der ElevenLabs-Schlüssel liegt verschlüsselt in der Datenbank und wird nie wieder angezeigt. Vorlesen lassen kann ein Tablet nur die Antworten, die es selbst gerade bekommen hat. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
 
 ## Projektstruktur
 

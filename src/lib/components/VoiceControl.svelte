@@ -31,6 +31,11 @@
 	const wakeLabel =
 		VOICE_WAKE_WORDS.find((w) => w.value === config.wakeWord)?.label ?? config.wakeWord;
 
+	// Wechsel von Erkennung und Ausgabe in den Einstellungen gilt sofort
+	$effect(() => {
+		voice.configure(config);
+	});
+
 	$effect(() => {
 		void voice.start();
 		// Für E2E-Tests und zur Fehlersuche am Tablet

@@ -37,7 +37,7 @@ async function handle(req, res) {
 		res.end(body === undefined ? '' : JSON.stringify(body));
 	};
 	if (await handlePush(url, req, send)) return;
-	if (await handleStt(url, req, send)) return;
+	if (await handleStt(url, req, send, res)) return;
 	if (handleWaste(url, res)) return;
 	const readBody = async () => {
 		const chunks = [];

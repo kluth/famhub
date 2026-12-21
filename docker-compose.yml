@@ -54,6 +54,8 @@ services:
       # Optional: Spracherkennung für die Sprachsteuerung (Dienst „whisper“, Profil voice)
       VOICE_STT_URL: ${VOICE_STT_URL:-}
       VOICE_STT_MODEL: ${VOICE_STT_MODEL:-Systran/faster-whisper-small}
+      # Stimme für die Sprachausgabe (Piper, läuft im selben Dienst)
+      VOICE_TTS_MODEL: ${VOICE_TTS_MODEL:-speaches-ai/piper-de_DE-thorsten-medium}
     # Steht auch im Image; hier noch einmal, damit Compose sie in jedem Fall kennt
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']

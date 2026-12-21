@@ -19,6 +19,17 @@ type Reply = {
 	understood: boolean;
 };
 
+type Voice = { spokenVia: string | null; sendText(t: string): Promise<void> };
+type TtsLog = {
+	spoken: { via: string; text: string; voice: string; model: string }[];
+	elevenHeard: { bytes: number; model: string; language: string; keyterms: string[] }[];
+};
+const ELEVEN_KEY = 'sk_test_famhub_1234567890';
+
+async function ttsLog(): Promise<TtsLog> {
+	return (await (await tablet.request.get(`${MOCK_URL}/mock/tts`)).json()) as TtsLog;
+}
+
 let parent: Page;
 let tablet: Page;
 
@@ -152,8 +163,15 @@ test('Am Tablet: Antwort wird angezeigt, vorgelesen und die Seite geöffnet', as
 	await expect(tablet.getByTestId('voice-overlay')).toBeVisible();
 	await expect(tablet.getByTestId('voice-transcript')).toContainText('Zeig mir die Einkaufsliste');
 	await expect(tablet.getByTestId('voice-reply')).toContainText('Ich zeige dir');
-	const spoken = await tablet.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
-	expect(spoken.at(-1)).toContain('Ich zeige dir');
+	// Vorgelesen mit der Stimme vom Server (Piper), nicht von Fully Kiosk
+	await expect
+		.poll(() =>
+			tablet.evaluate(() => (window as unknown as { famhubVoice: Voice }).famhubVoice.spokenVia)
+		)
+		.toBe('server');
+	const tts = await ttsLog();
+	expect(tts.spoken.at(-1)).toMatchObject({ via: 'server', voice: 'thorsten' });
+	expect(tts.spoken.at(-1)?.text).toContain('Ich zeige dir');
 	// Schließt nach ein paar Sekunden von selbst
 	await expect(tablet.getByTestId('voice-overlay')).toBeHidden({ timeout: 15_000 });
 });
@@ -193,6 +211,121 @@ test('Aufnahmen gehen an den Whisper-Dienst – mit Namen als Hinweis', async ()
 	expect(((await empty.json()) as Reply).say).toBe(
 		'Ich habe dich leider nicht verstanden. Sag es bitte noch einmal.'
 	);
+});
+
+test('Vorlesen lassen kann das Tablet nur eigene Antworten', async () => {
+	const speak = (text: string) => tablet.request.post('/kiosk/voice/speech', { data: { text } });
+	expect((await speak('Ich verbrauche euer ElevenLabs-Guthaben')).status()).toBe(403);
+	expect((await speak('Ich habe nichts gehört.')).status()).toBe(200);
+
+	const reply = await say('Wie spät ist es?');
+	const res = await speak(reply.say);
+	expect(res.status()).toBe(200);
+	expect(res.headers()['content-type']).toMatch(/^audio\//);
+	// Eltern-Handys und andere Geräte bekommen kein Audio (Weiterleitung zum Koppeln)
+	const other = await parent.request.post('/kiosk/voice/speech', {
+		data: { text: reply.say },
+		maxRedirects: 0
+	});
+	expect(other.status()).toBe(303);
+});
+
+test('ElevenLabs: Schlüssel prüfen, Stimme wählen, damit erkennen und vorlesen', async () => {
+	await parent.goto('/app/settings');
+	const section = parent.locator('#sprachausgabe');
+	const save = section.getByRole('button', { name: 'Speichern' });
+
+	// Ohne Schlüssel geht ElevenLabs nicht
+	await section.getByLabel('Sprachausgabe').selectOption('elevenlabs');
+	await save.click();
+	await expect(parent.getByText('Für ElevenLabs fehlt noch der API-Schlüssel.')).toBeVisible();
+
+	await section.getByLabel('API-Schlüssel').fill('sk_falsch_falsch_falsch');
+	await save.click();
+	await expect(parent.getByText(/ElevenLabs lehnt den API-Schlüssel ab/)).toBeVisible();
+
+	await section.getByLabel('Spracherkennung').selectOption('elevenlabs');
+	await section.getByLabel('Sprachausgabe').selectOption('elevenlabs');
+	await section.getByLabel('API-Schlüssel').fill(ELEVEN_KEY);
+	await save.click();
+	await expect(parent.getByText('ElevenLabs-Schlüssel geprüft und gespeichert.')).toBeVisible();
+	// Der Schlüssel wird nie wieder angezeigt, nur dass einer da ist
+	await expect(section.getByLabel('API-Schlüssel')).toHaveValue('');
+	await expect(section.getByLabel('API-Schlüssel')).toHaveAttribute('placeholder', /gespeichert/);
+	expect(await parent.content()).not.toContain(ELEVEN_KEY);
+	await expect(section.getByLabel('Stimme')).toHaveValue('voiceAnna01');
+	await section.getByLabel('Stimme').selectOption('voiceBen02');
+	await save.click();
+	await expect(parent.getByText('Spracherkennung und Sprachausgabe gespeichert.')).toBeVisible();
+	await expect(parent.getByTestId('voice-stt-status')).toContainText('über ElevenLabs');
+
+	// Hörprobe auf dem Handy
+	await section.getByRole('button', { name: 'Hörprobe' }).click();
+	await expect(parent.getByTestId('voice-sample-note')).toContainText(/ElevenLabs/);
+	expect((await ttsLog()).spoken.at(-1)).toMatchObject({
+		via: 'elevenlabs',
+		voice: 'voiceBen02',
+		model: 'eleven_flash_v2_5'
+	});
+
+	// Aufnahme vom Tablet geht jetzt an ElevenLabs – mit Namen als Fachbegriffe
+	await tablet.request.post(`${MOCK_URL}/mock/stt`, {
+		data: { text: 'Was gibt es heute zu essen?' }
+	});
+	const wav = readFileSync('tests/e2e/fixtures/hallo-tablet.wav');
+	const origin = new URL(tablet.url()).origin;
+	const res = await tablet.request.post('/kiosk/voice', {
+		headers: { origin },
+		multipart: { audio: { name: 'sprache.wav', mimeType: 'audio/wav', buffer: wav } }
+	});
+	const reply = (await res.json()) as Reply;
+	expect(reply.transcript).toBe('Was gibt es heute zu essen?');
+	const heard = (await ttsLog()).elevenHeard.at(-1)!;
+	expect(heard).toMatchObject({ bytes: wav.length, model: 'scribe_v3', language: 'de' });
+	expect(heard.keyterms).toEqual(expect.arrayContaining(['Lina', 'Tom', 'Zähne putzen']));
+
+	// …und das Tablet liest mit ElevenLabs vor
+	await tablet.reload();
+	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await tablet.evaluate(async () => {
+		await (window as unknown as { famhubVoice: Voice }).famhubVoice.sendText('Wie spät ist es?');
+	});
+	await expect
+		.poll(async () => (await ttsLog()).spoken.at(-1))
+		.toMatchObject({
+			via: 'elevenlabs',
+			voice: 'voiceBen02',
+			text: expect.stringMatching(/^Es ist/)
+		});
+
+	// Schlüssel löschen → zurück auf den eigenen Server
+	await parent.getByTestId('eleven-forget').click();
+	await expect(parent.getByText('ElevenLabs-Schlüssel gelöscht.')).toBeVisible();
+	await expect(section.getByLabel('Spracherkennung')).toHaveValue('server');
+	await expect(section.getByLabel('Sprachausgabe')).toHaveValue('server');
+});
+
+test('„Das Tablet spricht selbst“: Fully Kiosk liest vor', async () => {
+	await parent.goto('/app/settings');
+	const section = parent.locator('#sprachausgabe');
+	await section.getByLabel('Sprachausgabe').selectOption('tablet');
+	await section.getByRole('button', { name: 'Speichern' }).click();
+	await expect(parent.getByText('Spracherkennung und Sprachausgabe gespeichert.')).toBeVisible();
+	await section.getByRole('button', { name: 'Hörprobe' }).click();
+	await expect(parent.getByTestId('voice-sample-note')).toContainText('nur am Tablet');
+
+	await expect
+		.poll(async () => {
+			await tablet.evaluate(async () => {
+				await (window as unknown as { famhubVoice: Voice }).famhubVoice.sendText('Danke');
+			});
+			return tablet.evaluate(
+				() => (window as unknown as { famhubVoice: Voice }).famhubVoice.spokenVia
+			);
+		})
+		.toBe('fully');
+	const spoken = await tablet.evaluate(() => (window as unknown as { spoken: string[] }).spoken);
+	expect(spoken.length).toBeGreaterThan(0);
 });
 
 test('Ausschalten nimmt das Mikrofon vom Tablet', async () => {

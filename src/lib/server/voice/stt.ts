@@ -12,24 +12,33 @@ export function sttConfigured(): boolean {
 	return !!VOICE_STT_URL;
 }
 
-let modelReady: Promise<void> | null = null;
+const modelReady = new Map<string, Promise<void>>();
 
 /** speaches lädt Modelle erst auf Anfrage herunter (POST /v1/models/<id>). */
-async function ensureModel(): Promise<void> {
-	modelReady ??= fetch(`${VOICE_STT_URL}/v1/models/${VOICE_STT_MODEL}`, {
-		method: 'POST',
-		signal: AbortSignal.timeout(15 * 60_000)
-	})
-		.then((res) => {
-			if (!res.ok && res.status !== 409) {
-				throw new SttError(`Modell ${VOICE_STT_MODEL} nicht ladbar (${res.status})`);
-			}
+export function ensureModel(model: string): Promise<void> {
+	let ready = modelReady.get(model);
+	if (!ready) {
+		ready = fetch(`${VOICE_STT_URL}/v1/models/${model}`, {
+			method: 'POST',
+			signal: AbortSignal.timeout(15 * 60_000)
 		})
-		.catch((e: unknown) => {
-			modelReady = null;
-			throw e;
-		});
-	return modelReady;
+			.then((res) => {
+				if (!res.ok && res.status !== 409) {
+					throw new SttError(`Modell ${model} nicht ladbar (${res.status})`);
+				}
+			})
+			.catch((e: unknown) => {
+				modelReady.delete(model);
+				throw e;
+			});
+		modelReady.set(model, ready);
+	}
+	return ready;
+}
+
+/** Antwortet speaches „Modell nicht installiert“? */
+export function isMissingModel(status: number, body: string) {
+	return status === 404 && /not installed|download/i.test(body);
 }
 
 async function request(audio: Blob, prompt: string) {
@@ -56,8 +65,8 @@ export async function transcribe(audio: Blob, prompt = ''): Promise<string> {
 		res = await request(audio, prompt);
 		if (res.status === 404) {
 			const body = await res.text();
-			if (/not installed|download/i.test(body)) {
-				await ensureModel();
+			if (isMissingModel(res.status, body)) {
+				await ensureModel(VOICE_STT_MODEL);
 				res = await request(audio, prompt);
 			} else throw new SttError(`Whisper antwortet mit 404: ${body.slice(0, 200)}`);
 		}

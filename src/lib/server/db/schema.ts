@@ -63,6 +63,13 @@ export const families = pgTable('families', {
 	voiceEnabled: boolean('voice_enabled').notNull().default(false),
 	/** Aktivierungswort, eines aus VOICE_WAKE_WORDS */
 	voiceWakeWord: text('voice_wake_word').notNull().default('hallo tablet'),
+	/** Spracherkennung: server (Whisper-Dienst) oder elevenlabs */
+	voiceStt: text('voice_stt').notNull().default('server'),
+	/** Sprachausgabe: server (Piper im Whisper-Dienst), elevenlabs oder tablet */
+	voiceTts: text('voice_tts').notNull().default('server'),
+	/** ElevenLabs-API-Schlüssel (Erkennung und Ausgabe), mit dem Server-Schlüssel verschlüsselt */
+	voiceElevenKey: text('voice_eleven_key'),
+	voiceElevenVoice: text('voice_eleven_voice'),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });

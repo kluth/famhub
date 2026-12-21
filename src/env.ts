@@ -70,6 +70,15 @@ export const variables = defineEnvVars({
 		description: 'Whisper-Modell für die Sprachsteuerung (Standard: Systran/faster-whisper-small)',
 		schema: (value) => value || 'Systran/faster-whisper-small'
 	},
+	VOICE_TTS_MODEL: {
+		description:
+			'Stimme für die Sprachausgabe über den Whisper-Dienst (Piper, Standard: speaches-ai/piper-de_DE-thorsten-medium)',
+		schema: (value) => value || 'speaches-ai/piper-de_DE-thorsten-medium'
+	},
+	ELEVENLABS_API_URL: {
+		description: 'Nur für Tests: Adresse der ElevenLabs-API (Standard: https://api.elevenlabs.io)',
+		schema: (value) => (value || 'https://api.elevenlabs.io').replace(/\/+$/, '')
+	},
 	ALLOW_PRIVATE_FETCH: {
 		description:
 			'Nur für Tests: Abfuhrkalender auch per http und aus dem lokalen Netz laden (sonst nur öffentliche https-Adressen)',

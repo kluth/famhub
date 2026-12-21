@@ -7,7 +7,7 @@ import { balances, choreBoard } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { liveKey } from '#lib/live-topics.js';
 import { upcomingFor } from '#lib/server/special-days.js';
-import { sttConfigured } from '#lib/server/voice/stt.js';
+import { serverHears, serverSpeaks } from '#lib/server/voice/speech.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -42,7 +42,9 @@ export const load: LayoutServerLoad = async (event) => {
 		voice: {
 			enabled: family.voiceEnabled,
 			wakeWord: family.voiceWakeWord,
-			server: sttConfigured(),
+			server: serverHears(family),
+			/** Liest der Server die Antworten vor (Piper/ElevenLabs), oder das Tablet selbst? */
+			speech: serverSpeaks(family),
 			modelUrl: '/voice/vosk-model-small-de-0.15.tar.gz'
 		},
 		badges: {

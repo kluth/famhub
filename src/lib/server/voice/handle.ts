@@ -101,6 +101,16 @@ export function sttPrompt(ctx: Ctx): string {
 		.join(' ');
 }
 
+/** Namen und Aufgaben als Fachbegriffe für die Erkennung (ElevenLabs) */
+export function sttTerms(ctx: Ctx): string[] {
+	return [
+		...ctx.members.map((m) => m.displayName),
+		...ctx.board.map((c) => c.title),
+		'Einkaufsliste',
+		'Essensplan'
+	];
+}
+
 /** Darf diese Person per Sprache (ohne PIN-Anmeldung) Aufgaben abhaken? */
 export function mayActByVoice(member: Member, active: Member | null): boolean {
 	if (active?.id === member.id) return true;

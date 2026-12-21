@@ -3,6 +3,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -11,6 +12,55 @@
 		() =>
 		({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+
+	/** Wie keep, aber der eingegebene Schlüssel verschwindet nach dem Speichern aus dem Feld */
+	const keepButKey: SubmitFunction =
+		({ formElement }) =>
+		async ({ update, result }) => {
+			await update({ reset: false });
+			if (result.type === 'success') {
+				const key = formElement.elements.namedItem('elevenKey');
+				if (key instanceof HTMLInputElement) key.value = '';
+			}
+		};
+
+	let sampling = $state(false);
+	let sampleNote = $state('');
+
+	/** Gespeicherte Stimme probehören – auf dem Handy, nicht am Tablet */
+	async function sample() {
+		sampling = true;
+		sampleNote = '';
+		try {
+			const res = await fetch('/app/settings/stimme', {
+				method: 'POST',
+				headers: { accept: 'application/json' }
+			});
+			if (res.status === 204) {
+				sampleNote =
+					'Eingestellt ist: Das Tablet spricht selbst. Hören kannst du das nur am Tablet.';
+				return;
+			}
+			if (!res.ok) {
+				const body = (await res.json().catch(() => ({}))) as { message?: string };
+				sampleNote = body.message ?? 'Die Hörprobe hat nicht geklappt.';
+				return;
+			}
+			const via = res.headers.get('x-famhub-voice');
+			const url = URL.createObjectURL(await res.blob());
+			const audio = new Audio(url);
+			audio.onended = () => URL.revokeObjectURL(url);
+			sampleNote =
+				via === 'elevenlabs'
+					? 'Es spricht: ElevenLabs.'
+					: 'Es spricht: die Stimme auf eurem Server.';
+			await audio.play().catch(() => (sampleNote = 'Der Browser hat das Abspielen blockiert.'));
+		} catch {
+			sampleNote = 'Die Hörprobe hat nicht geklappt.';
+		} finally {
+			sampling = false;
+		}
+	}
 
 	function locationLabel(r: { name: string; region: string | null }) {
 		return [r.name, r.region].filter(Boolean).join(', ');
@@ -134,7 +184,11 @@
 				</select>
 			</div>
 			<p class="text-sm" data-testid="voice-stt-status">
-				{#if data.stt === 'ok'}
+				{#if data.speech?.stt === 'elevenlabs' && data.speech.hasKey}
+					Die Spracherkennung läuft über ElevenLabs{data.stt === 'ok'
+						? ', Whisper auf dem Server springt bei Ausfällen ein'
+						: ''}.
+				{:else if data.stt === 'ok'}
 					Spracherkennung (Whisper) auf dem Server ist erreichbar.
 				{:else if data.stt === 'unreachable'}
 					Der Whisper-Dienst ist eingetragen, antwortet aber nicht. Läuft der Container „whisper“?
@@ -143,7 +197,10 @@
 					es dafür den Whisper-Dienst. Nachrüsten auf dem Server (lädt ~3 GB):
 				{/if}
 			</p>
-			{#if data.stt === 'off'}
+			{#if data.stt === 'off' && !(data.speech?.stt === 'elevenlabs' && data.speech.hasKey)}
+				<p class="text-sm text-muted">
+					Alternativ ohne eigenen Dienst: unten bei „Erkennen und antworten“ ElevenLabs wählen.
+				</p>
 				<pre
 					class="overflow-x-auto rounded-control bg-canvas p-3 text-xs ring-1 ring-line"
 					data-testid="voice-install-command"><code
@@ -158,6 +215,102 @@
 			<button class="btn-primary">Speichern</button>
 		</form>
 	</section>
+
+	{#if data.speech}
+		<section class="space-y-4 card" id="sprachausgabe">
+			<form method="POST" action="?/speech" {@attach enhanced(keepButKey)} class="space-y-4">
+				<h2 class="text-lg font-bold">Erkennen und antworten</h2>
+				<p class="text-sm text-muted">
+					Wer versteht, was am Tablet gesagt wird, und mit welcher Stimme antwortet es? Alles auf
+					eurem Server bleibt im Haus; ElevenLabs klingt natürlicher, braucht aber ein Konto und
+					schickt Aufnahmen und Antworten an ElevenLabs.
+				</p>
+				<div>
+					<label class="label" for="stt">Spracherkennung</label>
+					<select class="input" id="stt" name="stt" value={data.speech.stt} data-testid="voice-stt">
+						<option value="server">Whisper auf eurem Server</option>
+						<option value="elevenlabs">ElevenLabs (Scribe)</option>
+					</select>
+				</div>
+				<div>
+					<label class="label" for="tts">Sprachausgabe</label>
+					<select class="input" id="tts" name="tts" value={data.speech.tts} data-testid="voice-tts">
+						<option value="server">Stimme auf eurem Server (Piper)</option>
+						<option value="elevenlabs">ElevenLabs</option>
+						<option value="tablet">Das Tablet spricht selbst (Fully Kiosk)</option>
+					</select>
+					{#if !data.speech.serverVoice}
+						<p class="mt-1 text-xs text-muted">
+							Die Stimme auf eurem Server kommt mit dem Whisper-Dienst. Ohne ihn spricht das Tablet
+							selbst – in Fully Kiosk nur mit PLUS-Lizenz und eingeschalteter
+							JavaScript-Schnittstelle.
+						</p>
+					{/if}
+				</div>
+				<div class="space-y-3 rounded-control p-3 ring-1 ring-line">
+					<h3 class="font-semibold">ElevenLabs</h3>
+					<div>
+						<label class="label" for="elevenKey">API-Schlüssel</label>
+						<input
+							class="input"
+							id="elevenKey"
+							name="elevenKey"
+							type="password"
+							autocomplete="off"
+							spellcheck="false"
+							placeholder={data.speech.hasKey ? 'gespeichert – leer lassen zum Behalten' : 'sk_…'}
+							aria-describedby="elevenKey-hint"
+							aria-invalid={form && 'field' in form && form.field === 'elevenKey'
+								? true
+								: undefined}
+						/>
+						<p class="mt-1 text-xs text-muted" id="elevenKey-hint">
+							Anlegen unter elevenlabs.io → Developers → API Keys. Rechte: Text to Speech, Speech to
+							Text und Voices (lesen). Der Schlüssel wird verschlüsselt gespeichert und nie wieder
+							angezeigt.
+						</p>
+					</div>
+					{#if data.speech.eleven}
+						{#if data.speech.eleven.error}
+							<p class="alert-error" data-testid="eleven-error">{data.speech.eleven.error}</p>
+						{:else if data.speech.eleven.voices.length > 0}
+							<div>
+								<label class="label" for="elevenVoice">Stimme</label>
+								<select
+									class="input"
+									id="elevenVoice"
+									name="elevenVoice"
+									value={data.speech.voice ?? ''}
+									data-testid="eleven-voice"
+								>
+									{#if !data.speech.voice}<option value="">Erste Stimme des Kontos</option>{/if}
+									{#each data.speech.eleven.voices as v (v.id)}<option value={v.id}>
+											{v.name}
+										</option>{/each}
+								</select>
+							</div>
+						{/if}
+					{/if}
+				</div>
+				<div class="flex flex-wrap items-center gap-3">
+					<button class="btn-primary">Speichern</button>
+					<button type="button" class="btn-secondary" onclick={sample} disabled={sampling}>
+						Hörprobe
+					</button>
+				</div>
+				{#if sampleNote}
+					<p class="text-sm" role="status" data-testid="voice-sample-note">{sampleNote}</p>
+				{/if}
+			</form>
+			{#if data.speech.hasKey}
+				<form method="POST" action="?/forgetElevenKey" {@attach enhanced(keep)}>
+					<button class="btn-ghost text-danger" data-testid="eleven-forget">
+						ElevenLabs-Schlüssel löschen
+					</button>
+				</form>
+			{/if}
+		</section>
+	{/if}
 {/if}
 
 <section class="card">
