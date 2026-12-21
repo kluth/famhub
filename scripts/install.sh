@@ -353,24 +353,39 @@ if ! docker compose up -d --remove-orphans; then
 	die "Start fehlgeschlagen. Die Logs der App stehen oben (vollständig: cd $DIR && docker compose logs app)."
 fi
 
-say "Warte, bis FamHub bereit ist …"
-cid="$(docker compose ps -q app)"
-for _ in $(seq 1 90); do
-	status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null || true)"
-	[[ "$status" == "healthy" ]] && break
-	sleep 2
-done
-[[ "${status:-}" == "healthy" ]] || {
+wait_healthy() {
+	local cid
+	cid="$(docker compose ps -q app)"
+	for _ in $(seq 1 90); do
+		status="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+		[[ "$status" == "healthy" ]] && return 0
+		sleep 2
+	done
 	docker compose logs --tail 50 app >&2 || true
 	die "FamHub ist nicht hochgekommen (Status: ${status:-unbekannt}). Logs: docker compose logs app"
 }
+
+setup_link() {
+	docker compose logs --no-log-prefix app 2>/dev/null | grep -o 'setup?token=[A-Za-z0-9_-]*' | tail -n 1 || true
+}
+
+say "Warte, bis FamHub bereit ist …"
+wait_healthy
 
 origin="$(grep '^FAMHUB_ORIGIN=' .env | cut -d= -f2-)"
 token=""
 # Den Einrichtungslink nur zeigen, solange noch kein Konto existiert
 login_page="$(docker compose exec -T app wget -qO- http://127.0.0.1:3000/login 2>/dev/null || true)"
 if grep -q 'noch nicht eingerichtet' <<<"$login_page"; then
-	token="$(docker compose logs app 2>/dev/null | grep -o 'setup?token=[A-Za-z0-9_-]*' | tail -n 1 || true)"
+	token="$(setup_link)"
+	if [[ -z "$token" ]]; then
+		# Der Link steht nur im Log des aktuellen App-Prozesses; ein Neustart schreibt einen neuen
+		say "Erzeuge einen neuen Einrichtungslink …"
+		docker compose restart app >/dev/null
+		wait_healthy
+		token="$(setup_link)"
+	fi
+	[[ -n "$token" ]] || warn "Kein Einrichtungslink gefunden. Anzeigen: cd $DIR && docker compose restart app && docker compose logs app | grep setup"
 fi
 echo
 say "FamHub läuft: $origin"
