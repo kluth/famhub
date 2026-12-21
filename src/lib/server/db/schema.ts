@@ -70,6 +70,8 @@ export const families = pgTable('families', {
 	/** ElevenLabs-API-Schlüssel (Erkennung und Ausgabe), mit dem Server-Schlüssel verschlüsselt */
 	voiceElevenKey: text('voice_eleven_key'),
 	voiceElevenVoice: text('voice_eleven_voice'),
+	/** Spoonacular-API-Schlüssel für die Rezeptsuche, verschlüsselt */
+	recipeSpoonKey: text('recipe_spoon_key'),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -504,6 +506,10 @@ export const dishes = pgTable(
 			.array()
 			.notNull()
 			.default(sql`'{}'::text[]`),
+		/** Für wie viele Portionen die Zutaten gelten (aus einem Rezept übernommen) */
+		servings: integer('servings'),
+		/** Woher das Rezept stammt (Webseite) */
+		sourceUrl: text('source_url'),
 		createdAt: createdAt()
 	},
 	(t) => [uniqueIndex('dishes_family_name_idx').on(t.familyId, sql`lower(${t.name})`)]

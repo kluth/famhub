@@ -127,7 +127,10 @@ export function parseDishForm(form: FormData) {
 }
 
 /** Legt ein Lieblingsgericht an oder aktualisiert es (gleicher Name, Groß-/Kleinschreibung egal). */
-export async function saveDish(familyId: string, input: ReturnType<typeof parseDishForm>) {
+export async function saveDish(
+	familyId: string,
+	input: ReturnType<typeof parseDishForm> & { servings?: number | null; sourceUrl?: string | null }
+) {
 	const existing = await dishByName(familyId, input.name);
 	let dishId: string;
 	if (existing) {

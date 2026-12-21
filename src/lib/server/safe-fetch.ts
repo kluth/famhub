@@ -127,8 +127,9 @@ function get(url: URL, opts: { accept: string; signal: AbortSignal }): Promise<I
 
 export async function fetchPublicText(
 	input: string,
-	opts: { maxBytes?: number; timeoutMs?: number; accept?: string } = {}
+	opts: { maxBytes?: number; timeoutMs?: number; accept?: string; label?: string } = {}
 ): Promise<string> {
+	const label = opts.label ?? 'Der Kalender';
 	const maxBytes = opts.maxBytes ?? 2 * 1024 * 1024;
 	let url = normalizeFeedUrl(input);
 	const signal = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
@@ -141,7 +142,7 @@ export async function fetchPublicText(
 			if ((e as NodeJS.ErrnoException).code === 'ENOTFOUND') {
 				throw new FormError(`Der Server „${url.hostname}“ ist nicht erreichbar.`);
 			}
-			throw new FormError('Der Kalender konnte nicht geladen werden (keine Antwort).');
+			throw new FormError(`${label} konnte nicht geladen werden (keine Antwort).`);
 		}
 		const status = res.statusCode ?? 0;
 		const location = res.headers.location;
@@ -153,11 +154,11 @@ export async function fetchPublicText(
 		}
 		if (status < 200 || status >= 300) {
 			res.resume();
-			throw new FormError(`Der Kalender konnte nicht geladen werden (${status}).`);
+			throw new FormError(`${label} konnte nicht geladen werden (${status}).`);
 		}
 		if (Number(res.headers['content-length'] ?? 0) > maxBytes) {
 			res.destroy();
-			throw new FormError('Der Kalender ist zu groß.');
+			throw new FormError(`${label} ist zu groß.`);
 		}
 		const chunks: Buffer[] = [];
 		let size = 0;
@@ -167,13 +168,13 @@ export async function fetchPublicText(
 				size += buf.byteLength;
 				if (size > maxBytes) {
 					res.destroy();
-					throw new FormError('Der Kalender ist zu groß.');
+					throw new FormError(`${label} ist zu groß.`);
 				}
 				chunks.push(buf);
 			}
 		} catch (e) {
 			if (e instanceof FormError) throw e;
-			throw new FormError('Der Kalender konnte nicht geladen werden (keine Antwort).');
+			throw new FormError(`${label} konnte nicht geladen werden (keine Antwort).`);
 		}
 		return Buffer.concat(chunks).toString('utf8');
 	}

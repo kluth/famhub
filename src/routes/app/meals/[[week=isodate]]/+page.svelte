@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ListIcon from '@lucide/svelte/icons/scroll-text';
@@ -51,6 +52,11 @@
 		</a>
 		{#if !hasCurrentWeek}
 			<a class="btn-secondary" href="/app/meals">Heute</a>
+		{/if}
+		{#if data.canPlan}
+			<a class="btn-secondary" href="/app/meals/rezepte" data-testid="recipes-link">
+				<BookOpen class="size-4" aria-hidden="true" /> Rezepte
+			</a>
 		{/if}
 	</nav>
 </div>
@@ -323,6 +329,13 @@
 				/>
 			</div>
 			{@render iconPicker('meal-icon', 'icon')}
+			<a
+				class="inline-flex items-center gap-2 text-sm font-semibold text-accent underline"
+				href="/app/meals/rezepte?date={editing.date}&slot={editing.slot}"
+				data-testid="meal-recipe-search"
+			>
+				<BookOpen class="size-4" aria-hidden="true" /> Oder ein Rezept suchen
+			</a>
 			<!-- „Eintragen“ steht im DOM zuerst, damit Enter nicht „Entfernen“ auslöst -->
 			<div class="flex flex-row-reverse flex-wrap justify-between gap-2">
 				<div class="flex flex-row-reverse gap-2">

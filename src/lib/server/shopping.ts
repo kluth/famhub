@@ -11,6 +11,7 @@ import {
 } from '#lib/shopping/categories.js';
 import { guessCategoryFromDictionary } from '#lib/shopping/dictionary.js';
 import { itemKey, parseItemInput } from '#lib/shopping/parse.js';
+import { addQuantities } from '#lib/recipes/quantity.js';
 
 const MAX_ITEM_LENGTH = 80;
 const MAX_LISTS = 12;
@@ -167,6 +168,62 @@ export async function addItem(opts: {
 	await learn(opts.familyId, name, category, true);
 	publish(opts.familyId, 'shopping');
 	return { item, merged: false };
+}
+
+/**
+ * Zutaten aus einem Rezept auf eine Liste setzen. Steht etwas schon offen drauf, werden die
+ * Mengen zusammengerechnet (200 g + 300 g = 500 g) statt ersetzt.
+ */
+export async function addRecipeItems(opts: {
+	familyId: string;
+	listId: string;
+	items: { name: string; quantity: string | null }[];
+	memberId: string | null;
+}): Promise<{ added: number; merged: number }> {
+	const list = await getList(opts.familyId, opts.listId);
+	if (!list) throw new FormError('Liste nicht gefunden.', 'listId');
+	const open = await db
+		.select()
+		.from(shoppingItems)
+		.where(and(eq(shoppingItems.listId, list.id), eq(shoppingItems.checked, false)));
+	const byKey = new Map(open.map((i) => [itemKey(i.name), i]));
+	let added = 0;
+	let merged = 0;
+	for (const raw of opts.items) {
+		const name = raw.name.trim().slice(0, MAX_ITEM_LENGTH);
+		if (!name) continue;
+		const quantity = raw.quantity?.slice(0, 60) || null;
+		const existing = byKey.get(itemKey(name));
+		if (existing) {
+			const sum = addQuantities(existing.quantity, quantity);
+			if (sum !== existing.quantity) {
+				await db
+					.update(shoppingItems)
+					.set({ quantity: sum })
+					.where(eq(shoppingItems.id, existing.id));
+				existing.quantity = sum;
+			}
+			merged++;
+			continue;
+		}
+		const category = await guessCategory(opts.familyId, name);
+		const [item] = await db
+			.insert(shoppingItems)
+			.values({
+				familyId: opts.familyId,
+				listId: list.id,
+				name,
+				quantity,
+				category,
+				addedByMemberId: opts.memberId
+			})
+			.returning();
+		byKey.set(itemKey(name), item);
+		await learn(opts.familyId, name, category, true);
+		added++;
+	}
+	if (added + merged > 0) publish(opts.familyId, 'shopping');
+	return { added, merged };
 }
 
 async function getItem(familyId: string, itemId: string) {

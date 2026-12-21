@@ -79,6 +79,16 @@ export const variables = defineEnvVars({
 		description: 'Nur für Tests: Adresse der ElevenLabs-API (Standard: https://api.elevenlabs.io)',
 		schema: (value) => (value || 'https://api.elevenlabs.io').replace(/\/+$/, '')
 	},
+	MEALDB_API_URL: {
+		description:
+			'Nur für Tests: Adresse von TheMealDB (Standard: https://www.themealdb.com/api/json/v1/1)',
+		schema: (value) => (value || 'https://www.themealdb.com/api/json/v1/1').replace(/\/+$/, '')
+	},
+	SPOONACULAR_API_URL: {
+		description:
+			'Nur für Tests: Adresse der Spoonacular-API (Standard: https://api.spoonacular.com)',
+		schema: (value) => (value || 'https://api.spoonacular.com').replace(/\/+$/, '')
+	},
 	ALLOW_PRIVATE_FETCH: {
 		description:
 			'Nur für Tests: Abfuhrkalender auch per http und aus dem lokalen Netz laden (sonst nur öffentliche https-Adressen)',

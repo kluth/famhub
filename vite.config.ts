@@ -25,7 +25,14 @@ export default defineConfig({
 					'script-src': ['self', 'wasm-unsafe-eval'],
 					'worker-src': ['self', 'blob:'],
 					'style-src': ['self', 'unsafe-inline'],
-					'img-src': ['self', 'data:', 'blob:'],
+					// Rezeptbilder der Rezeptsuche
+					'img-src': [
+						'self',
+						'data:',
+						'blob:',
+						'https://www.themealdb.com',
+						'https://img.spoonacular.com'
+					],
 					'font-src': ['self', 'data:'],
 					'connect-src': ['self'],
 					'media-src': ['self', 'blob:', 'data:'],

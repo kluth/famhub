@@ -32,6 +32,19 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 17 – Rezepte suchen und übernehmen ✅
+
+- Unter _Essensplan → Rezepte_ (oder beim Eintragen über „Oder ein Rezept suchen“) Rezepte finden:
+  - **TheMealDB**: ohne Anmeldung.
+  - **Spoonacular**: optional, mit eigenem kostenlosem API-Schlüssel.
+  - **per Link**: deutsche Rezepte von Chefkoch, Lecker und vielen anderen Seiten. Gelesen werden die Rezeptdaten, die diese Seiten selbst mitliefern (schema.org).
+- **Mengen passend zur Familie**: Vorgeschlagen werden so viele Portionen, wie die Familie Mitglieder hat, und alle Mengen werden sofort umgerechnet. Englische Rezepte kommen auf Deutsch und metrisch an: Tassen und Unzen werden zu Gramm und Milliliter, tbsp zu EL, „Minced Beef“ zu Rinderhack.
+- **Übernehmen**:
+  - Ins Essensplan eintragen (Tag und Mahlzeit) und als Lieblingsgericht speichern.
+  - Angehakte Zutaten auf eine Einkaufsliste setzen. Was man meist im Haus hat (Salz, Pfeffer, Öl), ist erst einmal nicht angehakt.
+  - Steht etwas schon auf der Liste, werden die Mengen zusammengerechnet (250 g + 500 g Hackfleisch = 750 g). Stückzahlen werden aufgerundet (1,5 Zwiebeln → 2).
+- Die Zubereitung steht dabei, dazu ein Link zum Original.
+
 ### Meilenstein 16 – Das Tablet antwortet mit Stimme ✅
 
 - Antworten der Sprachsteuerung liest das Tablet jetzt laut vor. Das klappt auch ohne Fully PLUS, weil die Stimme vom Server kommt.
@@ -416,6 +429,14 @@ docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/instal
 Aus dem Quellcode: `git pull && docker compose up -d --build`.
 
 Neue Datenbank-Migrationen laufen beim Start der App automatisch.
+
+**Automatisch aktualisieren:** Dieser Einzeiler richtet einen nächtlichen Job ein (4:17 Uhr). Er holt neue Images und startet nur die Dienste neu, die sich geändert haben:
+
+```sh
+(crontab -l 2>/dev/null; echo '17 4 * * * cd "$HOME/famhub" && docker compose pull -q && docker compose up -d --remove-orphans && docker image prune -f') | crontab -
+```
+
+Änderungen an der `docker-compose.yml` selbst bringt nur das Installationsskript mit; das ab und zu von Hand ausführen.
 Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lang niemand daran war. Die App lädt beim nächsten Seitenwechsel neu.
 
 ### Fehlersuche

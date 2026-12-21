@@ -59,6 +59,8 @@ test('Eltern-App und Tablet', async ({ browser }) => {
 		'/app/chores/rewards',
 		'/app/board',
 		'/app/meals',
+		'/app/meals/rezepte?q=Lasagne',
+		'/app/meals/rezepte/mealdb/52844',
 		'/app/countdowns',
 		'/app/waste',
 		'/app/members',

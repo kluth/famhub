@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { handleGoogle } from './mock-google.mjs';
 import { handlePush } from './mock-push.mjs';
 import { handleStt } from './mock-stt.mjs';
+import { handleRecipes } from './mock-recipes.mjs';
 import { handleWaste } from './mock-waste.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
@@ -38,6 +39,7 @@ async function handle(req, res) {
 	};
 	if (await handlePush(url, req, send)) return;
 	if (await handleStt(url, req, send, res)) return;
+	if (handleRecipes(url, req, send, res)) return;
 	if (handleWaste(url, res)) return;
 	const readBody = async () => {
 		const chunks = [];

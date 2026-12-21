@@ -48,7 +48,9 @@ export default defineConfig({
 				REMINDER_INTERVAL_SECONDS: '2',
 				DAILY_NOTICE_HOUR: '0',
 				VOICE_STT_URL: `http://localhost:${MOCK_PORT}`,
-				ELEVENLABS_API_URL: `http://localhost:${MOCK_PORT}/eleven`
+				ELEVENLABS_API_URL: `http://localhost:${MOCK_PORT}/eleven`,
+				MEALDB_API_URL: `http://localhost:${MOCK_PORT}/mealdb`,
+				SPOONACULAR_API_URL: `http://localhost:${MOCK_PORT}/spoon`
 			}
 		}
 	]
