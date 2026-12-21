@@ -348,7 +348,10 @@ fi
 # --- Starten -----------------------------------------------------------------
 say "Starte FamHub …"
 docker compose pull --quiet --ignore-pull-failures db backup >/dev/null 2>&1 || true
-docker compose up -d --remove-orphans
+if ! docker compose up -d --remove-orphans; then
+	docker compose logs --tail 50 app >&2 || true
+	die "Start fehlgeschlagen. Die Logs der App stehen oben (vollständig: cd $DIR && docker compose logs app)."
+fi
 
 say "Warte, bis FamHub bereit ist …"
 cid="$(docker compose ps -q app)"
