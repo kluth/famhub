@@ -58,3 +58,12 @@ export function dateWords(date: string): string {
 	const [, m, d] = date.split('-').map(Number);
 	return `${d}. ${MONTHS[m - 1]}`;
 }
+
+/** „2 Minuten“, „eine Minute“, „30 Sekunden“, „1 Minute 30“ */
+export function durationWords(seconds: number): string {
+	const m = Math.floor(seconds / 60);
+	const s = seconds % 60;
+	if (m === 0) return `${s} Sekunden`;
+	const minutes = m === 1 ? 'eine Minute' : `${m} Minuten`;
+	return s ? `${minutes} ${s}` : minutes;
+}

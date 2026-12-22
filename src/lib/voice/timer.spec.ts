@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseTimer, parseUtterance, type VoiceContext } from './intents.js';
 import { tokenize } from './text.js';
-import { durationWords } from '#lib/server/voice/handle.js';
+import { durationWords } from './say.js';
 
 const t = (s: string) => parseTimer(tokenize(s));
 

@@ -35,6 +35,7 @@ import {
 } from '#lib/voice/intents.js';
 import {
 	dateWords,
+	durationWords,
 	listJoin,
 	pointsWords,
 	sleepsUntil,
@@ -627,13 +628,4 @@ async function countdownReply(
 		...holidays
 	].sort((a, b) => a.on.localeCompare(b.on))[0];
 	return reply(sleepsUntil(days(next.on), next.title, next.on));
-}
-
-/** „2 Minuten“, „eine Minute“, „30 Sekunden“, „1 Minute 30“ */
-export function durationWords(seconds: number): string {
-	const m = Math.floor(seconds / 60);
-	const s = seconds % 60;
-	if (m === 0) return `${s} Sekunden`;
-	const minutes = m === 1 ? 'eine Minute' : `${m} Minuten`;
-	return s ? `${minutes} ${s}` : minutes;
 }
