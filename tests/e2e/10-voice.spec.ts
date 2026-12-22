@@ -1,6 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	gotoReady
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -61,7 +69,7 @@ test.beforeAll(async ({ browser }) => {
 	await addChild(parent, 'Lina');
 	await addChild(parent, 'Tom', '4321');
 
-	await parent.goto('/app/chores');
+	await gotoReady(parent, '/app/chores');
 	await parent.getByRole('button', { name: 'Neue Aufgabe' }).click();
 	const form = parent.locator('form[action="?/create"]');
 	await form.getByRole('button', { name: '🪥 Zähne putzen' }).click();

@@ -29,6 +29,15 @@ export async function loginAdmin(page: Page) {
 }
 
 /** Admin erzeugt eine Familien-Einladung, ein neuer Benutzer legt damit Konto und Familie an. */
+/**
+ * Seite öffnen und warten, bis Svelte hydriert ist. Nötig vor Klicks auf reine Client-Knöpfe
+ * (z. B. „Neue Aufgabe“): vorher steht der Knopf schon da, der Klick verpufft aber.
+ */
+export async function gotoReady(page: Page, url: string) {
+	await page.goto(url);
+	await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+}
+
 export async function createFamily(
 	browser: Browser,
 	user: { name: string; email: string; password: string; family: string }

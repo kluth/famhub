@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TABLET, addChild, createFamily, focusItem, newPage, pairTablet } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	focusItem,
+	gotoReady,
+	newPage,
+	pairTablet
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -24,7 +32,7 @@ async function createChore(
 	page: Page,
 	opts: { template: string; points: number; who: 'each' | 'anyone'; members?: string[] }
 ) {
-	await page.goto('/app/chores');
+	await gotoReady(page, '/app/chores');
 	await page.getByRole('button', { name: 'Neue Aufgabe' }).click();
 	const form = page.locator('form[action="?/create"]');
 	await form.getByRole('button', { name: opts.template }).click();

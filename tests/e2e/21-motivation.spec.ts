@@ -9,7 +9,8 @@ import {
 	createFamily,
 	focusItem,
 	newPage,
-	pairTablet
+	pairTablet,
+	gotoReady
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -121,7 +122,7 @@ test.afterAll(async () => {
 });
 
 test('Gewohnheits-Garten: Zähneputzen wächst, blüht nach sechs Wochen und gibt dann keine Punkte', async () => {
-	await mama.goto('/app/chores');
+	await gotoReady(mama, '/app/chores');
 	await mama.getByRole('button', { name: 'Neue Aufgabe' }).click();
 	const form = mama.locator('form[action="?/create"]');
 	await form.getByRole('button', { name: '🪥 Zähne putzen' }).click();
