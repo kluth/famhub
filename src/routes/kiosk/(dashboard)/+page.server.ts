@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { requireDevice, setKioskMember } from '#lib/server/auth.js';
+import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
 import { requireKioskMember } from '#lib/server/kiosk.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { createPost, deletePost, listPosts, parsePostForm, setPinned } from '#lib/server/posts.js';
@@ -26,11 +26,13 @@ import {
 import { schoolHolidaysFor } from '#lib/server/holidays.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { escortDay } from '#lib/escort.js';
+import { openJar } from '#lib/server/jar.js';
+import { listTurns, moveTurn, undoTurn } from '#lib/server/turns.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
-	event.depends(liveKey('meals'), liveKey('morning'));
+	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'));
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -40,13 +42,15 @@ export const load: PageServerLoad = async (event) => {
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
 	]);
-	const [morning, people, plan, changes, school, holidayFree] = await Promise.all([
+	const [morning, people, plan, changes, school, holidayFree, jar, turnList] = await Promise.all([
 		morningFor(family, today, events, weather),
 		listFamilyMembers(family.id),
 		listEscortPlan(family.id),
 		listEscortChanges(family.id, today, today),
 		schoolHolidaysFor(family.state),
-		holidayFreeMap(family.id)
+		holidayFreeMap(family.id),
+		openJar(family.id),
+		listTurns(family.id, today)
 	]);
 	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
 	// Wer holt heute wen ab? (Kinder fragen das gern)
@@ -78,6 +82,8 @@ export const load: PageServerLoad = async (event) => {
 		weather,
 		morning,
 		pickupsToday,
+		jar,
+		turns: turnList,
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))
@@ -86,6 +92,35 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
+	/** „Wer ist dran?“ weiterreichen – geht ohne Anmeldung, Kinder tippen einfach */
+	turn: async (event) => {
+		const form = await event.request.formData();
+		try {
+			const { device, family } = requireDevice(event);
+			const who = await moveTurn({
+				familyId: family.id,
+				id: raw(form, 'id'),
+				actor: await getKioskMember(device),
+				today: todayFor(family),
+				expect: raw(form, 'expect') || null
+			});
+			return { turned: who?.current ?? null };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	undoTurn: async (event) => {
+		const form = await event.request.formData();
+		try {
+			const { family } = requireDevice(event);
+			await undoTurn(family.id, raw(form, 'id'));
+			return { turnUndone: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
 	createPost: async (event) => {
 		const form = await event.request.formData();
 		try {

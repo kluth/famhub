@@ -5,6 +5,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+	import Sprout from '@lucide/svelte/icons/sprout';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -53,6 +54,7 @@
 		{ href: '/kiosk/calendar', label: 'Kalender', icon: CalendarDays },
 		{ href: '/kiosk/chores', label: 'Aufgaben', icon: ListChecks, badge: 'chores' as const },
 		{ href: '/kiosk/rewards', label: 'Belohnung', icon: Gift },
+		{ href: '/kiosk/garden', label: 'Garten', icon: Sprout },
 		{ href: '/kiosk/shopping', label: 'Einkauf', icon: ShoppingCart, badge: 'shopping' as const },
 		{ href: '/kiosk/meals', label: 'Essen', icon: Utensils }
 	];
@@ -311,7 +313,7 @@
 		{#each NAV as item (item.href)}
 			<a
 				href={item.href}
-				class="relative flex flex-col items-center gap-1.5 rounded-card py-3.5 text-sm font-bold transition-colors active:scale-95 {isCurrent(
+				class="relative flex flex-col items-center gap-1.5 rounded-card py-3 text-sm font-bold transition-colors active:scale-95 {isCurrent(
 					item.href
 				)
 					? 'bg-accent-soft text-accent'

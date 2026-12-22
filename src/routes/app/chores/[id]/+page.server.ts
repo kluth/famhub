@@ -4,6 +4,7 @@ import { requireParent } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicMember } from '#lib/server/public.js';
 import { archiveChore, listChores, parseChoreForm, updateChore } from '#lib/server/chores.js';
+import { todayFor } from '#lib/server/today.js';
 import { formFail } from '#lib/server/validation.js';
 
 export const load: PageServerLoad = async (event) => {
@@ -20,7 +21,7 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		try {
 			const ids = (await listFamilyMembers(family.id)).map((m) => m.id);
-			await updateChore(family.id, event.params.id, parseChoreForm(form, ids));
+			await updateChore(family.id, event.params.id, parseChoreForm(form, ids), todayFor(family));
 		} catch (e) {
 			return formFail(e);
 		}

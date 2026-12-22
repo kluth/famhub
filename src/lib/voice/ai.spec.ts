@@ -16,7 +16,8 @@ const ctx: VoiceContext = {
 		{ id: 'super', name: 'Supermarkt' },
 		{ id: 'drog', name: 'Drogerie' }
 	],
-	specials: [{ key: 'countdown:zoo', title: 'Zoobesuch' }]
+	specials: [{ key: 'countdown:zoo', title: 'Zoobesuch' }],
+	turns: [{ id: 'front', title: 'Vorne sitzen' }]
 };
 
 const empty = {
@@ -30,7 +31,8 @@ const empty = {
 	countdown_ref: null,
 	chore_ids: [],
 	items: [],
-	list_id: null
+	list_id: null,
+	turn_id: null
 };
 const understand = (raw: Record<string, unknown>) => toUnderstanding({ ...empty, ...raw }, ctx);
 
@@ -216,6 +218,23 @@ describe('Antwort von Claude prüfen', () => {
 			kind: 'shopping.read',
 			listId: 'super'
 		});
+	});
+
+	it('Wer ist dran und Familien-Glas', () => {
+		expect(understand({ intent: 'turn', turn_id: 'front' })?.intent).toEqual({
+			kind: 'turn',
+			turnId: 'front'
+		});
+		expect(understand({ intent: 'turn', turn_id: 'fremd' })?.intent).toEqual({
+			kind: 'turn',
+			turnId: null
+		});
+		expect(understand({ intent: 'turn' })?.intent).toEqual({ kind: 'turn', turnId: null });
+		expect(
+			toUnderstanding({ ...empty, intent: 'turn', turn_id: 'front' }, { ...ctx, turns: undefined })
+				?.intent
+		).toEqual({ kind: 'turn', turnId: null });
+		expect(understand({ intent: 'jar' })?.intent).toEqual({ kind: 'jar' });
 	});
 
 	it('einfache Absichten', () => {

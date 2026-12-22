@@ -35,6 +35,8 @@ const AI_KINDS = [
 	'waste',
 	'countdown',
 	'points',
+	'turn',
+	'jar',
 	'chores.list',
 	'chores.done',
 	'shopping.add',
@@ -64,7 +66,8 @@ export const AI_SCHEMA = {
 		'countdown_ref',
 		'chore_ids',
 		'items',
-		'list_id'
+		'list_id',
+		'turn_id'
 	],
 	properties: {
 		intent: { type: 'string', enum: [...AI_KINDS] },
@@ -78,7 +81,8 @@ export const AI_SCHEMA = {
 		countdown_ref: { type: ['string', 'null'] },
 		chore_ids: { type: 'array', items: { type: 'string' } },
 		items: { type: 'array', items: { type: 'string' } },
-		list_id: { type: ['string', 'null'] }
+		list_id: { type: ['string', 'null'] },
+		turn_id: { type: ['string', 'null'] }
 	}
 } as const;
 
@@ -101,6 +105,9 @@ Absichten (intent):
   Geburtstag; null = der eigene), special (countdown_ref = key eines Countdowns der Familie),
   holiday (countdown_ref = Name des Feiertags aus der Liste), next (was als Nächstes kommt).
 - points: Punktestand (member = wessen, null = eigener oder alle).
+- turn: wer dran ist / wer darf (vorne sitzen, Geschichte aussuchen …) – turn_id = passende
+  Reihenfolge aus „wer_ist_dran“, null = alle bzw. unklar.
+- jar: wie voll das Familien-Glas ist, wie viele Punkte noch fehlen.
 - chores.list: welche Aufgaben noch offen sind (member = für wen, null = eigene oder alle).
 - chores.done: jemand hat eine Aufgabe erledigt (chore_ids = passende Aufgaben von heute).
 - shopping.add: etwas soll auf die Einkaufsliste, fehlt, ist alle oder muss gekauft werden
@@ -143,6 +150,7 @@ export function aiPrompt(
 		aufgaben_heute: ctx.chores.map((c) => ({ id: c.id, titel: c.title })),
 		einkaufslisten: ctx.lists.map((l) => ({ id: l.id, name: l.name })),
 		countdowns: ctx.specials.map((s) => ({ key: s.key, titel: s.title })),
+		wer_ist_dran: (ctx.turns ?? []).map((t) => ({ id: t.id, titel: t.title })),
 		feiertage: HOLIDAYS.map((h) => h.title)
 	};
 	const history = turns.map((t) => `Person: ${t.user}\nTablet: ${t.assistant}`).join('\n');
@@ -252,6 +260,13 @@ export function toUnderstanding(raw: unknown, ctx: VoiceContext): AiUnderstandin
 		}
 		case 'shopping.read':
 			return done({ kind: 'shopping.read', listId });
+		case 'turn': {
+			const id = str(r.turn_id);
+			return done({
+				kind: 'turn',
+				turnId: id && (ctx.turns ?? []).some((t) => t.id === id) ? id : null
+			});
+		}
 		default:
 			return done({ kind });
 	}

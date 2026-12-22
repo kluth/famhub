@@ -24,6 +24,10 @@ import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
 import { withContext } from '#lib/voice/context.js';
 import { isoWeekday } from '#lib/chores/schedule.js';
 import { aiConfig, askClaude, type AiConfig } from './ai.js';
+import { listTurns } from '../turns.js';
+import { openJar } from '../jar.js';
+import { jarSentence } from '#lib/motivation/jar.js';
+import { turnSentence } from '#lib/motivation/turns.js';
 import { recall, remember } from './memory.js';
 import {
 	dayWords,
@@ -78,13 +82,14 @@ type Ctx = {
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
 	const today = todayFor(family);
-	const [members, board, lists, countdowns, activeMember, ai] = await Promise.all([
+	const [members, board, lists, countdowns, activeMember, ai, turns] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listLists(family.id),
 		listCountdowns(family.id),
 		getKioskMember(device),
-		aiConfig(family)
+		aiConfig(family),
+		listTurns(family.id, today)
 	]);
 	return {
 		family,
@@ -101,6 +106,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 			chores: board.map((c) => ({ id: c.id, title: c.title })),
 			lists: lists.map((l) => ({ id: l.id, name: l.name })),
 			specials: countdowns.map((c) => ({ key: `countdown:${c.id}`, title: c.title })),
+			turns: turns.map((t) => ({ id: t.id, title: t.title })),
 			wakeWord: family.voiceWakeWord
 		}
 	};
@@ -356,6 +362,29 @@ async function runIntent(
 			return reply(named.length ? `${listJoin(named)}.` : 'Noch hat niemand Punkte gesammelt.');
 		}
 
+		case 'turn': {
+			const turns = await listTurns(family.id, ctx.today);
+			const name = (id: string | null) => ctx.members.find((m) => m.id === id)?.displayName ?? null;
+			const say = (t: (typeof turns)[number]) =>
+				turnSentence(t.title, name(t.current) ?? 'niemand', name(t.next));
+			const picked = turns.find((t) => t.id === intent.turnId);
+			if (picked) return reply(say(picked));
+			if (turns.length === 0)
+				return reply(
+					'Es gibt noch keine Reihenfolge. Die Eltern können sie in der App unter „Wer ist dran?“ anlegen.'
+				);
+			return reply(turns.slice(0, 3).map(say).join(' '));
+		}
+
+		case 'jar': {
+			const jar = await openJar(family.id);
+			return reply(
+				jar
+					? jarSentence(jar)
+					: 'Gerade steht kein Familien-Glas. Die Eltern können eins bei den Belohnungen aufstellen.'
+			);
+		}
+
 		case 'chores.list':
 			return reply(choreListText(ctx, speaker));
 
@@ -400,7 +429,13 @@ async function runIntent(
 					date: today
 				});
 				const points = result.points > 0 ? ` Dafür bekommst du ${pointsWords(result.points)}.` : '';
-				return reply(`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${points}`);
+				const bloom = result.bloomed
+					? ' Und deine Pflanze im Garten blüht jetzt – das ist richtig Gewohnheit geworden!'
+					: '';
+				const jar = result.jarFull ? ' Das Familien-Glas ist voll!' : '';
+				return reply(
+					`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${points}${bloom}${jar}`
+				);
 			} catch (e) {
 				if (e instanceof FormError) {
 					const msg = e.message === 'Schon erledigt.' ? 'Das ist heute schon erledigt.' : e.message;

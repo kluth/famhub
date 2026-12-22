@@ -29,7 +29,12 @@ export const actions: Actions = {
 				date: todayFor(family)
 			});
 			await setKioskMember(device.id, member.id);
-			return { completed: result.points, memberId: result.memberId };
+			return {
+				completed: result.points,
+				memberId: result.memberId,
+				bloomed: result.bloomed,
+				jarFull: result.jarFull
+			};
 		} catch (e) {
 			return formFail(e);
 		}

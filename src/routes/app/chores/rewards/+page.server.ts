@@ -16,24 +16,43 @@ import {
 	updateReward
 } from '#lib/server/chores.js';
 import { formFail, raw } from '#lib/server/validation.js';
+import {
+	addBonus,
+	closeJar,
+	openJar,
+	parseJarForm,
+	pastJars,
+	startJar,
+	updateJar
+} from '#lib/server/jar.js';
 import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
 	event.depends(liveKey('chores'), liveKey('members'));
-	const [familyMembers, rewardList, redemptionList, points, history] = await Promise.all([
-		listFamilyMembers(family.id),
-		listRewards(family.id),
-		listRedemptions(family.id),
-		balances(family.id),
-		ledger(family.id)
-	]);
+	const [familyMembers, rewardList, redemptionList, points, history, jar, jars] = await Promise.all(
+		[
+			listFamilyMembers(family.id),
+			listRewards(family.id),
+			listRedemptions(family.id),
+			balances(family.id),
+			ledger(family.id),
+			openJar(family.id),
+			pastJars(family.id)
+		]
+	);
 	return {
 		members: familyMembers.map(publicMember),
 		rewards: rewardList,
 		redemptions: redemptionList,
 		points,
-		history
+		history,
+		jar,
+		jars: jars.map((j) => ({
+			...j,
+			filledAt: j.filledAt?.toISOString() ?? null,
+			closedAt: j.closedAt?.toISOString() ?? null
+		}))
 	};
 };
 
@@ -53,6 +72,10 @@ function parentAction(
 }
 
 export const actions: Actions = {
+	startJar: parentAction(({ family }, form) => startJar(family.id, parseJarForm(form))),
+	updateJar: parentAction(({ family }, form) => updateJar(family.id, parseJarForm(form))),
+	jarBonus: parentAction(({ family }, form) => addBonus(family.id, Number(raw(form, 'delta')))),
+	closeJar: parentAction(({ family }) => closeJar(family.id)),
 	createReward: parentAction(({ family }, form) => createReward(family.id, parseRewardForm(form))),
 	updateReward: parentAction(({ family }, form) =>
 		updateReward(family.id, raw(form, 'id'), parseRewardForm(form))

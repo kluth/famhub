@@ -22,6 +22,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
 | Morgen       | Fahrplan in Bildern, Zeit bis zum Losgehen, was mit muss         | Losgehzeiten, Fahrplan, Mitbring-Regeln                |
 | Orga         | Ferien im Kalender, „Heute abholen: Papa“, Ferien-Countdown      | Elternbrief lesen, Fristen, Bringen & Abholen          |
+| Motivation   | Familien-Glas, Gewohnheits-Garten, „Wer ist dran?“ mit „Weiter“  | Glas aufstellen, Gewohnheiten markieren, Reihenfolgen  |
 | Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“ – „Und morgen?“          | Ein-/ausschalten, Aktivierungswort, wer was darf, KI   |
 | Fotos        | Diashow als Bildschirmschoner, mit Uhr und Hinweisen             | Fotos hochladen, teilen oder aus Google Fotos wählen   |
 | Mitteilungen | –                                                                | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
@@ -34,6 +35,13 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 23 – Motivation ✅
+
+- **Familien-Glas** (unter _Aufgaben → Belohnungen_): ein gemeinsames Ziel für alle Kinder, zusätzlich zu den eigenen Punkten – etwa 300 Punkte für den Pizzaabend. Jede erledigte Aufgabe wirft ihre Punkte zusätzlich ins Glas, niemandem wird etwas abgezogen. Eltern können Teamarbeit mit einem Bonus (+5, +10, +25) belohnen. Am Tablet füllt sich ein Glas mit bunten Murmeln (Belohnungsseite, Kurzzeile auf der Startseite). Ist es voll, gibt es eine Feier am Tablet und eine Mitteilung an die Eltern; „Eingelöst – neues Glas beginnen“ stellt das nächste auf, frühere Gläser bleiben in der Liste.
+- **Gewohnheits-Garten**: Beim Anlegen einer Aufgabe „🌱 Gewohnheit“ ankreuzen (geht bei wiederkehrenden Aufgaben, die jeder für sich erledigt). Für jedes Kind wächst dann eine Pflanze – 🌰 → 🌱 → 🌿 → 🪴 → Blüte. Jeder geschaffte Tag lässt sie wachsen, ein verpasster kostet einen Schritt. Klappt die Routine etwa sechs Wochen (85 % der Termine, z. B. 36 von 42 Tagen bei täglich), blüht sie: Feier am Tablet, Mitteilung an die Eltern, und ab dann gibt die Aufgabe für dieses Kind **keine Punkte mehr** – sie ist Gewohnheit. Am Tablet unter _Garten_, in der App unter _Aufgaben_. „Neu pflanzen“ setzt eine Pflanze für ein Kind zurück, falls die Gewohnheit wieder einschläft.
+- **Wer ist dran?** (unter _Mehr → Wer ist dran?_): merkt sich die Reihenfolge bei Streitpunkten – vorne sitzen, Geschichte aussuchen, zuerst baden. Vorlagen per Tipp, Reihenfolge der Kinder frei sortierbar. Entweder „Weiter per Tipp“ (am Tablet auf der Startseite, ohne Anmeldung) oder „Jeden Tag der/die Nächste“. Versehentlich getippt? Fünf Minuten lang lässt es sich zurücknehmen; zwei schnelle Tipps zählen nur einmal.
+- **Sprache**: „Hallo Tablet, wer ist dran mit vorne sitzen?“ – „Bei „Vorne sitzen“ ist Tom dran, danach Lina.“ · „Wie voll ist das Glas?“ · „Zeig den Garten“. Beim Abhaken per Sprache erzählt das Tablet, wenn eine Pflanze aufblüht oder das Glas voll ist.
 
 ### Meilenstein 22 – Orga ✅
 

@@ -5,6 +5,7 @@
 	import Car from '@lucide/svelte/icons/car';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import ScanText from '@lucide/svelte/icons/scan-text';
+	import Repeat from '@lucide/svelte/icons/repeat';
 	import Images from '@lucide/svelte/icons/images';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -28,6 +29,12 @@
 			label: 'Morgen',
 			icon: Sunrise,
 			hint: 'Losgehzeiten, Fahrplan in Bildern, was mit muss'
+		},
+		{
+			href: '/app/turns',
+			label: 'Wer ist dran?',
+			icon: Repeat,
+			hint: 'Vorne sitzen, Geschichte aussuchen – reihum ohne Streit'
 		},
 		{
 			href: '/app/letters',

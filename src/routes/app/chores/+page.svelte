@@ -8,6 +8,8 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ChoreForm from '#lib/components/ChoreForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
+	import PlantPot from '#lib/components/PlantPot.svelte';
+	import { STAGE_LABELS } from '#lib/motivation/garden.js';
 	import { describeAssignment, describeSchedule } from '#lib/chores/schedule.js';
 	import type { PageProps } from './$types';
 
@@ -126,6 +128,69 @@
 	</form>
 {/snippet}
 
+{#if data.plants.length}
+	<section class="space-y-3 card" aria-labelledby="garden-heading">
+		<h2 id="garden-heading" class="eyebrow">Gewohnheits-Garten</h2>
+		<ul class="divide-y divide-line">
+			{#each data.plants as plant (plant.choreId + plant.memberId)}
+				{@render plantRow(plant, memberOf(plant.memberId))}
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#snippet plantRow(plant: (typeof data.plants)[number], m: ReturnType<typeof memberOf>)}
+	<li class="flex items-center gap-3 py-2" data-testid="plant">
+		<PlantPot
+			icon={plant.icon}
+			stage={plant.stage}
+			growth={plant.growth}
+			target={plant.target}
+			thirsty={plant.thirsty}
+			size="sm"
+		/>
+		<div class="min-w-0 grow">
+			<p class="font-semibold break-words">
+				{plant.choreIcon}
+				{plant.title} · {m?.displayName ?? '?'}
+			</p>
+			{#if plant.stage === 'bloom'}
+				<p class="text-sm text-accent" data-testid="plant-status">
+					blüht – Gewohnheit geschafft, ab jetzt ohne Punkte
+				</p>
+			{:else}
+				<p class="text-sm text-muted" data-testid="plant-status">
+					{STAGE_LABELS[plant.stage]} · {plant.growth} von {plant.target}{plant.streak > 1
+						? ` · ${plant.streak}× in Folge`
+						: ''}
+				</p>
+				<div
+					class="mt-1 h-1.5 overflow-hidden rounded-full bg-raised"
+					role="progressbar"
+					aria-label="Wachstum {plant.title}, {m?.displayName}"
+					aria-valuemin="0"
+					aria-valuemax={plant.target}
+					aria-valuenow={plant.growth}
+				>
+					<div
+						class="h-full rounded-full bg-accent"
+						style="width: {Math.round((plant.growth / plant.target) * 100)}%"
+					></div>
+				</div>
+			{/if}
+		</div>
+		{#if isParent && plant.stage === 'bloom'}
+			<form method="POST" action="?/replant" {@attach enhanced()}>
+				<input type="hidden" name="choreId" value={plant.choreId} />
+				<input type="hidden" name="memberId" value={plant.memberId} />
+				<button class="btn-ghost text-sm" title="Gibt wieder Punkte und wächst von vorn">
+					Neu pflanzen
+				</button>
+			</form>
+		{/if}
+	</li>
+{/snippet}
+
 <section class="space-y-3 card">
 	<div class="flex items-center justify-between">
 		<h2 class="eyebrow">Alle Aufgaben</h2>
@@ -171,7 +236,9 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{chore.title}</p>
 						<p class="text-xs text-muted">
-							{describeSchedule(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}
+							{describeSchedule(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}{chore.habit
+								? ' · 🌱 Gewohnheit'
+								: ''}
 						</p>
 					</div>
 					<div class="flex -space-x-2">

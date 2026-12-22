@@ -313,6 +313,10 @@ export const chores = pgTable(
 		weekdays: integer('weekdays').array().notNull().default([]),
 		assignment: choreAssignment('assignment').notNull(),
 		assigneeIds: uuid('assignee_ids').array().notNull().default([]),
+		/** Gewohnheit: wächst im Garten und blüht nach etwa sechs Wochen */
+		habit: boolean('habit').notNull().default(false),
+		/** Lokales Datum, ab dem der Garten zählt */
+		habitSince: text('habit_since'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},
@@ -884,7 +888,97 @@ export const letterScans = pgTable(
 	(t) => [index('letter_scans_family_idx').on(t.familyId)]
 );
 
+// ---------------------------------------------------------------------------
+// Motivation
+
+/**
+ * Pflanze im Gewohnheits-Garten je Aufgabe und Mitglied – nur angelegt, wenn sie blüht
+ * oder neu gepflanzt wurde. Geblüht heißt: ab dann ohne Punkte.
+ */
+export const habitPlants = pgTable(
+	'habit_plants',
+	{
+		choreId: uuid('chore_id')
+			.notNull()
+			.references(() => chores.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Neu gepflanzt am (sonst gilt chores.habit_since) */
+		since: text('since'),
+		bloomedOn: text('bloomed_on'),
+		createdAt: createdAt()
+	},
+	(t) => [
+		primaryKey({ columns: [t.choreId, t.memberId] }),
+		index('habit_plants_family_idx').on(t.familyId)
+	]
+);
+
+/**
+ * Familien-Glas. Der Stand ist die Summe aller Aufgaben-Punkte seit `startedAt` plus Bonus;
+ * so fällt eine zurückgenommene Aufgabe von selbst wieder heraus. Offen ist höchstens eins.
+ */
+export const familyJars = pgTable(
+	'family_jars',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		goal: integer('goal').notNull(),
+		bonus: integer('bonus').notNull().default(0),
+		startedAt: tstz('started_at').notNull().defaultNow(),
+		filledAt: tstz('filled_at'),
+		/** Eingelöst bzw. beendet: Stand bleibt als Erinnerung */
+		closedAt: tstz('closed_at'),
+		finalPoints: integer('final_points'),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('family_jars_family_idx').on(t.familyId),
+		uniqueIndex('family_jars_open_idx')
+			.on(t.familyId)
+			.where(sql`${t.closedAt} is null`)
+	]
+);
+
+/** „Wer ist dran?“ */
+export const turns = pgTable(
+	'turns',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		/** Reihenfolge */
+		memberIds: uuid('member_ids').array().notNull(),
+		idx: integer('idx').notNull().default(0),
+		/** manual: weiter per Tipp · daily: jeden Tag der/die Nächste */
+		mode: text('mode').notNull().default('manual'),
+		changedOn: text('changed_on').notNull(),
+		/** Zum Zurücknehmen am Tablet */
+		prevIdx: integer('prev_idx'),
+		prevChangedOn: text('prev_changed_on'),
+		changedAt: tstz('changed_at'),
+		changedBy: uuid('changed_by').references(() => members.id, { onDelete: 'set null' }),
+		position: integer('position').notNull().default(0),
+		createdAt: createdAt()
+	},
+	(t) => [index('turns_family_idx').on(t.familyId)]
+);
+
 export type Deadline = typeof deadlines.$inferSelect;
+export type HabitPlant = typeof habitPlants.$inferSelect;
+export type FamilyJar = typeof familyJars.$inferSelect;
+export type Turn = typeof turns.$inferSelect;
 export type EscortPlanRow = typeof escortPlan.$inferSelect;
 export type EscortChange = typeof escortChanges.$inferSelect;
 export type PackItemRow = typeof packItems.$inferSelect;

@@ -6,6 +6,8 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import FormError from '#lib/components/FormError.svelte';
+	import FamilyJar from '#lib/components/FamilyJar.svelte';
+	import { JAR_GOAL_MAX, JAR_GOAL_MIN, JAR_ICONS, JAR_TITLE_MAX } from '#lib/motivation/jar.js';
 	import { REWARD_ICONS } from '#lib/chores/icons.js';
 	import type { PageProps } from './$types';
 
@@ -41,6 +43,114 @@
 <h1 class="text-2xl font-bold">Belohnungen & Punkte</h1>
 
 <FormError {form} />
+
+<section class="space-y-3 card" aria-labelledby="jar-heading">
+	<h2 id="jar-heading" class="text-lg font-bold">Familien-Glas</h2>
+	<p class="text-sm text-muted">
+		Ein gemeinsames Ziel für alle: Jede erledigte Aufgabe wirft ihre Punkte zusätzlich ins Glas –
+		den Kindern wird nichts abgezogen. Ist es voll, gibt es die Belohnung für die ganze Familie.
+	</p>
+	{#if data.jar}
+		<FamilyJar jar={data.jar} />
+		{#if isParent}
+			<div class="flex flex-wrap items-center gap-2">
+				<span class="text-sm text-muted">Bonus für Teamarbeit:</span>
+				{#each [5, 10, 25] as delta (delta)}
+					<form method="POST" action="?/jarBonus" {@attach enhanced()}>
+						<input type="hidden" name="delta" value={delta} />
+						<button class="btn-secondary min-h-10 px-3">+{delta}</button>
+					</form>
+				{/each}
+			</div>
+			<details>
+				<summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent">
+					Ziel ändern
+				</summary>
+				{@render jarForm('?/updateJar', 'Speichern')}
+			</details>
+			<form method="POST" action="?/closeJar" {@attach enhanced()}>
+				<button class={data.jar.full ? 'btn-primary' : 'btn-ghost text-danger'}>
+					{data.jar.full ? 'Eingelöst – neues Glas beginnen' : 'Glas beenden'}
+				</button>
+			</form>
+		{/if}
+	{:else if isParent}
+		{@render jarForm('?/startJar', 'Glas aufstellen')}
+	{:else}
+		<p class="text-muted">Gerade steht kein Glas.</p>
+	{/if}
+	{#if data.jars.length}
+		<details>
+			<summary class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold">
+				Frühere Gläser ({data.jars.length})
+			</summary>
+			<ul class="divide-y divide-line">
+				{#each data.jars as j (j.id)}
+					<li class="flex items-center gap-3 py-2" data-testid="past-jar">
+						<span class="text-2xl" aria-hidden="true">{j.icon}</span>
+						<span class="min-w-0 grow break-words">{j.title}</span>
+						<span class="text-sm text-muted tabular-nums">
+							{j.finalPoints ?? 0} / {j.goal}{j.filledAt ? ' ✓' : ''}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		</details>
+	{/if}
+</section>
+
+{#snippet jarForm(action: string, label: string)}
+	<form method="POST" {action} class="mt-3 space-y-3" {@attach enhanced()}>
+		<div>
+			<label class="label" for="{action}-title">Wofür sammelt ihr?</label>
+			<input
+				class="input"
+				id="{action}-title"
+				name="title"
+				maxlength={JAR_TITLE_MAX}
+				placeholder="Pizzaabend, Freizeitpark, Kino …"
+				value={data.jar?.title ?? ''}
+				required
+			/>
+		</div>
+		<fieldset>
+			<legend class="label">Bild</legend>
+			<div class="flex flex-wrap gap-1.5">
+				{#each JAR_ICONS as icon (icon)}
+					<label
+						class="flex size-11 cursor-pointer items-center justify-center rounded-control border border-line text-2xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
+					>
+						<input
+							type="radio"
+							name="icon"
+							value={icon}
+							class="sr-only"
+							checked={icon === (data.jar?.icon ?? JAR_ICONS[0])}
+						/>
+						{icon}
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+		<div>
+			<label class="label" for="{action}-goal">Ziel (Punkte)</label>
+			<input
+				class="input w-32"
+				id="{action}-goal"
+				name="goal"
+				type="number"
+				min={JAR_GOAL_MIN}
+				max={JAR_GOAL_MAX}
+				value={data.jar?.goal ?? 300}
+				required
+			/>
+			<p class="mt-1 text-xs text-muted">
+				Tipp: etwa die Punkte, die alle zusammen in zwei bis drei Wochen sammeln.
+			</p>
+		</div>
+		<button class="btn-primary">{label}</button>
+	</form>
+{/snippet}
 
 <section class="space-y-3 card">
 	<h2 class="text-lg font-bold">Offene Wünsche</h2>

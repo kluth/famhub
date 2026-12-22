@@ -1,8 +1,9 @@
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	choreCompletions,
 	chores,
+	habitPlants,
 	members,
 	pointsLedger,
 	redemptions,
@@ -24,6 +25,9 @@ import {
 	type Recurrence
 } from '#lib/chores/schedule.js';
 import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
+import { canBeHabit, flowerFor } from '#lib/motivation/garden.js';
+import { checkBloom, hasBloomed, undoBloom } from './garden.js';
+import { checkJar } from './jar.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
@@ -42,6 +46,8 @@ export type ChoreInput = {
 	weekdays: number[];
 	assignment: Assignment;
 	assigneeIds: string[];
+	/** Gewohnheit im Garten (nur wiederkehrend und für jeden einzeln) */
+	habit: boolean;
 };
 
 export function parseChoreForm(form: FormData, familyMemberIds: string[]): ChoreInput {
@@ -69,6 +75,13 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 	if (assignment !== 'anyone' && assigneeIds.length === 0) {
 		throw new FormError('Bitte mindestens eine Person auswählen.', 'assigneeIds');
 	}
+	const habit = form.has('habit');
+	if (habit && !canBeHabit({ recurrence, weekdays, assignment })) {
+		throw new FormError(
+			'Eine Gewohnheit muss sich wiederholen und „Jeder für sich“ gelten.',
+			'habit'
+		);
+	}
 	return {
 		title,
 		icon: CHORE_ICONS.includes(icon) ? icon : '⭐',
@@ -76,7 +89,8 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		recurrence,
 		weekdays: recurrence === 'weekdays' ? weekdays : [],
 		assignment,
-		assigneeIds
+		assigneeIds,
+		habit
 	};
 }
 
@@ -97,19 +111,24 @@ async function getChore(familyId: string, id: string) {
 	return chore ?? null;
 }
 
-export async function createChore(familyId: string, input: ChoreInput) {
+export async function createChore(familyId: string, input: ChoreInput, today: string) {
 	const [chore] = await db
 		.insert(chores)
-		.values({ familyId, ...input })
+		.values({ familyId, ...input, habitSince: input.habit ? today : null })
 		.returning();
 	publish(familyId, 'chores');
 	return chore;
 }
 
-export async function updateChore(familyId: string, id: string, input: ChoreInput) {
+export async function updateChore(familyId: string, id: string, input: ChoreInput, today: string) {
 	const chore = await getChore(familyId, id);
 	if (!chore) throw new FormError('Aufgabe nicht gefunden.');
-	await db.update(chores).set(input).where(eq(chores.id, chore.id));
+	// Neu zur Gewohnheit gemacht: der Garten zählt ab heute
+	const habitSince = input.habit ? (chore.habit ? chore.habitSince : today) : null;
+	await db
+		.update(chores)
+		.set({ ...input, habitSince })
+		.where(eq(chores.id, chore.id));
 	publish(familyId, 'chores');
 }
 
@@ -128,6 +147,8 @@ export type BoardSlot = {
 	/** null = jeder darf („wer zuerst kommt“) */
 	memberId: string | null;
 	done: { id: string; memberId: string; points: number } | null;
+	/** Geblühte Gewohnheit: Blume statt Punkte */
+	bloom?: string;
 };
 
 export type BoardChore = {
@@ -137,6 +158,7 @@ export type BoardChore = {
 	points: number;
 	recurrence: Recurrence;
 	assignment: Assignment;
+	habit: boolean;
 	slots: BoardSlot[];
 };
 
@@ -167,6 +189,17 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 				inArray(choreCompletions.periodKey, keys)
 			)
 		);
+	const habitIds = active.filter((c) => c.habit).map((c) => c.id);
+	const blooms = habitIds.length
+		? await db
+				.select({ choreId: habitPlants.choreId, memberId: habitPlants.memberId })
+				.from(habitPlants)
+				.where(and(inArray(habitPlants.choreId, habitIds), isNotNull(habitPlants.bloomedOn)))
+		: [];
+	const bloomFor = (choreId: string, memberId: string) =>
+		blooms.some((b) => b.choreId === choreId && b.memberId === memberId)
+			? flowerFor(choreId)
+			: undefined;
 
 	const board: BoardChore[] = [];
 	for (const chore of active) {
@@ -184,7 +217,11 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 		};
 		const slots: BoardSlot[] =
 			chore.assignment === 'each'
-				? chore.assigneeIds.map((id) => ({ memberId: id, done: find(id) }))
+				? chore.assigneeIds.map((id) => ({
+						memberId: id,
+						done: find(id),
+						bloom: chore.habit ? bloomFor(chore.id, id) : undefined
+					}))
 				: chore.assignment === 'rotating'
 					? [{ memberId: assigneesFor(r, date)[0] ?? null, done: find('all') }]
 					: [{ memberId: null, done: find('all') }];
@@ -195,6 +232,7 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			points: chore.points,
 			recurrence: chore.recurrence,
 			assignment: chore.assignment,
+			habit: chore.habit,
 			slots
 		});
 	}
@@ -227,6 +265,8 @@ export async function completeChore(opts: {
 	const r = rule(chore);
 	if (!occursOn(r, opts.date)) throw new FormError('Diese Aufgabe ist heute nicht dran.');
 	if (!canDo(r, opts.date, doerId)) throw new FormError('Heute ist jemand anderes dran.');
+	// Geblühte Gewohnheiten geben keine Punkte mehr
+	const points = chore.habit && (await hasBloomed(chore.id, doerId)) ? 0 : chore.points;
 
 	const done = await db.transaction(async (tx) => {
 		const [completion] = await tx
@@ -238,16 +278,16 @@ export async function completeChore(opts: {
 				slot: slotFor(r, doerId),
 				memberId: doerId,
 				doneOn: opts.date,
-				points: chore.points
+				points
 			})
 			.onConflictDoNothing()
 			.returning();
 		if (!completion) return null;
-		if (chore.points !== 0) {
+		if (points !== 0) {
 			await tx.insert(pointsLedger).values({
 				familyId: opts.familyId,
 				memberId: doerId,
-				delta: chore.points,
+				delta: points,
 				kind: 'chore',
 				reason: `${chore.icon} ${chore.title}`,
 				byMemberId: opts.actor.id
@@ -256,8 +296,10 @@ export async function completeChore(opts: {
 		return completion;
 	});
 	if (!done) throw new FormError('Schon erledigt.');
+	const bloomed = chore.habit ? await checkBloom(opts.familyId, chore.id, doerId, opts.date) : null;
+	const jarFull = await checkJar(opts.familyId);
 	publish(opts.familyId, 'chores');
-	return { points: chore.points, memberId: doerId };
+	return { points, memberId: doerId, bloomed, jarFull };
 }
 
 /** Rückgängig nur am selben Tag, durch die Person selbst oder Eltern. */
@@ -292,6 +334,8 @@ export async function undoCompletion(
 			});
 		}
 	});
+	await undoBloom(completion.choreId, completion.memberId, completion.doneOn);
+	await checkJar(familyId);
 	publish(familyId, 'chores');
 }
 

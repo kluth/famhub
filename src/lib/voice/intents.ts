@@ -38,7 +38,8 @@ export const KIOSK_PAGES = {
 	'/kiosk/chores': 'die Aufgaben',
 	'/kiosk/rewards': 'die Belohnungen',
 	'/kiosk/shopping': 'die Einkaufsliste',
-	'/kiosk/meals': 'den Essensplan'
+	'/kiosk/meals': 'den Essensplan',
+	'/kiosk/garden': 'den Garten'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 
@@ -63,6 +64,8 @@ export type VoiceIntent =
 	| { kind: 'waste'; type: WasteType | null }
 	| { kind: 'countdown'; target: CountdownTarget }
 	| { kind: 'points' }
+	| { kind: 'turn'; turnId: string | null }
+	| { kind: 'jar' }
 	| { kind: 'chores.list' }
 	| { kind: 'chores.done'; choreIds: string[] }
 	| { kind: 'shopping.add'; items: string[]; listId: string | null }
@@ -79,6 +82,8 @@ export type VoiceContext = {
 	lists: { id: string; name: string }[];
 	/** Countdowns der Familie (ohne Geburtstage) */
 	specials: { key: string; title: string }[];
+	/** „Wer ist dran?“-Reihenfolgen */
+	turns?: { id: string; title: string }[];
 	wakeWord?: string;
 };
 
@@ -200,6 +205,7 @@ const PAGE_WORDS: [string[], KioskPage][] = [
 	[['einkaufsliste', 'einkaufslisten', 'einkauf', 'einkaufen', 'liste'], '/kiosk/shopping'],
 	[['aufgaben', 'aufgabe', 'aemtchen', 'dienste'], '/kiosk/chores'],
 	[['belohnungen', 'belohnung', 'punkte', 'punktestand'], '/kiosk/rewards'],
+	[['garten', 'gewohnheiten', 'pflanzen', 'blumen'], '/kiosk/garden'],
 	[['startseite', 'start', 'anfang', 'uebersicht', 'pinnwand', 'home'], '/kiosk']
 ];
 
@@ -517,6 +523,15 @@ function matchChores(tokens: Token[], chores: VoiceContext['chores']): string[] 
 	return scored.filter((c) => c.score === scored[0].score).map((c) => c.id);
 }
 
+function matchTurns(tokens: Token[], turns: { id: string; title: string }[]): string[] {
+	const scored = turns
+		.map((t) => ({ id: t.id, score: titleScore(t.title, tokens) }))
+		.filter((t) => t.score >= 0.5)
+		.sort((a, b) => b.score - a.score);
+	if (scored.length === 0) return [];
+	return scored.filter((t) => t.score === scored[0].score).map((t) => t.id);
+}
+
 // --- Hauptfunktion ---------------------------------------------------------------
 
 export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance {
@@ -605,6 +620,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		});
 	}
 
+	// „Wie voll ist das Glas?“ (vor der Einkaufsliste: „Wie viele Punkte fehlen im Glas?“)
+	if (
+		has('familienglas', 'murmelglas') ||
+		(has('glas') &&
+			markerIdx < 0 &&
+			!has('kauf', 'kaufe', 'kaufen', 'besorgen', 'schreib', 'schreibe') &&
+			has('voll', 'punkte', 'murmeln', 'drin', 'familie'))
+	)
+		return result({ kind: 'jar' });
+
 	// Einkaufsliste ergänzen
 	const shopVerb = w.some((x) => SHOP_VERBS.has(x));
 	if (
@@ -638,6 +663,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	)
 		return result({ kind: 'date' });
 
+	// „Wer ist dran mit vorne sitzen?“, „Wer darf die Geschichte aussuchen?“
+	const turnIds = matchTurns(all, ctx.turns ?? []);
+	if (
+		(has('wer') && has('dran', 'darf', 'duerfen', 'reihe')) ||
+		hasPhrase(w, 'an der reihe') ||
+		(has('wer') && turnIds.length === 1)
+	) {
+		if (turnIds.length === 1 || has('dran') || hasPhrase(w, 'an der reihe'))
+			return result({ kind: 'turn', turnId: turnIds.length === 1 ? turnIds[0] : null });
+	}
 	// Aufgabe erledigt: „Ich habe Zähne geputzt“
 	if (looksDone(all)) {
 		const choreIds = matchChores(all, ctx.chores);

@@ -33,6 +33,10 @@ const ctx: VoiceContext = {
 		{ key: 'countdown:urlaub', title: 'Urlaub in Dänemark' },
 		{ key: 'countdown:zoo', title: 'Zoobesuch' }
 	],
+	turns: [
+		{ id: 'front', title: 'Vorne sitzen' },
+		{ id: 'story', title: 'Geschichte aussuchen' }
+	],
 	wakeWord: 'hallo tablet'
 };
 
@@ -221,7 +225,8 @@ describe('Seiten und Begrüßung', () => {
 		['Zeig die Einkaufsliste', '/kiosk/shopping'],
 		['Kalender', '/kiosk/calendar'],
 		['Geh zur Startseite', '/kiosk'],
-		['Zeig mir meine Punkte', '/kiosk/rewards']
+		['Zeig mir meine Punkte', '/kiosk/rewards'],
+		['Zeig den Garten', '/kiosk/garden']
 	])('%s', (text, page) => {
 		expect(parse(text).intent).toEqual({ kind: 'navigate', page });
 	});
@@ -237,5 +242,37 @@ describe('Seiten und Begrüßung', () => {
 	it('Tage in Worten', () => {
 		expect(dayWords(0, ctx.today)).toBe('heute');
 		expect(dayWords(3, ctx.today)).toBe('am Donnerstag');
+	});
+});
+
+describe('Motivation', () => {
+	it.each([
+		['Wer ist dran mit vorne sitzen?', 'front'],
+		['Wer darf heute vorne sitzen?', 'front'],
+		['Wer ist an der Reihe beim Geschichte aussuchen', 'story'],
+		['Wer sucht die Geschichte aus?', 'story'],
+		['Wer ist dran?', null]
+	])('%s', (text, turnId) => {
+		expect(parse(text).intent).toEqual({ kind: 'turn', turnId });
+	});
+
+	it('ohne Reihenfolgen nur die allgemeine Frage', () => {
+		const bare = { ...ctx, turns: undefined };
+		expect(parseUtterance('Wer ist dran?', bare).intent).toEqual({ kind: 'turn', turnId: null });
+		expect(parseUtterance('Wer darf?', bare).intent.kind).not.toBe('turn');
+	});
+
+	it.each([
+		'Wie voll ist das Glas?',
+		'Wie viele Punkte fehlen noch im Glas?',
+		'Was ist im Familienglas?',
+		'Wie viele Murmeln sind im Glas'
+	])('Glas: %s', (text) => {
+		expect(parse(text).intent).toEqual({ kind: 'jar' });
+	});
+
+	it('anderes Glas bleibt, was es war', () => {
+		expect(parse('Schreib ein Glas Honig auf die Liste').intent.kind).toBe('shopping.add');
+		expect(parse('Wann wird das Glas abgeholt').intent.kind).not.toBe('jar');
 	});
 });

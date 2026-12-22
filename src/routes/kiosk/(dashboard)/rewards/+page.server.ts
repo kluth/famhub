@@ -4,16 +4,23 @@ import { balances, listRedemptions, listRewards, redeemReward } from '#lib/serve
 import { requireKioskMember } from '#lib/server/kiosk.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
+import { openJar } from '#lib/server/jar.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('chores'));
-	const [rewardList, points, redemptionList] = await Promise.all([
+	const [rewardList, points, redemptionList, jar] = await Promise.all([
 		listRewards(family.id),
 		balances(family.id),
-		listRedemptions(family.id, 20)
+		listRedemptions(family.id, 20),
+		openJar(family.id)
 	]);
-	return { rewards: rewardList, points, wishes: redemptionList.filter((r) => !r.fulfilledAt) };
+	return {
+		rewards: rewardList,
+		points,
+		wishes: redemptionList.filter((r) => !r.fulfilledAt),
+		jar
+	};
 };
 
 export const actions: Actions = {

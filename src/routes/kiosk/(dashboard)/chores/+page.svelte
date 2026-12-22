@@ -19,6 +19,7 @@
 		chore: PageProps['data']['board'][number];
 		memberId: string | null;
 		done: Done | null;
+		bloom?: string;
 	};
 
 	let completeForm: HTMLFormElement | undefined = $state();
@@ -34,7 +35,7 @@
 		const shared: Tile[] = [];
 		for (const chore of data.board) {
 			for (const slot of chore.slots) {
-				const tile = { chore, memberId: slot.memberId, done: slot.done };
+				const tile = { chore, memberId: slot.memberId, done: slot.done, bloom: slot.bloom };
 				if (slot.memberId) {
 					(perMember[slot.memberId] ??= []).push(tile);
 				} else shared.push(tile);
@@ -77,10 +78,20 @@
 	function celebrate(result: Record<string, unknown> | undefined) {
 		const chore = data.board.find((c) => c.id === pending.choreId);
 		const who = nameOf(typeof result?.memberId === 'string' ? result.memberId : null);
-		celebration = {
-			icon: chore?.icon ?? '⭐',
-			text: chore?.points ? `+${chore.points} ⭐ Super, ${who}!` : `Super, ${who}!`
-		};
+		const points = typeof result?.completed === 'number' ? result.completed : 0;
+		if (typeof result?.bloomed === 'string') {
+			celebration = {
+				icon: result.bloomed,
+				text: `${who}, deine Pflanze blüht! „${chore?.title ?? ''}“ ist jetzt Gewohnheit.`
+			};
+		} else if (result?.jarFull === true) {
+			celebration = { icon: '🫙', text: 'Das Familien-Glas ist voll! Ihr habt es geschafft!' };
+		} else {
+			celebration = {
+				icon: chore?.icon ?? '⭐',
+				text: points ? `+${points} ⭐ Super, ${who}!` : `Super, ${who}!`
+			};
+		}
 	}
 </script>
 
@@ -149,9 +160,11 @@
 			? 'border-accent/60 bg-accent-soft'
 			: 'border-line bg-raised'}"
 		onclick={() => tap(tile)}
-		aria-label="{tile.chore.title}{tile.chore.points
-			? `, ${tile.chore.points} Punkte`
-			: ''}{tile.done ? `, erledigt von ${nameOf(tile.done.memberId)}` : ''}"
+		aria-label="{tile.chore.title}{tile.bloom
+			? ', Gewohnheit'
+			: tile.chore.points
+				? `, ${tile.chore.points} Punkte`
+				: ''}{tile.done ? `, erledigt von ${nameOf(tile.done.memberId)}` : ''}"
 		data-testid="chore-tile"
 	>
 		<span class="text-4xl {tile.done ? 'opacity-60' : ''}" aria-hidden="true">
@@ -161,7 +174,9 @@
 			<span class="block text-lg leading-tight font-semibold {tile.done ? 'text-muted' : ''}">
 				{tile.chore.title}
 			</span>
-			{#if tile.chore.points}
+			{#if tile.bloom}
+				<span class="text-sm font-semibold text-accent">{tile.bloom} Gewohnheit</span>
+			{:else if tile.chore.points}
 				<span class="text-sm font-bold text-star tabular-nums">⭐ {tile.chore.points}</span>
 			{/if}
 		</span>

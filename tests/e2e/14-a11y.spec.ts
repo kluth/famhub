@@ -67,6 +67,7 @@ test('Eltern-App und Tablet', async ({ browser }) => {
 		'/app/morning',
 		'/app/deadlines',
 		'/app/escort',
+		'/app/turns',
 		'/app/letters',
 		'/app/waste',
 		'/app/photos',
@@ -116,6 +117,7 @@ test('Eltern-App und Tablet', async ({ browser }) => {
 		'/kiosk/calendar/month',
 		'/kiosk/chores',
 		'/kiosk/rewards',
+		'/kiosk/garden',
 		'/kiosk/meals',
 		'/kiosk/shopping'
 	]) {

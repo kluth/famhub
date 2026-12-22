@@ -12,6 +12,7 @@
 		weekdays: number[];
 		assignment: Assignment;
 		assigneeIds: string[];
+		habit?: boolean;
 	};
 
 	let {
@@ -40,6 +41,8 @@
 	let points = $state(start.points);
 	let recurrence = $state<Recurrence>(start.recurrence);
 	let assignment = $state<Assignment>(start.assignment);
+	let habit = $state(start.habit ?? false);
+	const habitPossible = $derived(recurrence !== 'once' && assignment === 'each');
 
 	const recurrences: { value: Recurrence; label: string }[] = [
 		{ value: 'daily', label: 'Täglich' },
@@ -197,3 +200,22 @@
 		<p class="mt-2 text-xs text-muted">Niemand ausgewählt = alle dürfen.</p>
 	{/if}
 </fieldset>
+
+{#if habitPossible}
+	<label class="flex items-start gap-3 rounded-control border border-line p-3 focus-within-ring">
+		<input
+			type="checkbox"
+			name="habit"
+			class="mt-1 size-5 accent-accent"
+			bind:checked={habit}
+			data-testid="chore-habit"
+		/>
+		<span>
+			<span class="block font-semibold">🌱 Gewohnheit – wächst im Garten</span>
+			<span class="block text-sm text-muted">
+				Jeder geschaffte Tag lässt eine Pflanze wachsen. Klappt es etwa sechs Wochen, blüht sie:
+				Dann ist es Gewohnheit und gibt keine Punkte mehr.
+			</span>
+		</span>
+	</label>
+{/if}

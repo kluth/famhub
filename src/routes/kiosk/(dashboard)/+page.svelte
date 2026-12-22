@@ -4,6 +4,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { sleepLabel, specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
 	import { enhanced } from '#lib/forms.js';
@@ -167,6 +168,20 @@
 					{/each}
 				</ul>
 			{/if}
+			{#if data.turns.length}
+				<section
+					class="shrink-0 rounded-control border border-line bg-raised px-3 py-2"
+					aria-labelledby="turns-heading"
+					data-testid="turns"
+				>
+					<h3 id="turns-heading" class="text-sm font-bold text-accent">🙋 Wer ist dran?</h3>
+					<ul class="divide-y divide-line">
+						{#each data.turns.slice(0, 4) as turn (turn.id)}
+							{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
+						{/each}
+					</ul>
+				</section>
+			{/if}
 			<a
 				href="/kiosk/chores"
 				class="mt-auto block shrink-0 rounded-control border border-line bg-raised p-4 active:bg-overlay"
@@ -185,6 +200,13 @@
 							{@render openEntry(entry.count, memberOf(entry.memberId))}
 						{/each}
 					</ul>
+				{/if}
+				{#if data.jar}
+					<p class="mt-2 text-sm text-muted tabular-nums" data-testid="home-jar">
+						🫙 Familien-Glas {data.jar.icon}: {data.jar.full
+							? 'voll! 🎉'
+							: `${data.jar.progress} / ${data.jar.goal}`}
+					</p>
 				{/if}
 			</a>
 		</section>
@@ -223,6 +245,47 @@
 		</section>
 	</div>
 {/if}
+
+{#snippet turnRow(
+	turn: (typeof data.turns)[number],
+	current: ReturnType<typeof memberOf>,
+	next: ReturnType<typeof memberOf>
+)}
+	<li class="flex items-center gap-2 py-1.5" data-testid="turn">
+		<span class="text-2xl" aria-hidden="true">{turn.icon}</span>
+		<span class="min-w-0 grow">
+			<span class="block text-sm leading-tight text-muted">{turn.title}</span>
+			<span class="flex items-center gap-1.5 text-lg font-bold">
+				{#if current}<Avatar member={current} size="sm" />{/if}
+				<span data-testid="turn-current">{current?.displayName ?? '–'}</span>
+			</span>
+		</span>
+		{#if turn.canUndo}
+			<form method="POST" action="?/undoTurn" {@attach enhanced(kioskSubmit(ctx))}>
+				<input type="hidden" name="id" value={turn.id} />
+				<button
+					class="btn-ghost min-h-12 px-3"
+					aria-label="{turn.title}: zurücknehmen"
+					title="Zurücknehmen"
+				>
+					<Undo2 class="size-5" aria-hidden="true" />
+				</button>
+			</form>
+		{/if}
+		{#if next && turn.mode === 'manual'}
+			<form method="POST" action="?/turn" {@attach enhanced(kioskSubmit(ctx))}>
+				<input type="hidden" name="id" value={turn.id} />
+				<input type="hidden" name="expect" value={turn.current ?? ''} />
+				<button
+					class="btn-secondary min-h-12 px-3"
+					aria-label="{turn.title}: weiter zu {next.displayName}"
+				>
+					Weiter <span aria-hidden="true">→</span>
+				</button>
+			</form>
+		{/if}
+	</li>
+{/snippet}
 
 {#snippet dayEvents(day: string, list: typeof data.events)}
 	<p class="mt-3 mb-1.5 eyebrow">{day === data.today ? 'Heute' : 'Morgen'}</p>

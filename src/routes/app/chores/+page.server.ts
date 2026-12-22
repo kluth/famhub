@@ -12,6 +12,7 @@ import {
 	undoCompletion
 } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
+import { garden, replant } from '#lib/server/garden.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
 
@@ -19,18 +20,20 @@ export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
 	event.depends(liveKey('chores'), liveKey('members'));
 	const today = todayFor(family);
-	const [familyMembers, board, allChores, points] = await Promise.all([
+	const [familyMembers, board, allChores, points, plants] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listChores(family.id),
-		balances(family.id)
+		balances(family.id),
+		garden(family.id, today)
 	]);
 	return {
 		today,
 		members: familyMembers.map(publicMember),
 		board,
 		chores: allChores,
-		points
+		points,
+		plants
 	};
 };
 
@@ -40,7 +43,7 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		try {
 			const ids = (await listFamilyMembers(family.id)).map((m) => m.id);
-			await createChore(family.id, parseChoreForm(form, ids));
+			await createChore(family.id, parseChoreForm(form, ids), todayFor(family));
 			return { created: true };
 		} catch (e) {
 			return formFail(e);
@@ -59,6 +62,17 @@ export const actions: Actions = {
 				date: todayFor(family)
 			});
 			return { completed: result.points };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	replant: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await replant(family.id, raw(form, 'choreId'), raw(form, 'memberId'), todayFor(family));
+			return { replanted: true };
 		} catch (e) {
 			return formFail(e);
 		}

@@ -3,6 +3,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Celebration from '#lib/components/Celebration.svelte';
+	import FamilyJar from '#lib/components/FamilyJar.svelte';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import type { PageProps } from './$types';
 
@@ -99,6 +100,16 @@
 	</section>
 
 	<aside class="flex min-h-0 flex-col gap-4">
+		{#if data.jar}
+			<section
+				class="rounded-card border p-4 {data.jar.full
+					? 'border-accent bg-accent-soft'
+					: 'border-line bg-surface'}"
+				aria-label="Familien-Glas"
+			>
+				<FamilyJar jar={data.jar} size="md" />
+			</section>
+		{/if}
 		<section class="rounded-card border border-line bg-surface p-5">
 			<h3 class="mb-3 eyebrow">Punkte</h3>
 			<ul class="space-y-2">
