@@ -2,7 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import postgres from 'postgres';
 import { createPushClient } from '../helpers/push-client';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	focusItem,
+	newPage,
+	pairTablet
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -228,7 +236,8 @@ test('Familien-Glas: gemeinsames Ziel, Bonus, voll mit Feier und Mitteilung', as
 	await expect(tablet.getByTestId('footer-points-Tom')).toHaveText('⭐ 5');
 
 	await tablet.goto('/kiosk');
-	await expect(tablet.getByTestId('home-jar')).toHaveText('🫙 Familien-Glas 🍕: voll! 🎉');
+	await expect(focusItem(tablet, 'jar')).toContainText('Familien-Glas voll!');
+	await expect(focusItem(tablet, 'jar')).toContainText('Pizzaabend');
 
 	// Eingelöst: neues Glas, das alte steht in der Liste
 	await mama.reload();

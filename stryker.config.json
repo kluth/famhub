@@ -26,6 +26,7 @@
 		"src/lib/motivation/jar.ts",
 		"src/lib/motivation/garden.ts",
 		"src/lib/motivation/turns.ts",
+		"src/lib/focus.ts",
 		"src/lib/shopping/categories.ts",
 		"src/lib/shopping/parse.ts",
 		"src/lib/voice/audio.ts",

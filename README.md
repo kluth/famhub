@@ -36,6 +36,13 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 24 – Ruhige Startseite ✅
+
+- **Das Wichtigste steht in der Mitte**: Die Startseite am Tablet sucht laufend aus, was gerade zählt, und zeigt es groß – den Termin, der gleich anfängt, wer heute noch abholen muss, die Tonne am Abend vorher, das Geburtstagskind. Daneben stehen höchstens drei weitere Hinweise, alles andere bleibt weg. Ist nichts los, steht dort „Nichts Besonderes – genießt den Tag“.
+- **Was wann vorne steht** (grob von wichtig nach weniger wichtig): Abholen ist noch offen → Termin in der nächsten Stunde → heute Geburtstag → Tonne am Vorabend (ab 16 Uhr) → Termin läuft gerade → Tonne steht heute früh noch drin → Abholen in den nächsten zwei Stunden → Termin in den nächsten drei Stunden → Familien-Glas voll → Termin morgen früh (am Abend) → Essen um die Essenszeit → offene Aufgaben am Nachmittag → spätere Termine. Jeder Hinweis lässt sich antippen und führt zur passenden Seite.
+- **Weniger auf einmal**: Links stehen nur noch Wetter, die Termine von heute und morgen und „Wer ist dran?“. Müll, Essen, Countdowns, Abholen, Aufgaben und das Familien-Glas erscheinen nicht mehr als eigene Kästen, sondern nur dann, wenn sie gerade wichtig sind. Die Pinnwand ist kleiner; lange Notizen zeigen drei Zeilen, Antippen zeigt alles.
+- Die Startseite rechnet mit der Uhr des Tablets und wechselt von selbst, ohne Neuladen.
+
 ### Meilenstein 23 – Motivation ✅
 
 - **Familien-Glas** (unter _Aufgaben → Belohnungen_): ein gemeinsames Ziel für alle Kinder, zusätzlich zu den eigenen Punkten – etwa 300 Punkte für den Pizzaabend. Jede erledigte Aufgabe wirft ihre Punkte zusätzlich ins Glas, niemandem wird etwas abgezogen. Eltern können Teamarbeit mit einem Bonus (+5, +10, +25) belohnen. Am Tablet füllt sich ein Glas mit bunten Murmeln (Belohnungsseite, Kurzzeile auf der Startseite). Ist es voll, gibt es eine Feier am Tablet und eine Mitteilung an die Eltern; „Eingelöst – neues Glas beginnen“ stellt das nächste auf, frühere Gläser bleiben in der Liste.

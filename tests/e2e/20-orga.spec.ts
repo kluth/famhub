@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createPushClient } from '../helpers/push-client';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { MOCK_URL, TABLET, addChild, createFamily, kioskAt, newPage, pairTablet } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -174,7 +174,9 @@ test('Fristen: anlegen, Erinnerung am Abend, aus der Mitteilung erledigen', asyn
 	await axe(mama);
 });
 
-test('Bringen & Abholen: Wochenplan, „Ich kann nicht“, Papa übernimmt per Mitteilung', async () => {
+test('Bringen & Abholen: Wochenplan, „Ich kann nicht“, Papa übernimmt per Mitteilung', async ({
+	browser
+}) => {
 	test.skip(isHoliday(today) || isHoliday(tomorrow), 'Feiertag – kein Bringen und Abholen');
 	await mama.goto('/app/more');
 	await mama.getByRole('link', { name: /^Bringen & Abholen/ }).click();
@@ -200,8 +202,11 @@ test('Bringen & Abholen: Wochenplan, „Ich kann nicht“, Papa übernimmt per M
 	await expect(morgen).toContainText('Lina bringen · 07:30');
 
 	// Auf dem Tablet: wer holt heute ab?
-	await tablet.goto('/kiosk');
-	await expect(tablet.getByTestId('today-pickups')).toContainText('Lina: Mama · 16:00');
+	const afternoon = await kioskAt(browser, tablet, '15:00');
+	await expect(afternoon.getByTestId('focus-hero')).toContainText('Mama holt Lina ab');
+	await expect(afternoon.getByTestId('focus-hero')).toContainText('Gleich abholen');
+	await expect(afternoon.getByTestId('focus-hero')).toContainText('um 16:00');
+	await afternoon.context().close();
 
 	// Mama kann morgen nicht → Papa wird gefragt
 	await morgen.getByRole('button', { name: 'Ich kann nicht' }).click();
@@ -250,9 +255,7 @@ test('Bundesland wählen: Ferien laden, im Kalender und als Countdown', async ()
 
 	// Countdown am Tablet
 	await tablet.goto('/kiosk');
-	await expect(
-		tablet.getByTestId('special-chip').filter({ hasText: 'Testferien NW' })
-	).toBeVisible();
+	await expect(tablet.getByTestId('focus').getByText('Testferien NW')).toBeVisible();
 	// Kalender-Monat am Tablet: jeder Ferientag markiert
 	await tablet.goto(`/kiosk/calendar/month/${plus(20)}`);
 	await expect(

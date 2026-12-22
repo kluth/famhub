@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createPushClient } from '../helpers/push-client';
-import { MOCK_URL, TABLET, createFamily, newPage, pairTablet } from './helpers';
+import { MOCK_URL, TABLET, createFamily, focusItem, kioskAt, newPage, pairTablet } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -110,13 +110,16 @@ test('Fester Rhythmus ergänzt den Kalender', async () => {
 	expect((await pushTitles()).filter((t) => t.includes('Morgen:'))).toHaveLength(1);
 });
 
-test('Tablet zeigt, welche Tonne raus muss – auch im Kalender', async () => {
+test('Tablet zeigt, welche Tonne raus muss – auch im Kalender', async ({ browser }) => {
 	await pairTablet(parent, tablet);
-	await expect(tablet.getByTestId('waste-hint')).toContainText('Morgen rausstellen:');
-	await expect(tablet.getByTestId('waste-hint')).toContainText('Biotonne, Gelber Sack');
-	await expect(tablet.getByTestId('waste-hint').getByTestId('waste-chip')).toHaveCount(2);
-	await expect(tablet.getByTestId('waste-card').getByTestId('waste-next').first()).toBeVisible();
-	await tablet.screenshot({ path: 'test-results/kiosk-muell.png' });
+	await expect(focusItem(tablet, 'waste')).toContainText('Biotonne, Gelber Sack');
+	// Am Abend vorher steht die Tonne groß in der Mitte
+	const evening = await kioskAt(browser, tablet, '19:00');
+	await expect(evening.getByTestId('focus-hero')).toHaveAttribute('data-key', 'waste');
+	await expect(evening.getByTestId('focus-hero')).toContainText('Heute Abend rausstellen');
+	await expect(evening.getByTestId('focus-hero')).toContainText('Biotonne, Gelber Sack');
+	await evening.screenshot({ path: 'test-results/kiosk-muell.png' });
+	await evening.context().close();
 
 	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
 	await expect(
@@ -135,11 +138,10 @@ test('Rhythmus löschen und Kalender trennen – live am Tablet', async () => {
 	await parent.goto('/app/waste');
 	await parent.getByRole('button', { name: 'Biotonne löschen' }).click();
 	await expect(parent.getByText('Rhythmus gelöscht.')).toBeVisible();
-	await expect(tablet.getByTestId('waste-hint')).toHaveText(/rausstellen:\s*Gelber Sack$/);
+	await expect(focusItem(tablet, 'waste').getByText('Gelber Sack', { exact: true })).toBeVisible();
 
 	await saveFeed('');
 	await expect(parent.getByText('Abfuhrkalender entfernt.')).toBeVisible();
 	await expect(parent.getByTestId('pickup-day')).toHaveCount(0);
-	await expect(tablet.getByTestId('waste-hint')).toBeHidden();
-	await expect(tablet.getByTestId('waste-card')).toBeHidden();
+	await expect(focusItem(tablet, 'waste')).toHaveCount(0);
 });

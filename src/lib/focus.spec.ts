@@ -1,0 +1,275 @@
+import { describe, expect, it } from 'vitest';
+import { focus, focusItems, inWords, type FocusInput } from './focus';
+
+const TZ = 'Europe/Berlin';
+const t = (hhmm: string, day = '2026-03-10') => new Date(`${day}T${hhmm}:00+01:00`);
+
+function ev(id: string, start: Date, end: Date, memberIds: string[] = []) {
+	return {
+		id,
+		title: id,
+		allDay: false,
+		startDate: null,
+		endDate: null,
+		startAt: start,
+		endAt: end,
+		memberIds,
+		calendarMemberId: null
+	};
+}
+
+function allDay(id: string, from: string, to: string) {
+	return {
+		...ev(id, t('00:00', from), t('00:00', to)),
+		allDay: true,
+		startDate: from,
+		endDate: to
+	};
+}
+
+function input(now: string, extra: Partial<FocusInput> = {}): FocusInput {
+	return {
+		now: t(now),
+		timeZone: TZ,
+		today: '2026-03-10',
+		tomorrow: '2026-03-11',
+		members: [
+			{ id: 'lina', displayName: 'Lina' },
+			{ id: 'mama', displayName: 'Mama' }
+		],
+		events: [],
+		waste: null,
+		pickups: [],
+		meal: null,
+		special: [],
+		chores: { total: 0, open: [] },
+		jar: null,
+		...extra
+	};
+}
+
+const keys = (i: FocusInput) => focusItems(i).map((x) => x.key);
+
+describe('Fokus der Startseite', () => {
+	it('beschreibt Zeitabstände kurz', () => {
+		expect(inWords(0)).toBe('jetzt');
+		expect(inWords(-5)).toBe('jetzt');
+		expect(inWords(25)).toBe('in 25 Min.');
+		expect(inWords(60)).toBe('in 1 Std.');
+		expect(inWords(70)).toBe('in 1 Std. 10 Min.');
+		expect(inWords(200)).toBe('in 3 Std.');
+	});
+
+	it('ohne alles: ein ruhiger Tag', () => {
+		const f = focus(input('10:00'));
+		expect(f.hero.key).toBe('calm');
+		expect(f.more).toEqual([]);
+	});
+
+	it('der nächste Termin steht vorn, mit Countdown', () => {
+		const i = input('16:05', {
+			events: [
+				ev('Elternabend', t('19:30'), t('21:00'), ['mama']),
+				ev('Schwimmkurs', t('16:30'), t('17:30'), ['lina']),
+				ev('Vorbei', t('09:00'), t('10:00'))
+			]
+		});
+		const { hero, more } = focus(i);
+		expect(hero).toMatchObject({
+			key: 'event:Schwimmkurs',
+			eyebrow: 'Gleich',
+			tone: 'warn',
+			detail: 'um 16:30 · in 25 Min.',
+			memberIds: ['lina'],
+			href: '/kiosk/calendar'
+		});
+		// spätere Termine stehen schon in der Tagesliste – klein daneben nicht noch einmal
+		expect(more).toEqual([]);
+		const later = focusItems(i).find((x) => x.key === 'event:Elternabend');
+		expect(later).toMatchObject({ eyebrow: 'Heute', detail: 'um 19:30 · in 3 Std.' });
+	});
+
+	it('was gerade läuft, zeigt das Ende', () => {
+		const [hero] = focusItems(
+			input('16:45', { events: [ev('Schwimmkurs', t('16:30'), t('17:30'))] })
+		);
+		expect(hero).toMatchObject({ eyebrow: 'Läuft gerade', detail: 'bis 17:30' });
+	});
+
+	it('abends rückt der erste Termin von morgen nach vorn', () => {
+		const events = [
+			ev('Zahnarzt', t('09:15', '2026-03-11'), t('10:00', '2026-03-11'), ['lina']),
+			ev('Turnen', t('15:00', '2026-03-11'), t('16:00', '2026-03-11'))
+		];
+		const evening = focus(input('19:00', { events }));
+		expect(evening.hero).toMatchObject({
+			key: 'event:Zahnarzt',
+			eyebrow: 'Morgen früh',
+			detail: 'um 09:15'
+		});
+		// vormittags ist morgen noch weit weg
+		expect(focusItems(input('10:00', { events }))[0].score).toBe(20);
+		const late = focus(input('19:00', { events: [events[1]] })).hero;
+		expect(late).toMatchObject({ eyebrow: 'Morgen', score: 50 });
+	});
+
+	it('ganztägige Termine heute und morgen', () => {
+		const events = [
+			allDay('Schulfrei', '2026-03-10', '2026-03-11'),
+			allDay('Ausflug', '2026-03-11', '2026-03-12')
+		];
+		const morning = focusItems(input('08:00', { events }));
+		expect(morning[0]).toMatchObject({
+			key: 'event:Schulfrei',
+			eyebrow: 'Heute ganztägig',
+			score: 50
+		});
+		const evening = focusItems(input('18:00', { events }));
+		expect(evening[0]).toMatchObject({ key: 'event:Ausflug', eyebrow: 'Morgen ganztägig' });
+		expect(evening.find((e) => e.key === 'event:Schulfrei')?.score).toBe(28);
+	});
+
+	it('Müll: am Vorabend ganz vorn, morgens am Abholtag noch einmal', () => {
+		const waste = { when: 'Morgen' as const, icons: '⚫', label: 'Restmüll' };
+		const evening = focus(
+			input('19:00', { waste, events: [ev('Elternabend', t('19:30'), t('21:00'))] })
+		);
+		expect(evening.hero.key).toBe('event:Elternabend'); // in 30 Min. – noch wichtiger
+		expect(evening.more[0]).toMatchObject({
+			key: 'waste',
+			eyebrow: 'Heute Abend rausstellen',
+			title: 'Restmüll'
+		});
+		expect(focus(input('20:00', { waste })).hero.tone).toBe('warn');
+		expect(focusItems(input('10:00', { waste }))[0]).toMatchObject({
+			eyebrow: 'Morgen wird abgeholt',
+			score: 38
+		});
+
+		const today = { when: 'Heute' as const, icons: '🟤', label: 'Bio' };
+		expect(focusItems(input('07:00', { waste: today }))[0]).toMatchObject({
+			eyebrow: 'Wird heute abgeholt'
+		});
+		expect(keys(input('10:00', { waste: today }))).toEqual([]);
+	});
+
+	it('Abholen: offen ist am dringendsten, sonst kurz vorher', () => {
+		const open = { memberId: 'lina', status: 'open', escortId: null, time: '16:00' };
+		const f = focus(
+			input('10:00', { pickups: [open], events: [ev('Bald', t('10:20'), t('11:00'))] })
+		);
+		expect(f.hero).toMatchObject({
+			key: 'pickup:lina',
+			tone: 'alert',
+			title: 'Wer holt Lina ab?',
+			detail: 'um 16:00'
+		});
+
+		const mama = { memberId: 'lina', status: 'planned', escortId: 'mama', time: '16:00' };
+		expect(focusItems(input('14:30', { pickups: [mama] }))[0]).toMatchObject({
+			eyebrow: 'Gleich abholen',
+			title: 'Mama holt Lina ab',
+			score: 70
+		});
+		expect(focusItems(input('09:00', { pickups: [mama] }))[0]).toMatchObject({
+			eyebrow: 'Heute abholen',
+			score: 32
+		});
+		expect(keys(input('16:10', { pickups: [mama] }))).toEqual(['pickup:lina']);
+		expect(keys(input('16:20', { pickups: [mama] }))).toEqual([]);
+		const noTime = { ...mama, time: '' };
+		expect(focusItems(input('18:00', { pickups: [noTime] }))[0].detail).toBeNull();
+	});
+
+	it('Essen kurz vor der Mahlzeit', () => {
+		const dinner = { slot: 'dinner' as const, title: 'Spaghetti', icon: '🍝' };
+		expect(focusItems(input('17:00', { meal: dinner }))[0]).toMatchObject({
+			eyebrow: 'Heute Abend gibt es',
+			score: 52
+		});
+		expect(focusItems(input('14:00', { meal: dinner }))[0].score).toBe(16);
+		const lunch = { slot: 'lunch' as const, title: 'Suppe', icon: '🥣' };
+		expect(focusItems(input('11:00', { meal: lunch }))[0]).toMatchObject({
+			eyebrow: 'Heute Mittag gibt es',
+			score: 52
+		});
+		expect(focusItems(input('14:00', { meal: lunch }))[0].score).toBe(16);
+	});
+
+	it('besondere Tage: heute groß, sonst Vorfreude', () => {
+		const special = [
+			{ key: 'b', icon: '🎂', title: 'Lina wird 8', days: 0 },
+			{ key: 'z', icon: '🦒', title: 'Zoo', days: 1 },
+			{ key: 'u', icon: '🏖️', title: 'Urlaub', days: 5 },
+			{ key: 'w', icon: '🎄', title: 'Weihnachten', days: 30 }
+		];
+		const items = focusItems(input('10:00', { special }));
+		expect(items.map((i) => [i.key, i.score, i.eyebrow])).toEqual([
+			['special:b', 88, 'Heute'],
+			['special:z', 30, 'Morgen'],
+			['special:u', 18, 'Noch 5× schlafen'],
+			['special:w', 15, 'Noch 30× schlafen']
+		]);
+		expect(items[0].tone).toBe('happy');
+		expect(focusItems(input('18:00', { special: [special[1]] }))[0].score).toBe(55);
+	});
+
+	it('Aufgaben: nachmittags vorn, erledigt nur noch klein', () => {
+		const chores = {
+			total: 5,
+			open: [
+				{ memberId: 'lina', count: 2 },
+				{ memberId: null, count: 1 },
+				{ memberId: 'mama', count: 0 }
+			]
+		};
+		expect(focusItems(input('16:00', { chores }))[0]).toMatchObject({
+			title: '3 Aufgaben',
+			detail: 'Lina 2 · Wer mag 1',
+			score: 48,
+			memberIds: ['lina', 'mama']
+		});
+		expect(focusItems(input('09:00', { chores }))[0].score).toBe(22);
+		expect(
+			focusItems(input('16:00', { chores: { total: 1, open: [{ memberId: 'x', count: 1 }] } }))[0]
+		).toMatchObject({
+			title: '1 Aufgabe',
+			detail: 'Jemand 1'
+		});
+		expect(focusItems(input('16:00', { chores: { total: 3, open: [] } }))[0]).toMatchObject({
+			title: 'Alles erledigt!',
+			tone: 'happy'
+		});
+		expect(keys(input('16:00', { chores: { total: 0, open: [] } }))).toEqual([]);
+	});
+
+	it('volles Familien-Glas', () => {
+		expect(
+			focusItems(input('10:00', { jar: { title: 'Pizza', icon: '🍕', full: true } }))[0]
+		).toMatchObject({
+			key: 'jar',
+			score: 60
+		});
+		expect(keys(input('10:00', { jar: { title: 'Pizza', icon: '🍕', full: false } }))).toEqual([]);
+	});
+
+	it('höchstens drei kleine Einträge, Unwichtiges fällt weg', () => {
+		const events = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, n) =>
+			ev(id, t(`1${n}:00`), t(`1${n}:30`))
+		);
+		// Spätere Termine verlieren je Platz 8 Punkte, bis sie unter die Schwelle fallen
+		expect(focusItems(input('09:30', { events })).map((e) => e.score)).toEqual([92, 58, 50, 22]);
+
+		const busy = input('17:00', {
+			events: [ev('Gleich', t('17:20'), t('18:00')), ev('Bald', t('17:50'), t('18:30'))],
+			waste: { when: 'Morgen', icons: '⚫', label: 'Restmüll' },
+			meal: { slot: 'dinner', title: 'Pizza', icon: '🍕' },
+			chores: { total: 2, open: [{ memberId: 'lina', count: 2 }] },
+			special: [{ key: 'u', icon: '🏖️', title: 'Urlaub', days: 5 }]
+		});
+		const f = focus(busy);
+		expect(f.hero.key).toBe('event:Gleich');
+		// „Bald“ (in 50 Min.) darf klein daneben, danach nach Wichtigkeit, höchstens drei
+		expect(f.more.map((m) => m.key)).toEqual(['waste', 'event:Bald', 'meal']);
+	});
+});

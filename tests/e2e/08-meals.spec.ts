@@ -6,7 +6,8 @@ import {
 	enterPin,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	focusItem
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -106,8 +107,8 @@ test('Tablet zeigt, was es heute gibt, und den Wochenplan', async () => {
 	// Bis 14 Uhr zeigt die Startseite das Mittagessen, danach das Abendessen
 	// parseInt: „08 Uhr“ ergibt mit Number() NaN
 	const lunchTime = parseInt(berlinHour(), 10) < 14;
-	await expect(tablet.getByTestId('today-meal')).toContainText(
-		lunchTime ? 'Heute Mittag: Pfannkuchen' : 'Heute Abend: Spaghetti Bolognese'
+	await expect(focusItem(tablet, 'meal')).toContainText(
+		lunchTime ? 'Pfannkuchen' : 'Spaghetti Bolognese'
 	);
 	await tablet.screenshot({ path: 'test-results/kiosk-start-essen.png' });
 	await tablet.getByRole('link', { name: 'Essen' }).click();

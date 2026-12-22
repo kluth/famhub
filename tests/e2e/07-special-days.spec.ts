@@ -77,11 +77,13 @@ test('Countdown anlegen – Liste zeigt Geburtstag und Countdown sortiert', asyn
 
 test('Tablet zählt die Nächte und gratuliert dem Geburtstagskind', async () => {
 	await pairTablet(parent, tablet);
-	const chips = tablet.getByTestId('special-chip');
-	await expect(chips).toHaveCount(2);
-	await expect(chips.nth(0)).toContainText('Lina wird 7');
-	await expect(chips.nth(0)).toContainText('Heute! 🎉');
-	await expect(chips.nth(1)).toContainText('Noch 5× schlafen');
+	// Der Geburtstag steht groß in der Mitte, der Urlaub klein daneben
+	const hero = tablet.getByTestId('focus-hero');
+	await expect(hero).toContainText('Lina wird 7');
+	await expect(hero).toContainText('Heute');
+	await expect(tablet.getByTestId('focus-item').filter({ hasText: 'Urlaub' })).toContainText(
+		'Noch 5× schlafen'
+	);
 
 	await tablet.getByTestId('member-Lina').click();
 	await expect(tablet.getByRole('heading', { name: 'Alles Gute, Lina!' })).toBeVisible();
@@ -122,6 +124,6 @@ test('Gelöschter Countdown verschwindet live vom Tablet', async () => {
 	await parent.goto('/app/countdowns');
 	await parent.getByRole('button', { name: 'Urlaub löschen' }).click();
 	await expect(parent.getByText('Gelöscht.')).toBeVisible();
-	await expect(tablet.getByTestId('special-chip').filter({ hasText: 'Urlaub' })).toHaveCount(0);
+	await expect(tablet.getByTestId('focus').filter({ hasText: 'Urlaub' })).toHaveCount(0);
 	await tablet.screenshot({ path: 'test-results/kiosk-geburtstag.png' });
 });

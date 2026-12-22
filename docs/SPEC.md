@@ -45,7 +45,9 @@ Ein Familiendashboard, das im **Kioskmodus auf einem Samsung Galaxy Tab A11+** (
 ### 4.1 Startbildschirm (Kiosk)
 
 - Große Uhr, Datum, **Wetter** (Open-Meteo, Standort pro Familie)
-- „Heute“: Termine des Tages, offene Aufgaben pro Person, neueste Pinnwand-Nachrichten
+- „Heute“: Termine von heute und morgen, „Wer ist dran?“
+- „Im Blick“: das gerade Wichtigste groß in der Mitte, höchstens drei weitere Hinweise daneben (Termine, Abholen, Tonne, Essen, Countdowns, Aufgaben, Familien-Glas – nach Uhrzeit gewichtet)
+- Pinnwand (kompakt)
 - Personenleiste mit Avataren und Punkteständen
 - Navigation: Kalender · Aufgaben · Einkauf · Pinnwand
 
@@ -125,6 +127,7 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 16. ✅ **Morgen** (Fahrplan in Bildern je Kind zum Abhaken, sichtbare Zeit bis zum Losgehen, Mitbringliste aus Wochentag-Regeln, Kalender-Stichwörtern und Wetter; Losgehzeit je Wochentag, früher Termin minus Wegzeit gewinnt; frei an bundesweiten Feiertagen und bei ganztägigen „Ferien/Urlaub/krank/Schließtag“-Terminen; Morgen-Ansage bei der ersten Bewegung (Fully `onMotion`); Sprach-Timer)
 17. ✅ **Orga** (Elternbrief-Scanner: Fotos/PDF → Claude mit strukturierter Ausgabe schlägt Termine, Mitbringsel und Fristen vor, Eltern prüfen und übernehmen, Fotos werden nicht gespeichert; Bundesland mit regionalen Feiertagen und Schulferien von OpenHolidays im Kalender, als Countdown und Vorwarnung 6 Wochen vorher, frei im Morgen-Fahrplan; Fristenwächter mit gestaffelten Erinnerungen und Wiederholung; Bringen & Abholen mit Wochenplan, Ausnahmen, Tausch-Anfrage und Übernahme per Push, Lücken-Warnung am Vorabend; Mitnehmen an einem einzelnen Tag)
 18. ✅ **Motivation** (Familien-Glas: gemeinsames Punkteziel aller, jede Erledigung zählt zusätzlich ins Glas, Bonus der Eltern, voll → Feier am Tablet und Push, einlösen und neues Glas, frühere Gläser; Gewohnheits-Garten: Aufgabe „jeder für sich“ und wiederkehrend als Gewohnheit markieren, je Person wächst eine Pflanze mit jedem geschafften Termin und verliert bei verpassten einen Schritt, blüht bei rund 85 % der Termine aus 6 Wochen, danach ohne Punkte, „Neu pflanzen“ je Kind; „Wer ist dran?“: Reihenfolgen mit Vorlagen, weiter per Tipp oder täglich, Doppeltipp-Schutz, 5 Minuten zurücknehmbar, am Tablet auf der Startseite; Sprache: „Wer ist dran mit vorne sitzen?“, „Wie voll ist das Glas?“, „Zeig den Garten“)
+19. ✅ **Ruhige Startseite** (das gerade Wichtigste groß in der Mitte, ausgewählt nach Uhrzeit und Dringlichkeit; höchstens drei weitere Hinweise; Müll, Essen, Countdowns, Abholen, Aufgaben und Familien-Glas nur noch, wenn sie zählen; kleinere Pinnwand mit gekürzten Notizen)
 
 ### Fahrplan aus dem Interview (Dezember 2026)
 

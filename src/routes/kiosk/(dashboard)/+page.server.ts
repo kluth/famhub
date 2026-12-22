@@ -12,7 +12,7 @@ import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 import { mealsOn } from '#lib/server/meals.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 import { addDays } from '#lib/chores/schedule.js';
-import { WASTE_HORIZON_DAYS, pickupHint, upcomingPickupDays } from '#lib/waste.js';
+import { WASTE_HORIZON_DAYS, pickupHint } from '#lib/waste.js';
 import { currentSlot, nextMeal } from '#lib/meals.js';
 import { hourIn } from '#lib/time.js';
 import { liveKey } from '#lib/live-topics.js';
@@ -76,7 +76,6 @@ export const load: PageServerLoad = async (event) => {
 		today,
 		events,
 		waste: pickupHint(pickups, today),
-		pickupDays: upcomingPickupDays(pickups, today, 3),
 		meal: nextMeal(todayMeals, currentSlot(hourIn(new Date(), family.timezone))),
 		posts,
 		weather,

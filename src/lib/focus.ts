@@ -1,0 +1,327 @@
+/**
+ * Was ist gerade am wichtigsten? Die Startseite zeigt eine Sache groß in der Mitte und
+ * höchstens drei weitere klein daneben – je nach Tageszeit etwas anderes: der nächste
+ * Termin, abends die Mülltonne, wer gleich abholt, der Geburtstag heute …
+ */
+import { localDate, localTime } from './time.js';
+
+export type FocusTone = 'alert' | 'warn' | 'happy' | 'info' | 'calm';
+
+export type FocusItem = {
+	key: string;
+	score: number;
+	tone: FocusTone;
+	icon: string;
+	/** Kleine Zeile darüber: „Gleich“, „Heute Abend rausstellen“ */
+	eyebrow: string;
+	title: string;
+	detail: string | null;
+	memberIds: string[];
+	href: string | null;
+};
+
+type EventLike = {
+	id: string;
+	title: string;
+	allDay: boolean;
+	startDate: string | null;
+	endDate: string | null;
+	startAt: Date;
+	endAt: Date;
+	memberIds: string[];
+	calendarMemberId: string | null;
+};
+
+export type FocusInput = {
+	now: Date;
+	timeZone: string;
+	today: string;
+	tomorrow: string;
+	members: { id: string; displayName: string }[];
+	events: EventLike[];
+	/** Müll: „Morgen“ abgeholt (heute Abend rausstellen) oder „Heute“ */
+	waste: { when: 'Morgen' | 'Heute'; icons: string; label: string } | null;
+	/** Heute abholen (Bringen & Abholen) */
+	pickups: { memberId: string; status: string; escortId: string | null; time: string }[];
+	meal: { slot: 'lunch' | 'dinner'; title: string; icon: string } | null;
+	/** Besondere Tage, Titel schon fertig („Lina wird 8“) */
+	special: { key: string; icon: string; title: string; days: number }[];
+	chores: { total: number; open: { memberId: string | null; count: number }[] };
+	jar: { title: string; icon: string; full: boolean } | null;
+};
+
+/** So viele kleine Einträge neben dem großen */
+export const FOCUS_MORE = 3;
+/** Darunter ist etwas nicht wichtig genug für die Startseite */
+export const FOCUS_MIN_SCORE = 15;
+
+const MINUTE = 60_000;
+
+function minutesOfDay(hhmm: string): number {
+	const [h, m] = hhmm.split(':').map(Number);
+	return h * 60 + m;
+}
+
+/** „in 25 Min.“, „in 1 Std.“, „in 2 Std. 10 Min.“ */
+export function inWords(minutes: number): string {
+	if (minutes <= 0) return 'jetzt';
+	if (minutes < 60) return `in ${minutes} Min.`;
+	const h = Math.floor(minutes / 60);
+	const m = minutes % 60;
+	return m === 0 || h >= 3 ? `in ${h} Std.` : `in ${h} Std. ${m} Min.`;
+}
+
+function who(e: EventLike): string[] {
+	return e.memberIds.length ? e.memberIds : e.calendarMemberId ? [e.calendarMemberId] : [];
+}
+
+function coversDay(e: EventLike, day: string): boolean {
+	return !!e.startDate && !!e.endDate && e.startDate <= day && day < e.endDate;
+}
+
+function eventItems(input: FocusInput, nowMin: number): FocusItem[] {
+	const { now, timeZone, today, tomorrow } = input;
+	const out: FocusItem[] = [];
+	const at = (d: Date) => localTime(d, timeZone);
+	const dayOf = (d: Date) => localDate(d, timeZone);
+	const base = (e: EventLike) => ({
+		key: `event:${e.id}`,
+		icon: '🗓️',
+		title: e.title,
+		memberIds: who(e),
+		href: '/kiosk/calendar'
+	});
+
+	// Heute, mit Uhrzeit: Laufendes und das Nächste zuerst, spätere Termine dahinter
+	const timed = input.events
+		.filter((e) => !e.allDay && e.endAt > now && dayOf(e.startAt) <= today)
+		.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+	let upcomingRank = 0;
+	for (const e of timed) {
+		if (e.startAt <= now) {
+			out.push({
+				...base(e),
+				score: 78,
+				tone: 'info',
+				eyebrow: 'Läuft gerade',
+				detail: `bis ${at(e.endAt)}`
+			});
+			continue;
+		}
+		const until = Math.round((e.startAt.getTime() - now.getTime()) / MINUTE);
+		const rank = upcomingRank++;
+		const score = (until <= 60 ? 92 : until <= 180 ? 66 : 46) - rank * 8;
+		out.push({
+			...base(e),
+			score,
+			tone: until <= 60 ? 'warn' : 'info',
+			eyebrow: until <= 60 ? 'Gleich' : 'Heute',
+			detail: `um ${at(e.startAt)} · ${inWords(until)}`
+		});
+	}
+
+	// Ganztägig heute („Schulfrei“, „Oma zu Besuch“): morgens wichtiger
+	for (const e of input.events.filter((x) => x.allDay && coversDay(x, today))) {
+		out.push({
+			...base(e),
+			score: nowMin < 12 * 60 ? 50 : 28,
+			tone: 'info',
+			eyebrow: 'Heute ganztägig',
+			detail: null
+		});
+	}
+
+	// Morgen: abends rückt der erste Termin von morgen nach vorn
+	const evening = nowMin >= 17 * 60;
+	const first = input.events
+		.filter((e) => (e.allDay ? coversDay(e, tomorrow) : dayOf(e.startAt) === tomorrow))
+		.sort((a, b) => Number(b.allDay) - Number(a.allDay) || +a.startAt - +b.startAt)[0];
+	if (first) {
+		const early = !first.allDay && minutesOfDay(at(first.startAt)) < 10 * 60;
+		out.push({
+			...base(first),
+			score: evening ? (early ? 58 : 50) : 20,
+			tone: 'info',
+			eyebrow: first.allDay ? 'Morgen ganztägig' : early ? 'Morgen früh' : 'Morgen',
+			detail: first.allDay ? null : `um ${at(first.startAt)}`
+		});
+	}
+	return out;
+}
+
+export function focusItems(input: FocusInput): FocusItem[] {
+	const nowMin = minutesOfDay(localTime(input.now, input.timeZone));
+	const name = (id: string | null) =>
+		input.members.find((m) => m.id === id)?.displayName ?? 'Jemand';
+	const items: FocusItem[] = eventItems(input, nowMin);
+
+	// Müll: am Vorabend ab 16 Uhr ganz vorn
+	if (input.waste?.when === 'Morgen') {
+		const evening = nowMin >= 16 * 60;
+		items.push({
+			key: 'waste',
+			score: evening ? 85 : 38,
+			tone: evening ? 'warn' : 'info',
+			icon: input.waste.icons,
+			eyebrow: evening ? 'Heute Abend rausstellen' : 'Morgen wird abgeholt',
+			title: input.waste.label,
+			detail: null,
+			memberIds: [],
+			href: null
+		});
+	} else if (input.waste?.when === 'Heute' && nowMin < 9 * 60) {
+		items.push({
+			key: 'waste',
+			score: 72,
+			tone: 'warn',
+			icon: input.waste.icons,
+			eyebrow: 'Wird heute abgeholt',
+			title: input.waste.label,
+			detail: 'Steht die Tonne draußen?',
+			memberIds: [],
+			href: null
+		});
+	}
+
+	// Abholen: offen ist dringend, sonst kurz vorher
+	for (const p of input.pickups) {
+		const at = p.time ? minutesOfDay(p.time) : null;
+		if (at !== null && nowMin > at + 15) continue;
+		if (p.status === 'open') {
+			items.push({
+				key: `pickup:${p.memberId}`,
+				score: 95,
+				tone: 'alert',
+				icon: '🏠',
+				eyebrow: 'Abholen noch offen',
+				title: `Wer holt ${name(p.memberId)} ab?`,
+				detail: p.time ? `um ${p.time}` : null,
+				memberIds: [p.memberId],
+				href: null
+			});
+			continue;
+		}
+		const soon = at !== null && at - nowMin <= 120;
+		items.push({
+			key: `pickup:${p.memberId}`,
+			score: soon ? 70 : 32,
+			tone: 'info',
+			icon: '🏠',
+			eyebrow: soon ? 'Gleich abholen' : 'Heute abholen',
+			title: `${name(p.escortId)} holt ${name(p.memberId)} ab`,
+			detail: p.time ? `um ${p.time}` : null,
+			memberIds: [p.memberId],
+			href: null
+		});
+	}
+
+	// Essen: kurz vor der Mahlzeit
+	if (input.meal) {
+		const center = input.meal.slot === 'lunch' ? 12 * 60 : 18 * 60;
+		const near = nowMin >= center - 90 && nowMin <= center + 90;
+		items.push({
+			key: 'meal',
+			score: near ? 52 : 16,
+			tone: 'calm',
+			icon: input.meal.icon,
+			eyebrow: input.meal.slot === 'lunch' ? 'Heute Mittag gibt es' : 'Heute Abend gibt es',
+			title: input.meal.title,
+			detail: null,
+			memberIds: [],
+			href: '/kiosk/meals'
+		});
+	}
+
+	// Besondere Tage: heute groß, morgen abends, sonst als Vorfreude
+	for (const d of input.special) {
+		const score =
+			d.days === 0 ? 88 : d.days === 1 ? (nowMin >= 17 * 60 ? 55 : 30) : d.days <= 7 ? 18 : 15;
+		items.push({
+			key: `special:${d.key}`,
+			score,
+			tone: d.days === 0 ? 'happy' : 'calm',
+			icon: d.icon,
+			eyebrow: d.days === 0 ? 'Heute' : d.days === 1 ? 'Morgen' : `Noch ${d.days}× schlafen`,
+			title: d.title,
+			detail: null,
+			memberIds: [],
+			href: null
+		});
+	}
+
+	// Aufgaben: nachmittags rücken die offenen nach vorn
+	const open = input.chores.open.reduce((n, o) => n + o.count, 0);
+	if (open > 0) {
+		items.push({
+			key: 'chores',
+			score: nowMin >= 15 * 60 ? 48 : 22,
+			tone: 'info',
+			icon: '✅',
+			eyebrow: 'Noch offen',
+			title: open === 1 ? '1 Aufgabe' : `${open} Aufgaben`,
+			detail: input.chores.open
+				.filter((o) => o.count > 0)
+				.map((o) => `${o.memberId ? name(o.memberId) : 'Wer mag'} ${o.count}`)
+				.join(' · '),
+			memberIds: input.chores.open.flatMap((o) => (o.memberId ? [o.memberId] : [])),
+			href: '/kiosk/chores'
+		});
+	} else if (input.chores.total > 0) {
+		items.push({
+			key: 'chores',
+			score: 15,
+			tone: 'happy',
+			icon: '🌟',
+			eyebrow: 'Aufgaben',
+			title: 'Alles erledigt!',
+			detail: null,
+			memberIds: [],
+			href: '/kiosk/chores'
+		});
+	}
+
+	if (input.jar?.full) {
+		items.push({
+			key: 'jar',
+			score: 60,
+			tone: 'happy',
+			icon: input.jar.icon,
+			eyebrow: 'Familien-Glas voll!',
+			title: input.jar.title,
+			detail: 'Ihr habt es zusammen geschafft',
+			memberIds: [],
+			href: '/kiosk/rewards'
+		});
+	}
+
+	return items
+		.filter((i) => i.score >= FOCUS_MIN_SCORE)
+		.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
+}
+
+const CALM: FocusItem = {
+	key: 'calm',
+	score: 0,
+	tone: 'calm',
+	icon: '🌿',
+	eyebrow: 'Heute',
+	title: 'Nichts Besonderes – genießt den Tag',
+	detail: null,
+	memberIds: [],
+	href: null
+};
+
+/** Termine, die nicht drängen, stehen ohnehin in der Tagesliste daneben */
+export const FOCUS_EVENT_MIN = 60;
+
+/**
+ * Das Wichtigste groß, dahinter bis zu drei weitere. Klein daneben nur Termine, die bald
+ * anfangen oder gerade laufen – die übrigen stehen schon in der Tagesliste.
+ */
+export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] } {
+	const [hero, ...rest] = focusItems(input);
+	const more = rest
+		.filter((i) => !i.key.startsWith('event:') || i.score >= FOCUS_EVENT_MIN)
+		.slice(0, FOCUS_MORE);
+	return { hero: hero ?? CALM, more };
+}

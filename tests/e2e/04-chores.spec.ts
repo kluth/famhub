@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { TABLET, addChild, createFamily, focusItem, newPage, pairTablet } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -62,7 +62,8 @@ test('Wochentage und Pflichtfelder werden geprüft', async () => {
 
 test('Kind hakt am Tablet ab und bekommt Punkte – live in der App', async () => {
 	await pairTablet(parent, tablet);
-	await expect(tablet.getByTestId('chores-summary')).toContainText('1 offen');
+	await expect(focusItem(tablet, 'chores')).toContainText('3 Aufgaben');
+	await expect(focusItem(tablet, 'chores')).toContainText('Lina 1 · Tom 1 · Wer mag 1');
 	await expect(tablet.getByTestId('badge-chores')).toHaveText('3');
 
 	await tablet

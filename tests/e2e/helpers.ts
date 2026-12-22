@@ -87,3 +87,39 @@ export async function enterPin(tablet: Page, pin: string) {
 	await dialog.getByRole('button', { name: 'OK' }).click();
 	await expect(dialog).toBeHidden();
 }
+
+/** Eintrag der Startseite „Im Blick“ (groß oder klein daneben), z. B. `waste` oder `meal` */
+export function focusItem(page: Page, key: string) {
+	return page.getByTestId('focus').locator(`[data-key="${key}"]`);
+}
+
+/** Datum und Uhrzeit heute in Berlin (Sommer- und Winterzeit) */
+export function berlinTime(hhmm: string): Date {
+	const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+	for (const offset of ['+01:00', '+02:00']) {
+		const d = new Date(`${today}T${hhmm}:00${offset}`);
+		const local = new Intl.DateTimeFormat('en-GB', {
+			timeZone: 'Europe/Berlin',
+			hour: '2-digit',
+			minute: '2-digit',
+			hourCycle: 'h23'
+		}).format(d);
+		if (local === hhmm) return d;
+	}
+	throw new Error(`Keine Berliner Zeit ${hhmm}`);
+}
+
+/**
+ * Die Startseite des Tablets zu einer bestimmten Uhrzeit ansehen – in einem eigenen Fenster
+ * mit denselben Cookies, damit die Uhr des eigentlichen Tablets weiterläuft.
+ */
+export async function kioskAt(browser: Browser, tablet: Page, hhmm: string): Promise<Page> {
+	const context = await browser.newContext({
+		viewport: TABLET,
+		storageState: await tablet.context().storageState()
+	});
+	const page = await context.newPage();
+	await page.clock.setFixedTime(berlinTime(hhmm));
+	await page.goto('/kiosk');
+	return page;
+}

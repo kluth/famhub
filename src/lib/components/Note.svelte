@@ -19,12 +19,15 @@
 		post,
 		timezone,
 		size = 'md',
+		compact = false,
 		actions,
 		onclick
 	}: {
 		post: Post;
 		timezone: string;
 		size?: 'md' | 'lg';
+		/** Startseite: höchstens drei Zeilen, Antippen zeigt alles */
+		compact?: boolean;
 		actions?: Snippet;
 		onclick?: () => void;
 	} = $props();
@@ -63,7 +66,7 @@
 	<p
 		class="break-words whitespace-pre-line {post.pinned ? 'pr-8' : ''} {size === 'lg'
 			? 'text-xl leading-snug'
-			: ''}"
+			: ''} {compact ? 'line-clamp-3' : ''}"
 	>
 		{post.text}
 	</p>
@@ -90,7 +93,9 @@
 	<button
 		type="button"
 		{onclick}
-		class="relative flex w-full flex-col gap-3 rounded-card border p-4 text-left transition-transform active:scale-[0.98] {style.bg} {style.ring}"
+		class="relative flex w-full flex-col rounded-card border text-left transition-transform active:scale-[0.98] {compact
+			? 'gap-2 p-3'
+			: 'gap-3 p-4'} {style.bg} {style.ring}"
 		data-testid="note"
 		data-post-id={post.id}
 	>
