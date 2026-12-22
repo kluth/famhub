@@ -19,6 +19,8 @@ import { ElevenLabsError, elevenVoices, type ElevenVoice } from '#lib/server/voi
 import { elevenKey, isSttProvider } from '#lib/server/voice/speech.js';
 import { isTtsProvider, serverVoiceConfigured } from '#lib/server/voice/tts.js';
 import { isWakeWord } from '#lib/voice/intents.js';
+import { AiError, checkAiKey } from '#lib/server/voice/ai.js';
+import { isAiModel } from '#lib/voice/ai.js';
 
 const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
 const searchLimiter = new RateLimiter(30, 5 * 60 * 1000);
@@ -61,6 +63,14 @@ export const load: PageServerLoad = async (event) => {
 					hasKey: !!family.voiceElevenKey,
 					voice: family.voiceElevenVoice,
 					eleven: family.voiceElevenKey ? await loadElevenVoices(family) : null
+				}
+			: null,
+		/** Freie Sätze verstehen (Claude); der Schlüssel selbst verlässt den Server nie */
+		understanding: parent
+			? {
+					followUp: family.voiceFollowUp,
+					hasKey: !!family.voiceAiKey,
+					model: family.voiceAiModel
 				}
 			: null
 	};
@@ -216,6 +226,49 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	understanding: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const model = raw(form, 'aiModel');
+			if (!isAiModel(model)) throw new FormError('Unbekanntes Modell.', 'aiModel');
+			const followUp = form.get('followUp') === 'on';
+			const newKey = raw(form, 'aiKey').trim();
+			let sealed = family.voiceAiKey;
+			if (newKey) {
+				if (!/^[\x21-\x7e]{20,300}$/.test(newKey)) {
+					throw new FormError('Der API-Schlüssel sieht nicht vollständig aus.', 'aiKey');
+				}
+				try {
+					await checkAiKey(newKey, model);
+				} catch (e) {
+					if (e instanceof AiError) throw new FormError(e.message, 'aiKey');
+					throw e;
+				}
+				sealed = await encryptToken(newKey);
+			}
+			await db
+				.update(families)
+				.set({ voiceFollowUp: followUp, voiceAiKey: sealed, voiceAiModel: model })
+				.where(eq(families.id, family.id));
+			publish(family.id, 'family');
+			return {
+				saved: newKey
+					? 'Anthropic-Schlüssel geprüft und gespeichert. Das Tablet versteht jetzt freie Sätze.'
+					: 'Gespeichert.'
+			};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	forgetAiKey: async (event) => {
+		const { family } = requireParent(event);
+		await db.update(families).set({ voiceAiKey: null }).where(eq(families.id, family.id));
+		publish(family.id, 'family');
+		return { saved: 'Anthropic-Schlüssel gelöscht. Das Tablet versteht wieder nur mit Regeln.' };
 	},
 
 	forgetElevenKey: async (event) => {

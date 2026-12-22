@@ -8,6 +8,7 @@ import { handleRecipes } from './mock-recipes.mjs';
 import { handleWaste } from './mock-waste.mjs';
 import { handleOffers } from './mock-offers.mjs';
 import { handlePhotos } from './mock-photos.mjs';
+import { handleAnthropic } from './mock-anthropic.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
 const stats = { forecast: 0, search: 0 };
@@ -44,6 +45,7 @@ async function handle(req, res) {
 	if (handleRecipes(url, req, send, res)) return;
 	if (handleOffers(url, req, send, res)) return;
 	if (handlePhotos(url, req, send, res)) return;
+	if (await handleAnthropic(url, req, send)) return;
 	if (handleWaste(url, res)) return;
 	const readBody = async () => {
 		const chunks = [];

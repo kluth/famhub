@@ -20,6 +20,11 @@ import { nextOccurrence, upcomingDays } from '#lib/special-days.js';
 import { hourIn, localTime } from '#lib/time.js';
 import { pickupLabel, WASTE_TYPES, type Pickup } from '#lib/waste.js';
 import { HOLIDAYS, nextHoliday } from '#lib/voice/holidays.js';
+import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
+import { withContext } from '#lib/voice/context.js';
+import { isoWeekday } from '#lib/chores/schedule.js';
+import { aiConfig, askClaude, type AiConfig } from './ai.js';
+import { recall, remember } from './memory.js';
 import {
 	dayWords,
 	KIOSK_PAGES,
@@ -49,6 +54,10 @@ export type VoiceReply = {
 	pending?: VoicePending;
 	/** Wurde der Satz verstanden? */
 	understood: boolean;
+	/** Kurz weiter zuhören, damit man nachfragen kann („und morgen?“) */
+	followUp?: boolean;
+	/** Nichts sagen und still schließen (Nachhören hat nur Geräusche aufgefangen) */
+	silent?: boolean;
 };
 
 type Ctx = {
@@ -59,16 +68,20 @@ type Ctx = {
 	lists: { id: string; name: string }[];
 	voice: VoiceContext;
 	activeMember: Member | null;
+	deviceId: string;
+	/** Claude als Sprachverständnis, falls ein Schlüssel eingetragen ist */
+	ai: AiConfig | null;
 };
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
 	const today = todayFor(family);
-	const [members, board, lists, countdowns, activeMember] = await Promise.all([
+	const [members, board, lists, countdowns, activeMember, ai] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listLists(family.id),
 		listCountdowns(family.id),
-		getKioskMember(device)
+		getKioskMember(device),
+		aiConfig(family)
 	]);
 	return {
 		family,
@@ -77,6 +90,8 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		board,
 		lists,
 		activeMember,
+		deviceId: device.id,
+		ai,
 		voice: {
 			today,
 			members: members.map((m) => ({ id: m.id, name: m.displayName })),
@@ -122,10 +137,31 @@ function nameOf(ctx: Ctx, id: string | null | undefined) {
 	return ctx.members.find((m) => m.id === id) ?? null;
 }
 
+/** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
+const PLAIN = new Set<VoiceIntent['kind']>(['cancel', 'thanks', 'repeat', 'greet', 'time', 'date']);
+/** Danach ergibt Nachfragen keinen Sinn */
+const FINAL = new Set<VoiceIntent['kind']>(['cancel', 'thanks', 'unknown', 'navigate']);
+
+async function understand(
+	ctx: Ctx,
+	transcript: string,
+	turns: { user: string; assistant: string }[]
+) {
+	if (!ctx.ai) return null;
+	const now = new Date();
+	const prompt = aiPrompt(ctx.voice, transcript, turns, {
+		weekday: isoWeekday(ctx.today),
+		time: localTime(now, ctx.family.timezone),
+		roles: Object.fromEntries(ctx.members.map((m) => [m.id, m.role]))
+	});
+	return toUnderstanding(await askClaude(ctx.ai, prompt), ctx.voice);
+}
+
 export async function handleTranscript(
 	ctx: Ctx,
 	transcript: string,
-	pending: VoicePending | null
+	pending: VoicePending | null,
+	opts: { followUp?: boolean } = {}
 ): Promise<VoiceReply> {
 	const reply = (say: string, extra: Partial<VoiceReply> = {}): VoiceReply => ({
 		transcript,
@@ -133,14 +169,33 @@ export async function handleTranscript(
 		understood: true,
 		...extra
 	});
+	const silent = (): VoiceReply => ({ transcript, say: '', understood: false, silent: true });
 
 	if (!transcript.trim()) {
+		if (opts.followUp) return silent();
 		return reply('Ich habe dich leider nicht verstanden. Sag es bitte noch einmal.', {
 			understood: false
 		});
 	}
 
-	const parsed = parseUtterance(transcript, ctx.voice);
+	const memory = recall(ctx.deviceId);
+	const rules = parseUtterance(transcript, ctx.voice);
+	let parsed = withContext(rules, transcript, memory, ctx.voice);
+	const fromContext = parsed !== rules;
+
+	// Freie Sätze: Claude fragen (nicht für Namen auf Rückfrage und Eindeutiges)
+	if (ctx.ai && pending?.need !== 'speaker' && !fromContext && !PLAIN.has(parsed.intent.kind)) {
+		const ai = await understand(ctx, transcript, memory?.turns ?? []);
+		if (ai) {
+			parsed = {
+				...parsed,
+				intent: ai.intent,
+				speakerId: ai.speakerId ?? parsed.speakerId,
+				mentionedIds: [...new Set([...ai.mentionedIds, ...parsed.mentionedIds])]
+			};
+		}
+	}
+
 	let intent = parsed.intent;
 	let speaker = nameOf(ctx, parsed.speakerId);
 
@@ -158,10 +213,36 @@ export async function handleTranscript(
 		speaker ??= nameOf(ctx, pending.speakerId);
 	}
 
-	// „ich“ ohne Namen: wer gerade am Tablet angemeldet ist
-	if (!speaker && parsed.firstPerson) speaker = ctx.activeMember;
+	// „ich“ ohne Namen: wer sich im Gespräch genannt hat, sonst wer am Tablet angemeldet ist
+	// Abhaken nur mit Namen im Satz – sonst bekommt vielleicht das falsche Kind die Punkte.
+	if (!speaker && parsed.firstPerson) {
+		const remembered = intent.kind === 'chores.done' ? null : nameOf(ctx, memory?.speakerId);
+		speaker = remembered ?? ctx.activeMember;
+	}
 
-	return runIntent(ctx, intent, speaker, parsed.mentionedIds, reply);
+	// Im Nachhören zählt nur, was eindeutig ans Tablet ging
+	if (opts.followUp && intent.kind === 'unknown') return silent();
+
+	const result =
+		intent.kind === 'repeat'
+			? memory?.say
+				? reply(memory.say)
+				: reply('Ich habe gerade noch nichts gesagt.')
+			: await runIntent(ctx, intent, speaker, parsed.mentionedIds, reply);
+
+	if (opts.followUp && !result.understood) return silent();
+
+	const keep = result.understood && !FINAL.has(intent.kind) && intent.kind !== 'repeat';
+	if (intent.kind !== 'repeat') {
+		remember(
+			ctx.deviceId,
+			{ user: transcript, assistant: result.say },
+			keep ? { last: intent, speakerId: speaker?.id ?? null } : null
+		);
+	}
+	result.followUp =
+		ctx.family.voiceFollowUp && result.understood && !result.pending && !FINAL.has(intent.kind);
+	return result;
 }
 
 async function runIntent(
@@ -178,6 +259,12 @@ async function runIntent(
 	switch (intent.kind) {
 		case 'help': {
 			const child = ctx.members.find((m) => m.role === 'child')?.displayName ?? 'Emma';
+			if (ctx.ai)
+				return reply(
+					`Sprich einfach ganz normal mit mir. Frag zum Beispiel, ob du morgen eine Jacke brauchst, ` +
+						`was es heute Abend gibt oder wann der Müll kommt. Sag mir, wenn etwas alle ist, ` +
+						`oder: Ich bin ${child} und habe mein Zimmer aufgeräumt.`
+				);
 			return reply(
 				`Du kannst mich zum Beispiel fragen: Was gibt es heute zu essen? Wann kommt der Müll? ` +
 					`Wie oft muss ich noch schlafen bis Weihnachten? Oder sag: Ich bin ${child}, ich habe Zähne geputzt. ` +
@@ -186,6 +273,8 @@ async function runIntent(
 		}
 		case 'cancel':
 			return reply('Okay.');
+		case 'repeat':
+			return reply('Ich habe gerade noch nichts gesagt.');
 		case 'thanks':
 			return reply('Gern geschehen!');
 		case 'greet':
@@ -359,7 +448,9 @@ async function weatherText(family: Family, day: number): Promise<string> {
 	const weather = await getWeather(family.latitude, family.longitude, family.timezone);
 	if (!weather)
 		return 'Ich kenne das Wetter gerade nicht. In der App kann man einen Ort einstellen.';
-	const d = weather.days[day] ?? weather.days[0];
+	if (day >= weather.days.length)
+		return `So weit reicht die Vorhersage noch nicht. Ich kenne das Wetter bis ${dayWords(weather.days.length - 1, todayFor(family))}.`;
+	const d = weather.days[day];
 	const rain = d && d.precipitationProbability !== null && d.precipitationProbability >= 50;
 	if (day === 0) {
 		const now = `Gerade ist es ${weather.current.label.toLowerCase()} bei ${Math.round(weather.current.temperature)} Grad.`;
@@ -368,7 +459,8 @@ async function weatherText(family: Family, day: number): Promise<string> {
 		return `${now}${today}${rain ? ' Es regnet wahrscheinlich.' : ''}${jacket}`;
 	}
 	if (!d) return 'Für diesen Tag habe ich noch keine Vorhersage.';
-	return `${day === 1 ? 'Morgen' : 'Übermorgen'}: ${d.label}, ${Math.round(d.tempMin)} bis ${Math.round(d.tempMax)} Grad.${rain ? ' Wahrscheinlich regnet es.' : ''}`;
+	const when = dayWords(day, todayFor(family));
+	return `${when.charAt(0).toUpperCase()}${when.slice(1)}: ${d.label}, ${Math.round(d.tempMin)} bis ${Math.round(d.tempMax)} Grad.${rain ? ' Wahrscheinlich regnet es.' : ''}`;
 }
 
 async function mealText(ctx: Ctx, day: number, slot: MealSlot | null): Promise<string> {

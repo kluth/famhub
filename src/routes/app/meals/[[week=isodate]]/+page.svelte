@@ -73,13 +73,21 @@
 <section class="card p-0" aria-label="Woche">
 	<ul class="divide-y divide-line">
 		{#each data.days as day (day)}
+			<!-- Vergangene Tage dunkler hinterlegt statt durchscheinend: Text bleibt gut lesbar -->
 			<li
 				class="p-4 {day === data.today ? 'bg-accent-soft/60' : ''} {day < data.today
-					? 'opacity-60'
+					? 'bg-canvas'
 					: ''}"
 				data-testid="meal-day"
+				data-past={day < data.today ? '' : undefined}
 			>
-				<p class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
+				<p
+					class="mb-2 eyebrow {day === data.today
+						? 'text-accent'
+						: day < data.today
+							? 'text-subtle line-through'
+							: ''}"
+				>
 					{dayLabel(day, data.today)}
 				</p>
 				<div class="grid gap-2 sm:grid-cols-2">

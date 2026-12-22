@@ -28,6 +28,8 @@ type Reply = {
 	navigate?: KioskPage;
 	pending?: unknown;
 	understood: boolean;
+	followUp?: boolean;
+	silent?: boolean;
 };
 
 type Recognizer = {
@@ -60,6 +62,8 @@ type SpeechRecognitionLike = {
 const PREROLL_S = 1.2;
 const GATE_HANGOVER_MS = 900;
 const CLOSE_AFTER_MS = 5000;
+/** Nach einer Antwort so lange auf eine Nachfrage warten (ohne Aktivierungswort) */
+const FOLLOW_UP_MS = 5000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -87,6 +91,8 @@ export class VoiceAssistant {
 	private recorded: Float32Array[] = [];
 	private endpointer = new Endpointer();
 	private pending: unknown = null;
+	/** Hört gerade ohne Aktivierungswort auf eine Nachfrage */
+	followUp = false;
 	private closeTimer: ReturnType<typeof setTimeout> | undefined;
 	private stopped = false;
 	private unlock = () => void this.resume();
@@ -165,6 +171,7 @@ export class VoiceAssistant {
 	close() {
 		this.overlay = false;
 		this.pending = null;
+		this.followUp = false;
 		if (this.mode === 'recording') this.backToListening();
 	}
 
@@ -280,13 +287,28 @@ export class VoiceAssistant {
 		this.transcript = '';
 		this.reply = '';
 		this.pending = null;
+		this.followUp = false;
 		if (!this.config.server) return void this.browserRecognition();
 		this.startRecording(withPreroll);
 	}
 
-	private startRecording(withPreroll: boolean) {
+	private startRecording(withPreroll: boolean, followUp = false) {
+		this.followUp = followUp;
 		this.recorded = withPreroll ? this.ring.tail(Math.round(this.sampleRate * PREROLL_S)) : [];
-		this.endpointer = new Endpointer();
+		// Auch ohne Mikrofon-Daten (z. B. Mikrofon hängt) nicht ewig warten
+		if (followUp)
+			setTimeout(() => {
+				if (this.mode === 'recording' && this.followUp && this.endpointer.state === 'waiting')
+					void this.nothingHeard();
+			}, FOLLOW_UP_MS + 500);
+		this.endpointer = followUp
+			? new Endpointer({
+					startTimeoutMs: FOLLOW_UP_MS,
+					endSilenceMs: 1100,
+					minSpeechMs: 250,
+					maxMs: 12000
+				})
+			: new Endpointer();
 		this.mode = 'recording';
 		this.status = 'recording';
 		this.chime();
@@ -300,6 +322,7 @@ export class VoiceAssistant {
 		const form = new FormData();
 		form.set('audio', new Blob([encodeWav(samples)], { type: 'audio/wav' }), 'sprache.wav');
 		if (this.pending) form.set('pending', JSON.stringify(this.pending));
+		if (this.followUp) form.set('followUp', '1');
 		await this.send(fetch('/kiosk/voice', { method: 'POST', body: form }));
 	}
 
@@ -312,7 +335,7 @@ export class VoiceAssistant {
 			fetch('/kiosk/voice', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ text, pending: this.pending })
+				body: JSON.stringify({ text, pending: this.pending, followUp: this.followUp })
 			})
 		);
 	}
@@ -322,13 +345,22 @@ export class VoiceAssistant {
 		try {
 			const res = await request;
 			reply = (await res.json()) as Reply;
-			if (!reply.say) throw new Error(`HTTP ${res.status}`);
+			if (!reply.say && !reply.silent) throw new Error(`HTTP ${res.status}`);
 		} catch {
 			reply = {
 				transcript: this.transcript,
 				say: VOICE_PHRASES.failed,
 				understood: false
 			};
+		}
+		const wasFollowUp = this.followUp;
+		this.followUp = false;
+		// Beim Nachhören nur Geräusche aufgefangen: still schließen
+		if (reply.silent) {
+			this.backToListening();
+			if (wasFollowUp) this.overlay = false;
+			else this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+			return;
 		}
 		this.transcript = reply.transcript || this.transcript;
 		this.reply = reply.say;
@@ -342,6 +374,11 @@ export class VoiceAssistant {
 			else void this.browserRecognition();
 			return;
 		}
+		// Gesprächig bleiben: kurz auf „und morgen?“ warten
+		if (reply.followUp && this.overlay && this.config.server) {
+			this.startRecording(false, true);
+			return;
+		}
 		this.backToListening();
 		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
 	}
@@ -349,6 +386,13 @@ export class VoiceAssistant {
 	private async nothingHeard() {
 		this.mode = 'idle';
 		this.recorded = [];
+		if (this.followUp) {
+			// Keine Nachfrage – einfach leise zurück zum Aktivierungswort
+			this.followUp = false;
+			this.backToListening();
+			this.overlay = false;
+			return;
+		}
 		const say = this.pending ? VOICE_PHRASES.nothingHeardAgain : VOICE_PHRASES.nothingHeard;
 		this.pending = null;
 		this.reply = say;

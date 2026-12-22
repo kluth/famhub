@@ -23,6 +23,7 @@ const INTENT_KINDS = new Set<VoiceIntent['kind']>([
 	'help',
 	'cancel',
 	'thanks',
+	'repeat',
 	'greet',
 	'navigate',
 	'time',
@@ -85,7 +86,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
 	/** Antwort ans Tablet; den Text darf es danach vorlesen lassen (/kiosk/voice/speech) */
 	const reply = (body: { say: string } & Record<string, unknown>, init?: ResponseInit) => {
-		rememberSpoken(device.id, body.say);
+		if (body.say) rememberSpoken(device.id, body.say);
 		return json(body, init);
 	};
 	if (!limiter.consume(device.id)) {
@@ -103,11 +104,13 @@ export const POST: RequestHandler = async (event) => {
 	const ctx = await voiceContext(family, device);
 	let transcript = '';
 	let pending: VoicePending | null = null;
+	let followUp = false;
 
 	if (type.startsWith('multipart/form-data')) {
 		const form = await event.request.formData();
 		const audio = form.get('audio');
 		pending = parsePending(form.get('pending'));
+		followUp = form.get('followUp') === '1';
 		if (!(audio instanceof Blob) || audio.size === 0) error(400, 'Aufnahme fehlt');
 		if (audio.size > MAX_AUDIO_BYTES) error(413, 'Aufnahme zu lang');
 		try {
@@ -131,12 +134,14 @@ export const POST: RequestHandler = async (event) => {
 		const body = (await event.request.json().catch(() => ({}))) as {
 			text?: unknown;
 			pending?: unknown;
+			followUp?: unknown;
 		};
 		transcript = typeof body.text === 'string' ? body.text.slice(0, MAX_TEXT) : '';
 		pending = parsePending(body.pending);
+		followUp = body.followUp === true;
 	} else {
 		error(415, 'Aufnahme oder JSON erwartet');
 	}
 
-	return reply(await handleTranscript(ctx, transcript, pending));
+	return reply(await handleTranscript(ctx, transcript, pending, { followUp }));
 };

@@ -52,6 +52,7 @@ export type VoiceIntent =
 	| { kind: 'help' }
 	| { kind: 'cancel' }
 	| { kind: 'thanks' }
+	| { kind: 'repeat' }
 	| { kind: 'greet' }
 	| { kind: 'navigate'; page: KioskPage }
 	| { kind: 'time' }
@@ -109,7 +110,7 @@ const LEADING_FILLERS = new Set([
 	'tablet'
 ]);
 
-function stripLeading(tokens: Token[], wake?: string): Token[] {
+export function stripLeading(tokens: Token[], wake?: string): Token[] {
 	const wakeWords = new Set(wake ? tokenize(wake).map((t) => t.norm) : []);
 	let i = 0;
 	while (
@@ -145,19 +146,27 @@ function findName(tokens: Token[], name: string): number {
 const GREET_WORDS = new Set(['ich', 'bin', 'hier', 'ist', 'heisse', 'spricht', 'und', 'das']);
 const FIRST_PERSON = new Set(['ich', 'mein', 'meine', 'meinen', 'meinem', 'meiner', 'mir', 'mich']);
 
-function dayOffset(w: string[], today: string): number {
+/** Genannter Tag als Abstand zu heute, oder null, wenn kein Tag vorkommt. */
+export function mentionedDay(w: string[], today: string): number | null {
+	if (w.includes('heute') || w.includes('jetzt') || w.includes('gleich') || w.includes('nachher'))
+		return w.includes('morgen') && !w.includes('heute') ? 1 : 0;
+	const offset = dayOffset(w, today);
+	if (offset > 0) return offset;
+	const weekday = WEEKDAYS.some((d) => w.includes(d) || w.includes(`${d}s`));
+	return weekday ? offset : null;
+}
+
+const WEEKDAYS = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'];
+
+export function dayOffset(w: string[], today: string): number {
 	if (w.includes('uebermorgen')) return 2;
+	// „am Wochenende“ = der nächste Samstag (am Wochenende selbst: heute)
+	if (w.includes('wochenende')) {
+		const wd = isoWeekday(today);
+		return wd >= 6 ? 0 : 6 - wd;
+	}
 	if (w.includes('morgen') && !w.includes('heute')) return 1;
-	const weekdays = [
-		'montag',
-		'dienstag',
-		'mittwoch',
-		'donnerstag',
-		'freitag',
-		'samstag',
-		'sonntag'
-	];
-	const idx = weekdays.findIndex((d) => w.includes(d) || w.includes(`${d}s`));
+	const idx = WEEKDAYS.findIndex((d) => w.includes(d) || w.includes(`${d}s`));
 	if (idx >= 0) return (idx + 1 - isoWeekday(today) + 7) % 7;
 	return 0;
 }
@@ -233,8 +242,15 @@ const SHOP_VERBS = new Set([
 	'kauft',
 	'kauf',
 	'besorgen',
-	'besorgt'
+	'besorgt',
+	'aufschreiben',
+	'mitbringen',
+	'mitnehmen',
+	'holen'
 ]);
+/** Am Satzende: „… aufschreiben“, „… mitbringen“ */
+const NOTE_VERBS = new Set(['aufschreiben', 'notieren', 'mitbringen', 'besorgen', 'merken']);
+const QUESTION_WORDS = new Set(['was', 'wer', 'wie', 'wann', 'warum', 'wo', 'welche', 'welcher']);
 const ITEM_FILLERS = new Set([
 	'mal',
 	'bitte',
@@ -281,7 +297,7 @@ function isListWord(norm: string) {
 	return norm === 'liste' || norm === 'einkaufszettel' || norm.endsWith('liste');
 }
 
-function matchList(word: string, lists: VoiceContext['lists']): string | null {
+export function matchList(word: string, lists: VoiceContext['lists']): string | null {
 	if (!word) return null;
 	for (const l of lists) {
 		const name = fold(l.name);
@@ -361,6 +377,29 @@ export function extractShoppingItems(tokens: Token[], lists: VoiceContext['lists
 	};
 }
 
+/**
+ * „Wir haben keine Milch mehr“, „Der Kaffee ist alle“, „Das Klopapier ist leer“:
+ * Etwas ist ausgegangen → gehört auf die Liste.
+ */
+export function extractMissing(tokens: Token[]): string[] {
+	const w = tokens.map((t) => t.norm);
+	const none = w.findIndex((x) => x === 'kein' || x === 'keine' || x === 'keinen');
+	const more = w.lastIndexOf('mehr');
+	if (none >= 0 && more > none + 1) {
+		const item = cleanItem(tokens.slice(none + 1, more));
+		return item ? [item] : [];
+	}
+	const last = w.at(-1);
+	if ((last === 'alle' || last === 'leer' || last === 'aufgebraucht') && w.length >= 3) {
+		const verb = w.findLastIndex((x) => x === 'ist' || x === 'sind');
+		if (verb > 0) {
+			const item = cleanItem(tokens.slice(0, verb));
+			return item ? [item] : [];
+		}
+	}
+	return [];
+}
+
 // --- Aufgaben ------------------------------------------------------------------
 
 const DONE_WORDS = new Set(['fertig', 'erledigt', 'geschafft', 'gemacht', 'getan', 'durch']);
@@ -437,6 +476,11 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	if (/^(danke|dankeschoen|danke schoen|vielen dank|super danke|toll danke)$/.test(s))
 		return result({ kind: 'thanks' });
 	if (
+		/^(wie bitte|was|hae|nochmal|noch mal|noch einmal)$/.test(s) ||
+		/(was hast du (gerade )?gesagt|sag (das )?(bitte )?(noch ?mal|noch einmal)|wiederhol)/.test(s)
+	)
+		return result({ kind: 'repeat' });
+	if (
 		has('hilfe') ||
 		hasPhrase(w, 'was kannst du') ||
 		hasPhrase(w, 'was kann ich') ||
@@ -444,12 +488,20 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	)
 		return result({ kind: 'help' });
 
+	// „Ich geh gleich einkaufen“: dann will man wissen, was auf der Liste steht
+	const markerIdx = all.findIndex((t) => isListWord(t.norm));
+	if (/\b(geh|gehe|gehen|fahr|fahre|fahren)\b( \w+){0,3} einkaufen$/.test(s)) {
+		return result({
+			kind: 'shopping.read',
+			listId: markerIdx >= 0 ? findListId(all, markerIdx, ctx.lists) : null
+		});
+	}
+
 	// Seiten öffnen: „Zeig mir den Kalender“, oder nur „Kalender“
 	const page = pageFrom(w);
 	if (page && (has(...NAV_VERBS) || w.length <= 2)) return result({ kind: 'navigate', page });
 
 	// Einkaufsliste lesen: „Was steht auf der Einkaufsliste?“, „Was müssen wir kaufen?“
-	const markerIdx = all.findIndex((t) => isListWord(t.norm));
 	if (
 		(hasPhrase(w, 'was steht') && markerIdx >= 0) ||
 		/^was (muessen|sollen) wir (noch )?(ein)?kaufen$/.test(s) ||
@@ -467,11 +519,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		(markerIdx >= 0 && (shopVerb || markerIdx > 0)) ||
 		hasPhrase(w, 'wir brauchen') ||
 		hasPhrase(w, 'brauchen wir') ||
-		has('fehlt', 'fehlen')
+		has('fehlt', 'fehlen') ||
+		// „Kannst du Brot aufschreiben?“ – aber nicht „Was soll ich mitbringen?“
+		(NOTE_VERBS.has(w[w.length - 1]) && w.length >= 2 && !QUESTION_WORDS.has(w[0]))
 	) {
 		const { items, listId } = extractShoppingItems(all, ctx.lists);
 		if (items.length > 0) return result({ kind: 'shopping.add', items, listId });
 	}
+	// „Wir haben keine Milch mehr“ – aber nicht „Ich habe keine Lust mehr“
+	const missing = !firstPerson && has('wir', 'gibt', 'ist', 'sind') ? extractMissing(all) : [];
+	if (missing.length > 0) return result({ kind: 'shopping.add', items: missing, listId: null });
 
 	if (
 		hasPhrase(w, 'wie spaet') ||
@@ -541,6 +598,7 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			'abendessen',
 			'abendbrot',
 			'kochen',
+			'koche',
 			'kocht',
 			'gekocht',
 			'hunger'
@@ -593,13 +651,13 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			'jacke',
 			'regenjacke',
 			'muetze',
-			'gewitter'
+			'gewitter',
+			'anziehen',
+			'regenschirm',
+			'schirm'
 		)
 	)
-		return result({
-			kind: 'weather',
-			day: has('morgen', 'uebermorgen') ? dayOffset(w, ctx.today) : 0
-		});
+		return result({ kind: 'weather', day: mentionedDay(w, ctx.today) ?? 0 });
 
 	if (
 		has('termin', 'termine', 'kalender', 'plan', 'vor', 'los', 'an') &&

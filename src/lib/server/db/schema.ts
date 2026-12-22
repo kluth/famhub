@@ -72,6 +72,12 @@ export const families = pgTable('families', {
 	/** ElevenLabs-API-Schlüssel (Erkennung und Ausgabe), mit dem Server-Schlüssel verschlüsselt */
 	voiceElevenKey: text('voice_eleven_key'),
 	voiceElevenVoice: text('voice_eleven_voice'),
+	/** Nach einer Antwort kurz weiter zuhören, damit man nachfragen kann („und morgen?“) */
+	voiceFollowUp: boolean('voice_follow_up').notNull().default(true),
+	/** Anthropic-API-Schlüssel fürs Verstehen freier Sätze (Claude), verschlüsselt; leer = aus */
+	voiceAiKey: text('voice_ai_key'),
+	/** Claude-Modell, eines aus VOICE_AI_MODELS */
+	voiceAiModel: text('voice_ai_model').notNull().default('claude-opus-5-6'),
 	/** Spoonacular-API-Schlüssel für die Rezeptsuche, verschlüsselt */
 	recipeSpoonKey: text('recipe_spoon_key'),
 	/** Postleitzahl für Supermarkt-Angebote (marktguru); leer = aus */

@@ -20,7 +20,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp            | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, farbige Tonnen im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
-| Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“                          | Ein-/ausschalten, Aktivierungswort, wer was darf       |
+| Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“ – „Und morgen?“          | Ein-/ausschalten, Aktivierungswort, wer was darf, KI   |
 | Fotos        | Diashow als Bildschirmschoner, mit Uhr und Hinweisen             | Fotos hochladen, teilen oder aus Google Fotos wählen   |
 | Mitteilungen | –                                                                | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
 | Anmeldung    | Avatar antippen, bei Bedarf PIN                                  | E-Mail und Passwort                                    |
@@ -32,6 +32,14 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 20 – Sprache aus dem Zusammenhang ✅
+
+- **Nachfragen**: Das Tablet merkt sich ein paar Minuten lang, worüber gerade gesprochen wird. Nach „Was gibt es heute zu essen?“ reicht „Und morgen?“ oder „Und abends?“, nach „Wie viele Punkte hat Lina?“ ein „Und Tom?“, nach „Schreib Milch auf“ ein „Und Brot“. „Wie bitte?“ wiederholt die letzte Antwort.
+- **Weiter zuhören**: Nach einer Antwort hört das Tablet etwa 5 Sekunden ohne Aktivierungswort weiter. Kommt nichts oder nur Gemurmel, schließt es still. Abschaltbar unter _Einstellungen → Verstehen_.
+- **Mehr Alltagssprache** auch ohne KI: „Wir haben keine Milch mehr“, „Der Kaffee ist alle“, „Kannst du Brot aufschreiben?“, „Ich geh gleich einkaufen“ (liest die Liste vor), „Was soll ich morgen anziehen?“, „… am Wochenende“.
+- **Freie Sätze mit Claude** (optional): Mit einem eigenen Anthropic-API-Schlüssel versteht das Tablet auch Umschreibungen wie „Brauch ich morgen ’ne Jacke?“ oder „Bin fertig mit Zähneputzen, ich bin’s, Lina“. Claude bestimmt nur, _was_ gemeint ist. Ausgeführt und beantwortet wird wie bisher von FamHub aus den eigenen Daten, und jede Angabe wird gegen eure Familie geprüft (nur echte Aufgaben, Listen und Personen). Eindeutiges wie „Wie spät ist es?“ oder „Danke“ geht nicht an Claude. Antwortet Claude nicht innerhalb von 8 Sekunden oder gar nicht, verstehen die Regeln weiter. Einrichtung unter [Sprachsteuerung](#sprachsteuerung).
+- Abhaken per Sprache braucht weiterhin den Namen im Satz (oder eine Anmeldung am Tablet): Das Gedächtnis gibt Punkte nie dem Kind, das vorhin gesprochen hat.
 
 ### Meilenstein 19 – Bildschirmschoner mit Fotos ✅
 
@@ -424,6 +432,14 @@ Andere Modelle über `VOICE_STT_MODEL`: `Systran/faster-whisper-base` ist schnel
 
 **ElevenLabs statt eigenem Server:** Unter _Einstellungen → Erkennen und antworten_ einen ElevenLabs-API-Schlüssel eintragen (elevenlabs.io → Developers → API Keys; Rechte: Text to Speech, Speech to Text, Voices lesen). Dann lassen sich Spracherkennung und Sprachausgabe getrennt auf ElevenLabs umstellen. Mit ElevenLabs für die Erkennung braucht es den Whisper-Dienst gar nicht. Ist er trotzdem da, übernimmt er, wenn ElevenLabs nicht antwortet oder das Kontingent aufgebraucht ist. Kosten: Jeder Satz und jede Antwort zählt bei ElevenLabs; feste Ansagen werden zwischengespeichert. Aufnahmen und Antworttexte gehen dabei an ElevenLabs.
 
+**Freie Sätze verstehen mit Claude (optional):** Unter _Einstellungen → Verstehen_ einen Anthropic-API-Schlüssel eintragen (platform.claude.com → API Keys, mit Guthaben) und das Modell wählen. Der Schlüssel wird beim Speichern geprüft und verschlüsselt abgelegt.
+
+- **Claude Opus 5.6** (Standard) versteht am besten, kostet etwa 1–2 Cent pro Satz und antwortet am langsamsten. Opus 5.6 setzt die üblichen 30 Tage Datenaufbewahrung bei Anthropic voraus. Mit Zero-Data-Retention-Vereinbarung lieber Sonnet oder Haiku wählen.
+- **Claude Sonnet 5.6** ist etwas schneller und günstiger.
+- **Claude Haiku 5.5** ist am schnellsten und kostet nur einen Bruchteil.
+
+An Anthropic gehen dabei: der erkannte Satz, die letzten Wortwechsel der laufenden Unterhaltung, die Vornamen, die heutigen Aufgaben, die Namen der Einkaufslisten und eigenen Countdowns. Keine Aufnahmen, keine Termine, keine Einkaufsartikel.
+
 Voraussetzungen am Tablet: FamHub über **https** öffnen (sonst gibt der Browser das Mikrofon nicht frei) und in Fully das Mikrofon erlauben (siehe [Tablet einrichten](#tablet-einrichten-fully-kiosk-browser)).
 
 ### Backups
@@ -513,7 +529,7 @@ Wer das Display nachts ganz ausschalten will, nutzt zusätzlich die Zeitsteuerun
 - Push-Abos werden nur für bekannte Push-Dienste per HTTPS angenommen. So kann niemand den Server Anfragen an beliebige Adressen im Heimnetz schicken lassen.
 - Offline-Speicher: Damit die App ohne Netz funktioniert, speichert der Service Worker die zuletzt geöffneten Seiten. Er zeigt sie höchstens eine Woche lang an und löscht sie beim Abmelden. Bei einem verlorenen Handy das Passwort ändern: Das beendet alle anderen Sitzungen, und sobald das Handy online ist, löscht es den Speicher. Gepuffert werden nur Änderungen an der Einkaufsliste. Sie gehen mit der normalen Anmeldung und Origin-Prüfung an den Server.
 - Ergebnisse des letzten Sicherheits-Checks: [`docs/SECURITY-REVIEW.md`](docs/SECURITY-REVIEW.md).
-- Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst (oder, falls so eingestellt, an ElevenLabs) und wird nicht gespeichert. Der ElevenLabs-Schlüssel liegt verschlüsselt in der Datenbank und wird nie wieder angezeigt. Vorlesen lassen kann ein Tablet nur die Antworten, die es selbst gerade bekommen hat. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
+- Sprachsteuerung: Das Aktivierungswort wird im Browser erkannt. Nur der Satz danach geht an den eigenen Whisper-Dienst (oder, falls so eingestellt, an ElevenLabs) und wird nicht gespeichert. Der ElevenLabs- und der Anthropic-Schlüssel liegen verschlüsselt in der Datenbank und werden nie wieder angezeigt. Das Gesprächsgedächtnis für Nachfragen liegt nur im Arbeitsspeicher und verfällt nach 3 Minuten. Was Claude zurückgibt, wird gegen die Daten der Familie geprüft, bevor etwas passiert. Vorlesen lassen kann ein Tablet nur die Antworten, die es selbst gerade bekommen hat. Abhaken per Sprache ist auf Kinder ohne PIN, die angemeldete Person und ausdrücklich freigeschaltete Mitglieder beschränkt. Höchstens 40 Sprachbefehle je Tablet in 5 Minuten.
 
 ## Projektstruktur
 

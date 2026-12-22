@@ -3,6 +3,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
+	import { VOICE_AI_MODELS } from '#lib/voice/ai.js';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
@@ -19,8 +20,8 @@
 		async ({ update, result }) => {
 			await update({ reset: false });
 			if (result.type === 'success') {
-				const key = formElement.elements.namedItem('elevenKey');
-				if (key instanceof HTMLInputElement) key.value = '';
+				for (const key of formElement.querySelectorAll<HTMLInputElement>('input[type=password]'))
+					key.value = '';
 			}
 		};
 
@@ -306,6 +307,90 @@
 				<form method="POST" action="?/forgetElevenKey" {@attach enhanced(keep)}>
 					<button class="btn-ghost text-danger" data-testid="eleven-forget">
 						ElevenLabs-Schlüssel löschen
+					</button>
+				</form>
+			{/if}
+		</section>
+	{/if}
+
+	{#if data.understanding}
+		<section class="space-y-4 card" id="verstehen">
+			<form method="POST" action="?/understanding" {@attach enhanced(keepButKey)} class="space-y-4">
+				<h2 class="text-lg font-bold">Verstehen</h2>
+				<p class="text-sm text-muted">
+					Das Tablet merkt sich, worüber gerade gesprochen wird: Nach „Wie wird das Wetter?“ reicht
+					ein „Und morgen?“, nach „Schreib Milch auf“ ein „Und Brot“.
+				</p>
+				<label class="flex items-center gap-3">
+					<input
+						type="checkbox"
+						name="followUp"
+						class="size-5 rounded"
+						checked={data.understanding.followUp}
+						data-testid="voice-follow-up"
+					/>
+					<span>Nach einer Antwort kurz weiter zuhören – für Nachfragen wie „Und morgen?“</span>
+				</label>
+				<div class="space-y-3 rounded-control p-3 ring-1 ring-line">
+					<h3 class="font-semibold">Freie Sätze verstehen mit Claude (optional)</h3>
+					<p class="text-sm text-muted">
+						Ohne Schlüssel versteht das Tablet feste Muster. Mit einem Anthropic-Schlüssel versteht
+						es auch „Brauch ich morgen ’ne Jacke?“, „Der Kaffee ist alle“ oder „Ich geh gleich
+						einkaufen“. Dafür gehen der erkannte Satz, die Vornamen, die heutigen Aufgaben und die
+						Namen der Einkaufslisten an Anthropic. Das kostet pro Satz etwa ein bis zwei Cent mit
+						Opus, mit Haiku nur einen Bruchteil davon.
+					</p>
+					<div>
+						<label class="label" for="aiKey">Anthropic-API-Schlüssel</label>
+						<input
+							class="input"
+							id="aiKey"
+							name="aiKey"
+							type="password"
+							autocomplete="off"
+							spellcheck="false"
+							placeholder={data.understanding.hasKey
+								? 'gespeichert – leer lassen zum Behalten'
+								: 'sk-ant-…'}
+							aria-describedby="aiKey-hint"
+							aria-invalid={form && 'field' in form && form.field === 'aiKey' ? true : undefined}
+							data-testid="ai-key"
+						/>
+						<p class="mt-1 text-xs text-muted" id="aiKey-hint">
+							Anlegen unter platform.claude.com → API Keys (Guthaben nötig). Der Schlüssel wird
+							verschlüsselt gespeichert und nie wieder angezeigt.
+						</p>
+					</div>
+					<div>
+						<label class="label" for="aiModel">Modell</label>
+						<select
+							class="input"
+							id="aiModel"
+							name="aiModel"
+							value={data.understanding.model}
+							data-testid="ai-model"
+						>
+							{#each VOICE_AI_MODELS as m (m.value)}<option value={m.value}>
+									{m.label}
+								</option>{/each}
+						</select>
+						<p class="mt-1 text-xs text-muted">
+							Antwortet Claude nicht innerhalb weniger Sekunden, versteht das Tablet mit den Regeln
+							weiter.
+						</p>
+					</div>
+					<p class="text-sm" data-testid="ai-status">
+						{data.understanding.hasKey
+							? 'Claude ist eingerichtet.'
+							: 'Kein Schlüssel – das Tablet versteht mit Regeln.'}
+					</p>
+				</div>
+				<button class="btn-primary">Speichern</button>
+			</form>
+			{#if data.understanding.hasKey}
+				<form method="POST" action="?/forgetAiKey" {@attach enhanced(keep)}>
+					<button class="btn-ghost text-danger" data-testid="ai-forget">
+						Anthropic-Schlüssel löschen
 					</button>
 				</form>
 			{/if}

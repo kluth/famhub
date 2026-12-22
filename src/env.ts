@@ -42,6 +42,10 @@ export const variables = defineEnvVars({
 		description: 'Google-Calendar-API',
 		schema: (value) => value || 'https://www.googleapis.com/calendar/v3'
 	},
+	ANTHROPIC_API_URL: {
+		description: 'Anthropic-API für das Verstehen freier Sätze (nur für Tests überschreiben)',
+		schema: (value) => value || 'https://api.anthropic.com'
+	},
 	GOOGLE_PHOTOS_PICKER_URL: {
 		description: 'Google-Photos-Picker-API (Fotos für den Bildschirmschoner)',
 		schema: (value) => value || 'https://photospicker.googleapis.com/v1'

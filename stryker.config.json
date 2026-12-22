@@ -23,6 +23,8 @@
 		"src/lib/voice/audio.ts",
 		"src/lib/voice/holidays.ts",
 		"src/lib/voice/intents.ts",
+		"src/lib/voice/context.ts",
+		"src/lib/voice/ai.ts",
 		"src/lib/voice/say.ts",
 		"src/lib/voice/text.ts",
 		"src/lib/server/crypto.ts",
