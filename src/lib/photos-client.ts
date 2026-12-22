@@ -29,15 +29,19 @@ function toJpeg(c: HTMLCanvasElement, quality: number) {
 
 export type PreparedPhoto = { photo: Blob; thumb: Blob; width: number; height: number };
 
-export async function preparePhoto(file: Blob): Promise<PreparedPhoto> {
+/** Verkleinert ein Foto (längste Kante `edge`, möglichst unter `target` Byte) und macht ein Vorschaubild. */
+export async function preparePhoto(
+	file: Blob,
+	{ edge: maxEdge = PHOTO_EDGE, target = TARGET_BYTES } = {}
+): Promise<PreparedPhoto> {
 	const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
 	try {
-		const size = fitInside(bitmap.width, bitmap.height, PHOTO_EDGE);
+		const size = fitInside(bitmap.width, bitmap.height, maxEdge);
 		const big = canvas(size.width, size.height);
 		big.ctx.drawImage(bitmap, 0, 0, size.width, size.height);
 		let photo = await toJpeg(big.c, 0.85);
 		for (const q of [0.75, 0.65, 0.55]) {
-			if (photo.size <= TARGET_BYTES) break;
+			if (photo.size <= target) break;
 			photo = await toJpeg(big.c, q);
 		}
 

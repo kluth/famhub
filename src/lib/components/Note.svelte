@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Avatar from './Avatar.svelte';
 	import { NOTE_STYLES, type NoteColorName } from '#lib/notes.js';
+	import { postPhotoAlt } from '#lib/post-photo.js';
 	import type { Snippet } from 'svelte';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
 	import Pin from '@lucide/svelte/icons/pin';
@@ -13,6 +14,7 @@
 		expiresAt: Date | null;
 		createdAt: Date;
 		author: { displayName: string; avatar: string; color: string } | null;
+		photo?: { width: number; height: number } | null;
 	};
 
 	let {
@@ -54,6 +56,30 @@
 	}
 </script>
 
+{#snippet photo(p: { width: number; height: number })}
+	{#if compact}
+		<img
+			src="/media/post/{post.id}?thumb"
+			alt={postPhotoAlt(post.author?.displayName, post.text)}
+			class="h-24 w-full rounded-control object-cover"
+			loading="lazy"
+			data-testid="note-image"
+		/>
+	{:else}
+		<img
+			src="/media/post/{post.id}"
+			alt={postPhotoAlt(post.author?.displayName, post.text)}
+			width={p.width}
+			height={p.height}
+			class="h-auto w-full rounded-control object-contain {size === 'lg'
+				? 'max-h-[55vh]'
+				: 'max-h-96'}"
+			loading="lazy"
+			data-testid="note-image"
+		/>
+	{/if}
+{/snippet}
+
 {#snippet content()}
 	{#if post.pinned}
 		<span
@@ -63,13 +89,19 @@
 			<Pin class="size-4" aria-hidden="true" /><span class="sr-only">Angeheftet</span>
 		</span>
 	{/if}
-	<p
-		class="break-words whitespace-pre-line {post.pinned ? 'pr-8' : ''} {size === 'lg'
-			? 'text-xl leading-snug'
-			: ''} {compact ? 'line-clamp-3' : ''}"
-	>
-		{post.text}
-	</p>
+	{#if post.photo}
+		{@render photo(post.photo)}
+	{/if}
+	{#if post.text}
+		<p
+			class="break-words whitespace-pre-line {post.pinned && !post.photo ? 'pr-8' : ''} {size ===
+			'lg'
+				? 'text-xl leading-snug'
+				: ''} {compact ? (post.photo ? 'line-clamp-1' : 'line-clamp-3') : ''}"
+		>
+			{post.text}
+		</p>
+	{/if}
 	<div class="mt-auto flex items-center gap-2 text-sm text-muted">
 		{#if post.author}
 			<Avatar member={post.author} size="sm" />

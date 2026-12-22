@@ -237,6 +237,26 @@ export const posts = pgTable(
 	(t) => [index('posts_family_idx').on(t.familyId, t.createdAt)]
 );
 
+/** Foto einer Pinnwand-Nachricht (höchstens eins je Nachricht, verschwindet mit ihr). */
+export const postPhotos = pgTable(
+	'post_photos',
+	{
+		postId: uuid('post_id')
+			.primaryKey()
+			.references(() => posts.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		mime: text('mime').notNull(),
+		width: integer('width').notNull(),
+		height: integer('height').notNull(),
+		data: bytea('data').notNull(),
+		thumb: bytea('thumb').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('post_photos_family_idx').on(t.familyId)]
+);
+
 /** Einkaufsliste (z. B. Supermarkt, Drogerie). categoryOrder = Gang-Reihenfolge des Ladens. */
 export const shoppingLists = pgTable(
 	'shopping_lists',

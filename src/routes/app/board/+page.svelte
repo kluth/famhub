@@ -6,7 +6,8 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	let composer: { reset: () => void } | undefined = $state();
+	let composer: { reset: () => void; attach: (form: FormData) => void } | undefined = $state();
+	let photoBusy = $state(false);
 	const isParent = $derived(data.member?.role === 'parent');
 	const timezone = $derived(data.family?.timezone ?? 'Europe/Berlin');
 </script>
@@ -19,21 +20,25 @@
 	<form
 		method="POST"
 		action="?/create"
+		enctype="multipart/form-data"
 		class="space-y-4"
-		{@attach enhanced(() => async ({ result, update }) => {
-			await update({ reset: false });
-			if (result.type === 'success') composer?.reset();
+		{@attach enhanced(({ formData }) => {
+			composer?.attach(formData);
+			return async ({ result, update }) => {
+				await update({ reset: false });
+				if (result.type === 'success') composer?.reset();
+			};
 		})}
 	>
-		<NoteComposer bind:this={composer} />
-		<button class="btn-primary">An die Pinnwand</button>
+		<NoteComposer bind:this={composer} bind:busy={photoBusy} />
+		<button class="btn-primary" disabled={photoBusy}>An die Pinnwand</button>
 	</form>
 </section>
 
 {#if data.posts.length === 0}
 	<p class="text-center text-muted">Noch keine Nachrichten.</p>
 {:else}
-	<div class="grid gap-4 sm:grid-cols-2">
+	<div class="grid items-start gap-4 sm:grid-cols-2">
 		{#each data.posts as post (post.id)}
 			<Note {post} {timezone}>
 				{#snippet actions()}

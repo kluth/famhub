@@ -2,7 +2,14 @@ import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireFamilyMember } from '#lib/server/auth.js';
 import { liveKey } from '#lib/live-topics.js';
-import { createPost, deletePost, listPosts, parsePostForm, setPinned } from '#lib/server/posts.js';
+import {
+	createPost,
+	deletePost,
+	listPosts,
+	parsePostForm,
+	readPostPhoto,
+	setPinned
+} from '#lib/server/posts.js';
 import { formFail, raw } from '#lib/server/validation.js';
 
 export const load: PageServerLoad = async (event) => {
@@ -16,8 +23,9 @@ export const actions: Actions = {
 		const { family, member } = requireFamilyMember(event);
 		const form = await event.request.formData();
 		try {
-			const input = parsePostForm(form, family.timezone);
-			await createPost({ familyId: family.id, authorMemberId: member.id, ...input });
+			const photo = await readPostPhoto(form);
+			const input = parsePostForm(form, family.timezone, new Date(), !!photo);
+			await createPost({ familyId: family.id, authorMemberId: member.id, ...input, photo });
 			return { created: true };
 		} catch (e) {
 			return formFail(e);

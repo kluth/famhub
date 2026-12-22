@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { cameraError } from '#lib/camera.js';
 	import X from '@lucide/svelte/icons/x';
 	import { loadFaceEngine, type FaceEngine } from '#lib/face/engine.js';
 	import { ENROLL_STEPS, HINTS, checkShot } from '#lib/face/quality.js';
@@ -50,20 +51,6 @@
 	);
 
 	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-	function cameraError(e: unknown): string {
-		const name = e instanceof DOMException ? e.name : '';
-		if (name === 'NotAllowedError' || name === 'SecurityError') {
-			return 'Die Kamera ist nicht freigegeben. Bitte im Browser (bei Fully Kiosk: Einstellungen → Web Content → „Enable Webcam Access“) erlauben.';
-		}
-		if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-			return 'Keine Kamera gefunden.';
-		}
-		if (!window.isSecureContext) {
-			return 'Die Kamera geht nur über eine sichere Verbindung (https).';
-		}
-		return 'Die Kamera lässt sich gerade nicht öffnen.';
-	}
 
 	$effect(() => {
 		let stopped = false;

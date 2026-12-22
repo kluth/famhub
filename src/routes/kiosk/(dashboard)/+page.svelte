@@ -29,6 +29,8 @@
 	type Post = (typeof data.posts)[number];
 
 	let composing = $state(false);
+	let photoBusy = $state(false);
+	let composer: { attach: (form: FormData) => void } | undefined = $state();
 	let now = $state(new Date());
 	/** „Übersicht“ gedrückt: bis morgen nicht wieder in die Morgenansicht */
 	let morningClosed = $state<string | null>(null);
@@ -256,17 +258,25 @@
 		<form
 			method="POST"
 			action="?/createPost"
-			class="w-[44rem] space-y-5 panel p-8"
-			{@attach enhanced(() => async ({ result, update }) => {
-				await update({ reset: false });
-				if (result.type === 'success') composing = false;
+			enctype="multipart/form-data"
+			class="max-h-full w-[44rem] space-y-5 overflow-y-auto panel p-8"
+			{@attach enhanced(({ formData }) => {
+				composer?.attach(formData);
+				return async ({ result, update }) => {
+					await update({ reset: false });
+					if (result.type === 'success') composing = false;
+					else if (result.type === 'failure') {
+						const error = (result.data as { error?: string } | undefined)?.error;
+						ctx.notify(error ?? 'Das hat nicht geklappt.');
+					}
+				};
 			})}
 		>
 			<div class="flex items-center gap-3">
 				<Avatar member={activeMember} size="md" />
 				<h2 class="text-2xl font-bold">Neue Notiz von {activeMember.displayName}</h2>
 			</div>
-			<NoteComposer large />
+			<NoteComposer large camera="live" bind:this={composer} bind:busy={photoBusy} />
 			<div class="flex justify-end gap-3">
 				<button
 					type="button"
@@ -275,7 +285,7 @@
 				>
 					Abbrechen
 				</button>
-				<button class="btn-primary min-h-14 px-7 text-xl"> Anheften </button>
+				<button class="btn-primary min-h-14 px-7 text-xl" disabled={photoBusy}> Anheften </button>
 			</div>
 		</form>
 	</div>

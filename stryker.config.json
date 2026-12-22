@@ -52,7 +52,8 @@
 		"src/lib/server/weather-parse.ts",
 		"src/lib/pwa/routes.ts",
 		"src/lib/pwa/outbox.ts",
-		"src/lib/pwa/share.ts"
+		"src/lib/pwa/share.ts",
+		"src/lib/post-photo.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

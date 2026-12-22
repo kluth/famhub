@@ -6,19 +6,85 @@
 		POST_MAX_LENGTH,
 		QUICK_EMOJIS
 	} from '#lib/notes.js';
+	import { POST_PHOTO_EDGE, POST_PHOTO_TARGET } from '#lib/post-photo.js';
+	import { preparePhoto, type PreparedPhoto } from '#lib/photos-client.js';
+	import PhotoCapture from './PhotoCapture.svelte';
+	import Camera from '@lucide/svelte/icons/camera';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 
-	/** Nur die Eingabefelder – das umgebende <form> stellt die Seite bereit. */
-	let { large = false }: { large?: boolean } = $props();
+	/**
+	 * Nur die Eingabefelder – das umgebende <form> (enctype multipart) stellt die Seite bereit
+	 * und hängt das Foto mit `attach(formData)` an.
+	 * camera: „live“ = Kamera des Tablets im Dialog, „file“ = Handy-Kamera oder Galerie.
+	 */
+	let {
+		large = false,
+		camera = 'file',
+		busy = $bindable(false)
+	}: {
+		large?: boolean;
+		camera?: 'live' | 'file';
+		/** Foto wird noch verkleinert – Absenden solange sperren */
+		busy?: boolean;
+	} = $props();
 
 	let text = $state('');
 	let color = $state<(typeof NOTE_COLORS)[number]>('yellow');
 	let expiry = $state<string>('none');
 	let textarea: HTMLTextAreaElement;
+	let fileInput: HTMLInputElement | undefined = $state();
+	let photo = $state<PreparedPhoto | null>(null);
+	let capturing = $state(false);
+	let photoError = $state<string | null>(null);
+	const photoUrl = $derived(photo ? URL.createObjectURL(photo.photo) : null);
+
+	$effect(() => {
+		const url = photoUrl;
+		return () => {
+			if (url) URL.revokeObjectURL(url);
+		};
+	});
 
 	export function reset() {
 		text = '';
 		color = 'yellow';
 		expiry = 'none';
+		photo = null;
+		photoError = null;
+	}
+
+	/** Foto (falls gewählt) ans Formular hängen */
+	export function attach(form: FormData) {
+		if (!photo) return;
+		form.set('photo', photo.photo, 'foto.jpg');
+		form.set('thumb', photo.thumb, 'vorschau.jpg');
+		form.set('photoWidth', String(photo.width));
+		form.set('photoHeight', String(photo.height));
+	}
+
+	async function usePhoto(blob: Blob) {
+		capturing = false;
+		busy = true;
+		photoError = null;
+		try {
+			photo = await preparePhoto(blob, { edge: POST_PHOTO_EDGE, target: POST_PHOTO_TARGET });
+		} catch {
+			photoError = 'Dieses Bild kann der Browser nicht lesen.';
+		} finally {
+			busy = false;
+		}
+	}
+
+	function pickPhoto() {
+		if (camera === 'live') capturing = true;
+		else fileInput?.click();
+	}
+
+	function onFile(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (file) void usePhoto(file);
 	}
 
 	function addEmoji(e: string) {
@@ -37,12 +103,61 @@
 			bind:value={text}
 			id="note-text"
 			name="text"
-			rows={large ? 3 : 4}
+			rows={large ? (photo ? 2 : 3) : 4}
 			maxlength={POST_MAX_LENGTH}
-			required
+			required={!photo}
 			class="input {large ? 'text-xl' : ''}"
-			placeholder="Was möchtest du der Familie sagen?"></textarea>
+			placeholder={photo
+				? 'Schreib etwas dazu (geht auch ohne)'
+				: 'Was möchtest du der Familie sagen?'}></textarea>
 		<p class="mt-1 text-right text-xs text-muted">{text.length}/{POST_MAX_LENGTH}</p>
+	</div>
+
+	<div class="flex flex-wrap items-center gap-3">
+		{#if photo && photoUrl}
+			<img
+				src={photoUrl}
+				alt="Foto für die Nachricht"
+				class="rounded-control border border-line object-cover {large ? 'h-24' : 'h-28'}"
+				data-testid="note-photo"
+			/>
+			<button
+				type="button"
+				class="btn-secondary {large ? 'min-h-14 px-5 text-lg' : ''}"
+				onclick={pickPhoto}
+			>
+				<Camera class="size-5" aria-hidden="true" />Anderes Foto
+			</button>
+			<button
+				type="button"
+				class="btn-ghost {large ? 'min-h-14 px-5 text-lg' : ''}"
+				onclick={() => (photo = null)}
+			>
+				<Trash2 class="size-5" aria-hidden="true" />Foto entfernen
+			</button>
+		{:else}
+			<button
+				type="button"
+				class="btn-secondary {large ? 'min-h-14 px-6 text-lg' : ''}"
+				onclick={pickPhoto}
+				disabled={busy}
+			>
+				<Camera class="size-5" aria-hidden="true" />{busy ? 'Foto wird vorbereitet …' : 'Foto'}
+			</button>
+		{/if}
+		{#if camera === 'file'}
+			<input
+				bind:this={fileInput}
+				type="file"
+				accept="image/*"
+				class="sr-only"
+				tabindex="-1"
+				aria-hidden="true"
+				onchange={onFile}
+				data-testid="note-photo-input"
+			/>
+		{/if}
+		{#if photoError}<p class="text-danger" role="alert">{photoError}</p>{/if}
 	</div>
 
 	<div class="flex flex-wrap gap-2" aria-label="Emojis einfügen">
@@ -88,3 +203,7 @@
 		</div>
 	</fieldset>
 </div>
+
+{#if capturing}
+	<PhotoCapture onpick={(blob: Blob) => void usePhoto(blob)} onclose={() => (capturing = false)} />
+{/if}

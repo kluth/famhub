@@ -36,6 +36,13 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 26 – Foto-Nachrichten auf der Pinnwand ✅
+
+- **Am Tablet**: „+ Notiz“ → eigenes Bild antippen → „Foto“. Die Kamera des Tablets öffnet sich groß, „Foto machen“ zählt 3 – 2 – 1, danach „Nochmal“ oder „Nehmen“. Mit „Andere Kamera“ geht auch die Rückkamera – etwa für ein gemaltes Bild. Text dazu ist freiwillig, Emojis reichen, ein Foto allein auch.
+- **Am Handy**: _Pinnwand_ → „Foto“ öffnet Kamera oder Galerie des Handys.
+- Auf der Pinnwand am Tablet erscheint ein kleines Vorschaubild, Antippen zeigt das Foto groß. Die Handys bekommen eine Mitteilung („📷 Schaut mal …“).
+- Fotos werden im Browser verkleinert (höchstens 1280 px) und bleiben auf eurem Server. Sehen kann sie nur die eigene Familie; mit der Nachricht (Löschen oder Ablauf) verschwindet auch das Foto. Fully Kiosk braucht wie beim Gesicht „Enable Webcam Access“ und die https-Adresse.
+
 ### Meilenstein 25 – Anmelden mit Gesicht oder Stimme ✅
 
 Für Kinder, die eine PIN noch nicht sicher tippen. Beides ist freiwillig und lässt sich unter _Einstellungen → Anmeldung am Tablet_ einzeln ein- und ausschalten oder strenger bzw. lockerer stellen.

@@ -3,7 +3,14 @@ import type { Actions, PageServerLoad } from './$types';
 import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
 import { requireKioskMember } from '#lib/server/kiosk.js';
 import { formFail, raw } from '#lib/server/validation.js';
-import { createPost, deletePost, listPosts, parsePostForm, setPinned } from '#lib/server/posts.js';
+import {
+	createPost,
+	deletePost,
+	listPosts,
+	parsePostForm,
+	readPostPhoto,
+	setPinned
+} from '#lib/server/posts.js';
 import { getWeather } from '#lib/server/weather.js';
 import { choreBoard } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
@@ -124,8 +131,9 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		try {
 			const { device, family, member } = await requireKioskMember(event);
-			const input = parsePostForm(form, family.timezone);
-			await createPost({ familyId: family.id, authorMemberId: member.id, ...input });
+			const photo = await readPostPhoto(form);
+			const input = parsePostForm(form, family.timezone, new Date(), !!photo);
+			await createPost({ familyId: family.id, authorMemberId: member.id, ...input, photo });
 			await setKioskMember(device.id, member.id);
 			return { posted: true };
 		} catch (e) {
