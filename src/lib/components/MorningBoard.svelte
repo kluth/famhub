@@ -21,14 +21,14 @@
 		onclose: () => void;
 	} = $props();
 
-	/** Sofort umschalten, der Server bestätigt per Live-Update */
-	let flipped = $state<string[]>([]);
+	/**
+	 * Sofort umschalten: gewünschter Zustand je Eintrag, bis die Antwort des Servers da ist.
+	 * Nicht beim nächsten Live-Update verwerfen – bei schnellem Tippen kommt das oft vor den
+	 * späteren Klicks an.
+	 */
+	let pending = $state<Record<string, { done: boolean; seq: number }>>({});
+	let seq = 0;
 	let cheer = $state<string | null>(null);
-
-	$effect(() => {
-		void morning;
-		flipped = [];
-	});
 
 	const children = $derived(
 		morning.children.flatMap((c) => {
@@ -41,7 +41,7 @@
 	const free = $derived(children.filter((c) => !c.leaveAt));
 
 	function isDone(memberId: string, kind: string, key: string, done: boolean) {
-		return flipped.includes(`${memberId}|${kind}|${key}`) ? !done : done;
+		return pending[`${memberId}|${kind}|${key}`]?.done ?? done;
 	}
 
 	async function toggle(
@@ -51,12 +51,19 @@
 		done: boolean
 	) {
 		const id = `${child.memberId}|${kind}|${key}`;
-		flipped = flipped.includes(id) ? flipped.filter((f) => f !== id) : [...flipped, id];
-		if (kind === 'steps' && !done) {
+		const next = !isDone(child.memberId, kind, key, done);
+		const mine = ++seq;
+		pending[id] = { done: next, seq: mine };
+		if (kind === 'steps' && next) {
 			const left = child.steps.filter((s) => !isDone(child.memberId, 'steps', s.id, s.done));
 			if (left.length === 0) cheer = child.member.displayName;
 		}
-		await ontoggle(child.memberId, kind, key);
+		try {
+			// wartet auch auf das Neuladen – danach kennt der Server diesen Klick
+			await ontoggle(child.memberId, kind, key);
+		} finally {
+			if (pending[id]?.seq === mine) delete pending[id];
+		}
 	}
 
 	const C = 2 * Math.PI * 25;
