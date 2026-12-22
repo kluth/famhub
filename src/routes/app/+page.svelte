@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { enhanced } from '#lib/forms.js';
 	import InstallCard from '#lib/components/InstallCard.svelte';
 	import Note from '#lib/components/Note.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
@@ -37,6 +38,8 @@
 		}).format(new Date())
 	);
 
+	let turnError = $state<string | null>(null);
+
 	function memberOf(id: string | null) {
 		return id ? data.members.find((m) => m.id === id) : undefined;
 	}
@@ -51,6 +54,46 @@
 				?
 			</span>{/if}
 		<span>{m?.displayName ?? 'Wer mag?'}: <strong>{count}</strong> offen</span>
+	</li>
+{/snippet}
+
+{#snippet turnRow(
+	turn: (typeof data.turns)[number],
+	current: ReturnType<typeof memberOf>,
+	next: ReturnType<typeof memberOf>
+)}
+	<li class="flex items-center gap-3 py-2" data-testid="app-turn">
+		<span class="text-2xl" aria-hidden="true">{turn.icon}</span>
+		<span class="min-w-0 grow">
+			<span class="block text-sm leading-tight break-words text-muted">
+				{turn.title}
+			</span>
+			<span class="flex flex-wrap items-center gap-1.5">
+				{#if current}<Avatar member={current} size="sm" />{/if}
+				<strong data-testid="app-turn-current">{current?.displayName ?? '–'}</strong>
+				{#if next}<span class="text-xs text-muted">· danach {next.displayName}</span>{/if}
+			</span>
+		</span>
+		{#if next}
+			<form
+				method="POST"
+				action="?/turn"
+				{@attach enhanced(() => async ({ result, update }) => {
+					await update();
+					turnError =
+						result.type === 'failure'
+							? ((result.data as { error?: string } | undefined)?.error ??
+								'Das hat nicht geklappt.')
+							: null;
+				})}
+			>
+				<input type="hidden" name="id" value={turn.id} />
+				<input type="hidden" name="expect" value={turn.current ?? ''} />
+				<button class="btn-secondary" aria-label="{turn.title}: weiter zu {next.displayName}">
+					Weiter →
+				</button>
+			</form>
+		{/if}
 	</li>
 {/snippet}
 
@@ -140,6 +183,30 @@
 				</ul>
 			{/if}
 		</a>
+
+		<section class="card" aria-labelledby="turns-heading" data-testid="app-turns">
+			<div class="mb-3 flex items-center justify-between gap-2">
+				<h2 id="turns-heading" class="flex items-center gap-2.5 text-lg font-bold">
+					<span aria-hidden="true">🙋</span>Wer ist dran?
+				</h2>
+				<a href="/app/turns" class="inline-flex items-center gap-1 text-sm font-bold text-accent">
+					{data.turns.length ? 'Alle' : 'Anlegen'}
+					<ChevronRight class="size-4" aria-hidden="true" />
+				</a>
+			</div>
+			{#if data.turns.length === 0}
+				<p class="text-sm text-muted">
+					Noch keine Reihenfolge – etwa fürs Vorne-Sitzen oder Geschichte-Aussuchen.
+				</p>
+			{:else}
+				<ul class="divide-y divide-line">
+					{#each data.turns as turn (turn.id)}
+						{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
+					{/each}
+				</ul>
+				{#if turnError}<p class="mt-2 text-sm text-danger" role="alert">{turnError}</p>{/if}
+			{/if}
+		</section>
 
 		<a
 			href="/app/shopping"

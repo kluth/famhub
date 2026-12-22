@@ -303,8 +303,26 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 	await mama.getByLabel('Jetzt dran').selectOption({ label: 'Lina' });
 	await mama.getByRole('button', { name: 'Setzen' }).click();
 	await expect(mama.getByTestId('turn-who')).toContainText('Lina ist dran');
+
+	// Übersicht der App: wer dran ist, weiterreichen geht auch hier
+	await gotoReady(mama, '/app');
+	const overview = mama.getByTestId('app-turns');
+	await expect(overview.getByTestId('app-turn')).toHaveCount(1);
+	await expect(overview.getByTestId('app-turn-current')).toHaveText('Lina');
+	await expect(overview).toContainText('danach Tom');
+	await overview.getByRole('button', { name: 'Vorne sitzen: weiter zu Tom' }).click();
+	await expect(overview.getByTestId('app-turn-current')).toHaveText('Tom');
+	await expect(tablet.getByTestId('turns').getByTestId('turn-current')).toHaveText('Tom', {
+		timeout: 10_000
+	});
+	await overview.getByRole('link', { name: 'Alle' }).click();
+	await expect(mama).toHaveURL(/\/app\/turns$/);
+
+	await mama.getByText('Ändern', { exact: true }).click();
 	await mama.getByRole('button', { name: 'Löschen' }).click();
 	await expect(mama.getByText('Noch keine Reihenfolge angelegt.')).toBeVisible();
 	await tablet.reload();
 	await expect(tablet.getByTestId('turns')).toHaveCount(0);
+	await mama.goto('/app');
+	await expect(mama.getByTestId('app-turns')).toContainText('Noch keine Reihenfolge');
 });

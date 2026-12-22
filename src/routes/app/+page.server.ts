@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { devices } from '#lib/server/db/schema.js';
 import { requireFamilyMember } from '#lib/server/auth.js';
@@ -19,12 +19,14 @@ import { mealsOn } from '#lib/server/meals.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 import { WASTE_HORIZON_DAYS, pickupHint, upcomingPickupDays } from '#lib/waste.js';
 import { addDays } from '#lib/chores/schedule.js';
+import { listTurns, moveTurn } from '#lib/server/turns.js';
+import { formFail, raw } from '#lib/server/validation.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, user, member } = requireFamilyMember(event);
 	event.depends(liveKey('posts'), liveKey('devices'), liveKey('members'));
 	event.depends(liveKey('family'), liveKey('calendar'), liveKey('chores'), liveKey('shopping'));
-	event.depends(liveKey('meals'));
+	event.depends(liveKey('meals'), liveKey('turns'));
 	const today = todayFor(family);
 	const [
 		familyMembers,
@@ -37,7 +39,8 @@ export const load: PageServerLoad = async (event) => {
 		subscriptions,
 		special,
 		todayMeals,
-		pickups
+		pickups,
+		turns
 	] = await Promise.all([
 		listFamilyMembers(family.id),
 		db
@@ -52,7 +55,8 @@ export const load: PageServerLoad = async (event) => {
 		listSubscriptions(user.id),
 		upcomingFor(family, 14),
 		mealsOn(family.id, today),
-		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
+		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS)),
+		listTurns(family.id, today)
 	]);
 	// Offene Aufgaben heute pro Person (null = „wer mag“)
 	const open: Record<string, number> = {};
@@ -83,6 +87,27 @@ export const load: PageServerLoad = async (event) => {
 		special,
 		meals: todayMeals,
 		waste: pickupHint(pickups, today),
-		pickupDays: upcomingPickupDays(pickups, today, 3)
+		pickupDays: upcomingPickupDays(pickups, today, 3),
+		turns
 	};
+};
+
+export const actions: Actions = {
+	/** „Wer ist dran?“: an die/den Nächsten weiterreichen */
+	turn: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await moveTurn({
+				familyId: family.id,
+				id: raw(form, 'id'),
+				actor: member,
+				today: todayFor(family),
+				expect: raw(form, 'expect') || null
+			});
+			return { turned: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	}
 };
