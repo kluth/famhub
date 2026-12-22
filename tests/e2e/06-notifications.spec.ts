@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createPushClient, verifyVapid } from '../helpers/push-client';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -172,7 +180,7 @@ test('Eingelöste Belohnung lässt sich direkt in der Mitteilung erfüllen', asy
 	await parent.getByRole('button', { name: 'Buchen' }).click();
 	await expect(parent.getByRole('listitem').filter({ hasText: 'Zimmer aufgeräumt' })).toBeVisible();
 
-	await tablet.goto('/kiosk/rewards');
+	await gotoReady(tablet, '/kiosk/rewards');
 	if (await tablet.getByText('Wer bist du?').isVisible())
 		await tablet.getByTestId('member-Lina').click();
 	await tablet.getByRole('button', { name: 'Eis, 5 Punkte' }).click();

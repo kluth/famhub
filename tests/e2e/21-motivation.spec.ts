@@ -81,10 +81,11 @@ async function axe(page: Page) {
 }
 
 async function completeOnTablet(child: string) {
-	await tablet.goto('/kiosk/chores');
+	await gotoReady(tablet, '/kiosk/chores');
 	// erst anmelden (Bild antippen), dann abhaken
 	await tablet.getByTestId(`member-${child}`).click();
-	await expect(tablet.getByRole('heading', { name: `Hallo, ${child}!` })).toBeVisible();
+	// Gruß je nach Tageszeit („Guten Morgen, …“ … „Gute Nacht, …“)
+	await expect(tablet.getByRole('heading', { name: new RegExp(`, ${child}!$`) })).toBeVisible();
 	await tablet
 		.getByRole('region', { name: `Aufgaben von ${child}` })
 		.getByRole('button', { name: /^Zähne putzen/ })

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { demoFamily } from './demo';
-import { loginAdmin, newPage, pairTablet, TABLET } from './helpers';
+import { gotoReady, loginAdmin, newPage, pairTablet, TABLET } from './helpers';
 
 // Barrierefreiheit nach WCAG 2.2 AA: axe prüft jede Seite mit echten Inhalten,
 // auf dem Handy wie auf dem Tablet, und auch die wichtigsten Dialoge.
@@ -132,7 +132,7 @@ test('Eltern-App und Tablet', async ({ browser }) => {
 	await audit(tablet, '/kiosk/chores (PIN)');
 	await tablet.keyboard.press('Escape');
 
-	await tablet.goto('/kiosk');
+	await gotoReady(tablet, '/kiosk');
 	await tablet.getByRole('button', { name: 'Neue Notiz' }).click();
 	await tablet.getByTestId('member-Lina').click();
 	await expect(tablet.getByRole('dialog', { name: 'Neue Notiz' })).toBeVisible();
