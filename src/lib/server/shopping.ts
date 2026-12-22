@@ -1,6 +1,13 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { shoppingCatalog, shoppingItems, shoppingLists, type ShoppingItem } from './db/schema.js';
+import {
+	restockSnoozes,
+	shoppingCatalog,
+	shoppingItems,
+	shoppingLists,
+	shoppingPurchases,
+	type ShoppingItem
+} from './db/schema.js';
 import { publish } from './events.js';
 import { FormError } from './validation.js';
 import {
@@ -12,6 +19,8 @@ import {
 import { guessCategoryFromDictionary } from '#lib/shopping/dictionary.js';
 import { itemKey, parseItemInput } from '#lib/shopping/parse.js';
 import { addQuantities } from '#lib/recipes/quantity.js';
+import { restockDue, type RestockSuggestion } from '#lib/shopping/restock.js';
+import { tzOffsetMs } from '#lib/time.js';
 
 const MAX_ITEM_LENGTH = 80;
 const MAX_LISTS = 12;
@@ -251,10 +260,19 @@ async function getItem(familyId: string, itemId: string) {
 export async function setChecked(familyId: string, itemId: string, checked: boolean) {
 	const item = await getItem(familyId, itemId);
 	if (!item) return false;
+	if (item.checked === checked) return true;
 	await db
 		.update(shoppingItems)
 		.set({ checked, checkedAt: checked ? new Date() : null })
 		.where(eq(shoppingItems.id, item.id));
+	// Kauftag merken (für den Nachkauf-Rhythmus); versehentlich abgehakt → wieder vergessen
+	if (checked) {
+		await db
+			.insert(shoppingPurchases)
+			.values({ familyId, key: itemKey(item.name), name: item.name, itemId: item.id });
+	} else {
+		await db.delete(shoppingPurchases).where(eq(shoppingPurchases.itemId, item.id));
+	}
 	// Im Angebot gekauft: Preis fürs nächste Mal merken
 	if (checked && item.offerPriceCents !== null) {
 		await setOwnPrice(familyId, item.name, item.offerPriceCents, item.quantity);
@@ -480,4 +498,65 @@ export async function openItemCounts(familyId: string, listIds: string[]) {
 			)
 		);
 	return count;
+}
+
+/** So lange zurück zählen Käufe für den Rhythmus */
+const PURCHASE_HISTORY_DAYS = 365;
+
+/** Was laut Kaufrhythmus wieder fällig ist und noch nicht offen auf der Liste steht */
+export async function restockSuggestions(
+	familyId: string,
+	timeZone: string,
+	now = new Date()
+): Promise<RestockSuggestion[]> {
+	const since = new Date(now.getTime() - PURCHASE_HISTORY_DAYS * 86_400_000);
+	const [rows, open, snoozed] = await Promise.all([
+		db
+			.select({
+				key: shoppingPurchases.key,
+				name: shoppingPurchases.name,
+				boughtAt: shoppingPurchases.boughtAt
+			})
+			.from(shoppingPurchases)
+			.where(and(eq(shoppingPurchases.familyId, familyId), gte(shoppingPurchases.boughtAt, since)))
+			.orderBy(asc(shoppingPurchases.boughtAt)),
+		db
+			.select({ name: shoppingItems.name })
+			.from(shoppingItems)
+			.where(and(eq(shoppingItems.familyId, familyId), eq(shoppingItems.checked, false))),
+		db
+			.select({ key: restockSnoozes.key })
+			.from(restockSnoozes)
+			.where(and(eq(restockSnoozes.familyId, familyId), gt(restockSnoozes.until, now)))
+	]);
+	const byKey = new Map<string, { key: string; name: string; boughtAt: Date[] }>();
+	for (const r of rows) {
+		const entry = byKey.get(r.key) ?? { key: r.key, name: r.name, boughtAt: [] };
+		entry.name = r.name; // der zuletzt gekaufte Name
+		entry.boughtAt.push(r.boughtAt);
+		byKey.set(r.key, entry);
+	}
+	const skip = new Set([...open.map((o) => itemKey(o.name)), ...snoozed.map((s) => s.key)]);
+	return restockDue([...byKey.values()], { now, offsetMs: tzOffsetMs(now, timeZone), skip });
+}
+
+/** „Nicht jetzt“: einen Vorschlag für eine Weile ausblenden */
+export async function snoozeRestock(familyId: string, key: string, days: number, now = new Date()) {
+	if (!key || key.length > 200) throw new FormError('Artikel nicht gefunden.');
+	const until = new Date(now.getTime() + Math.min(60, Math.max(1, Math.round(days))) * 86_400_000);
+	await db
+		.insert(restockSnoozes)
+		.values({ familyId, key, until })
+		.onConflictDoUpdate({ target: [restockSnoozes.familyId, restockSnoozes.key], set: { until } });
+	await db
+		.delete(restockSnoozes)
+		.where(and(eq(restockSnoozes.familyId, familyId), lt(restockSnoozes.until, now)));
+	publish(familyId, 'shopping');
+}
+
+/** Alte Kauftage aufräumen (Wartung) */
+export async function prunePurchases(now = new Date()) {
+	const before = new Date(now.getTime() - PURCHASE_HISTORY_DAYS * 86_400_000);
+	await db.delete(shoppingPurchases).where(lt(shoppingPurchases.boughtAt, before));
+	await db.delete(restockSnoozes).where(lt(restockSnoozes.until, now));
 }

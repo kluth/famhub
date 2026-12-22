@@ -11,6 +11,7 @@
 	import { pwa } from '#lib/pwa/client.svelte.js';
 	import { applyPending, PENDING_PREFIX, type ShopItem } from '#lib/pwa/outbox.js';
 	import { formatCents, validUntil } from '#lib/shopping/offers.js';
+	import { rhythmText } from '#lib/shopping/restock.js';
 	import type { ItemPrice, priceTotal } from '#lib/shopping/prices.js';
 
 	type Item = ShopItem;
@@ -31,6 +32,7 @@
 		list,
 		items,
 		suggestions,
+		restock = [],
 		large = false,
 		prices = {},
 		total = null,
@@ -40,6 +42,8 @@
 		list: { id: string; categoryOrder: string[] };
 		items: Item[];
 		suggestions: { key: string; name: string; category: string }[];
+		/** Laut Kaufrhythmus wieder fällig */
+		restock?: { key: string; name: string; everyDays: number; sinceDays: number }[];
 		/** Große Bedienelemente fürs Tablet */
 		large?: boolean;
 		/** Preise und Angebote je offenem Artikel */
@@ -338,6 +342,48 @@
 			>
 				{feedback}
 			</p>
+		{/if}
+
+		{#if restock.length > 0}
+			<div>
+				<p class="mb-2 eyebrow {sizes.heading}">Vielleicht wieder fällig</p>
+				<ul class="flex flex-wrap gap-2" data-testid="restock">
+					{#each restock as r (r.key)}
+						<li
+							class="flex items-center rounded-full border border-accent/40 bg-accent-soft"
+							data-testid="restock-item"
+						>
+							<form method="POST" action="?/add" {@attach enhanced(submit())}>
+								<input type="hidden" name="listId" value={list.id} />
+								<input type="hidden" name="item" value={r.name} />
+								<button
+									class="flex flex-col items-start rounded-full text-left {sizes.chip} pr-2"
+									aria-label="{r.name} hinzufügen ({rhythmText(r.everyDays)} gekauft)"
+								>
+									<span class="font-semibold">{r.name}</span>
+									<span class="text-muted {large ? 'text-base' : 'text-xs'}">
+										{rhythmText(r.everyDays)} · zuletzt vor {r.sinceDays}
+										{r.sinceDays === 1 ? 'Tag' : 'Tagen'}
+									</span>
+								</button>
+							</form>
+							<form method="POST" action="?/snoozeRestock" {@attach enhanced(submit())}>
+								<input type="hidden" name="key" value={r.key} />
+								<input type="hidden" name="days" value={Math.max(2, Math.round(r.everyDays / 2))} />
+								<button
+									class="flex items-center justify-center rounded-full text-subtle hover:bg-overlay hover:text-fg {large
+										? 'size-14 text-2xl'
+										: 'size-11'}"
+									aria-label="{r.name}: nicht jetzt"
+									title="Nicht jetzt"
+								>
+									×
+								</button>
+							</form>
+						</li>
+					{/each}
+				</ul>
+			</div>
 		{/if}
 
 		{#if suggestions.length > 0}

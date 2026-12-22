@@ -55,7 +55,9 @@ export default defineConfig({
 				MEALDB_API_URL: `http://localhost:${MOCK_PORT}/mealdb`,
 				SPOONACULAR_API_URL: `http://localhost:${MOCK_PORT}/spoon`,
 				MARKTGURU_WEB_URL: `http://localhost:${MOCK_PORT}/mg-web`,
-				MARKTGURU_API_URL: `http://localhost:${MOCK_PORT}/mg-api`
+				MARKTGURU_API_URL: `http://localhost:${MOCK_PORT}/mg-api`,
+				PICNIC_API_URL: `http://localhost:${MOCK_PORT}/picnic`,
+				OPENFOODFACTS_API_URL: `http://localhost:${MOCK_PORT}/off`
 			}
 		}
 	]

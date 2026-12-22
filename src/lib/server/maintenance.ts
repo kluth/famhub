@@ -4,6 +4,7 @@ import { and, isNotNull, lt } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { noticeLog, posts } from './db/schema.js';
 import { refreshWasteFeeds } from './waste.js';
+import { prunePurchases } from './shopping.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
@@ -32,6 +33,7 @@ export function startMaintenance() {
 		refreshWasteFeeds().catch((e) => console.error('Abfuhrkalender fehlgeschlagen', e));
 		refreshStaleHolidays().catch((e) => console.error('Schulferien fehlgeschlagen', e));
 		cleanupOrga().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		prunePurchases().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 	}, HOUR);
 	timer.unref();
 }

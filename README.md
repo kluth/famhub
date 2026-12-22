@@ -16,7 +16,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen             | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
 | Kalender     | Woche und Monat, Farbe pro Person                                | Terminliste, Google-Konten verbinden                   |
 | Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                            | Aufgaben, Belohnungen und Punkte verwalten             |
-| Einkauf      | Listen nach Gängen sortiert, Vorschläge                          | Dieselben Listen live beim Einkaufen, auch ohne Netz   |
+| Einkauf      | Listen nach Gängen, „Wieder fällig“, Vorrat, Picnic-Lieferung    | Live beim Einkaufen, Picnic-Warenkorb, Vorrat scannen  |
 | Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp            | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, farbige Tonnen im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
@@ -35,6 +35,14 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 27 – Einkauf-Paket ✅
+
+- **Bei Picnic bestellen** (_Einkauf → Picnic verbinden_, nur Eltern): einmal mit E-Mail und Passwort des Picnic-Kontos anmelden und den Code aus der SMS eingeben. FamHub speichert nur den verschlüsselten Sitzungsschlüssel, **nie das Passwort**. Danach schlägt FamHub zu jedem offenen Artikel ein Picnic-Produkt vor (Auswahl aus bis zu fünf, „– nicht bei Picnic –“ lässt ihn weg), die Stückzahl kommt aus der Menge („2 Bananen“ → 2). „In den Picnic-Warenkorb“ legt alles hinein und hakt es auf Wunsch auf der Liste ab. **Bestellen und bezahlen** ihr wie gewohnt in der Picnic-App. Eure Wahl merkt sich FamHub fürs nächste Mal.
+- **Lieferfenster**: „Picnic kommt heute 17:20–17:40“ steht über der Einkaufsliste in der App und am Tablet; am Liefertag erscheint es auf der Startseite, eine Stunde vorher groß.
+- **Vielleicht wieder fällig**: FamHub lernt aus dem Abhaken, wie oft ihr etwas kauft (ab drei Käufen an verschiedenen Tagen), und schlägt es über „Oft gekauft“ vor, sobald es wieder so weit ist – „Milch · alle 4 Tage · zuletzt vor 4 Tagen“. Ein Tipp setzt es auf die Liste, „×“ pausiert den Vorschlag eine Weile. Versehentlich abgehakt und zurückgenommen zählt nicht.
+- **Vorrat & Haltbarkeit** (_Einkauf → Vorrat_, am Tablet unten links): beim Einräumen Strichcode scannen (Kamera, Chrome/Fully) oder eintippen – FamHub schlägt den Namen bei [Open Food Facts](https://world.openfoodfacts.org) nach und merkt sich Codes, die ihr selbst benennt. Mindesthaltbarkeit per Tipp („1 Woche“, „1 Monat“ …) oder Datum. „Bald aufbrauchen“ steht oben, dazu passende Lieblingsgerichte („Lasagne – braucht Hackfleisch“). Am Vortag kommt abends eine Mitteilung „🥛 Läuft morgen ab“, auf der Startseite steht „Heute aufbrauchen“. „Aufgebraucht“ nimmt es heraus.
+- Picnic nutzt die inoffizielle Schnittstelle der Picnic-App (Paket `picnic-api`); ändert Picnic etwas, kann es ausfallen, bis das Paket nachzieht. Die Einkaufsliste funktioniert davon unabhängig. REWE kann später dazukommen.
 
 ### Meilenstein 26 – Foto-Nachrichten auf der Pinnwand ✅
 

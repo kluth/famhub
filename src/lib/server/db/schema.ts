@@ -322,6 +322,113 @@ export const shoppingCatalog = pgTable(
 	(t) => [uniqueIndex('shopping_catalog_family_key_uq').on(t.familyId, t.key)]
 );
 
+/** Wann ein Artikel gekauft (abgehakt) wurde – daraus lernt FamHub den Nachkauf-Rhythmus. */
+export const shoppingPurchases = pgTable(
+	'shopping_purchases',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		name: text('name').notNull(),
+		/** Der abgehakte Listeneintrag (ohne Fremdschlüssel: die Liste wird geleert, die Historie bleibt) */
+		itemId: uuid('item_id'),
+		boughtAt: tstz('bought_at').notNull().defaultNow()
+	},
+	(t) => [
+		index('shopping_purchases_family_key_idx').on(t.familyId, t.key),
+		index('shopping_purchases_item_idx').on(t.itemId)
+	]
+);
+
+/** „Nicht jetzt“ bei einem Nachkauf-Vorschlag: bis dahin nicht mehr vorschlagen. */
+export const restockSnoozes = pgTable(
+	'restock_snoozes',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		until: tstz('until').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
+);
+
+/** Vorrat mit Haltbarkeit: was im Kühlschrank/Schrank steht und bis wann es gut ist. */
+export const pantryItems = pgTable(
+	'pantry_items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		quantity: text('quantity'),
+		barcode: text('barcode'),
+		/** Mindestens haltbar bis (YYYY-MM-DD, Ortszeit der Familie) */
+		expiresOn: text('expires_on').notNull(),
+		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
+			onDelete: 'set null'
+		}),
+		createdAt: createdAt()
+	},
+	(t) => [index('pantry_items_family_idx').on(t.familyId, t.expiresOn)]
+);
+
+/** Gelernte Strichcodes: einmal benannt, beim nächsten Scan sofort erkannt (auch ohne Netz). */
+export const barcodeNames = pgTable(
+	'barcode_names',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		barcode: text('barcode').notNull(),
+		name: text('name').notNull(),
+		quantity: text('quantity'),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.barcode] })]
+);
+
+/**
+ * Picnic-Konto der Familie (inoffizielle Schnittstelle). Gespeichert wird nur der Sitzungs-
+ * schlüssel, verschlüsselt – nie das Passwort.
+ */
+export const picnicAccounts = pgTable('picnic_accounts', {
+	familyId: uuid('family_id')
+		.primaryKey()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	email: text('email').notNull(),
+	/** Land des Picnic-Shops: DE oder NL */
+	country: text('country').notNull().default('DE'),
+	authKey: text('auth_key').notNull(),
+	/** Picnic verlangt noch den SMS-Code */
+	pending2fa: boolean('pending_2fa').notNull().default(false),
+	/** Name aus dem Picnic-Konto, zur Bestätigung */
+	customerName: text('customer_name'),
+	lastError: text('last_error'),
+	connectedAt: createdAt()
+});
+
+/** Welches Picnic-Produkt zu einem Artikel der Einkaufsliste passt (gelernt beim Übertragen). */
+export const picnicProducts = pgTable(
+	'picnic_products',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		productId: text('product_id').notNull(),
+		name: text('name').notNull(),
+		unitQuantity: text('unit_quantity'),
+		priceCents: integer('price_cents'),
+		imageId: text('image_id'),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
+);
+
 /** Aufgabe/Ämtli. Wochentage: 1 = Montag … 7 = Sonntag. */
 export const chores = pgTable(
 	'chores',
@@ -1032,3 +1139,5 @@ export type EscortChange = typeof escortChanges.$inferSelect;
 export type PackItemRow = typeof packItems.$inferSelect;
 export type LetterScan = typeof letterScans.$inferSelect;
 export type BiometricSample = typeof biometricSamples.$inferSelect;
+export type PantryItem = typeof pantryItems.$inferSelect;
+export type PicnicAccount = typeof picnicAccounts.$inferSelect;

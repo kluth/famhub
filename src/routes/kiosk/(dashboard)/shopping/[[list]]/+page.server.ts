@@ -13,10 +13,12 @@ export const load: PageServerLoad = async (event) => {
  * Einkaufen geht am Tablet ohne Anmeldung (schnell etwas notieren oder abhaken).
  * Ist jemand angemeldet, wird er als Ersteller vermerkt. Listen verwalten nur Eltern in der App.
  */
-const { add, toggle, update, remove, clearChecked } = shoppingActions(async (event) => {
-	const { device, family } = requireDevice(event);
-	const member = await getKioskMember(device);
-	return { familyId: family.id, memberId: member?.id ?? null, canManage: false };
-});
+const { add, toggle, update, remove, clearChecked, snoozeRestock } = shoppingActions(
+	async (event) => {
+		const { device, family } = requireDevice(event);
+		const member = await getKioskMember(device);
+		return { familyId: family.id, memberId: member?.id ?? null, canManage: false };
+	}
+);
 
-export const actions: Actions = { add, toggle, update, remove, clearChecked };
+export const actions: Actions = { add, toggle, update, remove, clearChecked, snoozeRestock };

@@ -12,6 +12,7 @@ import { sendWasteNotices } from './waste.js';
 import { sendHolidayHeadsUp } from './holidays.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendEscortGaps } from './escort.js';
+import { sendPantryNotices } from './pantry.js';
 import { REMINDER_LEAD_MINUTES, reminderDue, reminderText } from '#lib/calendar/reminders.js';
 
 const MINUTE = 60_000;
@@ -103,6 +104,7 @@ export function startReminders() {
 		sendHolidayHeadsUp().catch((e: unknown) => console.error('Ferien-Hinweis fehlgeschlagen', e));
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));
+		sendPantryNotices().catch((e: unknown) => console.error('Vorrat-Hinweis fehlgeschlagen', e));
 	}, REMINDER_INTERVAL_SECONDS * 1000);
 	timer.unref();
 }

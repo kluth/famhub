@@ -78,7 +78,9 @@
 				days: d.days
 			})),
 			chores: data.chores,
-			jar: data.jar
+			jar: data.jar,
+			delivery: data.delivery,
+			pantry: data.pantry
 		})
 	);
 

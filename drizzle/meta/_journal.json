@@ -148,6 +148,13 @@
       "when": 1797960167475,
       "tag": "0020_post_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797971429255,
+      "tag": "0021_shopping_plus",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,9 @@ import { CATEGORY_KEYS, normalizeOrder } from '#lib/shopping/categories.js';
 import { itemKey } from '#lib/shopping/parse.js';
 import { bestOffer, itemWords, offerMatches } from '#lib/shopping/offers.js';
 import { parsePrice, priceItem, priceTotal, type ItemPrice } from '#lib/shopping/prices.js';
+import { listPantry } from './pantry.js';
+import { getPicnicAccount, picnicDelivery } from './picnic.js';
+import { PANTRY_SOON_DAYS, expiringSoon } from '#lib/pantry.js';
 
 /** Was die Liste zu einem Angebot zeigt */
 export type OfferHint = {
@@ -134,6 +137,12 @@ export function shoppingActions(
 				await shopping.deleteItem(a.familyId, raw(form, 'id'));
 			}),
 
+		/** Nachkauf-Vorschlag „Nicht jetzt“ */
+		snoozeRestock: (event: RequestEvent) =>
+			run(event, async (a, form) => {
+				await shopping.snoozeRestock(a.familyId, raw(form, 'key'), Number(raw(form, 'days')) || 7);
+			}),
+
 		clearChecked: (event: RequestEvent) =>
 			run(event, async (a, form) => {
 				const cleared = await shopping.clearChecked(a.familyId, raw(form, 'listId'));
@@ -200,10 +209,15 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 		(selected && (await shopping.getList(familyId, selected))) ||
 		(await shopping.getList(familyId, lists[0].id));
 	if (!current) error(404, 'Liste nicht gefunden.');
-	const [items, suggestions] = await Promise.all([
+	const today = todayFor(family);
+	const [items, suggestions, restock, pantry, picnic] = await Promise.all([
 		shopping.listItems(familyId, current.id),
-		shopping.suggestions(familyId, current.id)
+		shopping.suggestions(familyId, current.id),
+		shopping.restockSuggestions(familyId, family.timezone),
+		listPantry(familyId),
+		getPicnicAccount(familyId)
 	]);
+	const restockKeys = new Set(restock.map((r) => r.key));
 	return {
 		lists,
 		list: {
@@ -213,7 +227,16 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 			categoryOrder: current.categoryOrder
 		},
 		items,
-		suggestions,
+		// Was gerade als „wieder fällig“ dasteht, nicht noch einmal unter „Oft gekauft“
+		suggestions: suggestions.filter((sug) => !restockKeys.has(sug.key)),
+		restock,
+		timeZone: family.timezone,
+		pantrySoon: expiringSoon(pantry, today, PANTRY_SOON_DAYS).length,
+		picnic: {
+			connected: !!picnic,
+			ready: !!picnic && !picnic.pending2fa && !picnic.lastError,
+			delivery: picnic ? picnicDelivery(familyId) : null
+		},
 		...(await pricing(family, items))
 	};
 }

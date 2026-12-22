@@ -4,6 +4,9 @@
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Tag from '@lucide/svelte/icons/tag';
+	import Truck from '@lucide/svelte/icons/truck';
+	import Package from '@lucide/svelte/icons/package';
+	import ShoppingBasket from '@lucide/svelte/icons/shopping-basket';
 	import SunDim from '@lucide/svelte/icons/sun-dim';
 	import type { SubmitFunction } from '$app/forms';
 	import { goto } from '$app/navigation';
@@ -14,6 +17,7 @@
 	import { applyPending } from '#lib/pwa/outbox.js';
 	import { shoppingListText } from '#lib/pwa/share.js';
 	import { ScreenWakeLock } from '#lib/pwa/wake-lock.svelte.js';
+	import { deliveryText } from '#lib/picnic.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -214,6 +218,28 @@
 	<a class="btn-secondary" href="/app/shopping/angebote" data-testid="offers-link">
 		<Tag class="size-4" aria-hidden="true" />Angebote
 	</a>
+	<a class="btn-secondary" href="/app/shopping/vorrat" data-testid="pantry-link">
+		<Package class="size-4" aria-hidden="true" />Vorrat
+		{#if data.pantrySoon > 0}
+			<span
+				class="rounded-full bg-warn-soft px-2 text-xs text-warn tabular-nums"
+				aria-label="{data.pantrySoon} laufen bald ab"
+			>
+				{data.pantrySoon}
+			</span>
+		{/if}
+	</a>
+	{#if data.canManage}
+		<a
+			class="btn-secondary"
+			href="/app/shopping/picnic?list={data.list.id}"
+			data-testid="picnic-link"
+		>
+			<ShoppingBasket class="size-4" aria-hidden="true" />{data.picnic.connected
+				? 'Zu Picnic'
+				: 'Picnic verbinden'}
+		</a>
+	{/if}
 	<button type="button" class="btn-secondary" onclick={shareList}>
 		<Share2 class="size-4" aria-hidden="true" />Liste teilen
 	</button>
@@ -236,12 +262,28 @@
 	{/if}
 </div>
 
+{#if data.picnic.delivery}
+	<p
+		class="flex items-center gap-2 rounded-control border border-accent/40 bg-accent-soft px-4 py-3 font-semibold"
+		data-testid="picnic-delivery"
+	>
+		<Truck class="size-5 shrink-0 text-accent" aria-hidden="true" />
+		Picnic kommt {deliveryText(
+			new Date(data.picnic.delivery.start),
+			new Date(data.picnic.delivery.end),
+			data.timeZone,
+			data.offers.today
+		)}
+	</p>
+{/if}
+
 <section class="card p-4 sm:p-6" aria-labelledby="artikel">
 	<h2 id="artikel" class="sr-only">Artikel auf „{data.list.name}“</h2>
 	<ShoppingList
 		list={data.list}
 		items={data.items}
 		suggestions={data.suggestions}
+		restock={data.restock}
 		prices={data.prices}
 		total={data.total}
 		offers={data.offers}

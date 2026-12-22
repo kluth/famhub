@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ShoppingList from '#lib/components/ShoppingList.svelte';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
+	import { deliveryText } from '#lib/picnic.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -27,20 +28,52 @@
 				{/if}
 			</a>
 		{/each}
+		<a
+			href="/kiosk/shopping/vorrat"
+			class="mt-auto flex items-center gap-2 rounded-card border border-line bg-surface px-3 py-4 text-lg font-semibold text-muted"
+			data-testid="pantry-link"
+		>
+			<span class="text-2xl" aria-hidden="true">🥫</span>
+			<span class="min-w-0 grow">Vorrat</span>
+			{#if data.pantrySoon > 0}
+				<span
+					class="rounded-full bg-warn-soft px-2.5 py-0.5 text-base text-warn tabular-nums"
+					aria-label="{data.pantrySoon} laufen bald ab"
+				>
+					{data.pantrySoon}
+				</span>
+			{/if}
+		</a>
 	</nav>
 
 	<section
 		class="flex min-h-0 grow flex-col rounded-card border border-line bg-surface p-6"
 		aria-label="Liste {data.list.name}"
 	>
-		<h2 class="mb-4 text-2xl font-bold">
-			<span aria-hidden="true">{data.list.icon}</span>
-			{data.list.name}
-		</h2>
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<h2 class="text-2xl font-bold">
+				<span aria-hidden="true">{data.list.icon}</span>
+				{data.list.name}
+			</h2>
+			{#if data.picnic.delivery}
+				<p
+					class="rounded-full border border-accent/40 bg-accent-soft px-4 py-2 text-lg font-semibold"
+					data-testid="picnic-delivery"
+				>
+					🚚 Picnic kommt {deliveryText(
+						new Date(data.picnic.delivery.start),
+						new Date(data.picnic.delivery.end),
+						data.timeZone,
+						data.offers.today
+					)}
+				</p>
+			{/if}
+		</div>
 		<ShoppingList
 			list={data.list}
 			items={data.items}
 			suggestions={data.suggestions}
+			restock={data.restock}
 			prices={data.prices}
 			total={data.total}
 			offers={data.offers}

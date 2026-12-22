@@ -35,11 +35,14 @@ import { listFamilyMembers } from '#lib/server/families.js';
 import { escortDay } from '#lib/escort.js';
 import { openJar } from '#lib/server/jar.js';
 import { listTurns, moveTurn, undoTurn } from '#lib/server/turns.js';
+import { pantryOverview } from '#lib/server/pantry.js';
+import { picnicDelivery } from '#lib/server/picnic.js';
+import { PANTRY_SOON_DAYS, daysLeft } from '#lib/pantry.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
-	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'));
+	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'), liveKey('shopping'));
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -49,16 +52,21 @@ export const load: PageServerLoad = async (event) => {
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
 	]);
-	const [morning, people, plan, changes, school, holidayFree, jar, turnList] = await Promise.all([
-		morningFor(family, today, events, weather),
-		listFamilyMembers(family.id),
-		listEscortPlan(family.id),
-		listEscortChanges(family.id, today, today),
-		schoolHolidaysFor(family.state),
-		holidayFreeMap(family.id),
-		openJar(family.id),
-		listTurns(family.id, today)
-	]);
+	const [morning, people, plan, changes, school, holidayFree, jar, turnList, pantry] =
+		await Promise.all([
+			morningFor(family, today, events, weather),
+			listFamilyMembers(family.id),
+			listEscortPlan(family.id),
+			listEscortChanges(family.id, today, today),
+			schoolHolidaysFor(family.state),
+			holidayFreeMap(family.id),
+			openJar(family.id),
+			listTurns(family.id, today),
+			pantryOverview(family.id, today)
+		]);
+	// Vorrat: was in den nächsten Tagen weg muss, mit einem eigenen Rezept dazu
+	const urgent = pantry.soon.filter((i) => daysLeft(i.expiresOn, today) <= PANTRY_SOON_DAYS);
+	const recipe = pantry.recipes.find((r) => r.uses.some((u) => urgent.some((i) => i.name === u)));
 	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
 	// Wer holt heute wen ab? (Kinder fragen das gern)
 	const pickupsToday = plan.length
@@ -90,6 +98,14 @@ export const load: PageServerLoad = async (event) => {
 		pickupsToday,
 		jar,
 		turns: turnList,
+		delivery: picnicDelivery(family.id),
+		pantry: urgent.length
+			? {
+					names: urgent.map((i) => i.name),
+					days: Math.max(0, daysLeft(urgent[0].expiresOn, today)),
+					recipe: recipe ? `${recipe.icon} ${recipe.name}` : null
+				}
+			: null,
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))

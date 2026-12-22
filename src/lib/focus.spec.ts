@@ -272,4 +272,64 @@ describe('Fokus der Startseite', () => {
 		// „Bald“ (in 50 Min.) darf klein daneben, danach nach Wichtigkeit, höchstens drei
 		expect(f.more.map((m) => m.key)).toEqual(['waste', 'event:Bald', 'meal']);
 	});
+
+	it('Picnic: am Liefertag, kurz vorher ganz vorn, am Vortag leise', () => {
+		const delivery = { start: t('17:20').toISOString(), end: t('17:40').toISOString() };
+		const later = focusItems(input('10:00', { delivery })).find((i) => i.key === 'delivery');
+		expect(later).toMatchObject({
+			score: 44,
+			eyebrow: 'Heute kommt Picnic',
+			title: '17:20–17:40',
+			detail: 'in 7 Std.'
+		});
+		const soon = focusItems(input('16:40', { delivery }))[0];
+		expect(soon).toMatchObject({ key: 'delivery', score: 80, tone: 'warn', detail: 'in 40 Min.' });
+		const running = focusItems(input('17:25', { delivery }))[0];
+		expect(running).toMatchObject({ eyebrow: 'Picnic ist unterwegs', detail: null });
+		expect(keys(input('17:45', { delivery }))).not.toContain('delivery');
+
+		const tomorrow = {
+			start: t('09:00', '2026-03-11').toISOString(),
+			end: t('10:00', '2026-03-11').toISOString()
+		};
+		expect(focusItems(input('18:00', { delivery: tomorrow }))[0]).toMatchObject({
+			key: 'delivery',
+			score: 24,
+			eyebrow: 'Morgen kommt Picnic'
+		});
+		expect(keys(input('10:00', { delivery: tomorrow }))).toContain('delivery');
+		const later2 = {
+			start: t('09:00', '2026-03-13').toISOString(),
+			end: t('10:00', '2026-03-13').toISOString()
+		};
+		expect(keys(input('10:00', { delivery: later2 }))).not.toContain('delivery');
+	});
+
+	it('Vorrat: heute Fälliges warnt, morgen zählt abends mehr', () => {
+		const today = focusItems(
+			input('09:00', { pantry: { names: ['Joghurt', 'Sahne'], days: 0, recipe: '🍝 Lasagne' } })
+		)[0];
+		expect(today).toMatchObject({
+			key: 'pantry',
+			score: 54,
+			tone: 'warn',
+			eyebrow: 'Heute aufbrauchen',
+			title: 'Joghurt, Sahne',
+			detail: 'Passt zu 🍝 Lasagne',
+			href: '/kiosk/shopping/vorrat'
+		});
+		const many = { names: ['A', 'B', 'C', 'D', 'E'], days: 1, recipe: null };
+		expect(focusItems(input('10:00', { pantry: many }))[0]).toMatchObject({
+			score: 30,
+			title: 'A, B, C +2',
+			eyebrow: 'Läuft morgen ab',
+			detail: null
+		});
+		expect(focusItems(input('16:00', { pantry: many }))[0].score).toBe(40);
+		expect(focusItems(input('10:00', { pantry: { ...many, days: 2 } }))[0]).toMatchObject({
+			score: 17,
+			eyebrow: 'Bald aufbrauchen'
+		});
+		expect(keys(input('10:00', { pantry: { names: [], days: 0, recipe: null } }))).toEqual([]);
+	});
 });

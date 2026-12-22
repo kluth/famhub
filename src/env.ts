@@ -104,6 +104,16 @@ export const variables = defineEnvVars({
 		description: 'Nur für Tests: API von marktguru (Standard: https://api.marktguru.de/api/v1)',
 		schema: (value) => (value || 'https://api.marktguru.de/api/v1').replace(/\/+$/, '')
 	},
+	PICNIC_API_URL: {
+		description:
+			'Nur für Tests: Adresse der Picnic-API (Standard: der Picnic-Shop des gewählten Landes)',
+		schema: (value) => (value || '').replace(/\/+$/, '')
+	},
+	OPENFOODFACTS_API_URL: {
+		description:
+			'Nur für Tests: Adresse von Open Food Facts (Standard: https://world.openfoodfacts.org)',
+		schema: (value) => (value || 'https://world.openfoodfacts.org').replace(/\/+$/, '')
+	},
 	SPOONACULAR_API_URL: {
 		description:
 			'Nur für Tests: Adresse der Spoonacular-API (Standard: https://api.spoonacular.com)',

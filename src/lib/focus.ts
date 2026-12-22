@@ -48,6 +48,10 @@ export type FocusInput = {
 	special: { key: string; icon: string; title: string; days: number }[];
 	chores: { total: number; open: { memberId: string | null; count: number }[] };
 	jar: { title: string; icon: string; full: boolean } | null;
+	/** Nächstes Picnic-Lieferfenster (ISO-Zeiten) */
+	delivery?: { start: string; end: string } | null;
+	/** Vorrat: bald Ablaufendes (Dringendstes zuerst, `days` ab heute) und ein Rezept dazu */
+	pantry?: { names: string[]; days: number; recipe: string | null } | null;
 };
 
 /** So viele kleine Einträge neben dem großen */
@@ -291,6 +295,62 @@ export function focusItems(input: FocusInput): FocusItem[] {
 			detail: 'Ihr habt es zusammen geschafft',
 			memberIds: [],
 			href: '/kiosk/rewards'
+		});
+	}
+
+	// Picnic: am Liefertag, kurz vorher ganz vorn
+	if (input.delivery) {
+		const start = new Date(input.delivery.start);
+		const end = new Date(input.delivery.end);
+		const day = localDate(start, input.timeZone);
+		const until = Math.round((start.getTime() - input.now.getTime()) / MINUTE);
+		const window = `${localTime(start, input.timeZone)}–${localTime(end, input.timeZone)}`;
+		if (day === input.today && end > input.now) {
+			const soon = until <= 60;
+			items.push({
+				key: 'delivery',
+				score: soon ? 80 : 44,
+				tone: soon ? 'warn' : 'info',
+				icon: '🚚',
+				eyebrow:
+					until <= 0 ? 'Picnic ist unterwegs' : soon ? 'Gleich kommt Picnic' : 'Heute kommt Picnic',
+				title: window,
+				detail: until > 0 ? inWords(until) : null,
+				memberIds: [],
+				href: '/kiosk/shopping'
+			});
+		} else if (day === input.tomorrow) {
+			items.push({
+				key: 'delivery',
+				score: nowMin >= 17 * 60 ? 24 : 16,
+				tone: 'calm',
+				icon: '🚚',
+				eyebrow: 'Morgen kommt Picnic',
+				title: window,
+				detail: null,
+				memberIds: [],
+				href: '/kiosk/shopping'
+			});
+		}
+	}
+
+	// Vorrat: Abgelaufenes oder heute Fälliges zählt mehr als „morgen“
+	if (input.pantry?.names.length) {
+		const { names, days, recipe } = input.pantry;
+		const urgent = days <= 0;
+		items.push({
+			key: 'pantry',
+			score: urgent ? 54 : days === 1 ? (nowMin >= 16 * 60 ? 40 : 30) : 17,
+			tone: urgent ? 'warn' : 'info',
+			icon: '🥛',
+			eyebrow: urgent ? 'Heute aufbrauchen' : days === 1 ? 'Läuft morgen ab' : 'Bald aufbrauchen',
+			title:
+				names.length > 3
+					? `${names.slice(0, 3).join(', ')} +${names.length - 3}`
+					: names.join(', '),
+			detail: recipe ? `Passt zu ${recipe}` : null,
+			memberIds: [],
+			href: '/kiosk/shopping/vorrat'
 		});
 	}
 
