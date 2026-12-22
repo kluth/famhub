@@ -1,0 +1,272 @@
+/** Wer bringt, wer holt ab: Wochenplan, Ausnahmen, Bitten um Übernahme und Lücken-Warnung. */
+import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { DAILY_NOTICE_HOUR } from '$app/env/private';
+import { db } from './db/index.js';
+import {
+	escortChanges,
+	escortPlan,
+	families,
+	members,
+	morningPlans,
+	noticeLog,
+	type Family,
+	type Member
+} from './db/schema.js';
+import { publish } from './events.js';
+import { notify } from './notify.js';
+import { todayFor } from './today.js';
+import { schoolHolidaysFor } from './holidays.js';
+import { FormError, raw } from './validation.js';
+import { addDays } from '#lib/chores/schedule.js';
+import { hourIn } from '#lib/time.js';
+import { holidayName, schoolHolidayOn, type SchoolHoliday } from '#lib/holidays.js';
+import {
+	ESCORT_KINDS,
+	TIME,
+	askNotice,
+	escortDay,
+	escortGaps,
+	gapNotice,
+	isEscortKind,
+	takenNotice,
+	type EscortKind
+} from '#lib/escort.js';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function listEscortPlan(familyId: string) {
+	return db
+		.select()
+		.from(escortPlan)
+		.where(eq(escortPlan.familyId, familyId))
+		.orderBy(asc(escortPlan.weekday));
+}
+
+export function listEscortChanges(familyId: string, from: string, to: string) {
+	return db
+		.select()
+		.from(escortChanges)
+		.where(
+			and(
+				eq(escortChanges.familyId, familyId),
+				gte(escortChanges.day, from),
+				lte(escortChanges.day, to)
+			)
+		);
+}
+
+async function familyMemberIds(familyId: string): Promise<Set<string>> {
+	const rows = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(eq(members.familyId, familyId));
+	return new Set(rows.map((r) => r.id));
+}
+
+export type EscortPlanInput = {
+	weekday: number;
+	kind: EscortKind;
+	escortId: string;
+	time: string;
+}[];
+
+/** Formular „Wochenplan“ eines Kindes: bring1..7 / pick1..7 (Mitglied) und …Time1..7 */
+export function parseEscortPlanForm(form: FormData, memberIds: Set<string>): EscortPlanInput {
+	const rows: EscortPlanInput = [];
+	for (const kind of ESCORT_KINDS) {
+		for (let weekday = 1; weekday <= 7; weekday++) {
+			const escortId = raw(form, `${kind}${weekday}`);
+			const time = raw(form, `${kind}Time${weekday}`);
+			if (time && !TIME.test(time)) throw new FormError('Bitte eine gültige Uhrzeit angeben.');
+			if (!escortId) continue;
+			if (!memberIds.has(escortId)) throw new FormError('Unbekannte Person.');
+			rows.push({ weekday, kind, escortId, time });
+		}
+	}
+	return rows;
+}
+
+export async function saveEscortPlan(familyId: string, childId: string, form: FormData) {
+	const ids = await familyMemberIds(familyId);
+	if (!UUID.test(childId) || !ids.has(childId)) throw new FormError('Unbekanntes Kind.');
+	const rows = parseEscortPlanForm(form, ids);
+	await db.transaction(async (tx) => {
+		await tx.delete(escortPlan).where(eq(escortPlan.memberId, childId));
+		if (rows.length) {
+			await tx.insert(escortPlan).values(rows.map((r) => ({ ...r, familyId, memberId: childId })));
+		}
+	});
+	publish(familyId, 'morning');
+}
+
+export type EscortAction = 'cant' | 'take' | 'off' | 'reset' | 'assign';
+const ACTIONS: EscortAction[] = ['cant', 'take', 'off', 'reset', 'assign'];
+
+/**
+ * Ausnahme für einen Tag. „cant“ fragt die anderen Eltern per Push, „take“ übernimmt selbst,
+ * „assign“ trägt jemand anderen ein, „off“: fällt aus, „reset“: wieder wie geplant.
+ */
+export async function changeEscort(
+	family: Pick<Family, 'id' | 'timezone'>,
+	actor: Pick<Member, 'id' | 'displayName'>,
+	form: FormData
+) {
+	const childId = raw(form, 'memberId');
+	const day = raw(form, 'day');
+	const kind = raw(form, 'kind');
+	const action = raw(form, 'action') as EscortAction;
+	if (!ACTIONS.includes(action)) throw new FormError('Unbekannte Aktion.');
+	if (!isEscortKind(kind)) throw new FormError('Bitte Bringen oder Abholen wählen.');
+	const today = todayFor(family);
+	if (!DATE.test(day) || day < today || day > addDays(today, 60)) {
+		throw new FormError('Bitte einen Tag in den nächsten zwei Monaten wählen.');
+	}
+	if (!UUID.test(childId)) throw new FormError('Unbekanntes Kind.');
+	const [child] = await db
+		.select({ id: members.id, displayName: members.displayName })
+		.from(members)
+		.where(and(eq(members.id, childId), eq(members.familyId, family.id)));
+	if (!child) throw new FormError('Unbekanntes Kind.');
+
+	const key = { memberId: child.id, day, kind };
+	const where = and(
+		eq(escortChanges.memberId, child.id),
+		eq(escortChanges.day, day),
+		eq(escortChanges.kind, kind)
+	);
+	if (action === 'reset') {
+		await db.delete(escortChanges).where(where);
+		publish(family.id, 'morning');
+		return;
+	}
+	let escortId: string | null = null;
+	if (action === 'take') escortId = actor.id;
+	if (action === 'assign') {
+		escortId = raw(form, 'escortId');
+		if (!(await familyMemberIds(family.id)).has(escortId))
+			throw new FormError('Unbekannte Person.');
+	}
+	const status = action === 'cant' ? 'open' : action === 'off' ? 'off' : 'taken';
+	await db
+		.insert(escortChanges)
+		.values({ ...key, familyId: family.id, status, escortId, changedBy: actor.id })
+		.onConflictDoUpdate({
+			target: [escortChanges.memberId, escortChanges.day, escortChanges.kind],
+			set: { status, escortId, changedBy: actor.id, updatedAt: new Date() }
+		});
+	publish(family.id, 'morning');
+
+	if (action === 'cant') {
+		notify(
+			{ familyId: family.id, onlyParents: true, exceptMemberId: actor.id },
+			{
+				kind: 'orga',
+				...askNotice(actor.displayName, child.displayName, kind, day),
+				url: '/app/escort',
+				tag: `escort-${child.id}-${day}-${kind}`,
+				actions: [
+					{
+						action: 'take',
+						title: '🙋 Ich mache das',
+						post: '/app/escort?/change',
+						fields: { memberId: child.id, day, kind, action: 'take' }
+					}
+				]
+			}
+		);
+	} else if (action === 'take') {
+		notify(
+			{ familyId: family.id, onlyParents: true, exceptMemberId: actor.id },
+			{
+				kind: 'orga',
+				...takenNotice(actor.displayName, child.displayName, kind, day),
+				url: '/app/escort',
+				tag: `escort-${child.id}-${day}-${kind}`
+			}
+		);
+	}
+}
+
+/** Kinder, die an diesem Tag frei haben (Feiertag, Ferien bei Schulkindern) */
+export function freeChildren(
+	day: string,
+	state: string | null,
+	school: SchoolHoliday[],
+	holidayFree: Map<string, boolean>,
+	childIds: string[]
+): Set<string> {
+	if (holidayName(day, state)) return new Set(childIds);
+	const ferien = schoolHolidayOn(day, school);
+	return new Set(ferien ? childIds.filter((id) => holidayFree.get(id) ?? true) : []);
+}
+
+export async function holidayFreeMap(familyId: string): Promise<Map<string, boolean>> {
+	const rows = await db
+		.select({ memberId: morningPlans.memberId, holidayFree: morningPlans.holidayFree })
+		.from(morningPlans)
+		.where(eq(morningPlans.familyId, familyId));
+	return new Map(rows.map((r) => [r.memberId, r.holidayFree]));
+}
+
+/** Am Abend: Fehlt morgen jemand zum Bringen oder Abholen? Eltern bekommen eine Warnung. */
+export async function sendEscortGaps(now = new Date()) {
+	const list = await db
+		.select({ id: families.id, timezone: families.timezone, state: families.state })
+		.from(families)
+		.where(isNull(families.disabledAt));
+	let sent = 0;
+	for (const family of list) {
+		if (hourIn(now, family.timezone) < DAILY_NOTICE_HOUR) continue;
+		const tomorrow = addDays(todayFor(family, now), 1);
+		const changes = await listEscortChanges(family.id, tomorrow, tomorrow);
+		const open = changes.filter((c) => c.status === 'open');
+		if (!open.length) continue;
+		const plan = await listEscortPlan(family.id);
+		const childIds = [...new Set(open.map((c) => c.memberId))];
+		const free = freeChildren(
+			tomorrow,
+			family.state,
+			await schoolHolidaysFor(family.state),
+			await holidayFreeMap(family.id),
+			childIds
+		);
+		const gaps = escortGaps(escortDay(childIds, plan, changes, tomorrow, free));
+		if (!gaps.length) continue;
+		const names = new Map(
+			(
+				await db
+					.select({ id: members.id, displayName: members.displayName })
+					.from(members)
+					.where(inArray(members.id, childIds))
+			).map((m) => [m.id, m.displayName])
+		);
+		for (const gap of gaps) {
+			const [fresh] = await db
+				.insert(noticeLog)
+				.values({ familyId: family.id, key: `escort:${gap.memberId}:${gap.day}:${gap.kind}` })
+				.onConflictDoNothing()
+				.returning();
+			if (!fresh) continue;
+			sent++;
+			notify(
+				{ familyId: family.id, onlyParents: true },
+				{
+					kind: 'orga',
+					...gapNotice(names.get(gap.memberId) ?? 'Kind', gap.kind, gap.day, gap.time),
+					url: '/app/escort',
+					tag: `escort-${gap.memberId}-${gap.day}-${gap.kind}`,
+					actions: [
+						{
+							action: 'take',
+							title: '🙋 Ich mache das',
+							post: '/app/escort?/change',
+							fields: { memberId: gap.memberId, day: gap.day, kind: gap.kind, action: 'take' }
+						}
+					]
+				}
+			);
+		}
+	}
+	return sent;
+}

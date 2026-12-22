@@ -9,6 +9,9 @@ import { privateOwner, type CalendarFilter } from '#lib/calendar/filters.js';
 import { notify } from './notify.js';
 import { sendEveningNotices } from './special-days.js';
 import { sendWasteNotices } from './waste.js';
+import { sendHolidayHeadsUp } from './holidays.js';
+import { sendDeadlineReminders } from './deadlines.js';
+import { sendEscortGaps } from './escort.js';
 import { REMINDER_LEAD_MINUTES, reminderDue, reminderText } from '#lib/calendar/reminders.js';
 
 const MINUTE = 60_000;
@@ -97,6 +100,9 @@ export function startReminders() {
 		sendDueReminders().catch((e: unknown) => console.error('Erinnerungen fehlgeschlagen', e));
 		sendEveningNotices().catch((e: unknown) => console.error('Tages-Hinweise fehlgeschlagen', e));
 		sendWasteNotices().catch((e: unknown) => console.error('Müll-Hinweise fehlgeschlagen', e));
+		sendHolidayHeadsUp().catch((e: unknown) => console.error('Ferien-Hinweis fehlgeschlagen', e));
+		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
+		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));
 	}, REMINDER_INTERVAL_SECONDS * 1000);
 	timer.unref();
 }

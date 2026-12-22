@@ -1,11 +1,12 @@
 /** Morgen am Tablet: Pläne der Kinder, Mitbring-Regeln, Abgehaktes und die Ansage. */
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	families,
 	members,
 	morningPlans,
 	morningProgress,
+	packItems,
 	packRules,
 	type Family
 } from './db/schema.js';
@@ -13,6 +14,10 @@ import { publish } from './events.js';
 import { FormError, raw, str } from './validation.js';
 import type { EventItem } from './calendar.js';
 import type { Weather } from './weather.js';
+import { schoolHolidaysFor } from './holidays.js';
+import { listEscortChanges, listEscortPlan } from './escort.js';
+import { resolveEscort } from '#lib/escort.js';
+import { addDays } from '#lib/chores/schedule.js';
 import { localDate, localTime, zonedToUtc } from '#lib/time.js';
 import {
 	KEYWORD_MAX,
@@ -43,10 +48,49 @@ export async function listPlans(familyId: string) {
 			memberId: morningPlans.memberId,
 			leaveTimes: morningPlans.leaveTimes,
 			travelMinutes: morningPlans.travelMinutes,
+			holidayFree: morningPlans.holidayFree,
 			steps: morningPlans.steps
 		})
 		.from(morningPlans)
 		.where(eq(morningPlans.familyId, familyId));
+}
+
+/** Mitbringsel für einzelne Tage ab `from` */
+export function listPackItems(familyId: string, from: string) {
+	return db
+		.select()
+		.from(packItems)
+		.where(and(eq(packItems.familyId, familyId), gte(packItems.day, from)))
+		.orderBy(asc(packItems.day), asc(packItems.createdAt));
+}
+
+/** Formular „Nur an einem Tag“ */
+export function parsePackItemForm(form: FormData, today: string) {
+	const item = str(form, 'item', { label: 'Was mitnehmen', max: PACK_ITEM_MAX });
+	const icon = raw(form, 'icon');
+	if (!MORNING_ICONS.includes(icon)) throw new FormError('Bitte ein Bild auswählen.');
+	const day = raw(form, 'day');
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > addDays(today, 365)) {
+		throw new FormError('Bitte einen Tag ab heute wählen.', 'day');
+	}
+	return { item, icon, day, memberId: raw(form, 'memberId') || null };
+}
+
+export async function addPackItem(
+	familyId: string,
+	input: { memberId: string | null; day: string; item: string; icon: string }
+) {
+	if (input.memberId && !(await memberOf(familyId, input.memberId))) {
+		throw new FormError('Unbekanntes Familienmitglied.');
+	}
+	await db.insert(packItems).values({ familyId, ...input });
+	publish(familyId, 'morning');
+}
+
+export async function deletePackItem(familyId: string, id: string) {
+	if (!UUID.test(id)) return;
+	await db.delete(packItems).where(and(eq(packItems.id, id), eq(packItems.familyId, familyId)));
+	publish(familyId, 'morning');
 }
 
 export function listPackRules(familyId: string) {
@@ -95,7 +139,9 @@ export function parsePlanForm(form: FormData) {
 	if (steps.length > MAX_STEPS) {
 		throw new FormError(`Höchstens ${MAX_STEPS} Schritte – sonst wird es zu viel am Morgen.`);
 	}
-	return { leaveTimes, travelMinutes: travel, steps };
+	// Alte Formulare ohne das Häkchen: Schulferien gelten als frei
+	const holidayFree = raw(form, 'holidayFreeShown') ? form.has('holidayFree') : true;
+	return { leaveTimes, travelMinutes: travel, holidayFree, steps };
 }
 
 export async function savePlan(
@@ -238,28 +284,38 @@ function eventsFor(
  * beides lädt die Startseite ohnehin.
  */
 export async function morningFor(
-	family: Pick<Family, 'id' | 'timezone' | 'morningLeadMinutes' | 'morningWeather'>,
+	family: Pick<Family, 'id' | 'timezone' | 'morningLeadMinutes' | 'morningWeather' | 'state'>,
 	day: string,
 	events: EventItem[],
 	weather: Weather | null,
 	now = new Date()
 ): Promise<MorningView> {
-	const [plans, rules, progress] = await Promise.all([
+	const [plans, rules, progress, school, dated, escortPlan, escortChanges] = await Promise.all([
 		listPlans(family.id),
 		listPackRules(family.id),
 		db
 			.select()
 			.from(morningProgress)
-			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, day)))
+			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, day))),
+		schoolHolidaysFor(family.state),
+		listPackItems(family.id, day),
+		listEscortPlan(family.id),
+		listEscortChanges(family.id, day, day)
 	]);
 	const today = weather?.days.find((d) => d.date === day) ?? null;
 	const children = plans.map((plan): MorningChildView => {
 		const { own, shared } = eventsFor(plan.memberId, events, day, family.timezone);
-		const leave = leavePlan(day, plan.leaveTimes, plan.travelMinutes, [...own, ...shared]);
+		const leave = leavePlan(day, plan.leaveTimes, plan.travelMinutes, [...own, ...shared], {
+			state: family.state,
+			school: plan.holidayFree ? school : []
+		});
 		const done = progress.find((p) => p.memberId === plan.memberId);
 		const pack = leave.leaveAt
-			? packList(day, plan.memberId, rules, own, family.morningWeather ? today : null)
+			? packList(day, plan.memberId, rules, own, family.morningWeather ? today : null, dated)
 			: [];
+		const bring = leave.leaveAt
+			? resolveEscort(escortPlan, escortChanges, plan.memberId, day, 'bring')
+			: null;
 		return {
 			memberId: plan.memberId,
 			leaveAt: leave.leaveAt,
@@ -269,7 +325,8 @@ export async function morningFor(
 			eventTitle: leave.source === 'event' ? leave.eventTitle : null,
 			free: leave.free,
 			steps: plan.steps.map((s) => ({ ...s, done: !!done?.steps.includes(s.id) })),
-			pack: pack.map((p) => ({ ...p, done: !!done?.packed.includes(p.key) }))
+			pack: pack.map((p) => ({ ...p, done: !!done?.packed.includes(p.key) })),
+			bring: bring ? { escortId: bring.escortId, time: bring.time, status: bring.status } : null
 		};
 	});
 	const window = morningWindow(

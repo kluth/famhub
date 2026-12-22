@@ -21,7 +21,8 @@ export const load: PageServerLoad = async (event) => {
 			calendar: member.notifyCalendar,
 			chores: member.notifyChores,
 			board: member.notifyBoard,
-			waste: member.notifyWaste
+			waste: member.notifyWaste,
+			orga: member.notifyOrga
 		}
 	};
 };
@@ -36,7 +37,8 @@ export const actions: Actions = {
 				notifyCalendar: form.has('calendar'),
 				notifyChores: form.has('chores'),
 				notifyBoard: form.has('board'),
-				notifyWaste: form.has('waste')
+				notifyWaste: form.has('waste'),
+				notifyOrga: form.has('orga')
 			})
 			.where(eq(members.id, member.id));
 		return { saved: 'Gespeichert.' };

@@ -18,18 +18,21 @@ import { monthGrid, weekDays } from '#lib/calendar/view.js';
 import { liveKey } from '#lib/live-topics.js';
 import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 import { pickupsBetween } from '#lib/server/waste.js';
+import { schoolHolidaysFor } from '#lib/server/holidays.js';
+import { daysOff } from '#lib/holidays.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
-	event.depends(liveKey('calendar'));
+	event.depends(liveKey('calendar'), liveKey('family'));
 	const today = todayFor(family);
 	const view = event.params.view ?? 'week';
 	const date = event.params.date ?? today;
 	const days = view === 'week' ? weekDays(date) : monthGrid(date).flat();
-	const [events, calendars, pickups] = await Promise.all([
+	const [events, calendars, pickups, school] = await Promise.all([
 		eventsForDays(family, days[0], days.length, KIOSK_VIEWER),
 		listCalendars(family.id),
-		pickupsBetween(family.id, days[0], days[days.length - 1])
+		pickupsBetween(family.id, days[0], days[days.length - 1]),
+		schoolHolidaysFor(family.state)
 	]);
 	return {
 		view,
@@ -38,6 +41,7 @@ export const load: PageServerLoad = async (event) => {
 		days,
 		events,
 		pickups,
+		off: Object.fromEntries(daysOff(days, family.state, school)),
 		calendars: calendars.filter((c) => c.writable && c.syncEnabled)
 	};
 };

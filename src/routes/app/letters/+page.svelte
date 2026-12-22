@@ -1,0 +1,139 @@
+<script lang="ts">
+	import Camera from '@lucide/svelte/icons/camera';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import ScanText from '@lucide/svelte/icons/scan-text';
+	import { enhanced } from '#lib/forms.js';
+	import FormError from '#lib/components/FormError.svelte';
+	import { MAX_PAGES } from '#lib/letters.js';
+	import { shrinkPage } from '#lib/letters-client.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	let input = $state<HTMLInputElement>();
+	let preparing = $state(false);
+	let reading = $state(false);
+	let count = $state(0);
+	let problem = $state('');
+
+	async function prepare() {
+		if (!input?.files) return;
+		problem = '';
+		const files = [...input.files];
+		if (files.length > MAX_PAGES) {
+			problem = `Höchstens ${MAX_PAGES} Seiten auf einmal.`;
+			input.value = '';
+			count = 0;
+			return;
+		}
+		preparing = true;
+		try {
+			const dt = new DataTransfer();
+			for (const f of files) dt.items.add(await shrinkPage(f));
+			input.files = dt.files;
+			count = dt.files.length;
+		} catch {
+			problem = 'Ein Foto ließ sich nicht öffnen. Bitte ein anderes wählen.';
+			input.value = '';
+			count = 0;
+		} finally {
+			preparing = false;
+		}
+	}
+
+	const dateFmt = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
+</script>
+
+<svelte:head><title>Elternbrief lesen · FamHub</title></svelte:head>
+
+<h1 class="text-2xl font-bold">Elternbrief lesen</h1>
+<p class="text-sm text-muted">
+	Foto vom Elternbrief, Aushang oder Zettel machen – Claude liest ihn und schlägt Termine,
+	Mitbringsel und Fristen vor. Du prüfst alles und übernimmst nur, was passt. Die Fotos gehen an
+	Anthropic und werden in FamHub nicht gespeichert.
+</p>
+
+{#if !data.hasKey}
+	<p class="alert-error" data-testid="letters-no-key">
+		Dafür braucht FamHub einen Anthropic-Schlüssel. Unter
+		<a class="font-semibold underline" href="/app/settings#verstehen">Einstellungen → Verstehen</a>
+		eintragen.
+	</p>
+{:else}
+	<FormError {form} />
+	{#if problem}<p class="alert-error">{problem}</p>{/if}
+
+	<form
+		method="POST"
+		action="?/scan"
+		enctype="multipart/form-data"
+		class="space-y-4 card"
+		{@attach enhanced(() => {
+			reading = true;
+			return async ({ update }) => {
+				await update();
+				reading = false;
+			};
+		})}
+	>
+		<label
+			class="flex cursor-pointer flex-col items-center gap-2 rounded-card border-2 border-dashed border-line-strong p-6 text-center focus-within-ring"
+		>
+			<Camera class="size-10 text-accent" aria-hidden="true" />
+			<span class="font-semibold">Fotos auswählen oder aufnehmen</span>
+			<span class="text-sm text-muted">Bis zu {MAX_PAGES} Seiten oder ein PDF</span>
+			<input
+				bind:this={input}
+				class="sr-only"
+				type="file"
+				name="pages"
+				accept="image/*,application/pdf"
+				multiple
+				required
+				onchange={prepare}
+				data-testid="letter-file"
+			/>
+		</label>
+		<p class="text-sm" role="status" data-testid="letter-pages">
+			{#if preparing}
+				Fotos werden vorbereitet …
+			{:else if count}
+				{count === 1 ? '1 Seite' : `${count} Seiten`} bereit.
+			{/if}
+		</p>
+		<button class="btn-primary" disabled={preparing || reading || !count}>
+			<ScanText class="size-4" aria-hidden="true" />
+			{reading ? 'Claude liest den Brief …' : 'Brief lesen'}
+		</button>
+		{#if reading}
+			<p class="text-sm text-muted" role="status">Das dauert meist 10 bis 30 Sekunden.</p>
+		{/if}
+	</form>
+{/if}
+
+{#if data.scans.length}
+	<section class="card p-0" aria-labelledby="scans-heading">
+		<h2 id="scans-heading" class="px-4 pt-4 text-lg font-bold">Zuletzt gelesen</h2>
+		<ul class="divide-y divide-line">
+			{#each data.scans as scan (scan.id)}
+				<li>
+					<a
+						href="/app/letters/{scan.id}"
+						class="flex items-center gap-3 px-4 py-3 active:bg-raised"
+						data-testid="letter-scan"
+					>
+						<span class="min-w-0 grow">
+							<span class="block font-semibold break-words">{scan.title}</span>
+							<span class="block text-sm text-muted">
+								{dateFmt.format(new Date(scan.createdAt))} · {scan.status === 'done'
+									? 'übernommen'
+									: 'noch offen'}
+							</span>
+						</span>
+						<ChevronRight class="size-4 shrink-0 text-muted" aria-hidden="true" />
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}

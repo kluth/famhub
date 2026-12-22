@@ -36,7 +36,7 @@
 		drafts = next;
 	});
 
-	let ruleMode = $state<'weekday' | 'keyword'>('weekday');
+	let ruleMode = $state<'weekday' | 'keyword' | 'day'>('weekday');
 
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
 	const adults = $derived(data.people.filter((p) => p.role !== 'child'));
@@ -66,6 +66,14 @@
 
 	function useDefaults(id: string) {
 		drafts[id] = DEFAULT_STEPS.map((s) => ({ ...s, id: newStepId() }));
+	}
+
+	function dateLabel(day: string) {
+		return new Date(`${day}T12:00:00Z`).toLocaleDateString('de-DE', {
+			weekday: 'short',
+			day: 'numeric',
+			month: 'numeric'
+		});
 	}
 
 	function describeRule(rule: (typeof data.rules)[number]) {
@@ -156,6 +164,30 @@
 		Was an bestimmten Tagen mit muss – oder immer dann, wenn ein Termin des Kindes ein Stichwort
 		enthält („Schwimmen“ → Badesachen).
 	</p>
+	{#if data.items.length}
+		<h3 class="mb-1 eyebrow">Nur an einem Tag</h3>
+		<ul class="mb-4 divide-y divide-line">
+			{#each data.items as item (item.id)}
+				<li class="flex items-center gap-3 py-2" data-testid="pack-item">
+					<span class="text-2xl" aria-hidden="true">{item.icon}</span>
+					<span class="min-w-0 grow">
+						<span class="block font-semibold break-words">{item.item}</span>
+						<span class="block text-sm text-muted">
+							{nameOf(item.memberId)} · {dateLabel(item.day)}
+						</span>
+					</span>
+					{#if isParent}
+						<form method="POST" action="?/removeItem" {@attach enhanced()}>
+							<input type="hidden" name="id" value={item.id} />
+							<button class="btn-secondary" aria-label="{item.item} löschen">
+								<X class="size-4" aria-hidden="true" />
+							</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	{#if data.rules.length === 0}
 		<p class="text-sm text-muted">Noch keine Regeln.</p>
 	{:else}
@@ -236,6 +268,14 @@
 					>
 						Bei einem Termin
 					</button>
+					<button
+						type="button"
+						class="chip min-h-10 px-3"
+						aria-pressed={ruleMode === 'day'}
+						onclick={() => (ruleMode = 'day')}
+					>
+						Nur an einem Tag
+					</button>
 				</div>
 			</div>
 			{#if ruleMode === 'keyword'}
@@ -251,14 +291,29 @@
 					/>
 				</div>
 			{/if}
-			<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage">
-				{#each WEEKDAYS as d (d.value)}
-					<label class="chip min-h-10 px-3" title={d.long}>
-						<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
-						{d.short}
-					</label>
-				{/each}
-			</div>
+			<input type="hidden" name="mode" value={ruleMode} />
+			{#if ruleMode === 'day'}
+				<div>
+					<label class="label" for="rule-day">Am</label>
+					<input
+						class="input w-48"
+						id="rule-day"
+						name="day"
+						type="date"
+						min={data.today}
+						required
+					/>
+				</div>
+			{:else}
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage">
+					{#each WEEKDAYS as d (d.value)}
+						<label class="chip min-h-10 px-3" title={d.long}>
+							<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
+							{d.short}
+						</label>
+					{/each}
+				</div>
+			{/if}
 			{#if ruleMode === 'keyword'}
 				<p class="text-sm text-muted">Ohne Wochentag gilt das Stichwort an jedem Tag.</p>
 			{/if}
@@ -322,6 +377,22 @@
 						value={planOf(person.id)?.travelMinutes ?? 15}
 					/>
 				</div>
+				<input type="hidden" name="holidayFreeShown" value="1" />
+				<label class="flex items-start gap-3">
+					<input
+						type="checkbox"
+						name="holidayFree"
+						class="mt-1 size-5 accent-accent"
+						checked={planOf(person.id)?.holidayFree ?? true}
+					/>
+					<span>
+						In den Schulferien frei
+						<span class="block text-sm text-muted">
+							Für Schulkinder. Bei Kita-Kindern ausschalten – Schließtage als ganztägigen Termin
+							eintragen.
+						</span>
+					</span>
+				</label>
 				<fieldset>
 					<legend class="label">Fahrplan</legend>
 					{#if (drafts[person.id] ?? []).length === 0}

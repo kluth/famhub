@@ -3,8 +3,12 @@ import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import { eventsForDays } from '#lib/server/calendar.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import {
+	addPackItem,
 	addPackRule,
+	deletePackItem,
 	deletePackRule,
+	listPackItems,
+	parsePackItemForm,
 	listPackRules,
 	listPlans,
 	morningFor,
@@ -25,10 +29,11 @@ export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
 	event.depends(liveKey('morning'), liveKey('members'), liveKey('family'));
 	const today = todayFor(family);
-	const [people, plans, rules, events, weather] = await Promise.all([
+	const [people, plans, rules, items, events, weather] = await Promise.all([
 		listFamilyMembers(family.id),
 		listPlans(family.id),
 		listPackRules(family.id),
+		listPackItems(family.id, today),
 		eventsForDays(family, today, 1, KIOSK_VIEWER),
 		getWeather(family.latitude, family.longitude, family.timezone)
 	]);
@@ -46,6 +51,8 @@ export const load: PageServerLoad = async (event) => {
 			item,
 			icon
 		})),
+		items: items.map(({ id, memberId, day, item, icon }) => ({ id, memberId, day, item, icon })),
+		today,
 		preview,
 		settings: {
 			lead: family.morningLeadMinutes,
@@ -70,6 +77,10 @@ export const actions: Actions = {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();
 		try {
+			if (raw(form, 'mode') === 'day') {
+				await addPackItem(family.id, parsePackItemForm(form, todayFor(family)));
+				return { saved: 'Für den Tag notiert.' };
+			}
 			await addPackRule(family.id, parsePackRuleForm(form));
 			return { saved: 'Regel hinzugefügt.' };
 		} catch (e) {
@@ -81,6 +92,12 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		await deletePackRule(family.id, raw(form, 'id'));
 		return { saved: 'Regel gelöscht.' };
+	},
+	removeItem: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await deletePackItem(family.id, raw(form, 'id'));
+		return { saved: 'Gelöscht.' };
 	},
 	settings: async (event) => {
 		const { family } = requireParent(event);

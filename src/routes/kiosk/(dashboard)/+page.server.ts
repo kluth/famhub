@@ -17,6 +17,15 @@ import { currentSlot, nextMeal } from '#lib/meals.js';
 import { hourIn } from '#lib/time.js';
 import { liveKey } from '#lib/live-topics.js';
 import { morningFor } from '#lib/server/morning.js';
+import {
+	freeChildren,
+	holidayFreeMap,
+	listEscortChanges,
+	listEscortPlan
+} from '#lib/server/escort.js';
+import { schoolHolidaysFor } from '#lib/server/holidays.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { escortDay } from '#lib/escort.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
@@ -31,7 +40,25 @@ export const load: PageServerLoad = async (event) => {
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
 	]);
-	const morning = await morningFor(family, today, events, weather);
+	const [morning, people, plan, changes, school, holidayFree] = await Promise.all([
+		morningFor(family, today, events, weather),
+		listFamilyMembers(family.id),
+		listEscortPlan(family.id),
+		listEscortChanges(family.id, today, today),
+		schoolHolidaysFor(family.state),
+		holidayFreeMap(family.id)
+	]);
+	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
+	// Wer holt heute wen ab? (Kinder fragen das gern)
+	const pickupsToday = plan.length
+		? escortDay(
+				childIds,
+				plan,
+				changes,
+				today,
+				freeChildren(today, family.state, school, holidayFree, childIds)
+			).filter((e) => e.kind === 'pick' && e.status !== 'off')
+		: [];
 	// Offene Aufgaben pro Person (null = „wer mag“)
 	const open = new Map<string | null, number>();
 	let total = 0;
@@ -50,6 +77,7 @@ export const load: PageServerLoad = async (event) => {
 		posts,
 		weather,
 		morning,
+		pickupsToday,
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))

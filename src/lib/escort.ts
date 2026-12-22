@@ -1,0 +1,138 @@
+/**
+ * Wer bringt, wer holt ab: fester Wochenplan je Kind und Ausnahmen für einzelne Tage.
+ * Reine Logik ohne Datenbank.
+ */
+import { isoWeekday } from '#lib/chores/schedule.js';
+
+export const ESCORT_KINDS = ['bring', 'pick'] as const;
+export type EscortKind = (typeof ESCORT_KINDS)[number];
+
+export const ESCORT_LABELS: Record<EscortKind, string> = { bring: 'Bringen', pick: 'Abholen' };
+export const ESCORT_ICONS: Record<EscortKind, string> = { bring: '🚸', pick: '🏠' };
+
+export type EscortPlanLike = {
+	memberId: string;
+	weekday: number;
+	kind: string;
+	escortId: string;
+	time: string;
+};
+
+export type EscortChangeLike = {
+	memberId: string;
+	day: string;
+	kind: string;
+	status: string;
+	escortId: string | null;
+};
+
+export type EscortStatus = 'planned' | 'taken' | 'open' | 'off';
+
+export type EscortEntry = {
+	memberId: string;
+	kind: EscortKind;
+	day: string;
+	status: EscortStatus;
+	escortId: string | null;
+	time: string;
+};
+
+export function isEscortKind(value: unknown): value is EscortKind {
+	return value === 'bring' || value === 'pick';
+}
+
+/**
+ * Was gilt an einem Tag? Eine Ausnahme schlägt den Plan. null: weder geplant noch geändert
+ * (an dem Tag muss niemand).
+ */
+export function resolveEscort(
+	plan: EscortPlanLike[],
+	changes: EscortChangeLike[],
+	memberId: string,
+	day: string,
+	kind: EscortKind
+): EscortEntry | null {
+	const planned = plan.find(
+		(p) => p.memberId === memberId && p.kind === kind && p.weekday === isoWeekday(day)
+	);
+	const change = changes.find((c) => c.memberId === memberId && c.kind === kind && c.day === day);
+	const time = planned?.time ?? '';
+	if (change) {
+		if (change.status === 'taken' && change.escortId) {
+			return { memberId, kind, day, status: 'taken', escortId: change.escortId, time };
+		}
+		if (change.status === 'off')
+			return { memberId, kind, day, status: 'off', escortId: null, time };
+		return { memberId, kind, day, status: 'open', escortId: null, time };
+	}
+	if (!planned) return null;
+	return { memberId, kind, day, status: 'planned', escortId: planned.escortId, time };
+}
+
+/** Alle Einträge eines Tages für die Kinder; freie Kinder (Ferien, krank) fallen weg */
+export function escortDay(
+	childIds: string[],
+	plan: EscortPlanLike[],
+	changes: EscortChangeLike[],
+	day: string,
+	free: Set<string> = new Set()
+): EscortEntry[] {
+	const out: EscortEntry[] = [];
+	for (const id of childIds) {
+		if (free.has(id)) continue;
+		for (const kind of ESCORT_KINDS) {
+			const e = resolveEscort(plan, changes, id, day, kind);
+			if (e) out.push(e);
+		}
+	}
+	return out;
+}
+
+/** Lücken: niemand übernimmt */
+export function escortGaps(entries: EscortEntry[]): EscortEntry[] {
+	return entries.filter((e) => e.status === 'open');
+}
+
+const WEEKDAY = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+export function shortDay(day: string): string {
+	return `${WEEKDAY[isoWeekday(day) - 1]} ${Number(day.slice(8, 10))}.${Number(day.slice(5, 7))}.`;
+}
+
+const VERB: Record<EscortKind, string> = { bring: 'bringen', pick: 'abholen' };
+
+/** „Papa bringt Lina um 7:30“ / „Mama holt Lina ab“ */
+export function escortSentence(
+	escort: string,
+	child: string,
+	kind: EscortKind,
+	time: string
+): string {
+	const at = time ? ` um ${Number(time.slice(0, 2))}:${time.slice(3)}` : '';
+	return kind === 'bring' ? `${escort} bringt ${child}${at}` : `${escort} holt ${child}${at} ab`;
+}
+
+/** Push an die anderen Eltern, wenn jemand nicht kann */
+export function askNotice(who: string, child: string, kind: EscortKind, day: string) {
+	return {
+		title: `🙋 Wer kann ${child} ${VERB[kind]}?`,
+		body: `${who} kann am ${shortDay(day)} nicht. Tippen zum Übernehmen.`
+	};
+}
+
+/** Abends: morgen fehlt noch jemand */
+export function gapNotice(child: string, kind: EscortKind, day: string, time: string) {
+	return {
+		title: `⚠️ Morgen: niemand zum ${kind === 'bring' ? 'Bringen' : 'Abholen'}`,
+		body: `${child} am ${shortDay(day)}${time ? ` um ${time}` : ''} – wer übernimmt?`
+	};
+}
+
+export function takenNotice(who: string, child: string, kind: EscortKind, day: string) {
+	return {
+		title: `✅ ${who} übernimmt`,
+		body: `${child} ${VERB[kind]} am ${shortDay(day)}`
+	};
+}
+
+export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;

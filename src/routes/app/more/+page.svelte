@@ -2,6 +2,9 @@
 	import InstallCard from '#lib/components/InstallCard.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Cake from '@lucide/svelte/icons/cake';
+	import Car from '@lucide/svelte/icons/car';
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import ScanText from '@lucide/svelte/icons/scan-text';
 	import Images from '@lucide/svelte/icons/images';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -25,6 +28,24 @@
 			label: 'Morgen',
 			icon: Sunrise,
 			hint: 'Losgehzeiten, Fahrplan in Bildern, was mit muss'
+		},
+		{
+			href: '/app/letters',
+			label: 'Elternbrief lesen',
+			icon: ScanText,
+			hint: 'Foto vom Zettel: Termine, Mitbringsel und Fristen übernehmen'
+		},
+		{
+			href: '/app/escort',
+			label: 'Bringen & Abholen',
+			icon: Car,
+			hint: 'Wer bringt, wer holt ab – und wer springt ein'
+		},
+		{
+			href: '/app/deadlines',
+			label: 'Fristen',
+			icon: ClipboardCheck,
+			hint: 'Ausweis, TÜV, Verträge, Zettel unterschreiben'
 		},
 		{
 			href: '/app/countdowns',

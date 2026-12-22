@@ -116,6 +116,18 @@
 					Los um <span class="font-bold text-fg tabular-nums">{child.leaveAt}</span>
 					{#if child.eventTitle}<span class="block text-base">wegen {child.eventTitle}</span>{/if}
 				</p>
+				{#if child.bring && child.bring.status !== 'off'}
+					<p
+						class="text-base {child.bring.status === 'open'
+							? 'font-semibold text-danger'
+							: 'text-muted'}"
+						data-testid="morning-bring"
+					>
+						🚸 {child.bring.status === 'open'
+							? 'Wer bringt dich? Noch offen!'
+							: `${members.find((m) => m.id === child.bring?.escortId)?.displayName ?? 'Jemand'} bringt dich`}
+					</p>
+				{/if}
 			</div>
 			<div
 				class="flex shrink-0 flex-col items-center {disc.tone === 'now'

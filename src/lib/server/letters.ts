@@ -1,0 +1,272 @@
+/**
+ * Elternbrief-Scanner: Fotos (oder ein PDF) gehen an Claude, zurück kommen Vorschläge.
+ * Das Foto selbst wird nicht gespeichert. Übernommen wird nur, was die Eltern bestätigen.
+ */
+import Anthropic from '@anthropic-ai/sdk';
+import { and, desc, eq } from 'drizzle-orm';
+import { ANTHROPIC_API_URL } from '$app/env/private';
+import { db } from './db/index.js';
+import { letterScans, members, type Family, type Member } from './db/schema.js';
+import { aiConfig } from './voice/ai.js';
+import { createEvent, listCalendars, parseEventForm } from './calendar.js';
+import { addPackItem } from './morning.js';
+import { createDeadline } from './deadlines.js';
+import { todayFor } from './today.js';
+import { FormError, raw } from './validation.js';
+import { isoWeekday } from '#lib/chores/schedule.js';
+import { dayName } from '#lib/morning.js';
+import {
+	LETTER_SCHEMA,
+	LETTER_SYSTEM,
+	LETTER_TYPES,
+	MAX_PAGES,
+	MAX_PAGE_BYTES,
+	MAX_PDF_BYTES,
+	letterPrompt,
+	packIcon,
+	parseLetterAnswer,
+	type LetterProposal,
+	type LetterType
+} from '#lib/letters.js';
+
+const UUID = /^[0-9a-f-]{36}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** Lesen dauert mit mehreren Seiten auch mal eine halbe Minute */
+const TIMEOUT_MS = 90_000;
+
+type Page = { type: LetterType; data: string };
+
+/** Hochgeladene Dateien prüfen und als Base64 vorbereiten */
+export async function readPages(form: FormData): Promise<Page[]> {
+	const files = form.getAll('pages').filter((f): f is File => f instanceof File && f.size > 0);
+	if (files.length === 0) throw new FormError('Bitte ein Foto des Briefs auswählen.');
+	if (files.length > MAX_PAGES) {
+		throw new FormError(`Höchstens ${MAX_PAGES} Seiten auf einmal.`);
+	}
+	const pages: Page[] = [];
+	for (const file of files) {
+		const type = file.type as LetterType;
+		if (!LETTER_TYPES.includes(type)) {
+			throw new FormError('Bitte Fotos (JPEG, PNG, WebP) oder ein PDF hochladen.');
+		}
+		const limit = type === 'application/pdf' ? MAX_PDF_BYTES : MAX_PAGE_BYTES * 1.25;
+		if (file.size > limit) {
+			throw new FormError(
+				type === 'application/pdf'
+					? 'Das PDF ist zu groß. Bitte stattdessen ein Foto der Seiten machen.'
+					: 'Ein Foto ist zu groß. Bitte noch einmal auswählen.'
+			);
+		}
+		pages.push({ type, data: Buffer.from(await file.arrayBuffer()).toString('base64') });
+	}
+	return pages;
+}
+
+function content(pages: Page[], prompt: string): Anthropic.Beta.BetaContentBlockParam[] {
+	const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
+	// PDFs zuerst, dann Bilder, dann die Frage
+	for (const p of pages.filter((p) => p.type === 'application/pdf')) {
+		blocks.push({
+			type: 'document',
+			source: { type: 'base64', media_type: 'application/pdf', data: p.data }
+		});
+	}
+	for (const p of pages) {
+		if (p.type === 'application/pdf') continue;
+		blocks.push({ type: 'image', source: { type: 'base64', media_type: p.type, data: p.data } });
+	}
+	blocks.push({ type: 'text', text: prompt });
+	return blocks;
+}
+
+/** Claude liest den Brief. Wirft FormError mit einer verständlichen Meldung. */
+export async function readLetter(
+	family: Family,
+	member: Pick<Member, 'id'>,
+	pages: Page[]
+): Promise<string> {
+	const config = await aiConfig(family);
+	if (!config) {
+		throw new FormError(
+			'Zum Lesen braucht FamHub einen Anthropic-Schlüssel (Einstellungen → Verstehen).'
+		);
+	}
+	const people = await db
+		.select({ id: members.id, displayName: members.displayName, role: members.role })
+		.from(members)
+		.where(eq(members.familyId, family.id));
+	const today = todayFor(family);
+	const prompt = letterPrompt(
+		today,
+		dayName(isoWeekday(today)),
+		people.filter((p) => p.role === 'child').map((p) => p.displayName)
+	);
+	const client = new Anthropic({
+		apiKey: config.key,
+		baseURL: ANTHROPIC_API_URL,
+		timeout: TIMEOUT_MS,
+		maxRetries: 1
+	});
+	let answer: unknown;
+	try {
+		const res = await client.beta.messages.create({
+			model: config.model,
+			max_tokens: 8000,
+			...(config.model.startsWith('claude-haiku')
+				? {}
+				: { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+			system: LETTER_SYSTEM,
+			output_config: {
+				effort: 'medium',
+				format: { type: 'json_schema', schema: LETTER_SCHEMA }
+			},
+			messages: [{ role: 'user', content: content(pages, prompt) }]
+		});
+		if (res.stop_reason === 'refusal') {
+			throw new FormError('Claude möchte dieses Bild nicht auswerten.');
+		}
+		if (res.stop_reason !== 'end_turn') {
+			console.warn('Elternbrief: keine verwertbare Antwort', res.stop_reason);
+			throw new FormError('Das hat nicht geklappt. Bitte noch einmal versuchen.');
+		}
+		const text = res.content.filter((b) => b.type === 'text').at(-1);
+		answer = text && text.type === 'text' ? JSON.parse(text.text) : null;
+	} catch (e) {
+		if (e instanceof FormError) throw e;
+		if (e instanceof SyntaxError) {
+			throw new FormError('Das hat nicht geklappt. Bitte noch einmal versuchen.');
+		}
+		if (e instanceof Anthropic.AuthenticationError) {
+			throw new FormError('Anthropic nimmt den Schlüssel nicht an (Einstellungen → Verstehen).');
+		}
+		if (e instanceof Anthropic.RateLimitError) {
+			throw new FormError('Anthropic meldet: zu viele Anfragen. Bitte gleich noch einmal.');
+		}
+		if (e instanceof Anthropic.APIError) {
+			console.warn('Elternbrief: Anthropic-Fehler', e.status ?? e.message);
+			throw new FormError('Anthropic ist gerade nicht erreichbar. Bitte später noch einmal.');
+		}
+		throw e;
+	}
+	const result = parseLetterAnswer(answer, people, today, () => crypto.randomUUID());
+	if (!result) {
+		throw new FormError(
+			'Darauf konnte ich keinen Brief erkennen. Bitte ein schärferes Foto versuchen.'
+		);
+	}
+	const [scan] = await db
+		.insert(letterScans)
+		.values({ familyId: family.id, createdBy: member.id, ...result })
+		.returning({ id: letterScans.id });
+	return scan.id;
+}
+
+export function listScans(familyId: string) {
+	return db
+		.select({
+			id: letterScans.id,
+			title: letterScans.title,
+			status: letterScans.status,
+			createdAt: letterScans.createdAt
+		})
+		.from(letterScans)
+		.where(eq(letterScans.familyId, familyId))
+		.orderBy(desc(letterScans.createdAt))
+		.limit(20);
+}
+
+export async function getScan(familyId: string, id: string) {
+	if (!UUID.test(id)) return null;
+	const [scan] = await db
+		.select()
+		.from(letterScans)
+		.where(and(eq(letterScans.id, id), eq(letterScans.familyId, familyId)));
+	return scan ?? null;
+}
+
+export async function deleteScan(familyId: string, id: string) {
+	if (!UUID.test(id)) return;
+	await db
+		.delete(letterScans)
+		.where(and(eq(letterScans.id, id), eq(letterScans.familyId, familyId)));
+}
+
+/**
+ * Die angehakten Vorschläge übernehmen – mit den Änderungen der Eltern.
+ * Felder je Vorschlag: use-<id>, title-<id>, date-<id>, start-<id>, end-<id>, member-<id>.
+ */
+export async function applyScan(family: Family, scanId: string, form: FormData) {
+	const scan = await getScan(family.id, scanId);
+	if (!scan) throw new FormError('Brief nicht gefunden.');
+	if (scan.status === 'done') throw new FormError('Dieser Brief ist schon übernommen.');
+	const people = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(eq(members.familyId, family.id));
+	const memberIds = people.map((p) => p.id);
+	const calendars = (await listCalendars(family.id)).filter((c) => c.writable && c.syncEnabled);
+	const calendarId = (calendars.find((c) => c.isDefault) ?? calendars[0])?.id;
+	const today = todayFor(family);
+
+	const chosen = scan.proposals.filter((p) => form.has(`use-${p.id}`));
+	if (chosen.length === 0) throw new FormError('Bitte mindestens einen Vorschlag anhaken.');
+	// Erst alles prüfen, dann speichern – sonst bleibt bei einem Fehler die Hälfte liegen
+	const plans = chosen.map((p) => {
+		const title = raw(form, `title-${p.id}`).trim() || p.title;
+		const date = raw(form, `date-${p.id}`) || p.date;
+		if (!DATE.test(date) || date < today) {
+			throw new FormError(`„${title}“: Bitte ein Datum ab heute wählen.`);
+		}
+		const member = raw(form, `member-${p.id}`);
+		const memberId = memberIds.includes(member) ? member : null;
+		return { p, title: title.slice(0, 80), date, memberId };
+	});
+	let events = 0;
+	let items = 0;
+	let deadlines = 0;
+	const prepared = plans.map(({ p, title, date, memberId }) => {
+		if (p.kind !== 'event') return { p, title, date, memberId, event: null };
+		if (!calendarId) throw new FormError('Es gibt keinen Kalender zum Eintragen.');
+		const start = raw(form, `start-${p.id}`);
+		const end = raw(form, `end-${p.id}`);
+		const fd = new FormData();
+		fd.set('title', title);
+		fd.set('calendarId', calendarId);
+		fd.set('date', date);
+		if (TIME.test(start)) {
+			fd.set('startTime', start);
+			if (TIME.test(end)) fd.set('endTime', end);
+		} else {
+			fd.set('allDay', 'on');
+		}
+		if (memberId) fd.set('memberIds', memberId);
+		fd.set('description', `Aus dem Elternbrief „${scan.title}“`);
+		const event = parseEventForm(fd, family.timezone, { calendarIds: [calendarId], memberIds });
+		return { p, title, date, memberId, event };
+	});
+	for (const { p, title, date, memberId, event } of prepared) {
+		if (event) {
+			await createEvent(family, event);
+			events++;
+		} else if (p.kind === 'pack') {
+			await addPackItem(family.id, { memberId, day: date, item: title, icon: packIcon(title) });
+			items++;
+		} else if (p.kind === 'deadline') {
+			await createDeadline(family.id, {
+				title,
+				icon: '✍️',
+				due: date,
+				memberId,
+				note: `Aus dem Elternbrief „${scan.title}“`,
+				leadDays: [7, 1],
+				repeatMonths: null
+			});
+			deadlines++;
+		}
+	}
+	await db.update(letterScans).set({ status: 'done' }).where(eq(letterScans.id, scan.id));
+	return { events, items, deadlines };
+}
+
+export type { LetterProposal };

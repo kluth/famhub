@@ -10,7 +10,7 @@ export type Notice = {
 	/** Gleiche Tags ersetzen sich auf dem Handy statt sich zu stapeln */
 	tag?: string;
 	/** Art der Benachrichtigung – Nutzer können Arten abbestellen */
-	kind: 'calendar' | 'chores' | 'board' | 'waste';
+	kind: 'calendar' | 'chores' | 'board' | 'waste' | 'orga';
 	/** Knöpfe in der Benachrichtigung, die direkt eine Form-Action ausführen */
 	actions?: NoticeAction[];
 };

@@ -1,3 +1,4 @@
+import type { LetterProposal } from '#lib/letters.js';
 import {
 	pgTable,
 	pgEnum,
@@ -98,6 +99,8 @@ export const families = pgTable('families', {
 	morningWeather: boolean('morning_weather').notNull().default(true),
 	/** Bei der ersten Bewegung am Morgen den Tag ansagen */
 	morningAnnounce: boolean('morning_announce').notNull().default(true),
+	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
+	state: text('state'),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -142,6 +145,8 @@ export const members = pgTable(
 		notifyChores: boolean('notify_chores').notNull().default(true),
 		notifyBoard: boolean('notify_board').notNull().default(true),
 		notifyWaste: boolean('notify_waste').notNull().default(true),
+		/** Fristen, Ferien-Vorwarnung, Bringen und Abholen */
+		notifyOrga: boolean('notify_orga').notNull().default(true),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
 		voiceByName: boolean('voice_by_name').notNull().default(false),
 		createdAt: createdAt()
@@ -717,6 +722,8 @@ export const morningPlans = pgTable('morning_plans', {
 		.references(() => families.id, { onDelete: 'cascade' }),
 	leaveTimes: text('leave_times').array().notNull().default(['', '', '', '', '', '', '']),
 	travelMinutes: integer('travel_minutes').notNull().default(15),
+	/** In den Schulferien frei (Schulkind); aus für Kita-Kinder */
+	holidayFree: boolean('holiday_free').notNull().default(true),
 	steps: jsonb('steps').$type<MorningStep[]>().notNull().default([]),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
@@ -762,3 +769,123 @@ export const morningProgress = pgTable(
 
 export type MorningPlan = typeof morningPlans.$inferSelect;
 export type PackRule = typeof packRules.$inferSelect;
+
+/** Schulferien je Bundesland, von OpenHolidays geladen (Ende einschließlich) */
+export const schoolHolidays = pgTable(
+	'school_holidays',
+	{
+		state: text('state').notNull(),
+		name: text('name').notNull(),
+		start: text('start').notNull(),
+		end: text('end').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.state, t.start, t.name] })]
+);
+
+/** Fristen: Ausweis, TÜV, Verträge, „Zettel unterschreiben bis Donnerstag“ */
+export const deadlines = pgTable(
+	'deadlines',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		due: text('due').notNull(),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		note: text('note'),
+		/** Erinnern so viele Tage vorher (absteigend) */
+		leadDays: integer('lead_days').array().notNull().default([30, 7, 1]),
+		/** Nach dem Erledigen um so viele Monate verschieben (null: einmalig) */
+		repeatMonths: integer('repeat_months'),
+		doneAt: tstz('done_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('deadlines_family_idx').on(t.familyId)]
+);
+
+/** Wer bringt / holt ein Kind an welchem Wochentag (1 = Montag) */
+export const escortPlan = pgTable(
+	'escort_plan',
+	{
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		weekday: integer('weekday').notNull(),
+		kind: text('kind').notNull(),
+		escortId: uuid('escort_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		time: text('time').notNull().default('')
+	},
+	(t) => [primaryKey({ columns: [t.memberId, t.weekday, t.kind] })]
+);
+
+/** Ausnahmen für einen Tag: jemand anderes übernimmt, es ist offen, oder es fällt aus */
+export const escortChanges = pgTable(
+	'escort_changes',
+	{
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		kind: text('kind').notNull(),
+		/** taken: escortId übernimmt · open: es fehlt jemand · off: fällt aus */
+		status: text('status').notNull(),
+		escortId: uuid('escort_id').references(() => members.id, { onDelete: 'set null' }),
+		changedBy: uuid('changed_by').references(() => members.id, { onDelete: 'set null' }),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [
+		primaryKey({ columns: [t.memberId, t.day, t.kind] }),
+		index('escort_changes_family_idx').on(t.familyId, t.day)
+	]
+);
+
+/** Mitbringsel für einen bestimmten Tag (z. B. aus einem Elternbrief) */
+export const packItems = pgTable(
+	'pack_items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		item: text('item').notNull(),
+		icon: text('icon').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('pack_items_family_idx').on(t.familyId, t.day)]
+);
+
+/** Gelesene Elternbriefe: nur die Vorschläge, das Foto wird nicht gespeichert */
+export const letterScans = pgTable(
+	'letter_scans',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		summary: text('summary').notNull(),
+		proposals: jsonb('proposals').$type<LetterProposal[]>().notNull(),
+		status: text('status').notNull().default('open'),
+		createdAt: createdAt()
+	},
+	(t) => [index('letter_scans_family_idx').on(t.familyId)]
+);
+
+export type Deadline = typeof deadlines.$inferSelect;
+export type EscortPlanRow = typeof escortPlan.$inferSelect;
+export type EscortChange = typeof escortChanges.$inferSelect;
+export type PackItemRow = typeof packItems.$inferSelect;
+export type LetterScan = typeof letterScans.$inferSelect;

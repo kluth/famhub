@@ -2,8 +2,8 @@
  * Morgen am Tablet: Wann muss ein Kind los, was nimmt es mit, und ist heute überhaupt Schule?
  * Reine Logik ohne Datenbank, damit sie sich gut testen lässt.
  */
-import { addDays, isoWeekday } from '#lib/chores/schedule.js';
-import { easterSunday } from '#lib/voice/holidays.js';
+import { isoWeekday } from '#lib/chores/schedule.js';
+import { holidayName, schoolHolidayOn, type SchoolHoliday } from '#lib/holidays.js';
 import { fold, tokenize } from '#lib/voice/text.js';
 
 export type MorningStep = { id: string; icon: string; label: string };
@@ -105,22 +105,6 @@ export function timeOf(minutes: number): string {
 	return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
-/** Bundesweite Feiertage – an denen ist weder Schule noch Kita */
-export function publicHolidays(year: number): string[] {
-	const easter = easterSunday(year);
-	return [
-		`${year}-01-01`,
-		addDays(easter, -2),
-		addDays(easter, 1),
-		`${year}-05-01`,
-		addDays(easter, 39),
-		addDays(easter, 50),
-		`${year}-10-03`,
-		`${year}-12-25`,
-		`${year}-12-26`
-	].sort();
-}
-
 /** Ganztägige Termine mit diesen Wörtern bedeuten: heute frei */
 const FREE_WORDS = [
 	'ferien',
@@ -144,12 +128,27 @@ function mentionsFree(title: string): boolean {
 	return ws.some((w) => FREE_WORDS.includes(w) || w.endsWith('ferien') || w.endsWith('urlaub'));
 }
 
+/** Was außer den Terminen über freie Tage entscheidet */
+export type FreeContext = {
+	/** Bundesland für die landesweiten Feiertage (null: nur bundesweite) */
+	state?: string | null;
+	/** Schulferien – nur für Kinder, die in den Ferien frei haben */
+	school?: SchoolHoliday[];
+};
+
 /**
- * Ist heute für das Kind frei? Bundesweite Feiertage oder ein ganztägiger Termin wie
- * „Herbstferien“, „Kita geschlossen (Schließtag)“ oder „Lina krank“.
+ * Ist heute für das Kind frei? Gesetzliche Feiertage, Schulferien oder ein ganztägiger Termin
+ * wie „Herbstferien“, „Kita geschlossen (Schließtag)“ oder „Lina krank“.
  */
-export function freeReason(date: string, events: MorningEvent[]): string | null {
-	if (publicHolidays(Number(date.slice(0, 4))).includes(date)) return 'Feiertag';
+export function freeReason(
+	date: string,
+	events: MorningEvent[],
+	ctx: FreeContext = {}
+): string | null {
+	const holiday = holidayName(date, ctx.state ?? null);
+	if (holiday) return holiday;
+	const ferien = schoolHolidayOn(date, ctx.school ?? []);
+	if (ferien) return ferien.name;
 	const free = events.find((e) => e.allDay && mentionsFree(e.title));
 	return free ? free.title : null;
 }
@@ -174,9 +173,10 @@ export function leavePlan(
 	date: string,
 	leaveTimes: string[],
 	travelMinutes: number,
-	events: MorningEvent[]
+	events: MorningEvent[],
+	ctx: FreeContext = {}
 ): LeavePlan {
-	const free = freeReason(date, events);
+	const free = freeReason(date, events, ctx);
 	if (free) return { leaveAt: null, source: null, eventTitle: null, free };
 	const fixed = leaveTimes[isoWeekday(date) - 1] ?? '';
 	let leaveAt = isTime(fixed) ? fixed : null;
@@ -240,7 +240,8 @@ export function packList(
 	memberId: string,
 	rules: PackRuleLike[],
 	events: MorningEvent[],
-	weather: WeatherDay | null | undefined
+	weather: WeatherDay | null | undefined,
+	dated: DatedPackItem[] = []
 ): PackItem[] {
 	const weekday = isoWeekday(date);
 	const items: PackItem[] = [];
@@ -251,6 +252,10 @@ export function packList(
 		seen.add(id);
 		items.push(item);
 	};
+	for (const d of dated) {
+		if (d.day !== date || (d.memberId && d.memberId !== memberId)) continue;
+		add({ key: `item:${d.id}`, icon: d.icon, item: d.item, why: 'Für heute notiert' });
+	}
 	for (const rule of rules) {
 		if (rule.memberId && rule.memberId !== memberId) continue;
 		if (rule.keyword) {
@@ -359,6 +364,15 @@ export function announcement(
 }
 
 /* Für das Tablet aufbereitet */
+/** Mitbringsel für einen bestimmten Tag (z. B. aus einem Elternbrief) */
+export type DatedPackItem = {
+	id: string;
+	memberId: string | null;
+	day: string;
+	item: string;
+	icon: string;
+};
+
 export type MorningChildView = {
 	memberId: string;
 	leaveAt: string | null;
@@ -368,6 +382,8 @@ export type MorningChildView = {
 	free: string | null;
 	steps: (MorningStep & { done: boolean })[];
 	pack: (PackItem & { done: boolean })[];
+	/** Wer heute bringt (null: niemand eingetragen) */
+	bring: { escortId: string | null; time: string; status: string } | null;
 };
 
 export type MorningView = {

@@ -11,6 +11,7 @@ import { handlePhotos } from './mock-photos.mjs';
 import { handleAnthropic } from './mock-anthropic.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
+/** @type {Record<string, number>} */
 const stats = { forecast: 0, search: 0 };
 
 const forecast = {
@@ -56,6 +57,46 @@ async function handle(req, res) {
 		return parsed;
 	};
 	if (await handleGoogle(url, req, send, readBody)) return;
+	if (url.pathname === '/holidays/SchoolHolidays') {
+		stats.holidays = (stats.holidays ?? 0) + 1;
+		// Ferien liegen im Test 20 Tage voraus: Countdown und Ferien im Kalender
+		const subdivision = url.searchParams.get('subdivisionCode') ?? '';
+		// Wie die App: Tage in Berliner Zeit zählen
+		const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
+			new Date()
+		);
+		const day = (/** @type {number} */ n) => {
+			const d = new Date(`${today}T12:00:00Z`);
+			d.setUTCDate(d.getUTCDate() + n);
+			return d.toISOString().slice(0, 10);
+		};
+		return send(200, [
+			{
+				id: '1',
+				startDate: day(20),
+				endDate: day(31),
+				type: 'SchoolHolidays',
+				name: [
+					{ language: 'EN', text: 'Autumn holidays' },
+					{ language: 'DE', text: `Testferien ${subdivision.slice(3)}` }
+				],
+				regionalScope: 'Regional',
+				temporalScope: 'FullDay',
+				nationwide: false
+			},
+			// Genau sechs Wochen voraus: Vorwarnung an die Eltern
+			{
+				id: '2',
+				startDate: day(42),
+				endDate: day(50),
+				type: 'SchoolHolidays',
+				name: [{ language: 'DE', text: `Testsommer ${subdivision.slice(3)}` }],
+				regionalScope: 'Regional',
+				temporalScope: 'FullDay',
+				nationwide: false
+			}
+		]);
+	}
 	if (url.pathname === '/v1/forecast') {
 		stats.forecast++;
 		return send(200, forecast);

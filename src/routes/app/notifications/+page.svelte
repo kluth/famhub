@@ -25,7 +25,12 @@
 		},
 		{ key: 'chores', label: 'Aufgaben & Belohnungen', hint: 'Wenn jemand Punkte einlöst' },
 		{ key: 'board', label: 'Pinnwand', hint: 'Neue Nachrichten der Familie' },
-		{ key: 'waste', label: 'Müllabfuhr', hint: 'Am Vorabend: was morgen abgeholt wird' }
+		{ key: 'waste', label: 'Müllabfuhr', hint: 'Am Vorabend: was morgen abgeholt wird' },
+		{
+			key: 'orga',
+			label: 'Fristen, Ferien, Bringen & Abholen',
+			hint: 'Fällige Fristen, Ferien in 6 Wochen, wenn jemand nicht abholen kann'
+		}
 	] as const;
 
 	function keyBytes(base64url: string) {

@@ -1,0 +1,258 @@
+/**
+ * Elternbrief-Scanner: Claude liest Fotos eines Briefs und schlägt Termine, Mitbringsel und
+ * Fristen vor. Hier steht, was Claude gefragt wird, und die strenge Prüfung der Antwort.
+ * Übernommen wird nur, was die Eltern danach bestätigen.
+ */
+import { addDays } from '#lib/chores/schedule.js';
+import { fold } from '#lib/voice/text.js';
+
+export type LetterProposal =
+	| {
+			id: string;
+			kind: 'event';
+			title: string;
+			date: string;
+			/** HH:MM oder null = ganztägig */
+			start: string | null;
+			end: string | null;
+			memberId: string | null;
+	  }
+	| { id: string; kind: 'pack'; title: string; date: string; memberId: string | null }
+	| { id: string; kind: 'deadline'; title: string; date: string; memberId: string | null };
+
+export type LetterResult = { title: string; summary: string; proposals: LetterProposal[] };
+
+/** Höchstens so viele Seiten (Fotos) pro Brief */
+export const MAX_PAGES = 4;
+/**
+ * Größe einer Seite nach dem Verkleinern im Browser (Byte). Der Server nimmt pro Anfrage
+ * höchstens 1 MB an (BODY_SIZE_LIMIT), vier Seiten müssen zusammen hineinpassen.
+ */
+export const MAX_PAGE_BYTES = 240_000;
+/** Ein PDF muss allein unter die Grenze passen */
+export const MAX_PDF_BYTES = 900_000;
+/** Lange Kante der Fotos: Text bleibt lesbar, die Datei klein */
+export const PAGE_EDGE = 1400;
+export const LETTER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+export type LetterType = (typeof LETTER_TYPES)[number];
+
+const MAX_PROPOSALS = 20;
+const TITLE_MAX = 80;
+
+const nullableString = { type: ['string', 'null'] } as const;
+const DATE_DESC = 'Datum als YYYY-MM-DD';
+const CHILD_DESC =
+	'Vorname des betroffenen Kindes genau wie in der Liste der Familie, sonst null (alle oder unklar)';
+
+export const LETTER_SCHEMA = {
+	type: 'object',
+	additionalProperties: false,
+	required: ['readable', 'title', 'summary', 'events', 'items', 'deadlines'],
+	properties: {
+		readable: {
+			type: 'boolean',
+			description: 'false, wenn das kein lesbarer Brief, Aushang oder Zettel ist'
+		},
+		title: { type: 'string', description: 'Worum es geht, höchstens 6 Wörter' },
+		summary: {
+			type: 'string',
+			description: 'Das Wichtigste für Eltern in 1–3 kurzen Sätzen'
+		},
+		events: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['title', 'date', 'start', 'end', 'child'],
+				properties: {
+					title: { type: 'string' },
+					date: { type: 'string', description: DATE_DESC },
+					start: { ...nullableString, description: 'Beginn HH:MM oder null (ganztägig)' },
+					end: { ...nullableString, description: 'Ende HH:MM oder null' },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		},
+		items: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['item', 'date', 'child'],
+				properties: {
+					item: { type: 'string', description: 'Was mitgebracht werden muss, kurz' },
+					date: { type: 'string', description: DATE_DESC },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		},
+		deadlines: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['title', 'date', 'child'],
+				properties: {
+					title: {
+						type: 'string',
+						description: 'Was bis wann zu erledigen ist, z. B. „Abschnitt unterschreiben“'
+					},
+					date: { type: 'string', description: DATE_DESC },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		}
+	}
+} as const;
+
+export const LETTER_SYSTEM = `Du liest Elternbriefe, Aushänge und Zettel aus Kita und Schule für eine deutsche Familie.
+Die Fotos können schief, unscharf oder abgeschnitten sein. Entnimm nur, was wirklich darin steht – erfinde nichts.
+
+- events: Termine mit Datum (Elternabend, Ausflug, Fotograf, Schließtag, Fest). Bei Uhrzeit start/end setzen,
+  sonst null. Ein mehrtägiger Termin (z. B. Klassenfahrt) wird ein Eintrag pro Tag nur, wenn die Tage
+  unterschiedlich ablaufen; sonst ein Eintrag am ersten Tag mit dem Zeitraum im Titel.
+- items: Was ein Kind an einem bestimmten Tag mitbringen muss (Turnbeutel, 5 € Ausflugsgeld, Brotdose,
+  Gummistiefel). Ein Eintrag pro Sache, kurz formuliert.
+- deadlines: Was die Eltern bis zu einem Datum erledigen müssen (Abschnitt unterschreiben, Geld überweisen,
+  anmelden). Steht kein Datum dabei, lass es weg.
+
+Datumsangaben ohne Jahr beziehen sich auf das nächste passende Datum ab heute. Wochentage wie „nächsten
+Donnerstag“ rechnest du vom heutigen Datum aus. Sprache der Ausgabe: Deutsch.`;
+
+export function letterPrompt(today: string, weekday: string, children: string[]): string {
+	return [
+		`Heute ist ${weekday}, der ${today}.`,
+		children.length
+			? `Kinder der Familie: ${children.join(', ')}.`
+			: 'Die Familie hat keine Kinder eingetragen.',
+		'Lies den Brief auf den Bildern bzw. im Dokument.'
+	].join('\n');
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function validDate(value: unknown): value is string {
+	if (typeof value !== 'string' || !DATE.test(value)) return false;
+	const d = new Date(`${value}T00:00:00Z`);
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+function text(value: unknown, max: number): string {
+	return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+function time(value: unknown): string | null {
+	if (typeof value !== 'string') return null;
+	const m = /^(\d{1,2})[:.](\d{2})$/.exec(value.trim());
+	if (!m) return null;
+	const t = `${m[1].padStart(2, '0')}:${m[2]}`;
+	return TIME.test(t) ? t : null;
+}
+
+export type LetterMember = { id: string; displayName: string };
+
+/** Vorname aus Claudes Antwort einem Mitglied zuordnen (Groß/Klein, Umlaute egal) */
+export function matchMember(name: unknown, members: LetterMember[]): string | null {
+	if (typeof name !== 'string' || !name.trim()) return null;
+	const wanted = fold(name.trim());
+	const exact = members.filter((m) => fold(m.displayName) === wanted);
+	if (exact.length === 1) return exact[0].id;
+	const first = members.filter((m) => fold(m.displayName.split(/\s+/)[0]) === wanted);
+	return first.length === 1 ? first[0].id : null;
+}
+
+/**
+ * Claudes Antwort streng prüfen. Unbrauchbare Einträge fallen weg, ebenso Termine in der
+ * Vergangenheit und weiter als zwei Jahre voraus. null: kein lesbarer Brief.
+ */
+export function parseLetterAnswer(
+	json: unknown,
+	members: LetterMember[],
+	today: string,
+	newId: () => string
+): LetterResult | null {
+	if (!json || typeof json !== 'object') return null;
+	const a = json as Record<string, unknown>;
+	if (a.readable === false) return null;
+	const latest = addDays(today, 730);
+	const inRange = (date: unknown): date is string =>
+		validDate(date) && date >= today && date <= latest;
+	const list = (key: string) =>
+		(Array.isArray(a[key]) ? (a[key] as unknown[]) : []).filter(
+			(e): e is Record<string, unknown> => !!e && typeof e === 'object'
+		);
+
+	const proposals: LetterProposal[] = [];
+	for (const e of list('events')) {
+		const title = text(e.title, TITLE_MAX);
+		if (!title || !inRange(e.date)) continue;
+		const start = time(e.start);
+		let end = start ? time(e.end) : null;
+		if (end && start && end <= start) end = null;
+		const memberId = matchMember(e.child, members);
+		proposals.push({ id: newId(), kind: 'event', title, date: e.date, start, end, memberId });
+	}
+	for (const e of list('items')) {
+		const title = text(e.item, 40);
+		if (!title || !inRange(e.date)) continue;
+		proposals.push({
+			id: newId(),
+			kind: 'pack',
+			title,
+			date: e.date,
+			memberId: matchMember(e.child, members)
+		});
+	}
+	for (const e of list('deadlines')) {
+		const title = text(e.title, TITLE_MAX);
+		if (!title || !inRange(e.date)) continue;
+		proposals.push({
+			id: newId(),
+			kind: 'deadline',
+			title,
+			date: e.date,
+			memberId: matchMember(e.child, members)
+		});
+	}
+	const title = text(a.title, 60) || 'Elternbrief';
+	const summary = text(a.summary, 400);
+	if (!summary && proposals.length === 0) return null;
+	// Doppelte (gleiche Art, Titel und Tag) nur einmal
+	const seen = new Set<string>();
+	const unique = proposals.filter((p) => {
+		const key = `${p.kind}|${fold(p.title)}|${p.date}`;
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+	return { title, summary, proposals: unique.slice(0, MAX_PROPOSALS) };
+}
+
+export const PROPOSAL_LABELS: Record<LetterProposal['kind'], string> = {
+	event: 'Termin',
+	pack: 'Mitbringen',
+	deadline: 'Frist'
+};
+
+/** Bild für ein Mitbringsel aus dem Elternbrief: geraten nach Stichwort */
+export function packIcon(item: string): string {
+	const w = fold(item);
+	const rules: [RegExp, string][] = [
+		[/geld|euro|€|\d+ ?eur/, '💶'],
+		[/turn|sport|gymnastik/, '👟'],
+		[/schwimm|bade/, '🩱'],
+		[/brot|essen|snack|vesper|frühstück|fruehstueck/, '🥪'],
+		[/trink|flasche/, '🧃'],
+		[/stiefel|matsch/, '🥾'],
+		[/regen/, '🧥'],
+		[/mütze|muetze|handschuh|schal/, '🧤'],
+		[/sonnen/, '🧢'],
+		[/zettel|abschnitt|formular|unterschrift|brief/, '📝'],
+		[/buch|heft/, '📚'],
+		[/mal|kleber|schere|stift|bastel/, '✏️'],
+		[/kuschel|tier/, '🧸'],
+		[/wechsel|kleidung/, '👕']
+	];
+	return rules.find(([re]) => re.test(w))?.[1] ?? '🎒';
+}

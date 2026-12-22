@@ -42,6 +42,10 @@ export const variables = defineEnvVars({
 		description: 'Google-Calendar-API',
 		schema: (value) => value || 'https://www.googleapis.com/calendar/v3'
 	},
+	SCHOOL_HOLIDAYS_API_URL: {
+		description: 'OpenHolidays-API für Schulferien (nur für Tests überschreiben)',
+		schema: (value) => value || 'https://openholidaysapi.org'
+	},
 	ANTHROPIC_API_URL: {
 		description: 'Anthropic-API für das Verstehen freier Sätze (nur für Tests überschreiben)',
 		schema: (value) => value || 'https://api.anthropic.com'

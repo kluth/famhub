@@ -78,7 +78,18 @@ export async function handleAnthropic(url, req, send) {
 			format: body.output_config?.format?.type,
 			fallbacks: body.fallbacks,
 			beta: String(req.headers['anthropic-beta'] ?? ''),
-			prompt: typeof content === 'string' ? content : JSON.stringify(content)
+			// Bilder und PDFs nur als Kennung mitschneiden, nicht die Base64-Daten
+			prompt:
+				typeof content === 'string'
+					? content
+					: JSON.stringify(
+							Array.isArray(content)
+								? content.map(
+										(/** @type {{ type?: string, source?: { media_type?: string } }} */ b) =>
+											b.type === 'text' ? b : { type: b.type, media: b.source?.media_type }
+									)
+								: content
+						)
 		});
 		const next = queue.shift();
 		if (next && next.status) {

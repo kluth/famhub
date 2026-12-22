@@ -32,7 +32,8 @@ export function publicFamily(family: Family) {
 		latitude: family.latitude,
 		longitude: family.longitude,
 		voiceEnabled: family.voiceEnabled,
-		voiceWakeWord: family.voiceWakeWord
+		voiceWakeWord: family.voiceWakeWord,
+		state: family.state
 	};
 }
 

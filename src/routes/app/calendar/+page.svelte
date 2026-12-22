@@ -7,6 +7,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import EventRow from '#lib/components/EventRow.svelte';
 	import WasteChip from '#lib/components/WasteChip.svelte';
+	import DayOff from '#lib/components/DayOff.svelte';
 	import { pickupsByDay } from '#lib/waste.js';
 	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
@@ -17,8 +18,20 @@
 	const days = $derived(Array.from({ length: data.days }, (_, i) => addDays(data.from, i)));
 	const byDay = $derived(groupByDay(data.events, days, data.timezone));
 	const wasteByDay = $derived(pickupsByDay(data.pickups));
+
+	function schoolOn(day: string, name: string) {
+		return (data.off[day] ?? []).some((o) => o.kind === 'school' && o.name === name);
+	}
 	const withEvents = $derived(
-		days.filter((d) => (byDay.get(d)?.length ?? 0) > 0 || wasteByDay.has(d))
+		days.filter(
+			(d) =>
+				(byDay.get(d)?.length ?? 0) > 0 ||
+				wasteByDay.has(d) ||
+				// Feiertage immer, Ferien nur am ersten Tag (sonst steht zwei Wochen lang dasselbe da)
+				(data.off[d] ?? []).some(
+					(o) => o.kind === 'public' || d === data.from || !schoolOn(addDays(d, -1), o.name)
+				)
+		)
 	);
 </script>
 
@@ -71,6 +84,9 @@
 					{dayLabel(day, data.today)}
 				</h2>
 				<div class="space-y-2">
+					{#if data.off[day]}
+						<DayOff list={data.off[day]} />
+					{/if}
 					{#if wasteByDay.has(day)}
 						<p
 							class="flex flex-wrap items-center gap-2 rounded-control border border-line bg-surface px-3 py-2"

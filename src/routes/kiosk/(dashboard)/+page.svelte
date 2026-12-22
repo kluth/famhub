@@ -113,6 +113,25 @@
 					<WastePanel hint={data.waste} days={data.pickupDays} today={data.today} variant="kiosk" />
 				</section>
 			{/if}
+			{#if data.pickupsToday.length}
+				<section
+					class="shrink-0 rounded-control border border-line bg-raised px-3 py-2"
+					aria-label="Heute abholen"
+					data-testid="today-pickups"
+				>
+					<p class="text-sm font-bold text-accent">🏠 Heute abholen</p>
+					<ul>
+						{#each data.pickupsToday as p (p.memberId)}
+							<li class="text-lg {p.status === 'open' ? 'font-semibold text-danger' : ''}">
+								{memberOf(p.memberId)?.displayName}:
+								{p.status === 'open' ? 'noch offen!' : memberOf(p.escortId)?.displayName}{p.time
+									? ` · ${p.time}`
+									: ''}
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 			{#if data.meal}
 				<a
 					href="/kiosk/meals"

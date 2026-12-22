@@ -1,3 +1,5 @@
+import { refreshStaleHolidays } from './holidays.js';
+import { cleanupOrga } from './orga-cleanup.js';
 import { and, isNotNull, lt } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { noticeLog, posts } from './db/schema.js';
@@ -28,6 +30,8 @@ export function startMaintenance() {
 		cleanupExpiredPosts().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		cleanupNoticeLog().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		refreshWasteFeeds().catch((e) => console.error('Abfuhrkalender fehlgeschlagen', e));
+		refreshStaleHolidays().catch((e) => console.error('Schulferien fehlgeschlagen', e));
+		cleanupOrga().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 	}, HOUR);
 	timer.unref();
 }

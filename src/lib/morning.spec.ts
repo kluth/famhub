@@ -10,7 +10,6 @@ import {
 	minutesOf,
 	morningWindow,
 	packList,
-	publicHolidays,
 	remainingLabel,
 	spokenTime,
 	timeDisc,
@@ -38,24 +37,18 @@ describe('Uhrzeiten', () => {
 });
 
 describe('Feiertage und freie Tage', () => {
-	it('kennt die bundesweiten Feiertage', () => {
-		const days = publicHolidays(2027);
-		// Ostern 2027: 28. März
-		expect(days).toEqual([
-			'2027-01-01',
-			'2027-03-26',
-			'2027-03-29',
-			'2027-05-01',
-			'2027-05-06',
-			'2027-05-17',
-			'2027-10-03',
-			'2027-12-25',
-			'2027-12-26'
-		]);
-	});
-
 	it('frei an Feiertagen und bei ganztägigen Ferien-Terminen', () => {
-		expect(freeReason('2026-12-25', [])).toBe('Feiertag');
+		expect(freeReason('2026-12-25', [])).toBe('1. Weihnachtstag');
+		// Landesweite Feiertage nur mit Bundesland
+		expect(freeReason('2026-11-01', [])).toBe(null);
+		expect(freeReason('2027-11-01', [], { state: 'DE-NW' })).toBe('Allerheiligen');
+		// Schulferien
+		const school = [{ name: 'Weihnachtsferien', start: '2026-12-23', end: '2027-01-06' }];
+		expect(freeReason('2026-12-22', [], { school })).toBe(null);
+		expect(freeReason('2026-12-23', [], { school })).toBe('Weihnachtsferien');
+		expect(freeReason('2027-01-06', [], { school, state: 'DE-BY' })).toBe('Heilige Drei Könige');
+		expect(freeReason('2027-01-07', [], { school })).toBe(null);
+		expect(leavePlan('2026-12-23', PLAN, 15, [], { school }).free).toBe('Weihnachtsferien');
 		expect(freeReason(WED, [{ title: 'Weihnachtsferien', allDay: true, start: null }])).toBe(
 			'Weihnachtsferien'
 		);
@@ -226,6 +219,20 @@ describe('Mitbringliste', () => {
 				null
 			).map((i) => i.item)
 		).toEqual(['Brotdose']);
+	});
+
+	it('Für einen Tag notierte Sachen stehen vorn', () => {
+		const dated = [
+			{ id: 'x', memberId: 'lina', day: WED, item: '5 € Ausflug', icon: '💶' },
+			{ id: 'y', memberId: null, day: WED, item: 'Laterne', icon: '🏮' },
+			{ id: 'z', memberId: 'tom', day: WED, item: 'Bastelschere', icon: '✂️' },
+			{ id: 'w', memberId: 'lina', day: '2026-12-17', item: 'Gestern', icon: '🎒' },
+			// Doppelt zur Regel: nur einmal
+			{ id: 'v', memberId: 'lina', day: WED, item: 'turnbeutel', icon: '👟' }
+		];
+		const list = packList(WED, 'lina', rules, [], null, dated);
+		expect(list.map((i) => i.item)).toEqual(['5 € Ausflug', 'Laterne', 'turnbeutel']);
+		expect(list[0]).toMatchObject({ key: 'item:x', why: 'Für heute notiert', icon: '💶' });
 	});
 });
 

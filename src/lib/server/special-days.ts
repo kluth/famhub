@@ -8,6 +8,8 @@ import { notify } from './notify.js';
 import { todayFor } from './today.js';
 import { FormError, raw, str } from './validation.js';
 import { hourIn } from '#lib/time.js';
+import { nextSchoolHoliday } from '#lib/holidays.js';
+import { schoolHolidaysFor } from './holidays.js';
 import {
 	COUNTDOWN_ICONS,
 	eveningNotice,
@@ -29,13 +31,21 @@ export function listCountdowns(familyId: string) {
 }
 
 export async function specialSources(familyId: string): Promise<SpecialSource[]> {
-	const [people, items] = await Promise.all([
+	const [people, items, [family]] = await Promise.all([
 		db
 			.select({ id: members.id, displayName: members.displayName, birthday: members.birthday })
 			.from(members)
 			.where(and(eq(members.familyId, familyId), isNotNull(members.birthday))),
-		listCountdowns(familyId)
+		listCountdowns(familyId),
+		db
+			.select({ state: families.state, timezone: families.timezone })
+			.from(families)
+			.where(eq(families.id, familyId))
 	]);
+	// Die nächsten Schulferien zählen mit („Noch 12× schlafen bis zu den Herbstferien“)
+	const ferien = family?.state
+		? nextSchoolHoliday(todayFor(family), await schoolHolidaysFor(family.state))
+		: null;
 	return [
 		...people.map((m) => ({
 			key: `member:${m.id}`,
@@ -52,7 +62,19 @@ export async function specialSources(familyId: string): Promise<SpecialSource[]>
 			date: c.date,
 			kind: c.kind,
 			memberId: null
-		}))
+		})),
+		...(ferien
+			? [
+					{
+						key: `holiday:${ferien.start}`,
+						title: ferien.name,
+						icon: '🏖️',
+						date: ferien.start,
+						kind: 'once' as const,
+						memberId: null
+					}
+				]
+			: [])
 	];
 }
 

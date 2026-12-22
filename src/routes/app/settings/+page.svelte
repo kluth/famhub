@@ -96,6 +96,27 @@
 					{#each data.timezones as tz (tz)}<option value={tz}>{tz}</option>{/each}
 				</select>
 			</div>
+			<div>
+				<label class="label" for="state">Bundesland</label>
+				<select
+					class="input"
+					id="state"
+					name="state"
+					value={data.family.state ?? ''}
+					aria-describedby="state-hint"
+				>
+					<option value="">Keins (nur bundesweite Feiertage)</option>
+					{#each data.states as s (s.code)}<option value={s.code}>{s.name}</option>{/each}
+				</select>
+				<p class="mt-1 text-xs text-muted" id="state-hint" data-testid="holidays-status">
+					Für Feiertage und Schulferien im Kalender und am Morgen.
+					{#if data.holidays}
+						{data.holidays.count} Ferienzeiträume gespeichert{data.holidays.fetchedAt
+							? `, zuletzt geladen am ${new Date(data.holidays.fetchedAt).toLocaleDateString('de-DE')}`
+							: ''}.
+					{/if}
+				</p>
+			</div>
 			<button class="btn-primary">Speichern</button>
 		</form>
 	</section>

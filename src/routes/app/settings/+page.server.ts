@@ -21,6 +21,12 @@ import { isTtsProvider, serverVoiceConfigured } from '#lib/server/voice/tts.js';
 import { isWakeWord } from '#lib/voice/intents.js';
 import { AiError, checkAiKey } from '#lib/server/voice/ai.js';
 import { isAiModel } from '#lib/voice/ai.js';
+import { STATES, isState } from '#lib/holidays.js';
+import {
+	holidaysFetchedAt,
+	refreshSchoolHolidays,
+	schoolHolidaysFor
+} from '#lib/server/holidays.js';
 
 const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
 const searchLimiter = new RateLimiter(30, 5 * 60 * 1000);
@@ -52,6 +58,14 @@ export const load: PageServerLoad = async (event) => {
 	const parent = member.role === 'parent';
 	return {
 		timezones: [...TIMEZONES],
+		states: STATES,
+		holidays:
+			parent && family.state
+				? {
+						count: (await schoolHolidaysFor(family.state)).length,
+						fetchedAt: (await holidaysFetchedAt(family.state))?.toISOString() ?? null
+					}
+				: null,
 		/** Whisper-Dienst für die Sprachsteuerung (nur für Eltern interessant) */
 		stt: parent ? await sttStatus() : null,
 		/** Spracherkennung und -ausgabe; der Schlüssel selbst verlässt den Server nie */
@@ -84,9 +98,25 @@ export const actions: Actions = {
 			const name = str(form, 'name', { label: 'Familienname', max: 60 });
 			const timezone = str(form, 'timezone', { label: 'Zeitzone' });
 			if (!TIMEZONES.has(timezone)) throw new FormError('Unbekannte Zeitzone.');
-			await db.update(families).set({ name, timezone }).where(eq(families.id, family.id));
+			const stateValue = raw(form, 'state');
+			if (stateValue && !isState(stateValue)) throw new FormError('Unbekanntes Bundesland.');
+			const state = stateValue || null;
+			await db.update(families).set({ name, timezone, state }).where(eq(families.id, family.id));
+			let note = '';
+			if (state && state !== family.state) {
+				try {
+					const count = await refreshSchoolHolidays(state);
+					note = count === 1 ? ' 1 Ferienzeitraum geladen.' : ` ${count} Ferienzeiträume geladen.`;
+				} catch (e) {
+					console.warn('Schulferien konnten nicht geladen werden', e);
+					note =
+						' Die Schulferien konnten gerade nicht geladen werden – FamHub versucht es später selbst.';
+				}
+			}
 			publish(family.id, 'family');
-			return { saved: 'Familieneinstellungen gespeichert.' };
+			publish(family.id, 'calendar');
+			publish(family.id, 'morning');
+			return { saved: `Familieneinstellungen gespeichert.${note}` };
 		} catch (e) {
 			return formFail(e);
 		}

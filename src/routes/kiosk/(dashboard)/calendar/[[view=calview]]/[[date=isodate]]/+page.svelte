@@ -26,6 +26,7 @@
 	import { addDays } from '#lib/chores/schedule.js';
 	import { WASTE_TYPES, pickupLabel, pickupsByDay } from '#lib/waste.js';
 	import WasteChip from '#lib/components/WasteChip.svelte';
+	import DayOff from '#lib/components/DayOff.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -43,6 +44,11 @@
 	const openEvent = $derived(data.events.find((e) => e.id === openId) ?? null);
 	const isParent = $derived(ctx.activeMember?.role === 'parent');
 	const wasteByDay = $derived(pickupsByDay(data.pickups));
+
+	/** Platz im Monatsfeld: Müll und Feiertage brauchen je eine Zeile */
+	function maxEvents(day: string) {
+		return 3 - (wasteByDay.has(day) ? 1 : 0) - (data.off[day] ? 1 : 0);
+	}
 	const month = $derived(data.date.slice(0, 7));
 	const weeks = $derived(
 		Array.from({ length: data.days.length / 7 }, (_, i) => data.days.slice(i * 7, i * 7 + 7))
@@ -167,6 +173,7 @@
 						<span class="text-2xl font-bold tabular-nums">{dayOfMonth(day)}.</span>
 						<span class="sr-only">Termin eintragen</span>
 					</button>
+					{#if data.off[day]}<div class="mb-2"><DayOff list={data.off[day]} size="sm" /></div>{/if}
 					{@render wasteIcons(day, 'sm')}
 					<div class="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
 						{#each byDay.get(day) ?? [] as e (e.id)}
@@ -247,15 +254,16 @@
 			{dayLabel(day, data.today)}, {list.length === 1 ? '1 Termin' : `${list.length} Termine`}
 		</span>
 		<span class="text-lg leading-tight font-bold" aria-hidden="true">{dayOfMonth(day)}</span>
+		{#if data.off[day]}<DayOff list={data.off[day]} size="xs" />{/if}
 		{@render wasteIcons(day, 'xs')}
-		{#each list.slice(0, wasteByDay.has(day) ? 2 : 3) as e (e.id)}
+		{#each list.slice(0, maxEvents(day)) as e (e.id)}
 			<span class="flex items-center gap-1 truncate text-sm leading-tight">
 				<span class="size-2.5 shrink-0 rounded-full" style="background: {color(e)}"></span>
 				<span class="truncate">{e.title}</span>
 			</span>
 		{/each}
-		{#if list.length > (wasteByDay.has(day) ? 2 : 3)}
-			<span class="text-xs text-muted">+{list.length - (wasteByDay.has(day) ? 2 : 3)} mehr</span>
+		{#if list.length > maxEvents(day)}
+			<span class="text-xs text-muted">+{list.length - maxEvents(day)} mehr</span>
 		{/if}
 	</button>
 {/snippet}
@@ -264,6 +272,7 @@
 	<div class="scrim" role="dialog" aria-modal="true" aria-label={dayLabel(openDay, data.today)}>
 		<div class="w-[40rem] space-y-4 panel p-8">
 			<h2 class="text-2xl font-bold">{dayLabel(openDay, data.today)}</h2>
+			{#if data.off[openDay]}<DayOff list={data.off[openDay]} size="md" />{/if}
 			{#if wasteByDay.has(openDay)}
 				<p class="flex flex-wrap items-center gap-2" data-testid="day-waste">
 					<span class="text-lg font-semibold text-warn">Müllabfuhr:</span>

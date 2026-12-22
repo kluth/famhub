@@ -21,6 +21,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, farbige Tonnen im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
 | Morgen       | Fahrplan in Bildern, Zeit bis zum Losgehen, was mit muss         | Losgehzeiten, Fahrplan, Mitbring-Regeln                |
+| Orga         | Ferien im Kalender, „Heute abholen: Papa“, Ferien-Countdown      | Elternbrief lesen, Fristen, Bringen & Abholen          |
 | Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“ – „Und morgen?“          | Ein-/ausschalten, Aktivierungswort, wer was darf, KI   |
 | Fotos        | Diashow als Bildschirmschoner, mit Uhr und Hinweisen             | Fotos hochladen, teilen oder aus Google Fotos wählen   |
 | Mitteilungen | –                                                                | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
@@ -33,6 +34,15 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 22 – Orga ✅
+
+- **Elternbrief lesen**: Foto vom Elternbrief, Aushang oder Zettel machen (bis zu 4 Seiten oder ein PDF) – Claude liest ihn und schlägt **Termine**, **Mitbringsel** („5 € Ausflugsgeld am Freitag“) und **Fristen** („Abschnitt unterschreiben bis Donnerstag“) vor, mit dem passenden Kind. Ihr prüft, ändert bei Bedarf und übernehmt nur, was passt: Termine landen im Kalender, Mitbringsel am richtigen Morgen auf der Mitnehmen-Liste, Fristen im Fristenwächter. Die Fotos werden im Browser verkleinert, gehen an Anthropic und werden in FamHub nicht gespeichert. Braucht denselben Anthropic-Schlüssel wie das Sprachverständnis (_Einstellungen → Verstehen_). Unter _Mehr → Elternbrief lesen_, höchstens 20 Briefe pro Stunde.
+- **Ferien & Feiertage je Bundesland**: In den Einstellungen das Bundesland wählen. FamHub lädt die Schulferien von [OpenHolidays](https://www.openholidaysapi.org) (wöchentlich aktualisiert) und kennt die Feiertage des Landes (Fronleichnam, Reformationstag, Allerheiligen, Buß- und Bettag …). Im Kalender stehen sie als Band über dem Tag, am Tablet zählt ein Countdown bis zu den nächsten Ferien, sechs Wochen vorher fragt eine Mitteilung „Betreuung und Urlaub schon geplant?“. Am Morgen sind Feiertage und – abschaltbar je Kind – Schulferien frei.
+- **Fristenwächter** unter _Mehr → Fristen_: Ausweis, Reisepass, TÜV, Verträge, Impfungen. Erinnert am Abend nach Wahl einen Tag, eine Woche, einen Monat oder drei Monate vorher und am Tag selbst, mit „✓ Erledigt“ direkt in der Mitteilung. Wiederkehrende Fristen (TÜV alle 2 Jahre, Ausweis alle 10) rücken beim Erledigen weiter.
+- **Bringen & Abholen** unter _Mehr → Bringen & Abholen_: fester Wochenplan je Kind („Mo: Papa bringt 7:30, Mama holt 16:00“), dazu die nächsten zwei Wochen mit Ausnahmen. „Ich kann nicht“ fragt die anderen Eltern per Mitteilung, „🙋 Ich mache das“ übernimmt direkt aus der Mitteilung. Ist am Abend vorher noch niemand eingetragen, kommt eine Warnung. Am Tablet steht „Heute abholen: Lina – Mama · 16:00“ und in der Morgenansicht „🚸 Papa bringt dich“. An Feiertagen und in den Ferien fällt es aus.
+- **Mitnehmen an einem Tag**: Unter _Mehr → Morgen_ lässt sich neben festen Wochentagen und Stichworten auch ein einzelner Tag wählen („Laterne am 11.11.“).
+- Mitteilungen zu Fristen, Ferien und Bringen & Abholen lassen sich unter _Mitteilungen_ abbestellen.
 
 ### Meilenstein 21 – Morgen ohne Stress ✅
 
