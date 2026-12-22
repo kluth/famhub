@@ -58,6 +58,8 @@ export type VoiceReply = {
 	followUp?: boolean;
 	/** Nichts sagen und still schließen (Nachhören hat nur Geräusche aufgefangen) */
 	silent?: boolean;
+	/** Timer am Tablet starten */
+	timer?: { seconds: number; label: string };
 };
 
 type Ctx = {
@@ -138,9 +140,17 @@ function nameOf(ctx: Ctx, id: string | null | undefined) {
 }
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
-const PLAIN = new Set<VoiceIntent['kind']>(['cancel', 'thanks', 'repeat', 'greet', 'time', 'date']);
+const PLAIN = new Set<VoiceIntent['kind']>([
+	'cancel',
+	'thanks',
+	'repeat',
+	'greet',
+	'time',
+	'date',
+	'timer'
+]);
 /** Danach ergibt Nachfragen keinen Sinn */
-const FINAL = new Set<VoiceIntent['kind']>(['cancel', 'thanks', 'unknown', 'navigate']);
+const FINAL = new Set<VoiceIntent['kind']>(['cancel', 'thanks', 'unknown', 'navigate', 'timer']);
 
 async function understand(
 	ctx: Ctx,
@@ -285,6 +295,13 @@ async function runIntent(
 		case 'navigate':
 			return reply(`Ich zeige dir ${KIOSK_PAGES[intent.page]}.`, { navigate: intent.page });
 
+		case 'timer': {
+			const span = durationWords(intent.seconds);
+			const what = intent.label ? `${span} ${intent.label}` : `Der Timer läuft: ${span}`;
+			return reply(`Okay! ${what}. Los geht's!`, {
+				timer: { seconds: intent.seconds, label: intent.label }
+			});
+		}
 		case 'time':
 			return reply(`Es ist ${timeWords(localTime(new Date(), family.timezone))}.`);
 		case 'date': {
@@ -610,4 +627,13 @@ async function countdownReply(
 		...holidays
 	].sort((a, b) => a.on.localeCompare(b.on))[0];
 	return reply(sleepsUntil(days(next.on), next.title, next.on));
+}
+
+/** „2 Minuten“, „eine Minute“, „30 Sekunden“, „1 Minute 30“ */
+export function durationWords(seconds: number): string {
+	const m = Math.floor(seconds / 60);
+	const s = seconds % 60;
+	if (m === 0) return `${s} Sekunden`;
+	const minutes = m === 1 ? 'eine Minute' : `${m} Minuten`;
+	return s ? `${minutes} ${s}` : minutes;
 }

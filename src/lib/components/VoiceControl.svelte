@@ -11,12 +11,14 @@
 		config,
 		onnavigate,
 		onactivity,
-		onchanged
+		onchanged,
+		ontimer
 	}: {
 		config: VoiceConfig;
 		onnavigate: (page: KioskPage) => void;
 		onactivity: () => void;
 		onchanged: () => void;
+		ontimer?: (seconds: number, label: string) => void;
 	} = $props();
 
 	// Die Konfiguration ändert sich nur mit einem Neuladen; das Objekt wird einmal erzeugt
@@ -24,8 +26,14 @@
 	const voice = new VoiceAssistant(config, {
 		navigate: (p) => onnavigate(p),
 		activity: () => onactivity(),
-		changed: () => onchanged()
+		changed: () => onchanged(),
+		timer: (seconds, label) => ontimer?.(seconds, label)
 	});
+
+	/** Von außen etwas ansagen lassen (Morgen-Ansage, Timer abgelaufen) */
+	export function announce(text: string) {
+		return voice.announce(text);
+	}
 
 	// svelte-ignore state_referenced_locally
 	const wakeLabel =

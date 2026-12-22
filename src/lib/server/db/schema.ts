@@ -10,7 +10,8 @@ import {
 	uniqueIndex,
 	index,
 	primaryKey,
-	customType
+	customType,
+	jsonb
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -91,6 +92,12 @@ export const families = pgTable('families', {
 	/** Nachtruhe (volle Stunden): Bildschirm dunkel statt Fotos */
 	nightStart: integer('night_start').notNull().default(22),
 	nightEnd: integer('night_end').notNull().default(6),
+	/** Morgenansicht am Tablet: so viele Minuten vor dem ersten Losgehen */
+	morningLeadMinutes: integer('morning_lead_minutes').notNull().default(90),
+	/** Wetter-Tipps (Regenjacke, Mütze, Sonnencreme) auf der Mitbringliste */
+	morningWeather: boolean('morning_weather').notNull().default(true),
+	/** Bei der ersten Bewegung am Morgen den Tag ansagen */
+	morningAnnounce: boolean('morning_announce').notNull().default(true),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -693,3 +700,65 @@ export const photos = pgTable(
 		uniqueIndex('photos_source_ref_idx').on(t.familyId, t.sourceRef)
 	]
 );
+
+/** Ein Schritt im Morgen-Fahrplan eines Kindes („🪥 Zähne putzen“) */
+export type MorningStep = { id: string; icon: string; label: string };
+
+/**
+ * Morgen eines Mitglieds: Losgehzeit je Wochentag (Index 0 = Montag … 6 = Sonntag, leer = frei),
+ * Wegzeit für Termine aus dem Kalender und die Schritte bis zum Losgehen.
+ */
+export const morningPlans = pgTable('morning_plans', {
+	memberId: uuid('member_id')
+		.primaryKey()
+		.references(() => members.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	leaveTimes: text('leave_times').array().notNull().default(['', '', '', '', '', '', '']),
+	travelMinutes: integer('travel_minutes').notNull().default(15),
+	steps: jsonb('steps').$type<MorningStep[]>().notNull().default([]),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});
+
+/**
+ * Was ein Kind mitnehmen muss: an festen Wochentagen oder wenn heute ein Termin das Stichwort
+ * enthält („Schwimmen“ → Badesachen). memberId leer = alle mit Morgen-Fahrplan.
+ */
+export const packRules = pgTable(
+	'pack_rules',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
+		/** 1 = Montag … 7 = Sonntag; leer bei Stichwort-Regeln = jeden Tag */
+		weekdays: integer('weekdays').array().notNull().default([]),
+		keyword: text('keyword'),
+		item: text('item').notNull(),
+		icon: text('icon').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('pack_rules_family_idx').on(t.familyId)]
+);
+
+/** Was am Tablet heute schon abgehakt ist (Schritte und eingepackte Sachen) */
+export const morningProgress = pgTable(
+	'morning_progress',
+	{
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		steps: text('steps').array().notNull().default([]),
+		packed: text('packed').array().notNull().default([])
+	},
+	(t) => [primaryKey({ columns: [t.memberId, t.day] })]
+);
+
+export type MorningPlan = typeof morningPlans.$inferSelect;
+export type PackRule = typeof packRules.$inferSelect;

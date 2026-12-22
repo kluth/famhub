@@ -20,6 +20,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Essen        | Wochenplan mit großen Bildern, Eltern planen per Tipp            | Wochenplan, Lieblingsgerichte, Zutaten einkaufen       |
 | Müllabfuhr   | „Morgen rausstellen: 🟡 Gelber Sack“, farbige Tonnen im Kalender | Abfuhrkalender der Stadt (iCal) oder fester Rhythmus   |
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
+| Morgen       | Fahrplan in Bildern, Zeit bis zum Losgehen, was mit muss         | Losgehzeiten, Fahrplan, Mitbring-Regeln                |
 | Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“ – „Und morgen?“          | Ein-/ausschalten, Aktivierungswort, wer was darf, KI   |
 | Fotos        | Diashow als Bildschirmschoner, mit Uhr und Hinweisen             | Fotos hochladen, teilen oder aus Google Fotos wählen   |
 | Mitteilungen | –                                                                | Erinnerungen, Belohnungen, neue Nachrichten (Push)     |
@@ -32,6 +33,18 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 21 – Morgen ohne Stress ✅
+
+- **Morgenansicht am Tablet**: Vor dem Losgehen (Standard 90 Minuten vorher) zeigt die Startseite für jedes Kind eine Spalte:
+  - **Fahrplan in Bildern** zum Abhaken: Klo → Anziehen → Frühstück → Zähne → Ranzen → Schuhe. Große Bilder für Kinder, die noch nicht lesen, Text für die anderen. Ist alles abgehakt, gibt es Konfetti.
+  - **Sichtbare Zeit**: Eine Scheibe schrumpft bis zum Losgehen, „noch 12 Minuten“. Grün, ab 15 Minuten gelb, ab 5 Minuten rot.
+  - **Mitnehmen**: was heute mit muss – an festen Wochentagen („Mittwoch: Turnbeutel“), wenn ein Termin des Kindes ein Stichwort enthält („Schwimm…“ → Badesachen) und nach dem Wetter (Regenjacke, Mütze und Handschuhe, Sonnencreme).
+  - „Übersicht“ führt zurück zur normalen Startseite. Solange die Morgenansicht offen ist, bleiben Bildschirmschoner und Abdunkeln aus.
+- **Losgehzeit**: fest je Kind und Wochentag. Steht ein Termin am Vormittag im Kalender, der früher losgehen verlangt („Zahnarzt 7:30“), gilt dessen Beginn minus Wegzeit. An bundesweiten Feiertagen und bei ganztägigen Terminen wie „Herbstferien“, „Kita Schließtag“ oder „Lina krank“ ist frei.
+- **Morgen-Ansage**: Bei der ersten Bewegung vor dem Tablet (Bewegungserkennung von Fully, Plus) sagt es den Tag an: „Guten Morgen! Heute ist Mittwoch. Draußen sind es 4 Grad – Leichter Regen. Lina, los geht es um 7 Uhr 35. Denk an Turnbeutel und Regenjacke.“ Einmal am Tag; ohne Bewegungserkennung beim ersten Antippen. Braucht die Sprachsteuerung.
+- **Sprach-Timer**: „Hallo Tablet, zwei Minuten Zähneputzen“ oder „Stell einen Timer auf fünf Minuten“. Eine große Scheibe zählt herunter, am Ende sagt das Tablet „Die Zeit ist um!“.
+- Einstellen unter _Mehr → Morgen_: Losgehzeiten, Wegzeit, Fahrplan (mit Vorschlag zum Übernehmen), Mitbring-Regeln, Wetter-Tipps und Ansage.
 
 ### Meilenstein 20 – Sprache aus dem Zusammenhang ✅
 
@@ -503,7 +516,7 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
 4. Empfohlene Einstellungen in Fully:
    - _Kiosk Mode_ aktivieren (PIN für das Verlassen setzen)
    - _Keep Screen On_, _Launch on Boot_
-   - _Motion Detection_ (Plus): Bewegungserkennung über die Frontkamera einschalten und das Display bei Bewegung einschalten lassen. Dazu einen Bildschirm-Aus-Timer von z. B. 5 Minuten setzen, dann geht das Display aus, wenn niemand in der Nähe ist.
+   - _Motion Detection_ (Plus): Bewegungserkennung über die Frontkamera einschalten und das Display bei Bewegung einschalten lassen. Die erste Bewegung am Morgen löst außerdem die Morgen-Ansage aus; dafür unter _Advanced Web Settings_ **Enable JavaScript Interface** einschalten. Dazu einen Bildschirm-Aus-Timer von z. B. 5 Minuten setzen, dann geht das Display aus, wenn niemand in der Nähe ist.
    - _Pull to Refresh_ ausschalten, damit beim Wischen nichts aus Versehen neu lädt.
    - Benachrichtigungen braucht das Tablet nicht, die gehen an die Handys.
 5. In den Android-Einstellungen die Akku-Optimierung für Fully deaktivieren.

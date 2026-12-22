@@ -38,6 +38,7 @@ const INTENT_KINDS = new Set<VoiceIntent['kind']>([
 	'chores.done',
 	'shopping.add',
 	'shopping.read',
+	'timer',
 	'unknown'
 ]);
 

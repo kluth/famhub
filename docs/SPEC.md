@@ -101,7 +101,7 @@ Foto-Diashow · Home-Assistant-Integration · weitere Sprachen · Taschengeld ·
 
 ### Datenmodell (Skizze)
 
-`users` · `families` (inkl. Postleitzahl und Märkte für Angebote, Bildschirmschoner und Nachtruhe, Sprachsteuerung: Erkennung, Ausgabe, verschlüsselter ElevenLabs-Schlüssel, Nachhören, verschlüsselter Anthropic-Schlüssel und Modell) · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen, Sprach-Freigabe; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` (inkl. übernommenem Angebot: Markt, Preis, letzter Tag) · `shopping_catalog` (gelernte Kategorien, Häufigkeit, eigener letzter Preis) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `calendar_filters` (Termine ausblenden: „Titel enthält …“, nur für mich oder nur nicht am Tablet) · `countdowns` · `notice_log` (verschickte Tages-Hinweise) · `dishes` (Lieblingsgerichte und Rezeptbuch: Zutaten, Portionen, Zubereitung, Bild, Quelle aus der Rezeptsuche) · `meals` (Essensplan je Tag und Mahlzeit) · `waste_rules` (feste Abfuhr-Rhythmen) · `waste_pickups` (Termine aus dem iCal-Abfuhrkalender) · `photos` (Bildschirmschoner: verkleinertes Foto und Vorschaubild, Herkunft, Google-ID gegen Doppelte) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel, Google-Zugang, Token-Schlüssel)
+`users` · `families` (inkl. Postleitzahl und Märkte für Angebote, Bildschirmschoner und Nachtruhe, Sprachsteuerung: Erkennung, Ausgabe, verschlüsselter ElevenLabs-Schlüssel, Nachhören, verschlüsselter Anthropic-Schlüssel und Modell, Morgenansicht: Vorlauf, Wetter-Tipps, Ansage) · `sessions` · `members` (Rolle, Avatar, Farbe, PIN, Mitteilungs-Einstellungen, Sprach-Freigabe; Eltern mit `user_id`) · `invites` · `devices` · `device_pairings` · `posts` · `shopping_lists` · `shopping_items` (inkl. übernommenem Angebot: Markt, Preis, letzter Tag) · `shopping_catalog` (gelernte Kategorien, Häufigkeit, eigener letzter Preis) · `chores` · `chore_completions` (je Zeitraum und Person) · `points_ledger` · `rewards` · `redemptions` · `google_accounts` (verschlüsselte Refresh-Tokens) · `calendars` (Google oder lokal, Person, Farbe) · `events` (inkl. ausstehender Änderungen für Google) · `calendar_filters` (Termine ausblenden: „Titel enthält …“, nur für mich oder nur nicht am Tablet) · `countdowns` · `notice_log` (verschickte Tages-Hinweise) · `dishes` (Lieblingsgerichte und Rezeptbuch: Zutaten, Portionen, Zubereitung, Bild, Quelle aus der Rezeptsuche) · `meals` (Essensplan je Tag und Mahlzeit) · `waste_rules` (feste Abfuhr-Rhythmen) · `waste_pickups` (Termine aus dem iCal-Abfuhrkalender) · `morning_plans` (Losgehzeit je Wochentag, Wegzeit, Fahrplan-Schritte) · `pack_rules` (Mitnehmen an Wochentagen oder bei Stichwort) · `morning_progress` (heute Abgehaktes) · `photos` (Bildschirmschoner: verkleinertes Foto und Vorschaubild, Herkunft, Google-ID gegen Doppelte) · `push_subscriptions` · `server_settings` (VAPID-Schlüssel, Google-Zugang, Token-Schlüssel)
 
 Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vorab erzeugt, sondern aus der Regel berechnet. Gespeichert wird nur, was erledigt ist.
 
@@ -122,6 +122,27 @@ Alles Fachliche hängt an `family_id`. Wiederkehrende Aufgaben werden nicht vora
 13. ✅ **Angebote und Preise** (marktguru-Prospektangebote je Postleitzahl und gewählten Märkten, an passenden Artikeln und frei suchbar; übernommene Angebote mit Markt am Artikel; Preis je Artikel und Summe aus Angebot, eigenem Preis oder typischem Preis)
 14. ✅ **Bildschirmschoner mit Fotos** (Diashow nach einstellbarer Wartezeit mit Uhr, Wetter und Hinweisen, einstellbare Nachtruhe; Fotos hochladen (im Browser verkleinert), per „Teilen“ aus der Galerie oder über die Google-Photos-Picker-API, gespeichert in der eigenen Datenbank)
 15. ✅ **Sprache aus dem Zusammenhang** (Gesprächsgedächtnis je Tablet für Nachfragen wie „Und morgen?“, „Und Paul?“, „Und Brot“, „Wie bitte?“; kurzes Nachhören ohne Aktivierungswort; mehr Alltagssätze in den Regeln; optional Claude mit eigenem Anthropic-Schlüssel für freie Sätze – strukturierte Ausgabe, streng gegen die Daten der Familie geprüft, Regeln als Ersatz)
+16. ✅ **Morgen** (Fahrplan in Bildern je Kind zum Abhaken, sichtbare Zeit bis zum Losgehen, Mitbringliste aus Wochentag-Regeln, Kalender-Stichwörtern und Wetter; Losgehzeit je Wochentag, früher Termin minus Wegzeit gewinnt; frei an bundesweiten Feiertagen und bei ganztägigen „Ferien/Urlaub/krank/Schließtag“-Terminen; Morgen-Ansage bei der ersten Bewegung (Fully `onMotion`); Sprach-Timer)
+
+### Fahrplan aus dem Interview (Dezember 2026)
+
+Gewünscht, in dieser Reihenfolge:
+
+1. **Orga-Paket**
+   - Elternbrief-Scanner: Foto → Claude schlägt Termine, Mitbringsel (landen am Tag auf der Mitbringliste) und Fristen („Unterschreiben bis Do“) vor; Eltern bestätigen. Nur mit eigenem Anthropic-Schlüssel, Fotos gehen an Anthropic.
+   - Schulferien und regionale Feiertage des Bundeslands automatisch (frei im Morgen-Fahrplan, Vorwarnung „Herbstferien in 8 Wochen“).
+   - Fristenwächter: Pass, TÜV, Verträge, Versicherungen mit gestaffelten Erinnerungen (90/30/7 Tage).
+   - Wer bringt, wer holt ab: Wochenansicht je Kind, Lücken-Warnung, Tausch-Anfrage per Push.
+2. **Motivations-Paket**
+   - Familien-Glas: gemeinsames Ziel aller Kinder zusätzlich zu den Einzelpunkten.
+   - Gewohnheits-Garten: klappt eine Routine etwa 6 Wochen, „blüht“ sie und gibt keine Punkte mehr.
+   - „Wer ist dran?“: merkt sich die Reihenfolge bei Streitpunkten (vorne sitzen, Geschichte aussuchen).
+3. **Smart-Home-Paket** (vorhanden: SwitchBot Schloss, Numpad, Relais mit Licht/Gerät; X-Sense-Rauchmelder; FritzBox; Alexa/Google Home)
+   - SwitchBot (offizielle Cloud-API, Token + Secret in der Web-UI): Schloss-Status am Tablet und abends Push, wenn offen; nur **Abschließen** per Tablet/Sprache, Öffnen bewusst nicht; Numpad-Codes auf Zeit für Gäste (mit Gastzugang); Relais schalten (unkritisch, jeder am Tablet).
+   - Rauchalarm von X-Sense als Vollbild und Push – nur über einen inoffiziellen Weg, kann brechen.
+   - Ansagen über Alexa/Google in anderen Räumen (aufwendig, eher zuletzt).
+
+Weitere Ideen aus dem Brainstorming, noch nicht gewählt: Statusampel und externes Backup mit Wiederherstellungstest, Gastzugang für Oma/Babysitter, ruhigere Startseite je Tageszeit, Familienzeit-Modus, Gesundheitsakte/Impfwecker, Packlisten, Geschenkideen, Wochenbriefing, Gefühls-Check-in, Jahresrückblick.
 
 ## 8. Offene Punkte / Risiken
 

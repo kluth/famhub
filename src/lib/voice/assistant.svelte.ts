@@ -30,6 +30,7 @@ type Reply = {
 	understood: boolean;
 	followUp?: boolean;
 	silent?: boolean;
+	timer?: { seconds: number; label: string };
 };
 
 type Recognizer = {
@@ -103,6 +104,7 @@ export class VoiceAssistant {
 			navigate: (page: KioskPage) => void;
 			activity: () => void;
 			changed: () => void;
+			timer?: (seconds: number, label: string) => void;
 		}
 	) {}
 
@@ -367,6 +369,7 @@ export class VoiceAssistant {
 		this.pending = reply.pending ?? null;
 		this.hooks.changed();
 		if (reply.navigate) this.hooks.navigate(reply.navigate);
+		if (reply.timer) this.hooks.timer?.(reply.timer.seconds, reply.timer.label);
 		await this.speak(reply.say);
 		if (this.stopped) return;
 		if (this.pending && this.overlay) {
@@ -381,6 +384,24 @@ export class VoiceAssistant {
 		}
 		this.backToListening();
 		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+	}
+
+	/**
+	 * Etwas von sich aus sagen (Morgen-Ansage, Timer abgelaufen). Nur wenn das Tablet gerade
+	 * nicht mitten in einem Gespräch ist. Der Server liest nur Texte vor, die er selbst
+	 * geschickt hat, oder feste Ansagen.
+	 */
+	async announce(text: string): Promise<boolean> {
+		if (this.mode === 'recording' || ['thinking', 'speaking'].includes(this.status)) return false;
+		clearTimeout(this.closeTimer);
+		this.overlay = true;
+		this.transcript = '';
+		this.reply = text;
+		await this.speak(text);
+		if (this.stopped) return true;
+		this.backToListening();
+		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+		return true;
 	}
 
 	private async nothingHeard() {

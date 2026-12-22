@@ -16,11 +16,12 @@ import { WASTE_HORIZON_DAYS, pickupHint, upcomingPickupDays } from '#lib/waste.j
 import { currentSlot, nextMeal } from '#lib/meals.js';
 import { hourIn } from '#lib/time.js';
 import { liveKey } from '#lib/live-topics.js';
+import { morningFor } from '#lib/server/morning.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
-	event.depends(liveKey('meals'));
+	event.depends(liveKey('meals'), liveKey('morning'));
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -30,6 +31,7 @@ export const load: PageServerLoad = async (event) => {
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
 	]);
+	const morning = await morningFor(family, today, events, weather);
 	// Offene Aufgaben pro Person (null = „wer mag“)
 	const open = new Map<string | null, number>();
 	let total = 0;
@@ -47,6 +49,7 @@ export const load: PageServerLoad = async (event) => {
 		meal: nextMeal(todayMeals, currentSlot(hourIn(new Date(), family.timezone))),
 		posts,
 		weather,
+		morning,
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))

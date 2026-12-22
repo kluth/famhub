@@ -18,6 +18,7 @@
 		"src/lib/waste.ts",
 		"src/lib/photos.ts",
 		"src/lib/screensaver.ts",
+		"src/lib/morning.ts",
 		"src/lib/shopping/categories.ts",
 		"src/lib/shopping/parse.ts",
 		"src/lib/voice/audio.ts",

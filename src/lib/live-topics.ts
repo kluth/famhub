@@ -11,7 +11,8 @@ export const LIVE_TOPICS = [
 	'chores',
 	'calendar',
 	'meals',
-	'photos'
+	'photos',
+	'morning'
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 

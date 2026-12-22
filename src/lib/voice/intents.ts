@@ -6,7 +6,7 @@ import type { MealSlot } from '#lib/meals.js';
 import { classifyWaste, type WasteType } from '#lib/waste.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { HOLIDAYS } from './holidays.js';
-import { fold, similarity, titleScore, tokenize, type Token } from './text.js';
+import { fold, numberWord, similarity, titleScore, tokenize, type Token } from './text.js';
 
 export const VOICE_WAKE_WORDS = [
 	{ value: 'hallo tablet', label: 'Hallo Tablet' },
@@ -67,6 +67,7 @@ export type VoiceIntent =
 	| { kind: 'chores.done'; choreIds: string[] }
 	| { kind: 'shopping.add'; items: string[]; listId: string | null }
 	| { kind: 'shopping.read'; listId: string | null }
+	| { kind: 'timer'; seconds: number; label: string }
 	| { kind: 'unknown' };
 
 export type VoiceContext = {
@@ -377,6 +378,94 @@ export function extractShoppingItems(tokens: Token[], lists: VoiceContext['lists
 	};
 }
 
+const TIMER_WORDS = new Set(['timer', 'wecker', 'stoppuhr', 'sanduhr', 'countdown', 'eieruhr']);
+const TIMER_UNITS: Record<string, number> = {
+	sekunde: 1,
+	sekunden: 1,
+	sek: 1,
+	minute: 60,
+	minuten: 60,
+	min: 60,
+	minuetchen: 60,
+	stunde: 3600
+};
+const TIMER_NUMBERS: Record<string, number> = {
+	elf: 11,
+	zwoelf: 12,
+	fuenfzehn: 15,
+	zwanzig: 20,
+	fuenfundzwanzig: 25,
+	dreissig: 30,
+	vierzig: 40,
+	fuenfundvierzig: 45,
+	fuenfzig: 50,
+	sechzig: 60,
+	halbe: 0.5,
+	anderthalb: 1.5,
+	eineinhalb: 1.5,
+	paar: 2
+};
+const TIMER_FILLERS = new Set([
+	'bitte',
+	'okay',
+	'ok',
+	'stell',
+	'stelle',
+	'starte',
+	'start',
+	'starten',
+	'mach',
+	'mache',
+	'einen',
+	'eine',
+	'ein',
+	'mal',
+	'auf',
+	'fuer',
+	'fuers',
+	'zum',
+	'zur',
+	'lang',
+	'noch',
+	'an',
+	'jetzt',
+	'kannst',
+	'du',
+	'mir',
+	'uns',
+	'stellen',
+	'machen'
+]);
+export const MAX_TIMER_SECONDS = 3600;
+
+/**
+ * Timer: „Zwei Minuten Zähneputzen“, „Stell einen Timer auf fünf Minuten“,
+ * „Timer 30 Sekunden“. Beginnt der Satz nicht mit der Dauer, braucht es ein Wort wie „Timer“.
+ */
+export function parseTimer(tokens: Token[]): { seconds: number; label: string } | null {
+	const w = tokens.map((t) => t.norm);
+	const unitIdx = w.findIndex((x, i) => i > 0 && x in TIMER_UNITS);
+	if (unitIdx < 1) return null;
+	const amountWord = w[unitIdx - 1];
+	const amount = numberWord(amountWord) ?? TIMER_NUMBERS[amountWord] ?? null;
+	if (amount === null || amount <= 0) return null;
+	const before = w.slice(0, unitIdx - 1);
+	const startsWithAmount = before.every((x) => TIMER_FILLERS.has(x));
+	if (!startsWithAmount && !w.some((x) => TIMER_WORDS.has(x))) return null;
+	const seconds = Math.round(amount * TIMER_UNITS[w[unitIdx]]);
+	if (seconds < 5 || seconds > MAX_TIMER_SECONDS) return null;
+	const keep = (t: Token) => !TIMER_FILLERS.has(t.norm) && !TIMER_WORDS.has(t.norm);
+	let label = tokens.slice(unitIdx + 1).filter(keep);
+	if (label.length === 0) label = tokens.slice(0, unitIdx - 1).filter(keep);
+	return {
+		seconds,
+		label: label
+			.map((t) => t.raw)
+			.join(' ')
+			.slice(0, 30)
+	};
+}
+
 /**
  * „Wir haben keine Milch mehr“, „Der Kaffee ist alle“, „Das Klopapier ist leer“:
  * Etwas ist ausgegangen → gehört auf die Liste.
@@ -487,6 +576,9 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		hasPhrase(w, 'was weisst du')
 	)
 		return result({ kind: 'help' });
+
+	const timer = parseTimer(all);
+	if (timer) return result({ kind: 'timer', ...timer });
 
 	// „Ich geh gleich einkaufen“: dann will man wissen, was auf der Liste steht
 	const markerIdx = all.findIndex((t) => isListWord(t.norm));

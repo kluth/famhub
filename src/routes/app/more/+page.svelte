@@ -5,6 +5,7 @@
 	import Images from '@lucide/svelte/icons/images';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
+	import Sunrise from '@lucide/svelte/icons/sunrise';
 	import Tablet from '@lucide/svelte/icons/tablet';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Users from '@lucide/svelte/icons/users';
@@ -18,6 +19,12 @@
 			label: 'Essensplan',
 			icon: Utensils,
 			hint: 'Was gibt es diese Woche?'
+		},
+		{
+			href: '/app/morning',
+			label: 'Morgen',
+			icon: Sunrise,
+			hint: 'Losgehzeiten, Fahrplan in Bildern, was mit muss'
 		},
 		{
 			href: '/app/countdowns',

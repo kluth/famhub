@@ -6,7 +6,8 @@
 export const VOICE_PHRASES = {
 	failed: 'Das hat leider nicht geklappt. Versuch es bitte noch einmal.',
 	nothingHeard: 'Ich habe nichts gehört.',
-	nothingHeardAgain: 'Ich habe nichts gehört. Frag mich einfach noch einmal.'
+	nothingHeardAgain: 'Ich habe nichts gehört. Frag mich einfach noch einmal.',
+	timerDone: 'Die Zeit ist um!'
 } as const;
 
 /** Hörprobe in den Einstellungen */

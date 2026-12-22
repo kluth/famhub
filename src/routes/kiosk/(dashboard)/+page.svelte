@@ -13,6 +13,11 @@
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
 	import WastePanel from '#lib/components/WastePanel.svelte';
+	import MorningBoard from '#lib/components/MorningBoard.svelte';
+	import { invalidate } from '$app/navigation';
+	import { inWindow } from '#lib/morning.js';
+	import { localTime } from '#lib/time.js';
+	import { liveKey } from '#lib/live-topics.js';
 	import { addDays } from '#lib/chores/schedule.js';
 	import { eventColor, groupByDay, timeLabel } from '#lib/calendar/view.js';
 	import type { PageProps } from './$types';
@@ -23,6 +28,9 @@
 	type Post = (typeof data.posts)[number];
 
 	let composing = $state(false);
+	let now = $state(new Date());
+	/** „Übersicht“ gedrückt: bis morgen nicht wieder in die Morgenansicht */
+	let morningClosed = $state<string | null>(null);
 	let openPostId = $state<string | null>(null);
 
 	const activeMember = $derived(ctx.activeMember);
@@ -30,6 +38,29 @@
 		groupByDay(data.events, [data.today, addDays(data.today, 1)], data.family.timezone)
 	);
 	const openPost = $derived(data.posts.find((p) => p.id === openPostId) ?? null);
+
+	const showMorning = $derived(
+		morningClosed !== data.morning.day &&
+			inWindow(data.morning.window, localTime(now, data.family.timezone)) &&
+			data.morning.children.some((c) => c.leaveAt)
+	);
+
+	$effect(() => {
+		const tick = setInterval(() => (now = new Date()), 10_000);
+		return () => clearInterval(tick);
+	});
+
+	async function toggleMorning(memberId: string, kind: 'steps' | 'packed', key: string) {
+		try {
+			await fetch('/kiosk/morning', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ toggle: kind, memberId, key })
+			});
+		} finally {
+			await invalidate(liveKey('morning'));
+		}
+	}
 
 	// Bei automatischer Abmeldung offene Dialoge schließen
 	$effect(() => {
@@ -51,118 +82,128 @@
 	}
 </script>
 
-<div class="grid min-h-0 grow grid-cols-3 grid-rows-[minmax(0,1fr)] gap-5">
-	<section
-		class="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-5"
-		aria-labelledby="today-heading"
-	>
-		<h2 id="today-heading" class="sr-only">Heute</h2>
-		<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
-		<a href="/kiosk/calendar" class="block shrink-0" data-testid="today-events">
-			{#each [data.today, addDays(data.today, 1)] as day (day)}
-				{@render dayEvents(day, eventsByDay.get(day) ?? [])}
-			{/each}
-		</a>
-		{#if data.pickupDays.length}
-			<section
-				class="shrink-0 rounded-control border-2 px-4 py-3 {data.waste
-					? 'border-warn bg-warn-soft'
-					: 'border-line bg-raised'}"
-				data-testid="waste-card"
-			>
-				<WastePanel hint={data.waste} days={data.pickupDays} today={data.today} variant="kiosk" />
-			</section>
-		{/if}
-		{#if data.meal}
-			<a
-				href="/kiosk/meals"
-				class="flex shrink-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2 active:bg-overlay"
-				data-testid="today-meal"
-			>
-				<span class="text-2xl" aria-hidden="true">{data.meal.icon}</span>
-				<span class="min-w-0 grow">
-					<span class="block text-sm font-bold text-accent">
-						Heute {SLOT_LABELS[data.meal.slot]}:
-					</span>
-					<span class="block text-lg font-semibold break-words hyphens-auto">
-						{data.meal.title}
-					</span>
-				</span>
-			</a>
-		{/if}
-		{#if data.special.length > 0}
-			<ul class="shrink-0 space-y-2" aria-label="Bald">
-				{#each data.special as day (day.key)}
-					<li
-						class="flex items-center gap-3 rounded-control border px-3 py-2 {day.days === 0
-							? 'border-warn/50 bg-warn-soft'
-							: 'border-line bg-raised'}"
-						data-testid="special-chip"
-					>
-						<span class="text-2xl" aria-hidden="true">{day.icon}</span>
-						<span class="min-w-0 grow font-semibold break-words hyphens-auto">
-							{specialTitle(day)}
-						</span>
-						<span class="shrink-0 text-muted">{sleepLabel(day.days)}</span>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-		<a
-			href="/kiosk/chores"
-			class="mt-auto block shrink-0 rounded-control border border-line bg-raised p-4 active:bg-overlay"
-			data-testid="chores-summary"
+{#if showMorning}
+	<MorningBoard
+		morning={data.morning}
+		members={data.members}
+		{now}
+		ontoggle={toggleMorning}
+		onclose={() => (morningClosed = data.morning.day)}
+	/>
+{:else}
+	<div class="grid min-h-0 grow grid-cols-3 grid-rows-[minmax(0,1fr)] gap-5">
+		<section
+			class="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-5"
+			aria-labelledby="today-heading"
 		>
-			<p class="mb-2 flex items-center gap-2 text-lg font-bold">
-				<ListChecks class="size-5 text-accent" aria-hidden="true" />Aufgaben
-			</p>
-			{#if data.chores.total === 0}
-				<p class="text-muted">Heute nichts zu tun.</p>
-			{:else if data.chores.open.length === 0}
-				<p class="text-lg font-bold text-success">Alles erledigt!</p>
-			{:else}
-				<ul class="flex flex-wrap gap-3">
-					{#each data.chores.open as entry (entry.memberId)}
-						{@render openEntry(entry.count, memberOf(entry.memberId))}
+			<h2 id="today-heading" class="sr-only">Heute</h2>
+			<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
+			<a href="/kiosk/calendar" class="block shrink-0" data-testid="today-events">
+				{#each [data.today, addDays(data.today, 1)] as day (day)}
+					{@render dayEvents(day, eventsByDay.get(day) ?? [])}
+				{/each}
+			</a>
+			{#if data.pickupDays.length}
+				<section
+					class="shrink-0 rounded-control border-2 px-4 py-3 {data.waste
+						? 'border-warn bg-warn-soft'
+						: 'border-line bg-raised'}"
+					data-testid="waste-card"
+				>
+					<WastePanel hint={data.waste} days={data.pickupDays} today={data.today} variant="kiosk" />
+				</section>
+			{/if}
+			{#if data.meal}
+				<a
+					href="/kiosk/meals"
+					class="flex shrink-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2 active:bg-overlay"
+					data-testid="today-meal"
+				>
+					<span class="text-2xl" aria-hidden="true">{data.meal.icon}</span>
+					<span class="min-w-0 grow">
+						<span class="block text-sm font-bold text-accent">
+							Heute {SLOT_LABELS[data.meal.slot]}:
+						</span>
+						<span class="block text-lg font-semibold break-words hyphens-auto">
+							{data.meal.title}
+						</span>
+					</span>
+				</a>
+			{/if}
+			{#if data.special.length > 0}
+				<ul class="shrink-0 space-y-2" aria-label="Bald">
+					{#each data.special as day (day.key)}
+						<li
+							class="flex items-center gap-3 rounded-control border px-3 py-2 {day.days === 0
+								? 'border-warn/50 bg-warn-soft'
+								: 'border-line bg-raised'}"
+							data-testid="special-chip"
+						>
+							<span class="text-2xl" aria-hidden="true">{day.icon}</span>
+							<span class="min-w-0 grow font-semibold break-words hyphens-auto">
+								{specialTitle(day)}
+							</span>
+							<span class="shrink-0 text-muted">{sleepLabel(day.days)}</span>
+						</li>
 					{/each}
 				</ul>
 			{/if}
-		</a>
-	</section>
-
-	<section
-		class="col-span-2 flex min-h-0 flex-col rounded-card border border-line bg-surface p-5"
-		aria-labelledby="board-heading"
-	>
-		<div class="mb-4 flex items-center justify-between">
-			<h2 id="board-heading" class="flex items-center gap-2.5 text-2xl font-bold">
-				<StickyNote class="size-6 text-accent" aria-hidden="true" />Pinnwand
-			</h2>
-			<button
-				type="button"
-				class="btn-primary min-h-14 px-6 text-xl"
-				onclick={startCompose}
-				aria-label="Neue Notiz"
+			<a
+				href="/kiosk/chores"
+				class="mt-auto block shrink-0 rounded-control border border-line bg-raised p-4 active:bg-overlay"
+				data-testid="chores-summary"
 			>
-				<Plus class="size-6" aria-hidden="true" />Notiz
-			</button>
-		</div>
-		{#if data.posts.length === 0}
-			<p class="m-auto text-xl text-muted">Noch keine Nachrichten – schreib die erste!</p>
-		{:else}
-			<div class="grid min-h-0 grid-cols-2 content-start gap-4 overflow-y-auto p-1">
-				{#each data.posts as post (post.id)}
-					<Note
-						{post}
-						timezone={data.family.timezone}
-						size="lg"
-						onclick={() => (openPostId = post.id)}
-					/>
-				{/each}
+				<p class="mb-2 flex items-center gap-2 text-lg font-bold">
+					<ListChecks class="size-5 text-accent" aria-hidden="true" />Aufgaben
+				</p>
+				{#if data.chores.total === 0}
+					<p class="text-muted">Heute nichts zu tun.</p>
+				{:else if data.chores.open.length === 0}
+					<p class="text-lg font-bold text-success">Alles erledigt!</p>
+				{:else}
+					<ul class="flex flex-wrap gap-3">
+						{#each data.chores.open as entry (entry.memberId)}
+							{@render openEntry(entry.count, memberOf(entry.memberId))}
+						{/each}
+					</ul>
+				{/if}
+			</a>
+		</section>
+
+		<section
+			class="col-span-2 flex min-h-0 flex-col rounded-card border border-line bg-surface p-5"
+			aria-labelledby="board-heading"
+		>
+			<div class="mb-4 flex items-center justify-between">
+				<h2 id="board-heading" class="flex items-center gap-2.5 text-2xl font-bold">
+					<StickyNote class="size-6 text-accent" aria-hidden="true" />Pinnwand
+				</h2>
+				<button
+					type="button"
+					class="btn-primary min-h-14 px-6 text-xl"
+					onclick={startCompose}
+					aria-label="Neue Notiz"
+				>
+					<Plus class="size-6" aria-hidden="true" />Notiz
+				</button>
 			</div>
-		{/if}
-	</section>
-</div>
+			{#if data.posts.length === 0}
+				<p class="m-auto text-xl text-muted">Noch keine Nachrichten – schreib die erste!</p>
+			{:else}
+				<div class="grid min-h-0 grid-cols-2 content-start gap-4 overflow-y-auto p-1">
+					{#each data.posts as post (post.id)}
+						<Note
+							{post}
+							timezone={data.family.timezone}
+							size="lg"
+							onclick={() => (openPostId = post.id)}
+						/>
+					{/each}
+				</div>
+			{/if}
+		</section>
+	</div>
+{/if}
 
 {#snippet dayEvents(day: string, list: typeof data.events)}
 	<p class="mt-3 mb-1.5 eyebrow">{day === data.today ? 'Heute' : 'Morgen'}</p>

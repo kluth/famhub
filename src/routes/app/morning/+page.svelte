@@ -1,0 +1,405 @@
+<script lang="ts">
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Plus from '@lucide/svelte/icons/plus';
+	import X from '@lucide/svelte/icons/x';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import FormError from '#lib/components/FormError.svelte';
+	import { enhanced } from '#lib/forms.js';
+	import { WEEKDAYS } from '#lib/chores/schedule.js';
+	import {
+		DEFAULT_STEPS,
+		KEYWORD_MAX,
+		MAX_STEPS,
+		MORNING_ICONS,
+		PACK_ITEM_MAX,
+		STEP_LABEL_MAX,
+		newStepId,
+		type MorningStep
+	} from '#lib/morning.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	const isParent = $derived(data.member?.role === 'parent');
+
+	type Person = (typeof data.people)[number];
+
+	/** Entwürfe der Fahrpläne je Person, bis gespeichert wird */
+	let drafts = $state<Record<string, MorningStep[]>>({});
+	$effect(() => {
+		const next: Record<string, MorningStep[]> = {};
+		for (const p of data.people) {
+			next[p.id] = (data.plans.find((pl) => pl.memberId === p.id)?.steps ?? []).map((s) => ({
+				...s
+			}));
+		}
+		drafts = next;
+	});
+
+	let ruleMode = $state<'weekday' | 'keyword'>('weekday');
+
+	const children = $derived(data.people.filter((p) => p.role === 'child'));
+	const adults = $derived(data.people.filter((p) => p.role !== 'child'));
+
+	function planOf(id: string) {
+		return data.plans.find((p) => p.memberId === id) ?? null;
+	}
+
+	function todayOf(id: string) {
+		return data.preview.children.find((c) => c.memberId === id) ?? null;
+	}
+
+	function nameOf(id: string | null) {
+		return id ? (data.people.find((p) => p.id === id)?.displayName ?? '?') : 'Alle';
+	}
+
+	function move(id: string, index: number, by: number) {
+		const steps = [...drafts[id]];
+		const [step] = steps.splice(index, 1);
+		steps.splice(index + by, 0, step);
+		drafts[id] = steps;
+	}
+
+	function addStep(id: string) {
+		drafts[id] = [...drafts[id], { id: newStepId(), icon: '⭐', label: '' }];
+	}
+
+	function useDefaults(id: string) {
+		drafts[id] = DEFAULT_STEPS.map((s) => ({ ...s, id: newStepId() }));
+	}
+
+	function describeRule(rule: (typeof data.rules)[number]) {
+		const days = rule.weekdays.map((d) => WEEKDAYS[d - 1].short).join(', ');
+		if (rule.keyword) {
+			return `Termin enthält „${rule.keyword}“${days ? ` (nur ${days})` : ''}`;
+		}
+		return days;
+	}
+</script>
+
+<svelte:head><title>Morgen · FamHub</title></svelte:head>
+
+<h1 class="text-2xl font-bold">Morgen</h1>
+<p class="text-sm text-muted">
+	Vor dem Losgehen zeigt das Tablet jedem Kind seinen Fahrplan in Bildern, was es heute mitnehmen
+	muss und wie viel Zeit noch bleibt. An Feiertagen und bei ganztägigen Terminen wie „Herbstferien“
+	oder „Kita zu“ ist frei. Steht ein Termin im Kalender, der früher losgehen verlangt (z. B.
+	„Zahnarzt 7:30“), gilt dessen Zeit minus Wegzeit.
+</p>
+
+<FormError {form} />
+{#if form && 'saved' in form}
+	<p class="alert-success" role="status">{form.saved}</p>
+{/if}
+
+{#if isParent}
+	<section class="card" aria-labelledby="morning-settings">
+		<h2 id="morning-settings" class="mb-3 text-lg font-bold">Am Tablet</h2>
+		<form method="POST" action="?/settings" class="space-y-3" {@attach enhanced()}>
+			<div>
+				<label class="label" for="lead">Morgenansicht beginnt</label>
+				<select class="input" id="lead" name="lead" value={String(data.settings.lead)}>
+					{#each [30, 45, 60, 90, 120, 150] as m (m)}
+						<option value={String(m)}>{m} Minuten vor dem ersten Losgehen</option>
+					{/each}
+				</select>
+			</div>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="weather"
+					class="mt-1 size-5"
+					checked={data.settings.weather}
+					data-testid="morning-weather"
+				/>
+				<span>Wetter-Tipps auf die Mitbringliste (Regenjacke, Mütze, Sonnencreme)</span>
+			</label>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="announce"
+					class="mt-1 size-5"
+					checked={data.settings.announce}
+					data-testid="morning-announce"
+				/>
+				<span>
+					Bei der ersten Bewegung am Morgen den Tag ansagen
+					<span class="block text-sm text-muted">
+						Braucht die Sprachsteuerung und in Fully Kiosk die Bewegungserkennung (Plus). Ohne sie
+						sagt das Tablet den Tag beim ersten Antippen an.
+					</span>
+				</span>
+			</label>
+			<button class="btn-primary">Speichern</button>
+		</form>
+	</section>
+{/if}
+
+{#each children as person (person.id)}
+	{@render planCard(person)}
+{/each}
+
+{#if adults.length}
+	<details class="card">
+		<summary class="cursor-pointer font-semibold">Auch für Erwachsene</summary>
+		<div class="mt-3 space-y-4">
+			{#each adults as person (person.id)}
+				{@render planCard(person)}
+			{/each}
+		</div>
+	</details>
+{/if}
+
+<section class="card" aria-labelledby="pack-heading">
+	<h2 id="pack-heading" class="text-lg font-bold">Mitnehmen</h2>
+	<p class="mb-3 text-sm text-muted">
+		Was an bestimmten Tagen mit muss – oder immer dann, wenn ein Termin des Kindes ein Stichwort
+		enthält („Schwimmen“ → Badesachen).
+	</p>
+	{#if data.rules.length === 0}
+		<p class="text-sm text-muted">Noch keine Regeln.</p>
+	{:else}
+		<ul class="mb-4 divide-y divide-line">
+			{#each data.rules as rule (rule.id)}
+				<li class="flex items-center gap-3 py-2" data-testid="pack-rule">
+					<span class="text-2xl" aria-hidden="true">{rule.icon}</span>
+					<span class="min-w-0 grow">
+						<span class="block font-semibold break-words">{rule.item}</span>
+						<span class="block text-sm text-muted">
+							{nameOf(rule.memberId)} · {describeRule(rule)}
+						</span>
+					</span>
+					{#if isParent}
+						<form method="POST" action="?/removeRule" {@attach enhanced()}>
+							<input type="hidden" name="id" value={rule.id} />
+							<button class="btn-secondary" aria-label="{rule.item} löschen">
+								<X class="size-4" aria-hidden="true" />
+							</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	{#if isParent}
+		<form
+			method="POST"
+			action="?/addRule"
+			class="space-y-3 border-t border-line pt-3"
+			{@attach enhanced()}
+		>
+			<div class="grid grid-cols-[auto_1fr] gap-2">
+				<div>
+					<label class="label" for="rule-icon">Bild</label>
+					<select class="input text-xl" id="rule-icon" name="icon">
+						{#each MORNING_ICONS as icon (icon)}
+							<option value={icon} selected={icon === '🎒'}>{icon}</option>
+						{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="rule-item">Was mitnehmen?</label>
+					<input
+						class="input"
+						id="rule-item"
+						name="item"
+						maxlength={PACK_ITEM_MAX}
+						placeholder="Turnbeutel"
+						required
+					/>
+				</div>
+			</div>
+			<div>
+				<label class="label" for="rule-member">Für wen?</label>
+				<select class="input" id="rule-member" name="memberId">
+					<option value="">Alle mit Morgen-Fahrplan</option>
+					{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+				</select>
+			</div>
+			<div>
+				<p class="label" id="rule-when">Wann?</p>
+				<div class="flex flex-wrap gap-2" role="group" aria-labelledby="rule-when">
+					<button
+						type="button"
+						class="chip min-h-10 px-3"
+						aria-pressed={ruleMode === 'weekday'}
+						onclick={() => (ruleMode = 'weekday')}
+					>
+						An festen Tagen
+					</button>
+					<button
+						type="button"
+						class="chip min-h-10 px-3"
+						aria-pressed={ruleMode === 'keyword'}
+						onclick={() => (ruleMode = 'keyword')}
+					>
+						Bei einem Termin
+					</button>
+				</div>
+			</div>
+			{#if ruleMode === 'keyword'}
+				<div>
+					<label class="label" for="rule-keyword">Termin enthält</label>
+					<input
+						class="input"
+						id="rule-keyword"
+						name="keyword"
+						maxlength={KEYWORD_MAX}
+						placeholder="Schwimmen"
+						required
+					/>
+				</div>
+			{/if}
+			<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage">
+				{#each WEEKDAYS as d (d.value)}
+					<label class="chip min-h-10 px-3" title={d.long}>
+						<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
+						{d.short}
+					</label>
+				{/each}
+			</div>
+			{#if ruleMode === 'keyword'}
+				<p class="text-sm text-muted">Ohne Wochentag gilt das Stichwort an jedem Tag.</p>
+			{/if}
+			<button class="btn-primary"><Plus class="size-4" aria-hidden="true" />Hinzufügen</button>
+		</form>
+	{/if}
+</section>
+
+{#snippet planCard(person: Person)}
+	<section
+		class="card"
+		aria-label="Morgen von {person.displayName}"
+		data-testid="plan-{person.displayName}"
+	>
+		<div class="mb-3 flex items-center gap-3">
+			<Avatar member={person} size="md" />
+			<div class="min-w-0">
+				<h2 class="text-lg font-bold break-words">{person.displayName}</h2>
+				{@render todayLine(todayOf(person.id))}
+			</div>
+		</div>
+		{#if isParent}
+			<form
+				method="POST"
+				action="?/plan"
+				class="space-y-4"
+				{@attach enhanced(
+					() =>
+						({ update }) =>
+							update({ reset: false })
+				)}
+			>
+				<input type="hidden" name="memberId" value={person.id} />
+				<fieldset>
+					<legend class="label">Losgehen um</legend>
+					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+						{#each WEEKDAYS as d, i (d.value)}
+							<label class="text-sm">
+								<span class="mb-0.5 block text-muted">{d.short}</span>
+								<input
+									class="input px-2"
+									type="time"
+									name="leave{d.value}"
+									value={planOf(person.id)?.leaveTimes[i] ?? ''}
+									aria-label="{d.long} losgehen um"
+								/>
+							</label>
+						{/each}
+					</div>
+					<p class="mt-1 text-sm text-muted">Leer lassen, wenn an dem Tag niemand losmuss.</p>
+				</fieldset>
+				<div>
+					<label class="label" for="travel-{person.id}">Wegzeit zu Terminen (Minuten)</label>
+					<input
+						class="input w-28"
+						id="travel-{person.id}"
+						name="travel"
+						type="number"
+						min="0"
+						max="120"
+						value={planOf(person.id)?.travelMinutes ?? 15}
+					/>
+				</div>
+				<fieldset>
+					<legend class="label">Fahrplan</legend>
+					{#if (drafts[person.id] ?? []).length === 0}
+						<button type="button" class="btn-secondary" onclick={() => useDefaults(person.id)}>
+							Vorschlag einfügen
+						</button>
+					{/if}
+					<ol class="space-y-2">
+						{#each drafts[person.id] ?? [] as step, i (step.id)}
+							<li class="flex items-center gap-2" data-testid="plan-step">
+								<input type="hidden" name="stepId" value={step.id} />
+								<select
+									class="input w-16 px-1 text-xl"
+									name="stepIcon"
+									bind:value={step.icon}
+									aria-label="Bild für Schritt {i + 1}"
+								>
+									{#each MORNING_ICONS as icon (icon)}<option value={icon}>{icon}</option>{/each}
+								</select>
+								<input
+									class="input min-w-0 grow"
+									name="stepLabel"
+									bind:value={step.label}
+									maxlength={STEP_LABEL_MAX}
+									aria-label="Schritt {i + 1}"
+								/>
+								<button
+									type="button"
+									class="btn-secondary px-2"
+									disabled={i === 0}
+									onclick={() => move(person.id, i, -1)}
+									aria-label="Schritt {i + 1} nach oben"
+								>
+									<ArrowUp class="size-4" aria-hidden="true" />
+								</button>
+								<button
+									type="button"
+									class="btn-secondary px-2"
+									disabled={i === drafts[person.id].length - 1}
+									onclick={() => move(person.id, i, 1)}
+									aria-label="Schritt {i + 1} nach unten"
+								>
+									<ArrowDown class="size-4" aria-hidden="true" />
+								</button>
+								<button
+									type="button"
+									class="btn-secondary px-2"
+									onclick={() => (drafts[person.id] = drafts[person.id].filter((s) => s !== step))}
+									aria-label="Schritt {i + 1} entfernen"
+								>
+									<X class="size-4" aria-hidden="true" />
+								</button>
+							</li>
+						{/each}
+					</ol>
+					{#if (drafts[person.id] ?? []).length < MAX_STEPS}
+						<button type="button" class="mt-2 btn-secondary" onclick={() => addStep(person.id)}>
+							<Plus class="size-4" aria-hidden="true" />Schritt
+						</button>
+					{/if}
+				</fieldset>
+				<button class="btn-primary">Speichern</button>
+			</form>
+		{/if}
+	</section>
+{/snippet}
+
+{#snippet todayLine(today: ReturnType<typeof todayOf>)}
+	<p class="text-sm text-muted" data-testid="plan-today">
+		{#if !today}
+			Heute kein Morgen-Fahrplan.
+		{:else if today.free}
+			Heute frei ({today.free}).
+		{:else}
+			Heute los um {today.leaveAt}{today.eventTitle ? ` wegen ${today.eventTitle}` : ''}{today.pack
+				.length
+				? ` · mitnehmen: ${today.pack.map((p) => p.item).join(', ')}`
+				: ''}
+		{/if}
+	</p>
+{/snippet}

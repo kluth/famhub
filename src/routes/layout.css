@@ -213,9 +213,11 @@
 /* Auswahl-Chip: Label um ein verstecktes Radio/Häkchen, sichtbarer Fokus und Zustand */
 @utility chip {
 	@apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-line bg-raised px-4 text-sm font-semibold text-fg transition-colors select-none hover:border-line-strong;
-	&:has(:checked) {
+	&:has(:checked),
+	&[aria-pressed='true'] {
 		@apply border-accent bg-accent text-on-accent;
 	}
+	&:focus-visible,
 	&:has(:focus-visible) {
 		outline: 2px solid var(--color-accent);
 		outline-offset: 2px;

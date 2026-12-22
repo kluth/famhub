@@ -1,0 +1,95 @@
+import type { Actions, PageServerLoad } from './$types';
+import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
+import { eventsForDays } from '#lib/server/calendar.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import {
+	addPackRule,
+	deletePackRule,
+	listPackRules,
+	listPlans,
+	morningFor,
+	parseMorningSettings,
+	parsePackRuleForm,
+	parsePlanForm,
+	saveMorningSettings,
+	savePlan
+} from '#lib/server/morning.js';
+import { publicMember } from '#lib/server/public.js';
+import { todayFor } from '#lib/server/today.js';
+import { formFail, raw } from '#lib/server/validation.js';
+import { getWeather } from '#lib/server/weather.js';
+import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
+import { liveKey } from '#lib/live-topics.js';
+
+export const load: PageServerLoad = async (event) => {
+	const { family } = requireFamilyMember(event);
+	event.depends(liveKey('morning'), liveKey('members'), liveKey('family'));
+	const today = todayFor(family);
+	const [people, plans, rules, events, weather] = await Promise.all([
+		listFamilyMembers(family.id),
+		listPlans(family.id),
+		listPackRules(family.id),
+		eventsForDays(family, today, 1, KIOSK_VIEWER),
+		getWeather(family.latitude, family.longitude, family.timezone)
+	]);
+	const preview = await morningFor(family, today, events, weather);
+	return {
+		people: people
+			.map(publicMember)
+			.sort((a, b) => (a.role === b.role ? 0 : a.role === 'child' ? -1 : 1)),
+		plans,
+		rules: rules.map(({ id, memberId, weekdays, keyword, item, icon }) => ({
+			id,
+			memberId,
+			weekdays,
+			keyword,
+			item,
+			icon
+		})),
+		preview,
+		settings: {
+			lead: family.morningLeadMinutes,
+			weather: family.morningWeather,
+			announce: family.morningAnnounce
+		}
+	};
+};
+
+export const actions: Actions = {
+	plan: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await savePlan(family.id, raw(form, 'memberId'), parsePlanForm(form));
+			return { saved: 'Morgen gespeichert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	addRule: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await addPackRule(family.id, parsePackRuleForm(form));
+			return { saved: 'Regel hinzugefügt.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	removeRule: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await deletePackRule(family.id, raw(form, 'id'));
+		return { saved: 'Regel gelöscht.' };
+	},
+	settings: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await saveMorningSettings(family.id, parseMorningSettings(form));
+			return { saved: 'Gespeichert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	}
+};

@@ -14,7 +14,11 @@
 	import PinPad from '#lib/components/PinPad.svelte';
 	import Screensaver from '#lib/components/Screensaver.svelte';
 	import { saverDue, type SaverData } from '#lib/screensaver.js';
+	import { inWindow, type MorningView } from '#lib/morning.js';
+	import { localTime } from '#lib/time.js';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
+	import TimerDisc from '#lib/components/TimerDisc.svelte';
+	import { VOICE_PHRASES } from '#lib/voice/phrases.js';
 	import {
 		kioskSession,
 		setKioskContext,
@@ -22,7 +26,7 @@
 		type SessionResult
 	} from '#lib/kiosk.js';
 	import { LiveConnection } from '#lib/live.svelte.js';
-	import { greetingFor, hourIn, isNightHour } from '#lib/time.js';
+	import { greetingFor, hourIn, isNightHour, localDate } from '#lib/time.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -66,12 +70,25 @@
 	let lastActivity = Date.now();
 	let lastPing = Date.now();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+	let voiceControl = $state<{ announce: (text: string) => Promise<boolean> }>();
+	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
+	let timer = $state<{ total: number; endsAt: number; label: string; rang: boolean } | null>(null);
+	let morningTriedAt = 0;
 
 	const live = new LiveConnection();
 
 	const activeMember = $derived(
 		(data.members.find((m) => m.id === data.activeMemberId) as KioskMember | undefined) ?? null
 	);
+	/** Morgenansicht offen: kein Bildschirmschoner, nicht abdunkeln */
+	const morningShown = $derived.by(() => {
+		const morning = (page.data as { morning?: MorningView }).morning;
+		return (
+			page.url.pathname === '/kiosk' &&
+			!!morning?.children.some((c) => c.leaveAt) &&
+			inWindow(morning.window, localTime(now, data.family.timezone))
+		);
+	});
 	const pinMember = $derived(data.members.find((m) => m.id === pinFor) ?? null);
 	const greeting = $derived(greetingFor(hourIn(now, data.family.timezone)));
 	/** Hat die angemeldete Person heute Geburtstag? */
@@ -121,7 +138,7 @@
 				data.screensaver.nightStart,
 				data.screensaver.nightEnd
 			);
-			dimmed = idle > NIGHT_DIM_AFTER_MS && night;
+			dimmed = idle > NIGHT_DIM_AFTER_MS && night && !morningShown;
 			if (saver && (night || data.screensaver.minutes === 0 || data.screensaver.photos === 0)) {
 				saver = null;
 			} else if (saver && t - saverLoadedAt > SAVER_REFRESH_MS) {
@@ -129,6 +146,7 @@
 			} else if (
 				!saver &&
 				!pinFor &&
+				!morningShown &&
 				saverDue({
 					idleMs: idle,
 					minutes: data.screensaver.minutes,
@@ -137,6 +155,14 @@
 				})
 			) {
 				void loadSaver();
+			}
+			if (timer && !timer.rang && t >= timer.endsAt) {
+				timer.rang = true;
+				void voiceControl?.announce(VOICE_PHRASES.timerDone);
+				const done = timer;
+				setTimeout(() => {
+					if (timer === done) timer = null;
+				}, 8000);
 			}
 			// Neue Version auf dem Server: neu laden, sobald niemand am Tablet ist
 			if (updated.current && idle > IDLE_LOGOUT_MS && !activeMember) {
@@ -158,7 +184,47 @@
 	function onActivity() {
 		lastActivity = Date.now();
 		dimmed = false;
+		// Ohne Bewegungserkennung von Fully: Morgen-Ansage beim ersten Antippen
+		if (!fully()?.bind) void morningHello();
 	}
+
+	type Fully = { bind?: (event: string, code: string) => void };
+	function fully() {
+		return (window as unknown as { fully?: Fully }).fully;
+	}
+
+	/** Erste Bewegung am Morgen: den Tag ansagen (der Server entscheidet, ob es Zeit ist) */
+	async function morningHello() {
+		if (!data.voice.enabled || !voiceControl) return;
+		const day = localDate(new Date(), data.family.timezone);
+		if (localStorage.getItem('famhub.morningSaid') === day) return;
+		if (Date.now() - morningTriedAt < 60_000) return;
+		morningTriedAt = Date.now();
+		try {
+			const res = await fetch('/kiosk/morning', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ announce: true })
+			});
+			if (!res.ok) return;
+			const { say } = (await res.json()) as { say: string | null };
+			if (!say) return;
+			localStorage.setItem('famhub.morningSaid', day);
+			wake();
+			if (page.url.pathname !== '/kiosk') await goto('/kiosk');
+			await voiceControl.announce(say);
+		} catch {
+			// Kein Server: dann eben ohne Ansage
+		}
+	}
+
+	$effect(() => {
+		const w = window as unknown as { famhubMotion?: () => void };
+		w.famhubMotion = () => void morningHello();
+		// Fully Kiosk (Plus) meldet Bewegung vor der Kamera
+		fully()?.bind?.('onMotion', 'window.famhubMotion && window.famhubMotion()');
+		return () => delete w.famhubMotion;
+	});
 
 	async function loadSaver() {
 		if (saverLoading) return;
@@ -303,6 +369,9 @@
 			<div class="flex shrink-0 items-start gap-4">
 				{#if data.voice.enabled}
 					<VoiceControl
+						bind:this={voiceControl}
+						ontimer={(seconds: number, label: string) =>
+							(timer = { total: seconds, endsAt: Date.now() + seconds * 1000, label, rang: false })}
 						config={data.voice}
 						onnavigate={(target: string) => void goto(target)}
 						onactivity={wake}
@@ -370,6 +439,16 @@
 		{now}
 		timezone={data.family.timezone}
 		onwake={wake}
+	/>
+{/if}
+
+{#if timer}
+	<TimerDisc
+		total={timer.total}
+		endsAt={timer.endsAt}
+		label={timer.label}
+		{now}
+		onclose={() => (timer = null)}
 	/>
 {/if}
 

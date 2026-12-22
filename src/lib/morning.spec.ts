@@ -1,0 +1,294 @@
+import { describe, expect, it } from 'vitest';
+import {
+	announcement,
+	freeReason,
+	inWindow,
+	isTime,
+	joinList,
+	leavePlan,
+	matchesKeyword,
+	minutesOf,
+	morningWindow,
+	packList,
+	publicHolidays,
+	remainingLabel,
+	spokenTime,
+	timeDisc,
+	timeOf,
+	weatherItems,
+	type PackRuleLike
+} from './morning.js';
+
+// 2026-12-16 ist ein Mittwoch
+const WED = '2026-12-16';
+const PLAN = ['07:35', '07:35', '07:35', '07:35', '07:20', '', ''];
+
+describe('Uhrzeiten', () => {
+	it('prüft und rechnet', () => {
+		expect(isTime('07:35')).toBe(true);
+		expect(isTime('7:35')).toBe(false);
+		expect(isTime('24:00')).toBe(false);
+		expect(minutesOf('07:35')).toBe(455);
+		expect(timeOf(455)).toBe('07:35');
+		expect(timeOf(-10)).toBe('00:00');
+		expect(timeOf(24 * 60 + 5)).toBe('23:59');
+		expect(spokenTime('07:35')).toBe('7 Uhr 35');
+		expect(spokenTime('08:00')).toBe('8 Uhr');
+	});
+});
+
+describe('Feiertage und freie Tage', () => {
+	it('kennt die bundesweiten Feiertage', () => {
+		const days = publicHolidays(2027);
+		// Ostern 2027: 28. März
+		expect(days).toEqual([
+			'2027-01-01',
+			'2027-03-26',
+			'2027-03-29',
+			'2027-05-01',
+			'2027-05-06',
+			'2027-05-17',
+			'2027-10-03',
+			'2027-12-25',
+			'2027-12-26'
+		]);
+	});
+
+	it('frei an Feiertagen und bei ganztägigen Ferien-Terminen', () => {
+		expect(freeReason('2026-12-25', [])).toBe('Feiertag');
+		expect(freeReason(WED, [{ title: 'Weihnachtsferien', allDay: true, start: null }])).toBe(
+			'Weihnachtsferien'
+		);
+		expect(freeReason(WED, [{ title: 'Kita Schließtag', allDay: true, start: null }])).toBe(
+			'Kita Schließtag'
+		);
+		expect(freeReason(WED, [{ title: 'Lina krank', allDay: true, start: null }])).toBe(
+			'Lina krank'
+		);
+		// Nur ganztägige Termine zählen, und nicht jedes Wort
+		expect(freeReason(WED, [{ title: 'Ferien planen', allDay: false, start: '18:00' }])).toBe(null);
+		expect(freeReason(WED, [{ title: 'Freibad', allDay: true, start: null }])).toBe(null);
+		expect(freeReason(WED, [])).toBe(null);
+		expect(freeReason(WED, [{ title: 'Familienurlaub', allDay: true, start: null }])).toBe(
+			'Familienurlaub'
+		);
+		expect(freeReason(WED, [{ title: 'Urlaubsplanung', allDay: true, start: null }])).toBe(null);
+	});
+});
+
+describe('Losgehzeit', () => {
+	it('nimmt die feste Zeit des Wochentags', () => {
+		expect(leavePlan(WED, PLAN, 15, [])).toEqual({
+			leaveAt: '07:35',
+			source: 'plan',
+			eventTitle: null,
+			free: null
+		});
+		expect(leavePlan('2026-12-18', PLAN, 15, []).leaveAt).toBe('07:20');
+		expect(leavePlan('2026-12-19', PLAN, 15, []).leaveAt).toBe(null);
+	});
+
+	it('ein früher Termin gewinnt, ein später nicht', () => {
+		const early = leavePlan(WED, PLAN, 15, [{ title: 'Zahnarzt', allDay: false, start: '07:30' }]);
+		expect(early).toEqual({
+			leaveAt: '07:15',
+			source: 'event',
+			eventTitle: 'Zahnarzt',
+			free: null
+		});
+		expect(
+			leavePlan(WED, PLAN, 15, [{ title: 'Klavier', allDay: false, start: '16:00' }]).leaveAt
+		).toBe('07:35');
+		// Vormittags-Termine zählen auch ohne feste Zeit (Samstag)
+		expect(
+			leavePlan('2026-12-19', PLAN, 20, [{ title: 'Turnier', allDay: false, start: '09:00' }])
+		).toMatchObject({ leaveAt: '08:40', source: 'event' });
+		expect(
+			leavePlan('2026-12-19', PLAN, 20, [{ title: 'Kino', allDay: false, start: '12:00' }]).leaveAt
+		).toBe(null);
+	});
+
+	it('ignoriert ganztägige, kaputte und gleich frühe Termine', () => {
+		const plan = (start: string | null, allDay = false) =>
+			leavePlan(WED, PLAN, 15, [{ title: 'X', allDay, start }]);
+		expect(plan('07:00', true).source).toBe('plan');
+		expect(plan(null).source).toBe('plan');
+		expect(plan('7 Uhr').source).toBe('plan');
+		// 07:50 minus 15 Minuten = 07:35, also genauso früh wie geplant
+		expect(plan('07:50').source).toBe('plan');
+		expect(plan('07:49').source).toBe('event');
+	});
+
+	it('frei schlägt alles', () => {
+		expect(
+			leavePlan(WED, PLAN, 15, [
+				{ title: 'Herbstferien', allDay: true, start: null },
+				{ title: 'Zahnarzt', allDay: false, start: '07:30' }
+			])
+		).toEqual({ leaveAt: null, source: null, eventTitle: null, free: 'Herbstferien' });
+	});
+});
+
+describe('Wetter-Tipps', () => {
+	const day = { code: 3, tempMax: 12, tempMin: 6, precipitationProbability: 10 };
+	it('Regen, Kälte, Sonne', () => {
+		expect(weatherItems(null)).toEqual([]);
+		expect(weatherItems(day)).toEqual([]);
+		expect(weatherItems({ ...day, precipitationProbability: 60 }).map((i) => i.key)).toEqual([
+			'weather:rain'
+		]);
+		expect(weatherItems({ ...day, code: 63, precipitationProbability: null })[0].item).toBe(
+			'Regenjacke'
+		);
+		const cold = weatherItems({ ...day, tempMin: 1 });
+		expect(cold).toEqual([
+			{ key: 'weather:cold', icon: '🧤', item: 'Mütze und Handschuhe', why: 'Nur 1 Grad' }
+		]);
+		expect(weatherItems({ ...day, code: 73 })).toEqual([
+			{ key: 'weather:cold', icon: '🧤', item: 'Mütze und Handschuhe', why: 'Es schneit' }
+		]);
+		expect(weatherItems({ ...day, tempMax: 27 })[0]).toMatchObject({
+			key: 'weather:sun',
+			why: 'Bis 27 Grad'
+		});
+		// Grenzen: genau 50 % Regen, 3 Grad und 25 Grad zählen
+		expect(weatherItems({ ...day, precipitationProbability: 50 })).toEqual([
+			{ key: 'weather:rain', icon: '🧥', item: 'Regenjacke', why: 'Es regnet heute' }
+		]);
+		expect(weatherItems({ ...day, precipitationProbability: 49 })).toEqual([]);
+		expect(weatherItems({ ...day, tempMin: 3 })[0].key).toBe('weather:cold');
+		expect(weatherItems({ ...day, tempMin: 3.2 })).toEqual([]);
+		expect(weatherItems({ ...day, tempMax: 25 })).toEqual([
+			{ key: 'weather:sun', icon: '🧢', item: 'Sonnencreme und Kappe', why: 'Bis 25 Grad' }
+		]);
+		expect(weatherItems({ ...day, tempMax: 24.9 })).toEqual([]);
+		// Heiß, aber Gewitter: keine Sonnencreme
+		expect(weatherItems({ ...day, code: 95, tempMax: 30 }).map((i) => i.key)).toEqual([
+			'weather:rain'
+		]);
+	});
+});
+
+describe('Mitbringliste', () => {
+	const rules: PackRuleLike[] = [
+		{ id: 'r1', memberId: 'lina', weekdays: [3], keyword: null, item: 'Turnbeutel', icon: '🎒' },
+		{ id: 'r2', memberId: null, weekdays: [], keyword: 'Schwimm', item: 'Badesachen', icon: '🩱' },
+		{ id: 'r3', memberId: 'tom', weekdays: [3], keyword: null, item: 'Flöte', icon: '🪈' },
+		{ id: 'r4', memberId: null, weekdays: [1], keyword: 'Ausflug', item: 'Brotdose', icon: '🥪' },
+		{ id: 'r5', memberId: 'lina', weekdays: [3], keyword: null, item: 'turnbeutel', icon: '🎒' }
+	];
+
+	it('Stichwörter passen auf Wortanfänge', () => {
+		expect(matchesKeyword('Schwimmkurs', 'schwimm')).toBe(true);
+		expect(matchesKeyword('Lina: Schwimmen', 'Schwimmen')).toBe(true);
+		expect(matchesKeyword('Kinderschwimmen', 'schwimmen')).toBe(true);
+		expect(matchesKeyword('Kinderschwimmen', 'schwi')).toBe(false);
+		expect(matchesKeyword('Elternabend', 'Ausflug')).toBe(false);
+		expect(matchesKeyword('Ausflug', '')).toBe(false);
+		// Mehrere Wörter: alle müssen vorkommen
+		expect(matchesKeyword('Ausflug in den Zoo', 'Ausflug Zoo')).toBe(true);
+		expect(matchesKeyword('Ausflug ins Museum', 'Ausflug Zoo')).toBe(false);
+		expect(matchesKeyword('Schulschwimmen', 'Schwimmen')).toBe(true);
+		expect(matchesKeyword('Schwimmhalle', 'halle')).toBe(false);
+		expect(matchesKeyword('Turnhalle', 'Turnha')).toBe(true);
+		expect(matchesKeyword('Kinderturnhalle', 'turnha')).toBe(true);
+		expect(matchesKeyword('Kinderturnhalle', 'turnh')).toBe(false);
+	});
+
+	it('Wochentag, Stichwort, Person, Wetter – ohne Doppelte', () => {
+		const list = packList(
+			WED,
+			'lina',
+			rules,
+			[{ title: 'Schwimmkurs', allDay: false, start: '15:00' }],
+			{ code: 61, tempMax: 8, tempMin: 2, precipitationProbability: 80 }
+		);
+		expect(list.map((i) => i.item)).toEqual([
+			'Turnbeutel',
+			'Badesachen',
+			'Regenjacke',
+			'Mütze und Handschuhe'
+		]);
+		expect(list[0].why).toBe('Wie jeden Mittwoch');
+		expect(list[1].why).toBe('Schwimmkurs');
+		// Stichwort-Regel nur montags
+		expect(
+			packList(WED, 'tom', rules, [{ title: 'Ausflug', allDay: true, start: null }], null).map(
+				(i) => i.item
+			)
+		).toEqual(['Flöte']);
+		expect(
+			packList(
+				'2026-12-14',
+				'tom',
+				rules,
+				[{ title: 'Ausflug Zoo', allDay: true, start: null }],
+				null
+			).map((i) => i.item)
+		).toEqual(['Brotdose']);
+	});
+});
+
+describe('Zeitfenster und Zeit-Scheibe', () => {
+	it('Fenster vom ersten bis nach dem letzten Losgehen', () => {
+		expect(morningWindow([null, null], 90)).toBe(null);
+		const w = morningWindow(['08:15', null, '07:35'], 90);
+		expect(w).toEqual({ from: '06:05', until: '08:25' });
+		expect(inWindow(w, '06:04')).toBe(false);
+		expect(inWindow(w, '06:05')).toBe(true);
+		expect(inWindow(w, '08:25')).toBe(true);
+		expect(inWindow(w, '08:26')).toBe(false);
+		expect(inWindow(null, '07:00')).toBe(false);
+	});
+
+	it('Scheibe und Text', () => {
+		expect(timeDisc(90 * 60_000)).toEqual({ fraction: 1, minutes: 90, tone: 'ok' });
+		expect(timeDisc(30 * 60_000)).toEqual({ fraction: 0.5, minutes: 30, tone: 'ok' });
+		expect(timeDisc(15 * 60_000).tone).toBe('soon');
+		expect(timeDisc(16 * 60_000).tone).toBe('ok');
+		expect(timeDisc(5 * 60_000).tone).toBe('now');
+		expect(timeDisc(6 * 60_000).tone).toBe('soon');
+		expect(timeDisc(-5000)).toEqual({ fraction: 0, minutes: 0, tone: 'now' });
+		expect(timeDisc(61_000).minutes).toBe(2);
+		expect(remainingLabel(0)).toBe('Los geht’s!');
+		expect(remainingLabel(1)).toBe('noch 1 Minute');
+		expect(remainingLabel(12)).toBe('noch 12 Minuten');
+		expect(remainingLabel(60)).toBe('noch 1 Stunde');
+		expect(remainingLabel(125)).toBe('noch 2 Stunden 5 Min.');
+	});
+});
+
+describe('Ansage', () => {
+	it('fasst den Morgen zusammen', () => {
+		expect(joinList([])).toBe('');
+		expect(joinList(['A', 'B'])).toBe('A und B');
+		expect(joinList(['A'])).toBe('A');
+		expect(joinList(['A', 'B', 'C'])).toBe('A, B und C');
+		const text = announcement(
+			WED,
+			[
+				{
+					name: 'Lina',
+					leaveAt: '07:35',
+					eventTitle: null,
+					free: null,
+					pack: [
+						{ key: 'a', icon: '🎒', item: 'Turnbeutel', why: '' },
+						{ key: 'b', icon: '🧥', item: 'Regenjacke', why: '' }
+					]
+				},
+				{ name: 'Tom', leaveAt: '07:15', eventTitle: 'Zahnarzt', free: null, pack: [] },
+				{ name: 'Mia', leaveAt: null, eventTitle: null, free: 'Kita zu', pack: [] },
+				{ name: 'Paul', leaveAt: null, eventTitle: null, free: null, pack: [] }
+			],
+			{ temperature: 3.6, label: 'Leichter Regen' }
+		);
+		expect(text).toBe(
+			'Guten Morgen! Heute ist Mittwoch. Draußen sind es 4 Grad – Leichter Regen. ' +
+				'Lina, los geht es um 7 Uhr 35. Denk an Turnbeutel und Regenjacke. ' +
+				'Tom, los geht es um 7 Uhr 15, wegen Zahnarzt. ' +
+				'Mia, du hast heute frei.'
+		);
+		expect(announcement(WED, [], null)).toBe('Guten Morgen! Heute ist Mittwoch.');
+	});
+});
