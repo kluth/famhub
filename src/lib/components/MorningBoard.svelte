@@ -53,11 +53,8 @@
 		const id = `${child.memberId}|${kind}|${key}`;
 		const next = !isDone(child.memberId, kind, key, done);
 		const mine = ++seq;
+		if (kind === 'steps' && next) armed[child.memberId] = true;
 		pending[id] = { done: next, seq: mine };
-		if (kind === 'steps' && next) {
-			const left = child.steps.filter((s) => !isDone(child.memberId, 'steps', s.id, s.done));
-			if (left.length === 0) cheer = child.member.displayName;
-		}
 		try {
 			// wartet auch auf das Neuladen – danach kennt der Server diesen Klick
 			await ontoggle(child.memberId, kind, key);
@@ -65,6 +62,22 @@
 			if (pending[id]?.seq === mine) delete pending[id];
 		}
 	}
+
+	/**
+	 * Feiern, sobald nach einem Tipp am Tablet alle Schritte erledigt sind – auch wenn der
+	 * letzte Stand erst mit einer späteren Antwort des Servers ankommt.
+	 */
+	const armed: Record<string, boolean> = {};
+	$effect(() => {
+		for (const c of children) {
+			const all =
+				c.steps.length > 0 && c.steps.every((s) => isDone(c.memberId, 'steps', s.id, s.done));
+			if (all && armed[c.memberId]) {
+				armed[c.memberId] = false;
+				cheer = c.member.displayName;
+			}
+		}
+	});
 
 	const C = 2 * Math.PI * 25;
 </script>
