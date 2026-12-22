@@ -9,6 +9,9 @@ import { liveKey } from '#lib/live-topics.js';
 import { upcomingFor } from '#lib/server/special-days.js';
 import { serverHears, serverSpeaks } from '#lib/server/voice/speech.js';
 import { photoCount } from '#lib/server/photos.js';
+import { readyMembers } from '#lib/server/biometrics.js';
+import { pendingEnroll } from '#lib/server/enroll.js';
+import { speakerModelReady } from '#lib/server/voice/speaker.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -19,17 +22,31 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('shopping'),
 		liveKey('chores'),
 		liveKey('calendar'),
-		liveKey('photos')
+		liveKey('photos'),
+		liveKey('enroll')
 	);
-	const [familyMembers, activeMember, lists, board, points, special, photos] = await Promise.all([
+	const [
+		familyMembers,
+		activeMember,
+		lists,
+		board,
+		points,
+		special,
+		photos,
+		faceMembers,
+		voiceMembers
+	] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
 		listLists(family.id),
 		choreBoard(family.id, todayFor(family)),
 		balances(family.id),
 		upcomingFor(family, 30),
-		photoCount(family.id)
+		photoCount(family.id),
+		readyMembers(family, 'face'),
+		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([])
 	]);
+	const enroll = pendingEnroll(device.id);
 	// Aktivität verlängert die PIN-Anmeldung
 	if (activeMember) await setKioskMember(device.id, activeMember.id);
 
@@ -40,6 +57,16 @@ export const load: LayoutServerLoad = async (event) => {
 		activeMemberId: activeMember?.id ?? null,
 		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat) */
 		points,
+		/** Wer sich per Gesicht bzw. Stimme anmelden kann */
+		face: { members: faceMembers },
+		voiceId: { members: voiceMembers },
+		/** Vom Handy angestoßen: Gesicht/Stimme einer Person hier einlernen */
+		enroll: enroll && {
+			token: enroll.token,
+			memberId: enroll.memberId,
+			name: enroll.name,
+			kind: enroll.kind
+		},
 		/** Die nächsten besonderen Tage für die Kopfzeile */
 		special: special.slice(0, 2),
 		voice: {

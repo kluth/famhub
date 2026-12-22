@@ -12,7 +12,8 @@ import {
 	index,
 	primaryKey,
 	customType,
-	jsonb
+	jsonb,
+	real
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -99,6 +100,9 @@ export const families = pgTable('families', {
 	morningWeather: boolean('morning_weather').notNull().default(true),
 	/** Bei der ersten Bewegung am Morgen den Tag ansagen */
 	morningAnnounce: boolean('morning_announce').notNull().default(true),
+	/** Anmeldung am Tablet per Gesicht / Stimme: off | relaxed | normal | strict */
+	faceLevel: text('face_level').notNull().default('normal'),
+	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
 	disabledAt: tstz('disabled_at'),
@@ -975,6 +979,30 @@ export const turns = pgTable(
 	(t) => [index('turns_family_idx').on(t.familyId)]
 );
 
+/**
+ * Eingelernte Merkmale für die Anmeldung per Gesicht oder Stimme – nur Zahlenvektoren,
+ * keine Fotos oder Aufnahmen.
+ */
+export const biometricSamples = pgTable(
+	'biometric_samples',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** face | voice */
+		kind: text('kind').notNull(),
+		vector: real('vector').array().notNull(),
+		/** Welches Modell den Vektor erzeugt hat – andere Modelle passen nicht zusammen */
+		model: text('model').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('biometric_samples_family_idx').on(t.familyId, t.kind)]
+);
+
 export type Deadline = typeof deadlines.$inferSelect;
 export type HabitPlant = typeof habitPlants.$inferSelect;
 export type FamilyJar = typeof familyJars.$inferSelect;
@@ -983,3 +1011,4 @@ export type EscortPlanRow = typeof escortPlan.$inferSelect;
 export type EscortChange = typeof escortChanges.$inferSelect;
 export type PackItemRow = typeof packItems.$inferSelect;
 export type LetterScan = typeof letterScans.$inferSelect;
+export type BiometricSample = typeof biometricSamples.$inferSelect;

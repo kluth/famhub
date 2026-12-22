@@ -1,5 +1,11 @@
 <script lang="ts">
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import ScanFace from '@lucide/svelte/icons/scan-face';
+	import { deserialize } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import FaceScan from '#lib/components/FaceScan.svelte';
+	import VoiceScan from '#lib/components/VoiceScan.svelte';
+	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -14,6 +20,34 @@
 	let avatar = $derived(data.target.avatar);
 	let color = $derived(data.target.color);
 	const preview = $derived({ ...data.target, avatar, color });
+
+	/** Gesicht bzw. Stimme mit Kamera/Mikrofon dieses Geräts einlernen */
+	let enrolling = $state<'face' | 'voice' | null>(null);
+	let bioSaved = $state<{ kind: 'face' | 'voice'; text: string } | null>(null);
+
+	async function saveSamples(kind: 'face' | 'voice', vectors: number[][]) {
+		const body = new FormData();
+		body.set('kind', kind);
+		body.set('vectors', JSON.stringify(vectors));
+		try {
+			const res = await fetch('?/bioAdd', {
+				method: 'POST',
+				body,
+				headers: { 'x-sveltekit-action': 'true' }
+			});
+			const result = deserialize(await res.text());
+			if (result.type !== 'success') {
+				const error =
+					result.type === 'failure' ? (result.data?.error as string | undefined) : undefined;
+				return { done: false, message: error ?? 'Speichern fehlgeschlagen.' };
+			}
+			bioSaved = { kind, text: kind === 'face' ? 'Gesicht gespeichert.' : 'Stimme gespeichert.' };
+			await invalidateAll();
+			return { done: true, message: 'Gespeichert!' };
+		} catch {
+			return { done: false, message: 'Keine Verbindung zum Server.' };
+		}
+	}
 </script>
 
 <BackLink href="/app/members" label="Mitglieder" />
@@ -169,6 +203,154 @@
 			</form>
 		{/if}
 	</section>
+{/if}
+
+{#snippet bioCard(kind: 'face' | 'voice')}
+	{@render bioBody(
+		kind,
+		kind === 'face'
+			? {
+					count: data.biometrics.face,
+					level: data.biometrics.faceLevel,
+					heading: 'Am Tablet mit dem Gesicht anmelden',
+					what: 'Gesicht',
+					ready:
+						'Am Tablet auf „Gesicht“ oder das eigene Bild tippen und in die Kamera schauen – statt PIN.',
+					none: 'Noch nicht eingelernt. Dabei werden nur Zahlenwerte gespeichert, keine Fotos.',
+					parent:
+						'Für Eltern nur bedingt sicher: Ein gutes Foto kann die Kamera täuschen. Kinder hätten dann Eltern-Rechte am Tablet.',
+					remote: 'Kamera am Tablet öffnen',
+					local: 'Mit dieser Kamera',
+					tip: 'Am besten am Tablet einlernen – gleiche Kamera, gleiches Licht wie später.'
+				}
+			: {
+					count: data.biometrics.voice,
+					level: data.biometrics.voiceLevel,
+					heading: 'Am Tablet an der Stimme erkennen',
+					what: 'Stimme',
+					ready:
+						'Am Tablet auf „Stimme“ oder das eigene Bild tippen und etwas sagen – statt PIN. Sprachbefehle („Ich habe Zähne geputzt“) wissen dann auch ohne Namen, wer spricht.',
+					none: 'Noch nicht eingelernt. Dabei werden nur Zahlenwerte gespeichert, keine Aufnahmen.',
+					parent:
+						'Für Eltern nur bedingt sicher: Eine Aufnahme der Stimme kann das Tablet täuschen. Geschwister mit ähnlicher Stimme können verwechselt werden.',
+					remote: 'Mikrofon am Tablet öffnen',
+					local: 'Mit diesem Mikrofon',
+					tip: 'Am besten am Tablet einlernen – gleiches Mikrofon wie später. Fünf kurze Sätze nachsprechen; wer noch nicht liest, spricht sie nach.'
+				}
+	)}
+{/snippet}
+
+{#snippet bioBody(
+	kind: 'face' | 'voice',
+	t: {
+		count: number;
+		level: string;
+		heading: string;
+		what: string;
+		ready: string;
+		none: string;
+		parent: string;
+		remote: string;
+		local: string;
+		tip: string;
+	}
+)}
+	<section class="space-y-4 card" aria-labelledby="{kind}-heading" data-testid="{kind}-card">
+		<h2 id="{kind}-heading" class="flex items-center gap-2 text-lg font-bold">
+			{#if kind === 'face'}
+				<ScanFace class="size-5 text-accent" aria-hidden="true" />
+			{:else}
+				<AudioLines class="size-5 text-accent" aria-hidden="true" />
+			{/if}
+			{t.heading}
+		</h2>
+		{#if bioSaved?.kind === kind}<p class="alert-success">{bioSaved.text}</p>{/if}
+		{#if t.level === 'off'}
+			<p class="text-sm text-muted">
+				Ausgeschaltet. Unter <a class="text-accent underline" href="/app/settings#anmeldung">
+					Einstellungen
+				</a> lässt es sich einschalten.
+			</p>
+		{:else if kind === 'voice' && !data.biometrics.voiceModel}
+			<p class="text-sm text-muted">
+				Auf dem Server fehlt das Sprecher-Modell. Im Docker-Image ist es enthalten; bei eigener
+				Installation <code>sh scripts/fetch-speaker-model.sh</code> ausführen.
+			</p>
+		{:else}
+			<p class="text-sm text-muted" data-testid="{kind}-count">
+				{#if t.count >= data.biometrics.min}
+					<strong class="text-success">Eingelernt</strong> ({t.count} Aufnahmen). {t.ready}
+				{:else if t.count > 0}
+					Erst {t.count} Aufnahmen – bitte noch einmal einlernen.
+				{:else}
+					{t.none}
+				{/if}
+			</p>
+			{#if data.target.role === 'parent'}
+				<p class="text-sm text-warn">{t.parent}</p>
+			{/if}
+			<div class="flex flex-wrap items-end gap-3">
+				{#if data.biometrics.tablets.length}
+					<form
+						method="POST"
+						action="?/bioRemote"
+						{@attach enhanced()}
+						class="flex items-end gap-2"
+					>
+						<input type="hidden" name="kind" value={kind} />
+						<div>
+							<label class="label" for="{kind}-tablet">Am Tablet einlernen</label>
+							<select class="input" id="{kind}-tablet" name="deviceId">
+								{#each data.biometrics.tablets as tablet (tablet.id)}
+									<option value={tablet.id}>{tablet.name}</option>
+								{/each}
+							</select>
+						</div>
+						<button class="btn-primary">{t.remote}</button>
+					</form>
+				{/if}
+				<button type="button" class="btn-secondary" onclick={() => (enrolling = kind)}>
+					{t.local}
+				</button>
+				{#if t.count > 0}
+					<form
+						method="POST"
+						action="?/bioClear"
+						{@attach enhanced(({ cancel }) => {
+							if (!confirm(`Eingelernte ${t.what} löschen?`)) cancel();
+						})}
+					>
+						<input type="hidden" name="kind" value={kind} />
+						<button class="btn-ghost text-danger">Löschen</button>
+					</form>
+				{/if}
+			</div>
+			<p class="text-xs text-subtle">{t.tip}</p>
+		{/if}
+	</section>
+{/snippet}
+
+{#if data.can.edit}
+	{@render bioCard('face')}
+	{@render bioCard('voice')}
+{/if}
+
+{#if enrolling === 'face'}
+	<FaceScan
+		mode="enroll"
+		title="{data.target.displayName}: Gesicht einlernen"
+		onshots={(v: number[][]) => saveSamples('face', v)}
+		onclose={() => (enrolling = null)}
+	/>
+{:else if enrolling === 'voice'}
+	<VoiceScan
+		mode="enroll"
+		name={data.target.displayName}
+		title="{data.target.displayName}: Stimme einlernen"
+		embedUrl="/app/voice-embed"
+		onshots={(v: number[][]) => saveSamples('voice', v)}
+		onclose={() => (enrolling = null)}
+	/>
 {/if}
 
 {#if data.can.remove}

@@ -53,7 +53,7 @@ jobs:
       - run: npx paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide
       - run: npm run lint
       - name: Skripte prüfen (ShellCheck)
-        run: shellcheck scripts/install.sh scripts/fetch-voice-model.sh
+        run: shellcheck scripts/install.sh scripts/fetch-voice-model.sh scripts/fetch-speaker-model.sh
       - run: npm run check
       - run: npm test
       # Offline-Sprachmodell für das Aktivierungswort (~45 MB) – wird mitgebaut und im E2E-Test benutzt
@@ -62,6 +62,12 @@ jobs:
           path: static/voice/*.tar.gz
           key: voice-model-${{ hashFiles('scripts/fetch-voice-model.sh') }}
       - run: sh scripts/fetch-voice-model.sh
+      # Sprecher-Modell für die Anmeldung per Stimme (~26 MB) – der E2E-Test rechnet damit
+      - uses: actions/cache@v4
+        with:
+          path: models/speaker/*.onnx
+          key: speaker-model-${{ hashFiles('scripts/fetch-speaker-model.sh') }}
+      - run: sh scripts/fetch-speaker-model.sh
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
@@ -165,6 +171,20 @@ jobs:
               if (!h.startsWith('\$argon2')) process.exit(1);
               console.log('argon2 ok auf', process.arch);
             })"
+
+      - name: Sprecher-Modell rechnet im Image (amd64 und arm64, WebAssembly ohne glibc)
+        run: |
+          for pair in amd64:famhub:ci arm64:famhub:ci-arm64; do
+            docker run --rm --platform "linux/${pair%%:*}" "${pair#*:}" node -e "
+              import('onnxruntime-web').then(async (ort) => {
+                ort.env.wasm.numThreads = 1;
+                const s = await ort.InferenceSession.create('models/speaker/wespeaker-resnet34.onnx');
+                const x = new ort.Tensor('float32', new Float32Array(100 * 80), [1, 100, 80]);
+                const out = await s.run({ [s.inputNames[0]]: x });
+                if (out[s.outputNames[0]].dims[1] !== 256) process.exit(1);
+                console.log('Sprecher-Modell ok auf', process.arch);
+              })"
+          done
 
       - name: Installieren wie ein Nutzer (install.sh)
         run: |

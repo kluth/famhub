@@ -36,6 +36,10 @@ project.inlang/cache/
 # Sprachmodell (scripts/fetch-voice-model.sh)
 /static/voice/*.tar.gz
 
+# Modelle der Gesichtserkennung (scripts/copy-face-models.mjs)
+/static/models/
+
 # Mutationstests
 /reports/
 .stryker-tmp/
+/models/

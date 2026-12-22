@@ -81,6 +81,7 @@ export function precacheList(files: readonly string[]): string[] {
 			!MODEL_FILE.test(f) &&
 			!f.startsWith('/screenshots/') &&
 			!f.startsWith('/voice/') &&
+			!f.startsWith('/models/') &&
 			// Das Manifest liest der Browser selbst und prüft es auf Änderungen
 			!f.endsWith('.webmanifest')
 	);

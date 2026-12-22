@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BIOMETRIC_LEVELS, LEVEL_LABELS } from '#lib/biometrics.js';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -180,6 +181,44 @@
 			Wetterdaten von Open-Meteo.com (CC BY 4.0). Die Zeitzone wird beim Übernehmen angepasst.
 		</p>
 	</section>
+
+	{#if data.signin}
+		<section class="card" id="anmeldung">
+			<form method="POST" action="?/signin" {@attach enhanced(keep)} class="space-y-4">
+				<h2 class="text-lg font-bold">Anmeldung am Tablet</h2>
+				<p class="text-sm text-muted">
+					Wer Zahlen noch nicht sicher tippt, kann sich am Tablet auch mit dem Gesicht oder der
+					Stimme anmelden. Eingelernt wird bei jedem Mitglied unter
+					<a class="underline" href="/app/members">Mitglieder</a>. Gespeichert werden nur
+					Zahlenwerte, keine Fotos oder Aufnahmen – alles bleibt auf eurem Server.
+				</p>
+				<div class="grid gap-4 sm:grid-cols-2">
+					<div>
+						<label class="label" for="faceLevel">Gesicht erkennen</label>
+						<select class="input" id="faceLevel" name="faceLevel" value={data.signin.face}>
+							{#each BIOMETRIC_LEVELS as level (level)}
+								<option value={level}>{LEVEL_LABELS[level]}</option>
+							{/each}
+						</select>
+					</div>
+					<div>
+						<label class="label" for="voiceIdLevel">Stimme erkennen</label>
+						<select class="input" id="voiceIdLevel" name="voiceIdLevel" value={data.signin.voice}>
+							{#each BIOMETRIC_LEVELS as level (level)}
+								<option value={level}>{LEVEL_LABELS[level]}</option>
+							{/each}
+						</select>
+					</div>
+				</div>
+				<p class="text-xs text-muted">
+					Werden Geschwister verwechselt, „Streng“ wählen und am Tablet neu einlernen. Erkennt das
+					Tablet jemanden oft nicht, „Locker“ wählen. Kamera und Mikrofon brauchen die
+					https-Adresse.
+				</p>
+				<button class="btn-primary">Speichern</button>
+			</form>
+		</section>
+	{/if}
 
 	<section class="card">
 		<form method="POST" action="?/voice" {@attach enhanced(keep)} class="space-y-4">

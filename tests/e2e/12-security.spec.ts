@@ -431,6 +431,7 @@ test('Sicherheits-Header', async () => {
 	expect(h['x-content-type-options']).toBe('nosniff');
 	expect(h['referrer-policy']).toBe('same-origin');
 	expect(h['permissions-policy']).toContain('microphone=(self)');
+	expect(h['permissions-policy']).toContain('camera=(self)');
 	expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
 	expect(h['content-security-policy']).toContain("object-src 'none'");
 	expect(h['content-security-policy']).not.toContain("'unsafe-eval'");

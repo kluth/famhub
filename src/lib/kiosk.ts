@@ -28,12 +28,19 @@ export function kiosk(): KioskContext {
 	return getContext<KioskContext>(KEY);
 }
 
-export type SessionResult = { ok: boolean; error?: string };
+export type SessionResult = {
+	ok: boolean;
+	error?: string;
+	/** Bei Gesicht: wer erkannt wurde, bzw. warum nicht */
+	memberId?: string;
+	name?: string;
+	reason?: string;
+};
 
 /** Ruft /kiosk/session auf (JSON, siehe Endpunkt). */
 export async function kioskSession(
 	method: 'POST' | 'PUT' | 'DELETE',
-	body: Record<string, string> = {}
+	body: Record<string, unknown> = {}
 ): Promise<SessionResult> {
 	try {
 		const res = await fetch('/kiosk/session', {

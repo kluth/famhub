@@ -36,6 +36,16 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 25 – Anmelden mit Gesicht oder Stimme ✅
+
+Für Kinder, die eine PIN noch nicht sicher tippen. Beides ist freiwillig und lässt sich unter _Einstellungen → Anmeldung am Tablet_ einzeln ein- und ausschalten oder strenger bzw. lockerer stellen.
+
+- **Gesicht**: Am Tablet auf „Gesicht“ oder das eigene Bild tippen und kurz in die Kamera schauen – „Hallo Lina! 👋“. Das Tablet sagt dabei, was fehlt („Komm etwas näher“, „Schau in die Mitte“). Die Erkennung läuft im Browser des Tablets (Human/TensorFlow.js), zum Server gehen nur Zahlenwerte, **keine Fotos**.
+- **Stimme**: Auf „Stimme“ oder das eigene Bild tippen und etwas sagen. Die Stimme wird auf eurem Server erkannt (WeSpeaker-Modell, ~26 MB, steckt im Docker-Image). Gespeichert werden nur Zahlenwerte, **keine Aufnahmen**. Außerdem wissen Sprachbefehle dann ohne Namen, wer spricht: „Hallo Tablet, ich habe Zähne geputzt“ hakt bei dem Kind ab, dessen Stimme es ist – auch bei Kindern mit PIN. Sagt Mama „Lina hat Zähne geputzt“, zählt weiter Lina.
+- **Einlernen** unter _Mitglieder → Name_: „Kamera/Mikrofon am Tablet öffnen“ – am Tablet erscheint sofort die Aufnahme, das Kind schaut fünfmal kurz in die Kamera (geradeaus, Kopf leicht drehen, lächeln) bzw. spricht fünf kurze Sätze nach. Geht auch mit Kamera/Mikrofon des Handys, am Tablet erkennt es aber besser. „Löschen“ entfernt alles wieder.
+- Wer nicht erkannt wird, kommt mit „Mit PIN“ weiter. Tippt ein Kind auf das Bild eines Geschwisters, prüft das Tablet nur diese Person und lehnt ab („Ich bin mir nicht sicher, ob du Ben bist.“). Passen zwei Personen fast gleich gut, wird lieber nicht angemeldet.
+- **Grenzen**: Ein gutes Foto bzw. eine Aufnahme kann das Tablet täuschen, Geschwister mit ähnlicher Stimme können verwechselt werden. Für Eltern-Profile (die am Tablet mehr dürfen) deshalb nur mit Bedacht. Fully Kiosk braucht dafür unter _Web Content_ „Enable Webcam Access“ bzw. „Enable Microphone Access“ und die https-Adresse.
+
 ### Meilenstein 24 – Ruhige Startseite ✅
 
 - **Das Wichtigste steht in der Mitte**: Die Startseite am Tablet sucht laufend aus, was gerade zählt, und zeigt es groß – den Termin, der gleich anfängt, wer heute noch abholen muss, die Tonne am Abend vorher, das Geburtstagskind. Daneben stehen höchstens drei weitere Hinweise, alles andere bleibt weg. Ist nichts los, steht dort „Nichts Besonderes – genießt den Tag“.
@@ -296,7 +306,7 @@ npm install
 npm run dev
 ```
 
-Für die Sprachsteuerung einmal `sh scripts/fetch-voice-model.sh` ausführen. Das lädt das Offline-Modell für das Aktivierungswort (~45 MB) nach `static/voice/`. Für die Erkennung der Sätze: `docker run -p 8000:8000 ghcr.io/speaches-ai/speaches:0.8.3-cpu` und `VOICE_STT_URL=http://localhost:8000` in `.env` setzen.
+Für die Anmeldung per Stimme einmal `sh scripts/fetch-speaker-model.sh` ausführen (Sprecher-Modell, ~26 MB nach `models/speaker/`); die Modelle für das Gesicht kopieren `npm run dev` und `npm run build` selbst nach `static/models/face/`. Für die Sprachsteuerung einmal `sh scripts/fetch-voice-model.sh` ausführen. Das lädt das Offline-Modell für das Aktivierungswort (~45 MB) nach `static/voice/`. Für die Erkennung der Sätze: `docker run -p 8000:8000 ghcr.io/speaches-ai/speaches:0.8.3-cpu` und `VOICE_STT_URL=http://localhost:8000` in `.env` setzen.
 
 Beim ersten Start steht der Einrichtungslink in der Konsole (`/setup?token=…`).
 Danach: Im Admin-Bereich einen Einladungslink erzeugen und öffnen, um die eigene Familie anzulegen.

@@ -85,7 +85,7 @@ export async function pairTablet(parent: Page, tablet: Page, name = 'Küche') {
 	await parent.goto('/app/devices');
 	await parent.getByLabel('Code vom Tablet').fill(code);
 	await parent.getByLabel('Name (optional)').fill(name);
-	await parent.getByRole('button', { name: 'Koppeln' }).click();
+	await parent.getByRole('button', { name: 'Koppeln', exact: true }).click();
 	await expect(parent.getByText(`„${name}“ wurde gekoppelt.`)).toBeVisible();
 	await expect(tablet).toHaveURL(/\/kiosk$/, { timeout: 10_000 });
 }

@@ -1,8 +1,8 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { db } from '#lib/server/db/index.js';
-import { members } from '#lib/server/db/schema.js';
+import { devices, members } from '#lib/server/db/schema.js';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import { hashSecret } from '#lib/server/crypto.js';
 import { getFamilyMember } from '#lib/server/families.js';
@@ -12,6 +12,14 @@ import { PIN_PATTERN, isValidAvatar, isValidColor } from '#lib/profile.js';
 import { publish } from '#lib/server/events.js';
 import { liveKey } from '#lib/live-topics.js';
 import { parseBirthday } from '#lib/server/special-days.js';
+import { addSamples, clearSamples, levelOf, sampleCounts } from '#lib/server/biometrics.js';
+import { requestEnroll } from '#lib/server/enroll.js';
+import { speakerModelReady } from '#lib/server/voice/speaker.js';
+import { MIN_SAMPLES, parseVectors, type BiometricKind } from '#lib/biometrics.js';
+
+function kindOf(form: FormData): BiometricKind {
+	return form.get('kind') === 'voice' ? 'voice' : 'face';
+}
 
 async function loadTarget(event: RequestEvent, familyId: string) {
 	const target = await getFamilyMember(familyId, event.params.id);
@@ -25,7 +33,27 @@ export const load: PageServerLoad = async (event) => {
 	const target = await loadTarget(event, family.id);
 	const isParent = member.role === 'parent';
 	const isSelf = target.id === member.id;
+	const [counts, tablets] = await Promise.all([
+		sampleCounts(family.id),
+		isParent
+			? db
+					.select({ id: devices.id, name: devices.name })
+					.from(devices)
+					.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt)))
+					.orderBy(desc(devices.createdAt))
+			: Promise.resolve([])
+	]);
 	return {
+		biometrics: {
+			face: counts[target.id]?.face ?? 0,
+			voice: counts[target.id]?.voice ?? 0,
+			faceLevel: levelOf(family, 'face'),
+			voiceLevel: levelOf(family, 'voice'),
+			/** Ohne Sprecher-Modell (nur bei eigener Installation ohne Docker) keine Stimme */
+			voiceModel: speakerModelReady(),
+			min: MIN_SAMPLES,
+			tablets
+		},
 		target: publicMember(target),
 		pinLocked: !!target.pinLockedUntil && target.pinLockedUntil > new Date(),
 		voiceByName: target.voiceByName,
@@ -93,6 +121,60 @@ export const actions: Actions = {
 		await db.update(members).set({ voiceByName }).where(eq(members.id, target.id));
 		publish(family.id, 'members');
 		return { saved: 'Sprachsteuerung gespeichert.' };
+	},
+
+	/** Merkmale aus der Kamera dieses Geräts speichern (JSON in `vectors`) */
+	bioAdd: async (event) => {
+		const { family } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const form = await event.request.formData();
+		const kind = kindOf(form);
+		let raw: unknown = null;
+		try {
+			const value = form.get('vectors');
+			raw = JSON.parse(typeof value === 'string' ? value : '[]');
+		} catch {
+			// unten als „zu wenige“ behandelt
+		}
+		const vectors = parseVectors(raw, kind);
+		if (vectors.length < MIN_SAMPLES) return fail(400, { error: 'Zu wenige Aufnahmen.' });
+		await addSamples(family.id, target.id, kind, vectors);
+		publish(family.id, 'members');
+		return { saved: kind === 'face' ? 'Gesicht gespeichert.' : 'Stimme gespeichert.' };
+	},
+
+	/** Am Tablet einlernen: das Tablet öffnet Kamera bzw. Mikrofon für diese Person */
+	bioRemote: async (event) => {
+		const { family } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const form = await event.request.formData();
+		const kind = kindOf(form);
+		const deviceValue = form.get('deviceId');
+		const deviceId = typeof deviceValue === 'string' ? deviceValue : '';
+		const [tablet] = await db
+			.select({ id: devices.id, name: devices.name })
+			.from(devices)
+			.where(
+				and(eq(devices.id, deviceId), eq(devices.familyId, family.id), isNull(devices.revokedAt))
+			);
+		if (!tablet) return fail(400, { error: 'Bitte ein Tablet auswählen.' });
+		requestEnroll(tablet.id, target, kind);
+		publish(family.id, 'enroll');
+		return {
+			saved:
+				kind === 'face'
+					? `Am Tablet „${tablet.name}“ geht jetzt die Kamera auf – ${target.displayName} soll hineinschauen.`
+					: `Am Tablet „${tablet.name}“ geht jetzt das Mikrofon auf – ${target.displayName} soll die Sätze nachsprechen.`
+		};
+	},
+
+	bioClear: async (event) => {
+		const { family } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const kind = kindOf(await event.request.formData());
+		await clearSamples(family.id, target.id, kind);
+		publish(family.id, 'members');
+		return { saved: kind === 'face' ? 'Gesicht gelöscht.' : 'Stimme gelöscht.' };
 	},
 
 	clearPin: async (event) => {

@@ -75,6 +75,8 @@ type Ctx = {
 	lists: { id: string; name: string }[];
 	voice: VoiceContext;
 	activeMember: Member | null;
+	/** An der Stimme erkannt (nur wenn eingelernt und sicher) */
+	voiceSpeaker: Member | null;
 	deviceId: string;
 	/** Claude als Sprachverständnis, falls ein Schlüssel eingetragen ist */
 	ai: AiConfig | null;
@@ -98,6 +100,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		board,
 		lists,
 		activeMember,
+		voiceSpeaker: null,
 		deviceId: device.id,
 		ai,
 		voice: {
@@ -136,8 +139,14 @@ export function sttTerms(ctx: Ctx): string[] {
 }
 
 /** Darf diese Person per Sprache (ohne PIN-Anmeldung) Aufgaben abhaken? */
-export function mayActByVoice(member: Member, active: Member | null): boolean {
+export function mayActByVoice(
+	member: Member,
+	active: Member | null,
+	recognized: Member | null = null
+): boolean {
 	if (active?.id === member.id) return true;
+	// An der eigenen Stimme erkannt – zählt wie angemeldet
+	if (recognized?.id === member.id) return true;
 	if (member.voiceByName) return true;
 	return member.role === 'child' && !member.pinHash;
 }
@@ -228,6 +237,12 @@ export async function handleTranscript(
 		}
 	} else if (pending?.need === 'command') {
 		speaker ??= nameOf(ctx, pending.speakerId);
+	}
+
+	// An der Stimme erkannt: gilt für „ich“ und Sätze ohne andere Namen
+	// („Lina hat Zähne geputzt“ von Mama meint weiter Lina)
+	if (!speaker && ctx.voiceSpeaker && (parsed.firstPerson || parsed.mentionedIds.length === 0)) {
+		speaker = ctx.voiceSpeaker;
 	}
 
 	// „ich“ ohne Namen: wer sich im Gespräch genannt hat, sonst wer am Tablet angemeldet ist
@@ -416,7 +431,7 @@ async function runIntent(
 			if (!doer) return askSpeaker();
 			const chore = candidates[0];
 			if (!chore) return reply('Die Aufgabe gibt es heute nicht.', { understood: false });
-			if (!mayActByVoice(doer, ctx.activeMember)) {
+			if (!mayActByVoice(doer, ctx.activeMember, ctx.voiceSpeaker)) {
 				return reply(
 					`${doer.displayName}, dafür musst du dich bitte erst unten auf deinem Bild anmelden.`
 				);

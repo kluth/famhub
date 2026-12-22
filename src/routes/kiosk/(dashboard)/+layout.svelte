@@ -4,6 +4,7 @@
 	import House from '@lucide/svelte/icons/house';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import ScanFace from '@lucide/svelte/icons/scan-face';
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 	import Sprout from '@lucide/svelte/icons/sprout';
 	import Utensils from '@lucide/svelte/icons/utensils';
@@ -13,6 +14,9 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Clock from '#lib/components/Clock.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
+	import FaceScan from '#lib/components/FaceScan.svelte';
+	import VoiceScan from '#lib/components/VoiceScan.svelte';
+	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import Screensaver from '#lib/components/Screensaver.svelte';
 	import { saverDue, type SaverData } from '#lib/screensaver.js';
 	import { inWindow, type MorningView } from '#lib/morning.js';
@@ -61,6 +65,12 @@
 
 	let now = $state(new Date());
 	let pinFor = $state<string | null>(null);
+	/** Gesicht zeigen: offen; mit memberId nur für diese Person prüfen */
+	/** Anmelden per Gesicht oder Stimme (mit memberId: nur diese Person prüfen) */
+	let scanFor = $state<{ kind: 'face' | 'voice'; memberId: string | null } | null>(null);
+	/** Einlernen am Tablet (vom Handy angestoßen) – bleibt offen, bis es hier geschlossen wird */
+	let faceEnroll = $state<{ token: string; name: string; kind: 'face' | 'voice' } | null>(null);
+	let enrollSeen: string | null = null;
 	let pinAttempt = $state(0);
 	let pinError = $state<string | null>(null);
 	let notice = $state<string | null>(null);
@@ -92,6 +102,14 @@
 		);
 	});
 	const pinMember = $derived(data.members.find((m) => m.id === pinFor) ?? null);
+	const faceMember = $derived(data.members.find((m) => m.id === scanFor?.memberId) ?? null);
+	$effect(() => {
+		const request = data.enroll;
+		if (request && request.token !== enrollSeen) {
+			enrollSeen = request.token;
+			faceEnroll = { token: request.token, name: request.name, kind: request.kind };
+		}
+	});
 	const greeting = $derived(greetingFor(hourIn(now, data.family.timezone)));
 	/** Hat die angemeldete Person heute Geburtstag? */
 	const birthdayToday = $derived(
@@ -272,7 +290,13 @@
 
 	async function selectMember(member: (typeof data.members)[number]) {
 		if (member.id === activeMember?.id) return;
-		if (member.hasPin) {
+		// Gesicht bzw. Stimme eingelernt: statt PIN in die Kamera schauen oder etwas sagen
+		const guarded = member.hasPin || member.role === 'parent';
+		if (guarded && data.face.members.includes(member.id)) {
+			scanFor = { kind: 'face', memberId: member.id };
+		} else if (guarded && data.voiceId.members.includes(member.id)) {
+			scanFor = { kind: 'voice', memberId: member.id };
+		} else if (member.hasPin) {
 			pinFor = member.id;
 			pinAttempt = 0;
 			pinError = null;
@@ -283,6 +307,71 @@
 		} else {
 			notify(`${member.displayName}: Bitte zuerst in der App eine PIN festlegen.`);
 		}
+	}
+
+	/** Merkmale aus Kamera bzw. Mikrofon prüfen lassen und ggf. anmelden */
+	async function scanShots(vectors: number[][]) {
+		if (!scanFor) return { done: false };
+		const result = await kioskSession('POST', {
+			[scanFor.kind]: vectors,
+			...(scanFor.memberId ? { memberId: scanFor.memberId } : {})
+		});
+		if (!result.ok) return { done: false, message: result.error };
+		setTimeout(() => {
+			scanFor = null;
+			void signedIn();
+		}, 900);
+		return { done: true, message: `Hallo ${result.name ?? ''}! 👋` };
+	}
+
+	async function enrollShots(vectors: number[][]) {
+		if (!faceEnroll) return { done: false, message: 'Das Einlernen ist abgelaufen.' };
+		try {
+			const res = await fetch('/kiosk/enroll', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ token: faceEnroll.token, vectors })
+			});
+			const body = (await res.json()) as { ok: boolean; error?: string };
+			if (!body.ok) return { done: false, message: body.error ?? 'Speichern fehlgeschlagen.' };
+			const { token, kind } = faceEnroll;
+			setTimeout(() => {
+				if (faceEnroll?.token === token) faceEnroll = null;
+			}, 4000);
+			return {
+				done: true,
+				message: `Gespeichert! Ab jetzt reicht ${kind === 'face' ? 'dein Gesicht' : 'deine Stimme'} 🙂`
+			};
+		} catch {
+			return { done: false, message: 'Keine Verbindung zum Server.' };
+		}
+	}
+
+	const scanTitle = $derived(faceMember ? `Bist du ${faceMember.displayName}?` : 'Wer bist du?');
+	const pinFallback = $derived(
+		faceMember?.hasPin
+			? {
+					label: 'Mit PIN',
+					onclick: () => {
+						const id = faceMember.id;
+						scanFor = null;
+						pinFor = id;
+						pinAttempt = 0;
+						pinError = null;
+					}
+				}
+			: undefined
+	);
+
+	function closeScan() {
+		scanFor = null;
+		afterSignIn = null;
+	}
+
+	function closeEnroll() {
+		faceEnroll = null;
+		// Falls noch offen: auf dem Server verwerfen
+		if (data.enroll) void fetch('/kiosk/enroll', { method: 'DELETE' }).catch(() => {});
 	}
 
 	function isCurrent(href: string) {
@@ -393,6 +482,36 @@
 				{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
 			</p>
 			<div class="flex grow gap-4 overflow-x-auto">
+				{#if !activeMember && data.face.members.length}
+					<button
+						type="button"
+						class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
+						onclick={() => (scanFor = { kind: 'face', memberId: null })}
+						data-testid="face-login"
+					>
+						<span
+							class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+						>
+							<ScanFace class="size-7" aria-hidden="true" />
+						</span>
+						<span class="text-base leading-tight font-semibold">Gesicht</span>
+					</button>
+				{/if}
+				{#if !activeMember && data.voiceId.members.length}
+					<button
+						type="button"
+						class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
+						onclick={() => (scanFor = { kind: 'voice', memberId: null })}
+						data-testid="voice-login"
+					>
+						<span
+							class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+						>
+							<AudioLines class="size-7" aria-hidden="true" />
+						</span>
+						<span class="text-base leading-tight font-semibold">Stimme</span>
+					</button>
+				{/if}
 				{#each data.members as member (member.id)}
 					<button
 						type="button"
@@ -475,6 +594,55 @@
 	>
 		{notice}
 	</div>
+{/if}
+
+{#if scanFor}
+	{#key scanFor}
+		{#if scanFor.kind === 'face'}
+			<FaceScan
+				mode="recognize"
+				large
+				title={scanTitle}
+				onshots={scanShots}
+				onclose={closeScan}
+				fallback={pinFallback}
+			/>
+		{:else}
+			<VoiceScan
+				mode="recognize"
+				large
+				title={scanTitle}
+				embedUrl="/kiosk/voice/embed"
+				onshots={scanShots}
+				onclose={closeScan}
+				fallback={pinFallback}
+			/>
+		{/if}
+	{/key}
+{/if}
+
+{#if faceEnroll}
+	{#key faceEnroll.token}
+		{#if faceEnroll.kind === 'face'}
+			<FaceScan
+				mode="enroll"
+				large
+				title="{faceEnroll.name}: Gesicht einlernen"
+				onshots={enrollShots}
+				onclose={closeEnroll}
+			/>
+		{:else}
+			<VoiceScan
+				mode="enroll"
+				large
+				name={faceEnroll.name}
+				title="{faceEnroll.name}: Stimme einlernen"
+				embedUrl="/kiosk/voice/embed"
+				onshots={enrollShots}
+				onclose={closeEnroll}
+			/>
+		{/if}
+	{/key}
 {/if}
 
 {#if pinMember}

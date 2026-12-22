@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
@@ -5,6 +6,17 @@ import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	resolve: {
+		// Gesichtserkennung läuft nur im Browser – nie die Node-Variante (bräuchte tfjs-node)
+		alias: [
+			{
+				find: /^@vladmandic\/human$/,
+				replacement: fileURLToPath(
+					new URL('./node_modules/@vladmandic/human/dist/human.esm.js', import.meta.url)
+				)
+			}
+		]
+	},
 	plugins: [
 		tailwindcss(),
 		sveltekit({

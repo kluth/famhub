@@ -129,6 +129,11 @@ export const variables = defineEnvVars({
 			return Number.isInteger(n) && n >= 0 && n <= 23 ? n : 18;
 		}
 	},
+	SPEAKER_MODEL: {
+		description:
+			'Sprecher-Modell für die Stimmerkennung (ONNX, Standard: ./models/speaker/wespeaker-resnet34.onnx – steckt im Docker-Image)',
+		schema: (value) => value || 'models/speaker/wespeaker-resnet34.onnx'
+	},
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den SQL-Migrationen (Standard: ./drizzle)',
 		schema: (value) => value || 'drizzle'

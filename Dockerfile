@@ -4,6 +4,12 @@ RUN apk add --no-cache curl
 COPY scripts/fetch-voice-model.sh /fetch-voice-model.sh
 RUN sh /fetch-voice-model.sh /voice
 
+# --- Sprecher-Modell für die Anmeldung per Stimme (WeSpeaker ResNet34, ~26 MB, Prüfsumme fest) ---
+FROM --platform=$BUILDPLATFORM alpine:3.21 AS speaker-model
+RUN apk add --no-cache curl
+COPY scripts/fetch-speaker-model.sh /fetch-speaker-model.sh
+RUN sh /fetch-speaker-model.sh /speaker
+
 # --- Build (läuft auf der Plattform des Build-Rechners, das Ergebnis ist reines JavaScript) ---
 FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
@@ -19,7 +25,10 @@ RUN DATABASE_URL=postgres://build:build@localhost:5432/build npm run build
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force \
+    # onnxruntime-web (Stimmerkennung): im Server reicht die Node-Variante mit WebAssembly
+    && find node_modules/onnxruntime-web/dist -type f ! -name 'ort.node.min.mjs' \
+         ! -name 'ort-wasm-simd-threaded.wasm' ! -name 'ort-wasm-simd-threaded.mjs' -delete
 
 # --- Laufzeit ---
 FROM node:22-alpine
@@ -37,6 +46,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
 COPY --from=build /app/build ./build
 COPY --from=build /app/drizzle ./drizzle
+COPY --from=speaker-model /speaker/ ./models/speaker/
 # Installationsskript und Compose-Datei reisen im Image mit:
 #   docker run --rm --pull always ghcr.io/kluth/famhub cat /app/deploy/install.sh | bash
 COPY docker-compose.yml .env.example scripts/install.sh scripts/cloudflare-tunnel.mjs ./deploy/

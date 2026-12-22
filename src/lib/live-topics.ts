@@ -14,7 +14,9 @@ export const LIVE_TOPICS = [
 	'photos',
 	'morning',
 	'orga',
-	'turns'
+	'turns',
+	/** Einlernen von Gesicht/Stimme am Tablet */
+	'enroll'
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 

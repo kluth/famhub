@@ -12,6 +12,7 @@ import {
 	type VoicePending
 } from '#lib/server/voice/handle.js';
 import type { VoiceIntent } from '#lib/voice/intents.js';
+import { identifySpeaker } from '#lib/server/voice/speaker.js';
 
 /** Max. 40 Sprachbefehle je Tablet in 5 Minuten */
 const limiter = new RateLimiter(40, 5 * 60 * 1000);
@@ -114,11 +115,15 @@ export const POST: RequestHandler = async (event) => {
 		followUp = form.get('followUp') === '1';
 		if (!(audio instanceof Blob) || audio.size === 0) error(400, 'Aufnahme fehlt');
 		if (audio.size > MAX_AUDIO_BYTES) error(413, 'Aufnahme zu lang');
+		// Wer spricht? Läuft parallel zur Spracherkennung (nur wenn Stimmen eingelernt sind)
+		const speaking = identifySpeaker(family, audio);
 		try {
 			transcript = await transcribeFor(family, audio, {
 				prompt: sttPrompt(ctx),
 				terms: sttTerms(ctx)
 			});
+			const speakerId = await speaking;
+			ctx.voiceSpeaker = ctx.members.find((m) => m.id === speakerId) ?? null;
 		} catch (e) {
 			if (!(e instanceof SttError)) throw e;
 			console.warn('Sprachsteuerung:', e.message);

@@ -3,6 +3,7 @@
  * Beim ersten Lauf wird eingerichtet, bei weiteren Läufen (nach einem Update) wird geprüft,
  * dass alles noch da ist.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 test.describe.configure({ mode: 'serial' });
@@ -106,4 +107,21 @@ test('Tablet koppeln (Geräte-Cookie)', async ({ browser }) => {
 	await parent.getByRole('button', { name: 'Koppeln', exact: true }).click();
 	await expect(tablet).toHaveURL(/\/kiosk$/, { timeout: 15_000 });
 	await expect(tablet.getByText('Wer bist du?')).toBeVisible();
+});
+
+test('Stimmerkennung rechnet auf dem Server (Sprecher-Modell im Image)', async () => {
+	const res = await parent.request.post('/app/voice-embed', {
+		headers: { origin: new URL(parent.url()).origin },
+		multipart: {
+			audio: {
+				name: 'stimme.wav',
+				mimeType: 'audio/wav',
+				buffer: readFileSync('tests/e2e/fixtures/hallo-tablet.wav')
+			}
+		}
+	});
+	expect(res.status()).toBe(200);
+	const body = (await res.json()) as { ok: boolean; vector: number[] };
+	expect(body.ok).toBe(true);
+	expect(body.vector).toHaveLength(256);
 });

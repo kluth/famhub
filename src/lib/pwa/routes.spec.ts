@@ -122,13 +122,14 @@ describe('freshEnough', () => {
 });
 
 describe('precacheList', () => {
-	it('lädt nur kleine statische Dateien vorab, nicht Modell, Sprache und Screenshots', () => {
+	it('lädt nur kleine statische Dateien vorab, nicht Modelle, Sprache und Screenshots', () => {
 		expect(
 			precacheList([
 				'/icons/icon-192.png',
 				'/voice/vosk-model-small-de-0.15.tar.gz',
 				'/voice/capture-worklet.js',
 				'/screenshots/app-handy.png',
+				'/models/face/faceres.bin',
 				'/offline.html',
 				'/manifest.webmanifest'
 			])

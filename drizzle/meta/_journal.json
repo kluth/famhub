@@ -134,6 +134,13 @@
       "when": 1797943252543,
       "tag": "0018_motivation",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797951477535,
+      "tag": "0019_biometrics",
+      "breakpoints": true
     }
   ]
 }

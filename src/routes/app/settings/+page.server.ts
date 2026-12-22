@@ -1,4 +1,6 @@
 import { eq } from 'drizzle-orm';
+import { levelOf } from '#lib/server/biometrics.js';
+import { parseLevel } from '#lib/biometrics.js';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { families, members, users, type Family } from '#lib/server/db/schema.js';
@@ -79,6 +81,8 @@ export const load: PageServerLoad = async (event) => {
 					eleven: family.voiceElevenKey ? await loadElevenVoices(family) : null
 				}
 			: null,
+		/** Anmeldung am Tablet per Gesicht / Stimme */
+		signin: parent ? { face: levelOf(family, 'face'), voice: levelOf(family, 'voice') } : null,
 		/** Freie Sätze verstehen (Claude); der Schlüssel selbst verlässt den Server nie */
 		understanding: parent
 			? {
@@ -175,6 +179,17 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	signin: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const faceLevel = parseLevel(form.get('faceLevel'));
+		const voiceIdLevel = parseLevel(form.get('voiceIdLevel'));
+		await db.update(families).set({ faceLevel, voiceIdLevel }).where(eq(families.id, family.id));
+		publish(family.id, 'family');
+		publish(family.id, 'members');
+		return { saved: 'Anmeldung am Tablet gespeichert.' };
 	},
 
 	voice: async (event) => {

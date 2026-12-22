@@ -4,9 +4,13 @@ import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.
 import { getFamilyMember } from '#lib/server/families.js';
 import { checkMemberPin } from '#lib/server/pin.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
+import { recognize } from '#lib/server/biometrics.js';
+import { MAX_PROBES, noMatchText, parseVectors } from '#lib/biometrics.js';
 
 /** Zusätzlich zur Sperre pro Mitglied: max. 30 PIN-Versuche je Tablet in 15 Minuten. */
 const devicePinLimiter = new RateLimiter(30, 15 * 60 * 1000);
+/** Gesicht/Stimme: das Tablet versucht es von selbst mehrmals – etwas großzügiger */
+const deviceBioLimiter = new RateLimiter(60, 15 * 60 * 1000);
 const timeFmt = new Intl.DateTimeFormat('de-DE', { timeStyle: 'short' });
 
 /**
@@ -18,16 +22,46 @@ function requireJson(event: RequestEvent) {
 	if (!type.startsWith('application/json')) error(415, 'JSON erwartet');
 }
 
-/** Anmelden am Tablet: Avatar antippen, ggf. PIN. */
+/**
+ * Anmelden am Tablet: Avatar antippen, ggf. PIN – oder Gesicht zeigen bzw. etwas sagen
+ * (`face`/`voice`: Merkmale aus Kamerabildern bzw. Aufnahmen; mit `memberId` wird nur
+ * geprüft, ob es diese Person ist).
+ */
 export const POST: RequestHandler = async (event) => {
 	requireJson(event);
 	const { device, family } = requireDevice(event);
 	const body = (await event.request.json().catch(() => ({}))) as {
 		memberId?: unknown;
 		pin?: unknown;
+		face?: unknown;
+		voice?: unknown;
 	};
 	const memberId = typeof body.memberId === 'string' ? body.memberId : '';
 	const pin = typeof body.pin === 'string' ? body.pin : '';
+
+	const kind = body.face !== undefined ? 'face' : body.voice !== undefined ? 'voice' : null;
+	if (kind) {
+		if (!deviceBioLimiter.consume(device.id)) {
+			return json(
+				{ ok: false, error: 'Zu viele Versuche. Bitte später erneut versuchen.' },
+				{ status: 429 }
+			);
+		}
+		const probes = parseVectors(kind === 'face' ? body.face : body.voice, kind, MAX_PROBES);
+		const result = await recognize(family, kind, probes, memberId || undefined);
+		if (!result.ok) {
+			const target = memberId ? await getFamilyMember(family.id, memberId) : null;
+			const error =
+				target && (result.reason === 'unknown' || result.reason === 'unsure')
+					? `Ich bin mir nicht sicher, ob du ${target.displayName} bist.`
+					: noMatchText(kind, result.reason);
+			return json({ ok: false, error, reason: result.reason }, { status: 400 });
+		}
+		const recognized = await getFamilyMember(family.id, result.memberId);
+		if (!recognized) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
+		await setKioskMember(device.id, recognized.id);
+		return json({ ok: true, memberId: recognized.id, name: recognized.displayName });
+	}
 
 	const member = await getFamilyMember(family.id, memberId);
 	if (!member) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
