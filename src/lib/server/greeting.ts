@@ -8,7 +8,7 @@ import { eventsForDays } from './calendar.js';
 import { balances, choreBoard } from './chores.js';
 import { listFamilyMembers } from './families.js';
 import { todayFor } from './today.js';
-import { aiConfig, writeWithClaude } from './voice/ai.js';
+import { aiAccess, aiText } from './ai/access.js';
 import { getWeather } from './weather.js';
 import { inNight } from '#lib/daypart.js';
 import { memberViewer } from '#lib/calendar/filters.js';
@@ -152,16 +152,16 @@ export async function writeGreeting(
 	family: Family,
 	member: Member,
 	now = new Date()
-): Promise<{ text: string; by: 'claude' | 'template' }> {
+): Promise<{ text: string; by: 'ai' | 'template' }> {
 	const facts = await greetingFacts(family, member, now);
 	const recent = recentGreetings(member.id);
-	const ai = await aiConfig(family);
+	const ai = await aiAccess(family);
 	if (ai) {
-		const raw = await writeWithClaude(ai, GREETING_SYSTEM, greetingPrompt(facts, recent));
+		const raw = await aiText(ai, GREETING_SYSTEM, greetingPrompt(facts, recent));
 		const text = raw ? cleanGreeting(raw, facts.name) : null;
 		if (text) {
 			remember(member.id, text);
-			return { text, by: 'claude' };
+			return { text, by: 'ai' };
 		}
 	}
 	const text = templateGreeting(facts, recent);

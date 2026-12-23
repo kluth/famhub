@@ -80,6 +80,12 @@ export const families = pgTable('families', {
 	voiceFollowUp: boolean('voice_follow_up').notNull().default(true),
 	/** Anthropic-API-Schlüssel fürs Verstehen freier Sätze (Claude), verschlüsselt; leer = aus */
 	voiceAiKey: text('voice_ai_key'),
+	/** KI-Zugang: api (Anthropic-Schlüssel oben) oder ein Abo: claude, chatgpt, gemini */
+	aiProvider: text('ai_provider').notNull().default('api'),
+	/** Abo-Anmeldungen, verschlüsselt: Token aus `claude setup-token`, Codex-auth.json, Gemini-oauth_creds.json */
+	aiClaudeToken: text('ai_claude_token'),
+	aiCodexAuth: text('ai_codex_auth'),
+	aiGeminiAuth: text('ai_gemini_auth'),
 	/** Claude-Modell, eines aus VOICE_AI_MODELS */
 	voiceAiModel: text('voice_ai_model').notNull().default('claude-opus-5-6'),
 	/** Spoonacular-API-Schlüssel für die Rezeptsuche, verschlüsselt */

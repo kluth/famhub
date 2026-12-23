@@ -63,6 +63,10 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
+    volumes:
+      # KI-Abos: aus den Einstellungen installierte Programme der Anbieter (Claude Code, Codex,
+      # Gemini CLI); die Anmeldungen selbst liegen verschlüsselt in der Datenbank
+      - ai-tools:/home/node/.famhub-tools
     ports:
       # Standard: nur auf dem Server selbst erreichbar, von außen über den Tunnel.
       # FAMHUB_BIND=0.0.0.0 macht FamHub im Heimnetz erreichbar.
@@ -152,5 +156,6 @@ services:
 
 volumes:
   pgdata:
+  ai-tools:
   whisper-models:
   tailscale-state:

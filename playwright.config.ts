@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 const TEST_DB =
 	process.env.TEST_DATABASE_URL ?? 'postgres://famhub:famhub@localhost:5432/famhub_test';
@@ -52,6 +54,9 @@ export default defineConfig({
 				VOICE_STT_URL: `http://localhost:${MOCK_PORT}`,
 				ELEVENLABS_API_URL: `http://localhost:${MOCK_PORT}/eleven`,
 				ANTHROPIC_API_URL: `http://localhost:${MOCK_PORT}/anthropic`,
+				// Nachgebaute KI-Programme statt Claude Code, Codex und Gemini CLI (31-ki-abo)
+				AI_CLI_DIR: resolve('tests/e2e/fake-cli'),
+				AI_TOOLS_DIR: join(tmpdir(), `famhub-e2e-ai-${PORT}`),
 				SCHOOL_HOLIDAYS_API_URL: `http://localhost:${MOCK_PORT}/holidays`,
 				MEALDB_API_URL: `http://localhost:${MOCK_PORT}/mealdb`,
 				SPOONACULAR_API_URL: `http://localhost:${MOCK_PORT}/spoon`,

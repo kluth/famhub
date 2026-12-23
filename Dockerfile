@@ -56,6 +56,9 @@ RUN if [ -n "$IMAGE_REF" ]; then \
       sed -i "s|ghcr.io/kluth/famhub:latest|$IMAGE_REF|g" \
         deploy/install.sh deploy/docker-compose.yml deploy/.env.example; \
     fi
+# KI-Abos: die offiziellen Programme (Claude Code, Codex, Gemini CLI) installiert FamHub auf
+# Wunsch aus den Einstellungen hierher – nicht ins Image (zusammen über 500 MB)
+RUN mkdir -p /home/node/.famhub-tools && chown node:node /home/node/.famhub-tools
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

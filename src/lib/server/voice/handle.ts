@@ -23,7 +23,7 @@ import { HOLIDAYS, nextHoliday } from '#lib/voice/holidays.js';
 import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
 import { withContext } from '#lib/voice/context.js';
 import { isoWeekday } from '#lib/chores/schedule.js';
-import { aiConfig, askClaude, type AiConfig } from './ai.js';
+import { aiAccess, askAi, type AiAccess } from '../ai/access.js';
 import { listTurns } from '../turns.js';
 import { openJar } from '../jar.js';
 import { jarSentence } from '#lib/motivation/jar.js';
@@ -79,7 +79,7 @@ type Ctx = {
 	voiceSpeaker: Member | null;
 	deviceId: string;
 	/** Claude als Sprachverständnis, falls ein Schlüssel eingetragen ist */
-	ai: AiConfig | null;
+	ai: AiAccess | null;
 };
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
@@ -90,7 +90,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		listLists(family.id),
 		listCountdowns(family.id),
 		getKioskMember(device),
-		aiConfig(family),
+		aiAccess(family),
 		listTurns(family.id, today)
 	]);
 	return {
@@ -180,7 +180,7 @@ async function understand(
 		time: localTime(now, ctx.family.timezone),
 		roles: Object.fromEntries(ctx.members.map((m) => [m.id, m.role]))
 	});
-	return toUnderstanding(await askClaude(ctx.ai, prompt), ctx.voice);
+	return toUnderstanding(await askAi(ctx.ai, prompt), ctx.voice);
 }
 
 export async function handleTranscript(

@@ -43,3 +43,6 @@ project.inlang/cache/
 /reports/
 .stryker-tmp/
 /models/
+
+# Nachgebaute KI-Programme (E2E): Protokoll
+/tests/e2e/fake-cli/.state

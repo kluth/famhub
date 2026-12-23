@@ -173,6 +173,16 @@ export const variables = defineEnvVars({
 			'Sprecher-Modell für die Stimmerkennung (ONNX, Standard: ./models/speaker/wespeaker-resnet34.onnx – steckt im Docker-Image)',
 		schema: (value) => value || 'models/speaker/wespeaker-resnet34.onnx'
 	},
+	AI_TOOLS_DIR: {
+		description:
+			'Ordner für die KI-Programme der Abos (Claude Code, Codex, Gemini CLI), installiert aus den Einstellungen (Standard: ~/.famhub-tools)',
+		schema: (value) => value || undefined
+	},
+	AI_CLI_DIR: {
+		description:
+			'Nur für Tests: Ordner mit eigenen Programmen claude, codex und gemini statt der installierten',
+		schema: (value) => value || undefined
+	},
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den SQL-Migrationen (Standard: ./drizzle)',
 		schema: (value) => value || 'drizzle'

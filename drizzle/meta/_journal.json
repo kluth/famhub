@@ -197,6 +197,13 @@
       "when": 1798030401745,
       "tag": "0027_greeting",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798033003441,
+      "tag": "0028_ai_subscriptions",
+      "breakpoints": true
     }
   ]
 }

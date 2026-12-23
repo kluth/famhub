@@ -23,6 +23,24 @@ import { isTtsProvider, serverVoiceConfigured } from '#lib/server/voice/tts.js';
 import { isWakeWord } from '#lib/voice/intents.js';
 import { AiError, checkAiKey } from '#lib/server/voice/ai.js';
 import { isAiModel } from '#lib/voice/ai.js';
+import {
+	AI_SUBSCRIPTIONS,
+	isClaudeToken,
+	isCodexAuth,
+	isSubscription,
+	parseDeviceCode,
+	parseGeminiCreds,
+	subscriptionInfo,
+	type AiSubscription
+} from '#lib/ai-access.js';
+import { checkSubscription, hasLogin, saveLogin } from '#lib/server/ai/access.js';
+import {
+	cancelDeviceLogin,
+	deviceLogin,
+	installProgram,
+	programState,
+	startDeviceLogin
+} from '#lib/server/ai/cli.js';
 import { STATES, isState } from '#lib/holidays.js';
 import {
 	holidaysFetchedAt,
@@ -91,6 +109,25 @@ export const load: PageServerLoad = async (event) => {
 					greet: family.greetOnFace,
 					voiceOn: family.voiceEnabled,
 					claude: !!family.voiceAiKey
+				}
+			: null,
+		/** KI über ein Abo (offizielle Programme der Anbieter); Anmeldungen verlassen den Server nie */
+		subscriptions: parent
+			? {
+					provider: family.aiProvider,
+					hasApiKey: !!family.voiceAiKey,
+					items: await Promise.all(
+						AI_SUBSCRIPTIONS.map(async (sub) => ({
+							value: sub.value,
+							label: sub.label,
+							company: sub.company,
+							program: sub.program,
+							pkg: sub.pkg,
+							loggedIn: hasLogin(family, sub.value),
+							state: await programState(sub.value)
+						}))
+					),
+					device: deviceLogin(family.id)
 				}
 			: null,
 		/** Freie Sätze verstehen (Claude); der Schlüssel selbst verlässt den Server nie */
@@ -323,6 +360,131 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	aiProvider: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const provider = raw(form, 'aiProvider');
+		if (provider !== 'api' && !isSubscription(provider)) {
+			return formFail(new FormError('Unbekannter Zugang.', 'aiProvider'));
+		}
+		await db.update(families).set({ aiProvider: provider }).where(eq(families.id, family.id));
+		publish(family.id, 'family');
+		if (provider === 'api') {
+			return {
+				saved: family.voiceAiKey
+					? 'Gespeichert: FamHub nutzt den Anthropic-API-Schlüssel.'
+					: 'Gespeichert: ohne Abo und ohne Schlüssel versteht das Tablet mit Regeln.'
+			};
+		}
+		const info = subscriptionInfo(provider);
+		return {
+			saved: hasLogin(family, provider)
+				? `Gespeichert: FamHub nutzt jetzt ${info.label} über ${info.program}.`
+				: `Gespeichert. Melde dich unten bei ${info.company} an – bis dahin gilt ${family.voiceAiKey ? 'der API-Schlüssel' : 'die Regel-Erkennung'}.`
+		};
+	},
+
+	aiInstall: async (event) => {
+		requireParent(event);
+		const form = await event.request.formData();
+		const provider = raw(form, 'provider');
+		if (!isSubscription(provider)) return formFail(new FormError('Unbekanntes Programm.'));
+		installProgram(provider);
+		return {
+			saved: `${subscriptionInfo(provider).program} wird installiert – das dauert ein bis zwei Minuten.`
+		};
+	},
+
+	aiLogin: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const provider = raw(form, 'provider');
+		if (!isSubscription(provider)) return formFail(new FormError('Unbekanntes Programm.'));
+		const info = subscriptionInfo(provider);
+		try {
+			if (!(await programState(provider)).installed) {
+				throw new FormError(`Bitte zuerst ${info.program} installieren.`);
+			}
+			if (provider === 'chatgpt') {
+				const login = await startDeviceLogin(
+					family.id,
+					parseDeviceCode,
+					isCodexAuth,
+					async (auth) => {
+						await saveLogin(family.id, 'chatgpt', auth);
+						publish(family.id, 'family');
+					}
+				).catch((e: unknown) => {
+					if (e instanceof Error && e.message === 'missing') {
+						throw new FormError(`Bitte zuerst ${info.program} installieren.`);
+					}
+					throw e;
+				});
+				if (!login.url) {
+					throw new FormError(login.error ?? 'Codex hat keinen Anmeldecode geliefert.');
+				}
+				// Link und Code zeigt die Karte selbst, bis die Anmeldung fertig ist
+				return { deviceStarted: true };
+			}
+			const input = raw(form, 'credential').trim();
+			let plain: string;
+			if (provider === 'claude') {
+				if (!isClaudeToken(input)) {
+					throw new FormError(
+						'Das sieht nicht wie ein Token aus `claude setup-token` aus (beginnt mit sk-ant-oat).',
+						'credential'
+					);
+				}
+				plain = input;
+			} else {
+				const creds = parseGeminiCreds(input);
+				if (!creds) {
+					throw new FormError(
+						'Bitte den ganzen Inhalt von oauth_creds.json einfügen (mit refresh_token).',
+						'credential'
+					);
+				}
+				plain = creds;
+			}
+			// Erst prüfen, dann speichern
+			const sealed = await encryptToken(plain);
+			const column = { claude: 'aiClaudeToken', gemini: 'aiGeminiAuth' } as const;
+			const check = await checkSubscription({
+				...family,
+				aiProvider: provider,
+				[column[provider]]: sealed
+			});
+			if (!check.ok) throw new FormError(check.message, 'credential');
+			await saveLogin(family.id, provider, plain);
+			publish(family.id, 'family');
+			return { saved: `Angemeldet. ${check.text}` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	aiCheck: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const provider = raw(form, 'provider');
+		if (!isSubscription(provider)) return formFail(new FormError('Unbekanntes Programm.'));
+		const check = await checkSubscription({ ...family, aiProvider: provider });
+		return check.ok ? { saved: check.text } : formFail(new FormError(check.message));
+	},
+
+	aiLogout: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const provider = raw(form, 'provider') as AiSubscription;
+		if (!isSubscription(provider)) return formFail(new FormError('Unbekanntes Programm.'));
+		if (provider === 'chatgpt') cancelDeviceLogin(family.id);
+		await saveLogin(family.id, provider, null);
+		publish(family.id, 'family');
+		return {
+			saved: `Bei ${subscriptionInfo(provider).company} abgemeldet. Die Anmeldung ist gelöscht.`
+		};
 	},
 
 	forgetAiKey: async (event) => {

@@ -8,6 +8,7 @@
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
 	import { VOICE_AI_MODELS } from '#lib/voice/ai.js';
 	import type { SubmitFunction } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -45,6 +46,23 @@
 	const mark = (key: string) => () => {
 		where = key;
 	};
+
+	/** Gewähltes und angemeldetes Abo – dann fragt FamHub das statt des API-Schlüssels */
+	const activeSub = $derived(
+		data.subscriptions?.items.find((i) => i.value === data.subscriptions?.provider && i.loggedIn)
+	);
+
+	/** Während installiert oder auf die ChatGPT-Anmeldung gewartet wird: Stand nachladen */
+	const aiBusy = $derived(
+		!!data.subscriptions &&
+			(data.subscriptions.items.some((i) => i.state.installing) ||
+				data.subscriptions.device?.state === 'waiting')
+	);
+	$effect(() => {
+		if (!aiBusy) return;
+		const timer = setInterval(() => void invalidateAll(), 3000);
+		return () => clearInterval(timer);
+	});
 
 	let sampling = $state(false);
 	let sampleNote = $state('');
@@ -88,6 +106,141 @@
 		return [r.name, r.region].filter(Boolean).join(', ');
 	}
 </script>
+
+{#snippet subscription(
+	item: NonNullable<typeof data.subscriptions>['items'][number],
+	device: NonNullable<typeof data.subscriptions>['device']
+)}
+	<div class="space-y-3 rounded-control p-3 ring-1 ring-line" data-testid="ai-sub-{item.value}">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h4 class="font-semibold">{item.label}</h4>
+			<span class="text-sm" data-testid="ai-sub-status-{item.value}">
+				{item.loggedIn ? '✓ Angemeldet' : 'Nicht angemeldet'}
+			</span>
+		</div>
+		<p class="text-sm text-muted" data-testid="ai-program-{item.value}">
+			Programm: {item.program}
+			{#if item.state.installed}
+				– installiert{item.state.version ? ` (${item.state.version})` : ''}
+			{:else if item.state.installing}
+				– wird installiert …
+			{:else}
+				– noch nicht installiert
+			{/if}
+		</p>
+		{#if item.state.error}<p class="alert-error" role="alert">{item.state.error}</p>{/if}
+		{#if !item.state.provided && !item.state.installing}
+			<form method="POST" action="?/aiInstall" {@attach enhanced(keep(`ai-${item.value}`))}>
+				<input type="hidden" name="provider" value={item.value} />
+				<button class="btn-secondary" data-testid="ai-install-{item.value}">
+					{item.state.installed ? 'Aktualisieren' : `${item.program} installieren`}
+				</button>
+			</form>
+		{/if}
+
+		{#if item.state.installed && !item.loggedIn}
+			{#if item.value === 'chatgpt'}
+				{#if device?.state === 'waiting' && device.url}
+					<div class="space-y-2 rounded-control bg-canvas p-3" data-testid="chatgpt-device">
+						<p class="text-sm">1. Diesen Link öffnen und bei ChatGPT anmelden:</p>
+						<a
+							class="font-semibold break-all underline"
+							href={device.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							data-testid="chatgpt-url"
+						>
+							{device.url}
+						</a>
+						<p class="text-sm">2. Diesen Code eingeben (15 Minuten gültig):</p>
+						<p class="font-mono text-2xl font-bold tracking-widest" data-testid="chatgpt-code">
+							{device.code}
+						</p>
+						<p class="text-sm text-muted" role="status">Warte auf die Anmeldung …</p>
+					</div>
+				{:else}
+					{#if device?.state === 'failed'}
+						<p class="alert-error" role="alert">{device.error}</p>
+					{/if}
+					<p class="text-sm text-muted">
+						Du bekommst einen Link und einen Code. Die Anmeldung machst du im Browser, auf dem Handy
+						oder am PC.
+					</p>
+					<form method="POST" action="?/aiLogin" {@attach enhanced(keep(`ai-${item.value}`))}>
+						<input type="hidden" name="provider" value="chatgpt" />
+						<button class="btn-primary" data-testid="ai-login-chatgpt">
+							Mit ChatGPT anmelden
+						</button>
+					</form>
+				{/if}
+			{:else}
+				<form
+					method="POST"
+					action="?/aiLogin"
+					{@attach enhanced(keep(`ai-${item.value}`))}
+					class="space-y-2"
+				>
+					<input type="hidden" name="provider" value={item.value} />
+					{#if item.value === 'claude'}
+						<p class="text-sm text-muted">
+							Einmal auf deinem Computer im Terminal
+							<code class="rounded bg-canvas px-1">npx {item.pkg} setup-token</code>
+							ausführen, im Browser mit deinem Claude-Konto anmelden und das angezeigte Token (beginnt
+							mit <code>sk-ant-oat</code>, gilt ein Jahr) hier einfügen.
+						</p>
+						<label class="label" for="cred-claude">Token</label>
+						<input
+							class="input"
+							id="cred-claude"
+							name="credential"
+							type="password"
+							autocomplete="off"
+							spellcheck="false"
+							data-testid="ai-credential-claude"
+						/>
+					{:else}
+						<p class="text-sm text-muted">
+							Einmal auf deinem Computer im Terminal
+							<code class="rounded bg-canvas px-1">npx {item.pkg}</code>
+							starten, „Login with Google“ wählen und danach den Inhalt der Datei
+							<code>~/.gemini/oauth_creds.json</code> hier einfügen.
+						</p>
+						<label class="label" for="cred-gemini">Inhalt von oauth_creds.json</label>
+						<textarea
+							class="input min-h-24 font-mono text-xs"
+							id="cred-gemini"
+							name="credential"
+							autocomplete="off"
+							spellcheck="false"
+							data-testid="ai-credential-gemini"></textarea>
+					{/if}
+					<FieldError {form} name="credential" />
+					<button class="btn-primary" data-testid="ai-login-{item.value}">
+						Prüfen und anmelden
+					</button>
+				</form>
+			{/if}
+		{/if}
+
+		{#if item.loggedIn}
+			<div class="flex flex-wrap gap-3">
+				<form method="POST" action="?/aiCheck" {@attach enhanced(keep(`ai-${item.value}`))}>
+					<input type="hidden" name="provider" value={item.value} />
+					<button class="btn-secondary" data-testid="ai-check-{item.value}">
+						Verbindung prüfen
+					</button>
+				</form>
+				<form method="POST" action="?/aiLogout" {@attach enhanced(keep(`ai-${item.value}`))}>
+					<input type="hidden" name="provider" value={item.value} />
+					<button class="btn-ghost text-danger" data-testid="ai-logout-{item.value}">
+						Abmelden
+					</button>
+				</form>
+			</div>
+		{/if}
+		{@render feedback(`ai-${item.value}`)}
+	</div>
+{/snippet}
 
 {#snippet feedback(key: string | null)}
 	{#if where === key}
@@ -528,9 +681,13 @@
 						</p>
 					</div>
 					<p class="text-sm" data-testid="ai-status">
-						{data.understanding.hasKey
-							? 'Claude ist eingerichtet.'
-							: 'Kein Schlüssel – das Tablet versteht mit Regeln.'}
+						{#if activeSub}
+							Gerade gilt: {activeSub.label} (siehe „KI über ein Abo“).
+						{:else if data.understanding.hasKey}
+							Claude ist eingerichtet.
+						{:else}
+							Kein Schlüssel und kein Abo – das Tablet versteht mit Regeln.
+						{/if}
 					</p>
 				</div>
 				{@render feedback('understanding')}
@@ -543,6 +700,64 @@
 					</button>
 				</form>
 			{/if}
+		</section>
+	{/if}
+
+	{#if data.subscriptions}
+		<section class="scroll-mt-20 space-y-4 card" id="ki-abo" data-testid="ai-subscriptions">
+			<h3 class="text-lg font-bold">KI über ein Abo</h3>
+			<p class="text-sm text-muted">
+				Statt des API-Schlüssels kann FamHub euer Abo bei Anthropic, OpenAI oder Google nutzen –
+				fürs Verstehen am Tablet und für die Begrüßung. Elternbriefe lesen geht nur mit dem
+				API-Schlüssel.
+			</p>
+			<details class="text-sm text-muted">
+				<summary class="cursor-pointer font-semibold text-fg">So funktioniert das</summary>
+				<p class="mt-2">
+					FamHub ruft das offizielle Programm des Anbieters auf eurem Server auf, jedes Mal in einem
+					leeren Ordner und ohne dessen Werkzeuge (keine Befehle, keine Dateien, kein Web). Das ist
+					langsamer als der API-Schlüssel (meist 3 bis 10 Sekunden) und zählt auf das Kontingent des
+					Abos. Antwortet das Programm nicht rechtzeitig, versteht das Tablet mit den Regeln weiter.
+				</p>
+				<p class="mt-2">
+					Ob euer Abo so genutzt werden darf, regeln die Bedingungen des Anbieters – lies sie im
+					Zweifel nach.
+				</p>
+			</details>
+			<form
+				method="POST"
+				action="?/aiProvider"
+				{@attach enhanced(keep('ai-provider'))}
+				class="flex flex-wrap items-end gap-3"
+			>
+				<div class="min-w-60 flex-1">
+					<label class="label" for="aiProvider">KI-Zugang</label>
+					<select
+						class="input"
+						id="aiProvider"
+						name="aiProvider"
+						value={data.subscriptions.provider}
+						data-testid="ai-provider"
+					>
+						<option value="api">
+							{data.subscriptions.hasApiKey
+								? 'Anthropic-API-Schlüssel (oben)'
+								: 'Kein Abo (API-Schlüssel oben)'}
+						</option>
+						{#each data.subscriptions.items as item (item.value)}<option value={item.value}>
+								{item.label}{item.loggedIn ? '' : ' – noch nicht angemeldet'}
+							</option>{/each}
+					</select>
+				</div>
+				<button class="btn-primary">Speichern</button>
+			</form>
+			{@render feedback('ai-provider')}
+
+			<div class="space-y-3">
+				{#each data.subscriptions.items as item (item.value)}
+					{@render subscription(item, data.subscriptions.device)}
+				{/each}
+			</div>
 		</section>
 	{/if}
 {/if}
