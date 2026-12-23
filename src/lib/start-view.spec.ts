@@ -205,6 +205,29 @@ describe('Startseite je Person', () => {
 		expect(none.uv).toBeNull();
 	});
 
+	it('zeigt Kindern nur Abstimmungen, bei denen sie noch fehlen', () => {
+		const fam: FocusInput = {
+			...input(),
+			polls: [
+				{ id: 'p1', question: 'Pizza?', missing: ['ben', 'mama'] },
+				{ id: 'p2', question: 'Zoo?', missing: ['mama'] }
+			],
+			voice: { fromIds: ['mama'] },
+			outing: { title: 'Zoo', icon: '🌳', place: null, weatherIcon: null },
+			memory: { years: 1, title: null, photoId: 'f', photos: 2 }
+		};
+		const small = personalize(fam, startView(ben, TODAY));
+		expect(small.polls?.map((p) => p.id)).toEqual(['p1']);
+		expect(small.voice?.fromIds).toEqual(['mama']);
+		expect(small.memory?.photos).toBe(2);
+		expect(personalize(fam, startView(mama, TODAY)).polls).toHaveLength(2);
+		const none = personalize(fam, startView({ ...ben, startTopics: ['meal'] }, TODAY));
+		expect(none.polls).toEqual([]);
+		expect(none.voice).toBeNull();
+		expect(none.outing).toBeNull();
+		expect(none.memory).toBeNull();
+	});
+
 	it('erkennt Vorlagen in einer Auswahl und filtert Formularwerte', () => {
 		expect(presetOf([...START_PRESETS.small.topics].reverse())).toBe('small');
 		expect(presetOf(['meal'])).toBeNull();

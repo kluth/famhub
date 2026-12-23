@@ -37,6 +37,17 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 31 – Familie & Kinder ✅
+
+- **Abstimmungen** (_Mehr → Abstimmen & Ausflüge_, am Tablet unter _Familie_): Frage und Antworten eintippen, optional ein Ende. Alle bekommen eine Mitteilung, die Kinder stimmen am Tablet ab („Wer stimmt ab?“ – unten aufs eigene Bild tippen). Haben alle abgestimmt oder ist das Ende erreicht, kommt das Ergebnis als Mitteilung: „Pizza gewinnt (2 von 3 Stimmen)“. Wer noch fehlt, steht auf der Startseite.
+- **Ausflugsideen mit Veranstaltungen**: Ideen für jederzeit („Zoo“) oder mit Zeitraum („Weihnachtsmarkt, 23.–27.12.“), dazu drinnen/draußen, Link und Hinweis. Jeder tippt ❤️ „will ich“. Am Wochenende schlägt FamHub eine Idee vor – bei Regen eine für drinnen, Veranstaltungen, die bald enden, zuerst – und freitags ab 17 Uhr kommt der Tipp als Mitteilung. „Planen“ trägt den Ausflug als ganztägigen Termin für alle ein, die mitwollen.
+- **Wunschzettel und geheime Geschenkideen** (_Mehr → Wunschzettel_, am Tablet unter _Familie → Wünsche_): Jeder schreibt auf, was er sich wünscht, Kinder auch am Tablet. Wer etwas besorgt, tippt „Ich besorge das“ – sehen kann das nur der Rest der Familie, nie der, der es sich wünscht. Dazu geheime Ideen je Person, die die Person selbst nie sieht. Vor dem Geburtstag steht „in 12 Tagen Geburtstag“ dabei.
+- **Heute vor einem Jahr**: Fotos des Bildschirmschoners und Termine vom selben Tag vor einem oder mehr Jahren erscheinen auf der Startseite („Heute vor 2 Jahren“, mit Bild) und als Erstes in der Diashow.
+- **Sprachnachrichten in beide Richtungen** (_Mehr → Sprachnachrichten_, am Tablet unter _Familie → Nachrichten_): Am Handy antippen, sprechen, nochmal antippen – an alle am Tablet oder an eine Person. Am Tablet tippt das Kind „Wer spricht?“, dann sein Bild, und schickt die Nachricht an alle Eltern oder an Mama/Papa; die bekommen eine Mitteilung. Neue Nachrichten stehen ganz vorn auf der Startseite. Höchstens 2 Minuten, nach 7 Tagen werden sie gelöscht. Das Tablet braucht dafür das Mikrofon (siehe [Tablet einrichten](#tablet-einrichten-fully-kiosk-browser)).
+- **Abendroutine mit Aufsteh-Ampel** (_Mehr → Abendroutine & Ampel_, einstellen nur Eltern): je Kind Schlafenszeit, wann die Routine beginnt (Standard 45 Minuten vorher) und die Schritte („🪥 Zähne putzen“). In dieser Zeit zeigt die Startseite am Tablet die Schritte zum Abhaken und „noch 20 Minuten“; ist alles erledigt, gibt es eine kleine Feier. Für die Ampel je Wochentag eine Aufstehzeit eintragen: Nachts zeigt das abgedunkelte Tablet ein rotes Licht, kurz vorher gelb, ab der Zeit eine Stunde lang grün – „Du darfst aufstehen“. Für ein zweites Gerät im Kinderzimmer (altes Handy oder Tablet) als Startadresse `/kiosk/ampel` nehmen, nach dem Koppeln; `/kiosk/ampel?kind=Lina` zeigt nur ein Kind.
+- Neuer Schalter unter _Mitteilungen_: „Familie“. In der Startseiten-Auswahl je Person gibt es „Sprachnachrichten, Abstimmungen & Ausflüge“ und „Heute vor einem Jahr“ – auch für kleine Kinder. Wer seine Startseite schon selbst zusammengestellt hat, muss die beiden neuen Bereiche dort einmal ankreuzen.
+- Grenzen: Veranstaltungen tragt ihr selbst ein, FamHub sucht keine. Welches Tonformat eine Aufnahme hat, entscheidet der Browser (WebM, MP4 oder Ogg); ein sehr altes Handy kann eine Aufnahme vom Tablet unter Umständen nicht abspielen. Ein Abend-Zeitraum endet um Mitternacht.
+
 ### Meilenstein 30 – Gesundheit ✅
 
 - **Medikamente mit Erinnerung** (_Mehr → Gesundheit_, eintragen nur Eltern): für wen, Menge, Uhrzeiten („8, 13 und 20 Uhr“ geht auch), Zeitraum („7 Tage“) oder dauerhaft, oder „bei Bedarf“. Wer gibt, hakt ab – in der App, am Tablet unter _Gesundheit_ (dort ohne Anmeldung, damit auch Oma oder der Babysitter abhaken können) oder direkt in der Mitteilung. Ist eine Dosis 15 Minuten nach der Uhrzeit nicht abgehakt, kommt „💊 Lina: Amoxicillin (20:00)“ mit dem Knopf „Gegeben“ – auch nachts, denn die Uhrzeit habt ihr selbst eingetragen. Auf der Startseite steht „Gleich Medizin“ und, wenn sie vergessen wurde, ganz vorn.
@@ -586,6 +597,7 @@ Das Tablet erkennt die neue Version selbst und lädt neu, sobald eine Minute lan
 1. Fully Kiosk Browser aus dem Play Store installieren. Für die Bewegungserkennung ist eine Plus-Lizenz nötig.
 2. **Start URL**: `https://famhub.deinedomain.de/kiosk`
 3. Am Tablet erscheint ein 6-stelliger Code. Am Handy unter _Tablets_ eingeben und „Koppeln“ tippen.
+   Für eine Aufsteh-Ampel auf einem zweiten Gerät ebenso koppeln und danach als Start URL `https://famhub.deinedomain.de/kiosk/ampel` eintragen.
 4. Empfohlene Einstellungen in Fully:
    - _Kiosk Mode_ aktivieren (PIN für das Verlassen setzen)
    - _Keep Screen On_, _Launch on Boot_

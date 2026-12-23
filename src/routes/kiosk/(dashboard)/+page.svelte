@@ -22,6 +22,7 @@
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
 	import FocusBoard from '#lib/components/FocusBoard.svelte';
 	import MorningBoard from '#lib/components/MorningBoard.svelte';
+	import EveningBoard from '#lib/components/EveningBoard.svelte';
 	import BabysitterBoard from '#lib/components/BabysitterBoard.svelte';
 	import { invalidate } from '$app/navigation';
 	import { inWindow } from '#lib/morning.js';
@@ -42,6 +43,8 @@
 	let now = $state(new Date());
 	/** „Übersicht“ gedrückt: bis morgen nicht wieder in die Morgenansicht */
 	let morningClosed = $state<string | null>(null);
+	/** Abendansicht weggetippt: heute nicht wieder */
+	let eveningClosed = $state<string | null>(null);
 	let openPostId = $state<string | null>(null);
 
 	const activeMember = $derived(ctx.activeMember);
@@ -64,6 +67,25 @@
 			inWindow(data.morning.window, localTime(now, data.family.timezone)) &&
 			data.morning.children.some((c) => c.leaveAt)
 	);
+
+	const showEvening = $derived(
+		eveningClosed !== data.evening.day && data.evening.children.length > 0
+	);
+
+	async function toggleEvening(memberId: string, stepId: string) {
+		try {
+			const res = await fetch('/kiosk/evening', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ memberId, stepId })
+			});
+			return res.ok && ((await res.json()) as { finished?: boolean }).finished === true;
+		} catch {
+			return false;
+		} finally {
+			await invalidate(liveKey('together'));
+		}
+	}
 
 	$effect(() => {
 		// gleich nach dem Laden die Uhr des Tablets übernehmen, dann alle 10 Sekunden
@@ -114,7 +136,11 @@
 					uv: data.uv,
 					pollen: data.pollen,
 					checkups: data.checkups,
-					vaccines: data.vaccines
+					vaccines: data.vaccines,
+					polls: data.polls,
+					voice: data.voice,
+					outing: data.outing,
+					memory: data.memory
 				},
 				view
 			)
@@ -172,6 +198,15 @@
 		{now}
 		ontoggle={toggleMorning}
 		onclose={() => (morningClosed = data.morning.day)}
+	/>
+{:else if showEvening}
+	<EveningBoard
+		children={data.evening.children}
+		members={data.members}
+		{now}
+		timezone={data.family.timezone}
+		ontoggle={toggleEvening}
+		onclose={() => (eveningClosed = data.evening.day)}
 	/>
 {:else}
 	<div

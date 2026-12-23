@@ -7,6 +7,7 @@ import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
 import { pollenFor, pollenText, uvWord, type DoseSlot, type PollenDay } from './health.js';
+import { yearsAgoText } from './together.js';
 
 export type FocusTone = 'alert' | 'warn' | 'happy' | 'info' | 'calm';
 
@@ -21,6 +22,8 @@ export type FocusItem = {
 	detail: string | null;
 	memberIds: string[];
 	href: string | null;
+	/** Vorschaubild statt Symbol (z. B. Foto von damals) */
+	image?: string | null;
 };
 
 type EventLike = {
@@ -91,6 +94,14 @@ export type FocusInput = {
 		expected: string[];
 		arrived: { name: string; where: string | null }[];
 	} | null;
+	/** Familie: offene Abstimmungen und wer noch nicht abgestimmt hat */
+	polls?: { id: string; question: string; missing: string[] }[];
+	/** Neue Sprachnachrichten ans Tablet (Absender, null = unbekannt) */
+	voice?: { fromIds: (string | null)[] } | null;
+	/** Ausflugs-Tipp fürs Wochenende */
+	outing?: { title: string; icon: string; place: string | null; weatherIcon: string | null } | null;
+	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
+	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
 
 /** So viele kleine Einträge neben dem großen */
@@ -406,7 +417,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...schoolItems(input, nowMin),
 		...departureItems(input),
 		...parcelItems(input, nowMin),
-		...healthItems(input, nowMin)
+		...healthItems(input, nowMin),
+		...familyItems(input, nowMin)
 	);
 
 	return items
@@ -675,6 +687,83 @@ function healthItems(input: FocusInput, nowMin: number): FocusItem[] {
 			detail: null,
 			memberIds: [v.memberId],
 			href: null
+		});
+	}
+	return out;
+}
+
+function familyItems(input: FocusInput, nowMin: number): FocusItem[] {
+	const out: FocusItem[] = [];
+	const me = input.viewerId ?? null;
+	const name = (id: string | null) =>
+		me && id === me ? 'dich' : (input.members.find((m) => m.id === id)?.displayName ?? 'Jemand');
+
+	const voice = input.voice?.fromIds ?? [];
+	if (voice.length) {
+		const from = [...new Set(voice)];
+		out.push({
+			key: 'voice',
+			score: 74,
+			tone: 'happy',
+			icon: '🎙️',
+			eyebrow:
+				voice.length === 1 ? 'Neue Sprachnachricht' : `${voice.length} neue Sprachnachrichten`,
+			title: `von ${list(from.map((id) => (id ? name(id) : 'zu Hause')))}`,
+			detail: 'Zum Anhören antippen',
+			memberIds: from.filter((id): id is string => !!id),
+			href: '/kiosk/family?tab=voice'
+		});
+	}
+
+	for (const p of input.polls ?? []) {
+		if (!p.missing.length) continue;
+		const mine = !!me && p.missing.includes(me);
+		out.push({
+			key: `poll:${p.id}`,
+			score: mine ? 58 : 32,
+			tone: 'info',
+			icon: '🗳️',
+			eyebrow: mine ? 'Du darfst abstimmen' : 'Abstimmung läuft',
+			title: p.question,
+			detail: `Noch nicht: ${list(p.missing.map((id) => (id === me ? 'du' : name(id))))}`,
+			memberIds: p.missing,
+			href: '/kiosk/family?tab=polls'
+		});
+	}
+
+	const o = input.outing;
+	if (o) {
+		const wd = new Date(`${input.today}T12:00:00Z`).getUTCDay();
+		const weekend = wd === 6 || wd === 0;
+		const score = wd === 5 && nowMin >= 14 * 60 ? 28 : weekend ? (nowMin < 11 * 60 ? 40 : 22) : 0;
+		if (score) {
+			out.push({
+				key: 'outing',
+				score,
+				tone: 'happy',
+				icon: o.icon,
+				eyebrow: weekend ? 'Heute vielleicht?' : 'Tipp fürs Wochenende',
+				title: o.title,
+				detail: [o.place, o.weatherIcon].filter(Boolean).join(' · ') || null,
+				memberIds: [],
+				href: '/kiosk/family?tab=outings'
+			});
+		}
+	}
+
+	const m = input.memory;
+	if (m && (m.title || m.photos)) {
+		out.push({
+			key: 'memory',
+			score: 20,
+			tone: 'happy',
+			icon: '📸',
+			eyebrow: yearsAgoText(m.years),
+			title: m.title ?? (m.photos === 1 ? 'Ein Foto von damals' : `${m.photos} Fotos von damals`),
+			detail: m.title && m.photos ? `${m.photos} ${m.photos === 1 ? 'Foto' : 'Fotos'}` : null,
+			memberIds: [],
+			href: null,
+			image: m.photoId ? `/media/photo/${m.photoId}?thumb` : null
 		});
 	}
 	return out;

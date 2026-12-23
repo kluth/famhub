@@ -4,10 +4,11 @@
 		size = 'md'
 	}: {
 		member: { avatar: string; color: string; displayName: string };
-		size?: 'sm' | 'md' | 'lg' | 'xl';
+		size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 	} = $props();
 
 	const sizes = {
+		xs: 'size-6 text-sm',
 		sm: 'size-8 text-lg',
 		md: 'size-12 text-2xl',
 		lg: 'size-16 text-4xl',

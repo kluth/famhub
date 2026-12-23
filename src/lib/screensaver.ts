@@ -8,6 +8,8 @@ export type SaverData = {
 	photos: string[];
 	weather: { temperature: number; icon: string; label: string } | null;
 	lines: string[];
+	/** Heute vor einem Jahr: diese Fotos zuerst, mit Beschriftung */
+	memories?: { id: string; caption: string }[];
 };
 
 type SaverEvent = { title: string; allDay: boolean; startDate: string | null; startAt: Date };

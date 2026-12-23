@@ -30,6 +30,12 @@ export const START_TOPICS = [
 		hint: 'eigene Medikamente, eigene Pollen, Sonnencreme'
 	},
 	{ key: 'checkups', label: 'Vorsorge & Impfungen', icon: '🩺' },
+	{
+		key: 'family',
+		label: 'Sprachnachrichten, Abstimmungen & Ausflüge',
+		icon: '🎙️'
+	},
+	{ key: 'memories', label: 'Heute vor einem Jahr', icon: '📸' },
 	{ key: 'waste', label: 'Müllabfuhr', icon: '🗑️' },
 	{
 		key: 'household',
@@ -64,6 +70,8 @@ export const START_PRESETS = {
 			'jar',
 			'turns',
 			'health',
+			'family',
+			'memories',
 			'board'
 		]
 	},
@@ -82,6 +90,8 @@ export const START_PRESETS = {
 			'school',
 			'departures',
 			'health',
+			'family',
+			'memories',
 			'board',
 			'details'
 		]
@@ -211,7 +221,13 @@ export function personalize(input: FocusInput, view: StartView): FocusInput {
 			: [],
 		vaccines: t.has('checkups')
 			? (input.vaccines ?? []).filter((v) => !mine || v.memberId === me)
-			: []
+			: [],
+		polls: t.has('family')
+			? (input.polls ?? []).filter((p) => !mine || p.missing.includes(me))
+			: [],
+		voice: t.has('family') ? input.voice : null,
+		outing: t.has('family') ? input.outing : null,
+		memory: t.has('memories') ? input.memory : null
 	};
 }
 

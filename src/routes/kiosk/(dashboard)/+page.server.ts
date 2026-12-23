@@ -60,12 +60,20 @@ import {
 	poisonCentreFor,
 	pollenDays
 } from '#lib/health.js';
+import {
+	eveningFor,
+	listOutings,
+	listPolls,
+	onThisDay,
+	voiceForDevice,
+	weekendTip
+} from '#lib/server/together.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
 	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'), liveKey('shopping'));
-	event.depends(liveKey('travel'), liveKey('health'));
+	event.depends(liveKey('travel'), liveKey('health'), liveKey('together'));
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -103,6 +111,16 @@ export const load: PageServerLoad = async (event) => {
 		sitter ? listContacts(family.id) : Promise.resolve([])
 	]);
 	const pollen = forecast ? pollenDays(forecast, today) : null;
+	const [pollList, outingList, voice, memories, evening] = await Promise.all([
+		listPolls(family.id),
+		listOutings(family.id),
+		voiceForDevice(family.id),
+		onThisDay(family, today),
+		eveningFor(family)
+	]);
+	const tip = await weekendTip(family, today, outingList);
+	const firstMemory = memories.events[0] ?? null;
+	const memoryYears = firstMemory?.years ?? memories.photos[0]?.years ?? null;
 	// Abfahrten nur im Zeitfenster (und kurz davor) abfragen – Transitous schonen
 	const nowHm = localTime(new Date(), family.timezone);
 	const soon = localTime(new Date(Date.now() + 15 * 60_000), family.timezone);
@@ -238,7 +256,40 @@ export const load: PageServerLoad = async (event) => {
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))
-		}
+		},
+		polls: pollList
+			.filter((p) => p.open)
+			.map((p) => ({
+				id: p.id,
+				question: p.question,
+				missing: people.filter((m) => !p.votes.some((v) => v.memberId === m.id)).map((m) => m.id)
+			})),
+		voice: {
+			fromIds: voice.filter((m) => !m.fromDevice && !m.listenedAt).map((m) => m.fromMemberId)
+		},
+		outing: tip
+			? {
+					title: tip.outing.title,
+					icon: ({ outdoor: '🌳', indoor: '🏛️', any: '☂️' } as Record<string, string>)[
+						tip.outing.setting
+					],
+					place: tip.outing.place,
+					weatherIcon: tip.weather
+						? `${tip.weather.icon} ${Math.round(tip.weather.tempMax)}°`
+						: null
+				}
+			: null,
+		memory:
+			memoryYears !== null
+				? {
+						years: memoryYears,
+						title: firstMemory?.title ?? null,
+						photoId: memories.photos.find((p) => p.years === memoryYears)?.id ?? null,
+						photos: memories.photos.filter((p) => p.years === memoryYears).length
+					}
+				: null,
+		/** Abendroutine: Kinder, deren Zeit vor dem Schlafengehen gerade läuft */
+		evening
 	};
 };
 

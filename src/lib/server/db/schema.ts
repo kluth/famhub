@@ -164,6 +164,8 @@ export const members = pgTable(
 		notifyTravel: boolean('notify_travel').notNull().default(true),
 		/** Medikamente, Vorsorge und Impfungen */
 		notifyHealth: boolean('notify_health').notNull().default(true),
+		/** Abstimmungen, Wünsche, Ausflüge und Sprachnachrichten */
+		notifyFamily: boolean('notify_family').notNull().default(true),
 		/** Pollen, auf die die Person reagiert (DWD-Namen wie „Birke“) */
 		pollenAllergies: text('pollen_allergies')
 			.array()
@@ -1156,7 +1158,9 @@ export const morningProgress = pgTable(
 			.references(() => families.id, { onDelete: 'cascade' }),
 		day: text('day').notNull(),
 		steps: text('steps').array().notNull().default([]),
-		packed: text('packed').array().notNull().default([])
+		packed: text('packed').array().notNull().default([]),
+		/** Abgehakte Schritte der Abendroutine */
+		evening: text('evening').array().notNull().default([])
 	},
 	(t) => [primaryKey({ columns: [t.memberId, t.day] })]
 );
@@ -1408,3 +1412,162 @@ export type HealthContact = typeof healthContacts.$inferSelect;
 export type Vaccination = typeof vaccinations.$inferSelect;
 export type Medication = typeof medications.$inferSelect;
 export type MedicationDose = typeof medicationDoses.$inferSelect;
+
+/** Abstimmung („Was essen wir Samstag?“). Eine Stimme je Person, änderbar bis zum Ende. */
+export const polls = pgTable(
+	'polls',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		question: text('question').notNull(),
+		options: text('options').array().notNull(),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		/** Endet spätestens dann (null: wenn alle abgestimmt haben oder per Hand) */
+		closesAt: tstz('closes_at'),
+		closedAt: tstz('closed_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('polls_family_idx').on(t.familyId, t.createdAt)]
+);
+
+export const pollVotes = pgTable(
+	'poll_votes',
+	{
+		pollId: uuid('poll_id')
+			.notNull()
+			.references(() => polls.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** Index in polls.options */
+		choice: integer('choice').notNull(),
+		votedAt: tstz('voted_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.pollId, t.memberId] })]
+);
+
+/** Ausflugsidee oder Veranstaltung (mit Zeitraum). fans = wer will mit? */
+export const outings = pgTable(
+	'outings',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		place: text('place'),
+		url: text('url'),
+		note: text('note'),
+		/** outdoor | indoor | any */
+		setting: text('setting').notNull().default('any'),
+		/** Veranstaltung: von–bis (einschließlich); beides leer = jederzeit */
+		startOn: text('start_on'),
+		endOn: text('end_on'),
+		fans: uuid('fans')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
+		addedBy: uuid('added_by').references(() => members.id, { onDelete: 'set null' }),
+		/** Zuletzt gemacht am */
+		doneOn: text('done_on'),
+		createdAt: createdAt()
+	},
+	(t) => [index('outings_family_idx').on(t.familyId)]
+);
+
+/**
+ * Wunsch auf dem Wunschzettel einer Person. reservedBy („Ich besorge das“) sieht die Person
+ * selbst nie.
+ */
+export const wishes = pgTable(
+	'wishes',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		url: text('url'),
+		note: text('note'),
+		/** Ganz oben auf dem Zettel */
+		favorite: boolean('favorite').notNull().default(false),
+		reservedBy: uuid('reserved_by').references(() => members.id, { onDelete: 'set null' }),
+		reservedAt: tstz('reserved_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('wishes_member_idx').on(t.familyId, t.memberId)]
+);
+
+/** Geheime Geschenkidee für eine Person – sichtbar für alle außer ihr. */
+export const giftIdeas = pgTable(
+	'gift_ideas',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		forMemberId: uuid('for_member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		byMemberId: uuid('by_member_id').references(() => members.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		note: text('note'),
+		/** Besorgt */
+		done: boolean('done').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [index('gift_ideas_for_idx').on(t.familyId, t.forMemberId)]
+);
+
+/**
+ * Sprachnachricht zwischen Tablet und Handy. toMemberId leer = an alle am Tablet.
+ * fromDevice: am Tablet aufgenommen. Nach 7 Tagen gelöscht.
+ */
+export const voiceMessages = pgTable(
+	'voice_messages',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		fromMemberId: uuid('from_member_id').references(() => members.id, { onDelete: 'set null' }),
+		fromDevice: boolean('from_device').notNull(),
+		toMemberId: uuid('to_member_id').references(() => members.id, { onDelete: 'cascade' }),
+		mime: text('mime').notNull(),
+		durationMs: integer('duration_ms').notNull(),
+		data: bytea('data').notNull(),
+		listenedAt: tstz('listened_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('voice_messages_family_idx').on(t.familyId, t.createdAt)]
+);
+
+/** Abendroutine und Aufsteh-Ampel je Kind (Schlafenszeit steht an members.bedtime) */
+export const eveningPlans = pgTable('evening_plans', {
+	memberId: uuid('member_id')
+		.primaryKey()
+		.references(() => members.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	steps: jsonb('steps').$type<MorningStep[]>().notNull().default([]),
+	/** So viele Minuten vor der Schlafenszeit beginnt die Abendroutine */
+	leadMinutes: integer('lead_minutes').notNull().default(45),
+	/** Aufstehzeit je Wochentag Mo–So (HH:MM, leer = keine Ampel) */
+	wakeTimes: text('wake_times').array().notNull().default(['', '', '', '', '', '', '']),
+	/** So lange vorher wird die Ampel gelb */
+	yellowMinutes: integer('yellow_minutes').notNull().default(15),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});
+
+export type Poll = typeof polls.$inferSelect;
+export type Outing = typeof outings.$inferSelect;
+export type Wish = typeof wishes.$inferSelect;
+export type GiftIdea = typeof giftIdeas.$inferSelect;
+export type VoiceMessage = typeof voiceMessages.$inferSelect;
+export type EveningPlan = typeof eveningPlans.$inferSelect;

@@ -11,6 +11,9 @@
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 	import Sprout from '@lucide/svelte/icons/sprout';
 	import Utensils from '@lucide/svelte/icons/utensils';
+	import UsersRound from '@lucide/svelte/icons/users-round';
+	import AmpelLights from '#lib/components/AmpelLights.svelte';
+	import { ampelState } from '#lib/together.js';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page, updated } from '$app/state';
@@ -55,7 +58,7 @@
 		href: string;
 		label: string;
 		icon: typeof House;
-		badge?: 'chores' | 'shopping';
+		badge?: 'chores' | 'shopping' | 'family';
 	};
 	const NAV = $derived<NavItem[]>([
 		{ href: '/kiosk', label: 'Start', icon: House },
@@ -65,6 +68,7 @@
 		{ href: '/kiosk/garden', label: 'Garten', icon: Sprout },
 		{ href: '/kiosk/shopping', label: 'Einkauf', icon: ShoppingCart, badge: 'shopping' as const },
 		{ href: '/kiosk/meals', label: 'Essen', icon: Utensils },
+		{ href: '/kiosk/family', label: 'Familie', icon: UsersRound, badge: 'family' as const },
 		...(data.travel.school
 			? [{ href: '/kiosk/school', label: 'Schule', icon: GraduationCap }]
 			: []),
@@ -73,6 +77,21 @@
 	]);
 	/** Ab neun Einträgen wird die Leiste enger, damit alles auf 800 px Höhe passt */
 	const compactNav = $derived(NAV.length > 8);
+	/** Ab 11 Einträgen noch enger, damit alles auf 800 px Höhe passt */
+	const denseNav = $derived(NAV.length > 10);
+	/** Aufsteh-Ampel im Nachtmodus: je Kind mit Aufstehzeit */
+	const ampel = $derived(
+		data.ampel.flatMap((a) => {
+			const member = data.members.find((m) => m.id === a.memberId);
+			const s = ampelState(
+				a.wakeTimes,
+				a.yellowMinutes,
+				localDate(now, data.family.timezone),
+				localTime(now, data.family.timezone)
+			);
+			return member && s ? [{ member, ...s }] : [];
+		})
+	);
 
 	let now = $state(new Date());
 	let pinFor = $state<string | null>(null);
@@ -407,17 +426,21 @@
 	role="presentation"
 >
 	<nav
-		class="flex w-28 shrink-0 flex-col border-r border-line bg-surface px-3 {compactNav
-			? 'gap-1 py-3'
-			: 'gap-2 py-5'}"
+		class="flex w-28 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 {denseNav
+			? 'gap-0.5 py-2'
+			: compactNav
+				? 'gap-1 py-3'
+				: 'gap-2 py-5'}"
 		aria-label="Bereiche"
 	>
 		{#each NAV as item (item.href)}
 			<a
 				href={item.href}
-				class="relative flex flex-col items-center rounded-card text-sm font-bold transition-colors active:scale-95 {compactNav
-					? 'gap-1 py-2'
-					: 'gap-1.5 py-3'} {isCurrent(item.href)
+				class="relative flex flex-col items-center rounded-card font-bold transition-colors active:scale-95 {denseNav
+					? 'gap-0.5 py-1.5 text-xs'
+					: compactNav
+						? 'gap-1 py-2 text-sm'
+						: 'gap-1.5 py-3 text-sm'} {isCurrent(item.href)
 					? 'bg-accent-soft text-accent'
 					: 'text-muted active:bg-raised'}"
 				aria-current={isCurrent(item.href) ? 'page' : undefined}
@@ -427,7 +450,7 @@
 						aria-hidden="true"
 					></span>{/if}
 				<item.icon
-					class={compactNav ? 'size-7' : 'size-8'}
+					class={denseNav ? 'size-6' : compactNav ? 'size-7' : 'size-8'}
 					strokeWidth={isCurrent(item.href) ? 2.25 : 1.75}
 					aria-hidden="true"
 				/>
@@ -591,13 +614,19 @@
 	<div
 		class="fixed inset-0 z-[80] bg-black/75 transition-opacity duration-1000"
 		data-testid="night-dim"
-		aria-hidden="true"
 		onpointerdown={(e) => {
 			e.preventDefault();
 			e.stopPropagation();
 			onActivity();
 		}}
-	></div>
+		role="presentation"
+	>
+		{#if ampel.length}
+			<div class="absolute inset-x-0 bottom-10 flex justify-center opacity-90">
+				<AmpelLights entries={ampel} />
+			</div>
+		{/if}
+	</div>
 {/if}
 
 {#if notice}

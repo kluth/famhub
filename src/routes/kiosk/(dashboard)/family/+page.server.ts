@@ -1,0 +1,128 @@
+import { fail } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+import { getKioskMember, requireDevice } from '#lib/server/auth.js';
+import { todayFor } from '#lib/server/today.js';
+import { formFail, raw } from '#lib/server/validation.js';
+import {
+	addWish,
+	listGiftIdeas,
+	listOutings,
+	listPolls,
+	listWishes,
+	reserveWish,
+	toggleFan,
+	voiceForDevice,
+	vote,
+	weekendTip
+} from '#lib/server/together.js';
+import { liveKey } from '#lib/live-topics.js';
+import { giftIdeasFor, isOver, tally, wishForViewer } from '#lib/together.js';
+
+export const load: PageServerLoad = async (event) => {
+	const { family, device } = requireDevice(event);
+	event.depends(liveKey('together'), liveKey('members'));
+	const today = todayFor(family);
+	const [viewer, polls, outings, wishes, ideas, messages] = await Promise.all([
+		getKioskMember(device),
+		listPolls(family.id),
+		listOutings(family.id),
+		listWishes(family.id),
+		listGiftIdeas(family.id),
+		voiceForDevice(family.id)
+	]);
+	const tip = await weekendTip(family, today, outings);
+	return {
+		polls: polls.map((p) => ({
+			id: p.id,
+			question: p.question,
+			options: p.options,
+			open: p.open,
+			votes: p.votes,
+			tally: tally(p.options, p.votes)
+		})),
+		outings: outings
+			.filter((o) => !isOver(o, today))
+			.map(({ id, title, place, setting, startOn, endOn, fans }) => ({
+				id,
+				title,
+				place,
+				setting,
+				startOn,
+				endOn,
+				fans
+			})),
+		tip: tip ? { id: tip.outing.id, weather: tip.weather } : null,
+		/** Ohne Anmeldung: keine Reservierungen; angemeldet: wie in der App */
+		wishes: wishes.map((w) => {
+			const v = wishForViewer(w, viewer?.id ?? null);
+			return {
+				id: v.id,
+				memberId: v.memberId,
+				title: v.title,
+				note: v.note,
+				favorite: v.favorite,
+				reserved: v.reserved,
+				mine: v.mine
+			};
+		}),
+		ideas: giftIdeasFor(ideas, viewer?.id ?? null).map(({ id, forMemberId, title, done }) => ({
+			id,
+			forMemberId,
+			title,
+			done
+		})),
+		messages: messages.map((m) => ({
+			...m,
+			listenedAt: m.listenedAt?.toISOString() ?? null,
+			createdAt: m.createdAt.toISOString()
+		}))
+	};
+};
+
+async function actor(event: Parameters<Actions[string]>[0]) {
+	const { family, device } = requireDevice(event);
+	const member = await getKioskMember(device);
+	return { family, member };
+}
+
+export const actions: Actions = {
+	vote: async (event) => {
+		const { family, member } = await actor(event);
+		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const form = await event.request.formData();
+		const result = await vote(family, raw(form, 'pollId'), member.id, Number(raw(form, 'choice')));
+		if (result === 'closed') return fail(400, { error: 'Die Abstimmung ist schon vorbei.' });
+		if (result !== 'ok') return fail(400, { error: 'Abstimmung nicht gefunden.' });
+		return { voted: true };
+	},
+	fan: async (event) => {
+		const { family, member } = await actor(event);
+		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const form = await event.request.formData();
+		await toggleFan(family.id, raw(form, 'id'), member.id);
+		return {};
+	},
+	reserve: async (event) => {
+		const { family, member } = await actor(event);
+		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const form = await event.request.formData();
+		try {
+			await reserveWish(family.id, raw(form, 'id'), member);
+			return {};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	wish: async (event) => {
+		const { family, member } = await actor(event);
+		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const form = await event.request.formData();
+		form.set('memberId', member.id);
+		try {
+			await addWish(family.id, member, form);
+			return { wished: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	}
+};

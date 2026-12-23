@@ -40,6 +40,11 @@
 			key: 'health',
 			label: 'Gesundheit',
 			hint: 'Medikament noch nicht gegeben, Vorsorge-Untersuchung und Impfung fällig'
+		},
+		{
+			key: 'family',
+			label: 'Familie',
+			hint: 'Neue Abstimmung und Ergebnis, Sprachnachricht vom Tablet, Ausflug am Wochenende'
 		}
 	] as const;
 

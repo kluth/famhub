@@ -568,3 +568,61 @@ describe('Fokus: Gesundheit', () => {
 		expect(items.some((i) => i.key === 'vacc:v2')).toBe(false);
 	});
 });
+
+describe('Fokus: Familie', () => {
+	it('meldet neue Sprachnachrichten weit vorn', () => {
+		const items = focusItems(input('17:00', { voice: { fromIds: ['mama', 'mama'] } }));
+		expect(items[0]).toMatchObject({
+			key: 'voice',
+			eyebrow: '2 neue Sprachnachrichten',
+			title: 'von Mama',
+			href: '/kiosk/family?tab=voice'
+		});
+		expect(keys(input('17:00', { voice: { fromIds: [] } }))).not.toContain('voice');
+	});
+
+	it('bittet ums Abstimmen – vorn, wenn die angemeldete Person noch fehlt', () => {
+		const polls = [{ id: 'p', question: 'Pizza oder Nudeln?', missing: ['lina'] }];
+		const lina = focusItems(input('17:00', { polls, viewerId: 'lina' })).find(
+			(i) => i.key === 'poll:p'
+		);
+		expect(lina).toMatchObject({
+			score: 58,
+			eyebrow: 'Du darfst abstimmen',
+			detail: 'Noch nicht: du'
+		});
+		const all = focusItems(input('17:00', { polls })).find((i) => i.key === 'poll:p');
+		expect(all).toMatchObject({ score: 32, detail: 'Noch nicht: Lina' });
+		expect(keys(input('17:00', { polls: [{ ...polls[0], missing: [] }] }))).not.toContain('poll:p');
+	});
+
+	it('schlägt einen Ausflug nur Freitagnachmittag und am Wochenende vor', () => {
+		const outing = { title: 'Zoo', icon: '🌳', place: 'Tiergarten', weatherIcon: '☀️ 12°' };
+		const at = (day: string, hhmm: string) => ({
+			...input('12:00', { outing }),
+			now: t(hhmm, day),
+			today: day
+		});
+		expect(keys(at('2026-03-10', '15:00'))).not.toContain('outing'); // Di
+		expect(keys(at('2026-03-13', '13:00'))).not.toContain('outing'); // Fr mittags
+		const fri = focusItems(at('2026-03-13', '15:00')).find((i) => i.key === 'outing');
+		expect(fri).toMatchObject({ eyebrow: 'Tipp fürs Wochenende', detail: 'Tiergarten · ☀️ 12°' });
+		const sat = focusItems(at('2026-03-14', '09:00')).find((i) => i.key === 'outing');
+		expect(sat).toMatchObject({ score: 40, eyebrow: 'Heute vielleicht?' });
+	});
+
+	it('erinnert an heute vor einem Jahr mit Foto', () => {
+		const item = focusItems(
+			input('10:00', { memory: { years: 2, title: null, photoId: 'f1', photos: 3 } })
+		).find((i) => i.key === 'memory');
+		expect(item).toMatchObject({
+			eyebrow: 'Heute vor 2 Jahren',
+			title: '3 Fotos von damals',
+			image: '/media/photo/f1?thumb'
+		});
+		const ev = focusItems(
+			input('10:00', { memory: { years: 1, title: 'Ostsee', photoId: null, photos: 1 } })
+		).find((i) => i.key === 'memory');
+		expect(ev).toMatchObject({ title: 'Ostsee', detail: '1 Foto', image: null });
+	});
+});

@@ -16,6 +16,7 @@ import { sendPantryNotices } from './pantry.js';
 import { syncSchools } from './untis.js';
 import { refreshParcels } from './parcels.js';
 import { sendHealthNotices } from './health.js';
+import { sendTogetherNotices } from './together.js';
 import { REMINDER_LEAD_MINUTES, reminderDue, reminderText } from '#lib/calendar/reminders.js';
 
 const MINUTE = 60_000;
@@ -111,6 +112,7 @@ export function startReminders() {
 		syncSchools().catch((e: unknown) => console.error('Stundenplan-Abgleich fehlgeschlagen', e));
 		refreshParcels().catch((e: unknown) => console.error('Paketverfolgung fehlgeschlagen', e));
 		void sendHealthNotices();
+		void sendTogetherNotices();
 	}, REMINDER_INTERVAL_SECONDS * 1000);
 	timer.unref();
 }

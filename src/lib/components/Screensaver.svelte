@@ -20,7 +20,11 @@
 
 	// Reihenfolge einmal mischen; neue Fotos kommen beim nächsten Start dazu
 	// svelte-ignore state_referenced_locally
-	let order = $state(shuffled(data.photos));
+	let order = $state([
+		...(data.memories ?? []).map((m) => m.id),
+		...shuffled(data.photos.filter((id) => !data.memories?.some((m) => m.id === id)))
+	]);
+	const caption = $derived(data.memories?.find((m) => m.id === current)?.caption ?? null);
 	let index = $state(0);
 	const current = $derived(order[index % Math.max(order.length, 1)]);
 
@@ -79,6 +83,15 @@
 			/>
 		</span>
 	{/key}
+
+	{#if caption}
+		<span
+			class="absolute top-8 left-10 rounded-full bg-black/50 px-5 py-2 text-2xl font-semibold drop-shadow"
+			data-testid="saver-memory"
+		>
+			📸 {caption}
+		</span>
+	{/if}
 
 	<span
 		class="absolute inset-x-0 bottom-0 flex items-end justify-between gap-8 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-12 pt-32 pb-10"

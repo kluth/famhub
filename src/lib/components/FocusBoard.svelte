@@ -40,7 +40,11 @@
 		data-testid="focus-hero"
 		data-key={hero.key}
 	>
-		<span class="text-6xl leading-none" aria-hidden="true">{hero.icon}</span>
+		{#if hero.image}
+			<img src={hero.image} alt="" class="size-36 shrink-0 rounded-card object-cover" />
+		{:else}
+			<span class="text-6xl leading-none" aria-hidden="true">{hero.icon}</span>
+		{/if}
 		<span class="min-w-0 grow">
 			<span class="block text-xl font-bold {EYEBROW[hero.tone]}">{hero.eyebrow}</span>
 			<span
@@ -75,7 +79,11 @@
 						data-testid="focus-item"
 						data-key={item.key}
 					>
-						<span class="text-3xl leading-none" aria-hidden="true">{item.icon}</span>
+						{#if item.image}
+							<img src={item.image} alt="" class="size-12 shrink-0 rounded-control object-cover" />
+						{:else}
+							<span class="text-3xl leading-none" aria-hidden="true">{item.icon}</span>
+						{/if}
 						<span class="min-w-0 grow">
 							<span class="block text-sm font-bold {EYEBROW[item.tone]}">{item.eyebrow}</span>
 							<span class="block text-lg leading-tight font-semibold break-words hyphens-auto">

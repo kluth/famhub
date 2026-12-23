@@ -25,7 +25,7 @@
 	type="button"
 	class="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 overflow-hidden bg-canvas/90 backdrop-blur-sm"
 	onclick={ondone}
-	aria-label="Schließen"
+	aria-label="{text} – Schließen"
 >
 	{#each pieces as p, i (i)}
 		<span

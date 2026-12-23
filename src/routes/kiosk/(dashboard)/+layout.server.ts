@@ -15,6 +15,7 @@ import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { travelFlags } from '#lib/server/travel.js';
 import { healthFlags } from '#lib/server/health.js';
 import { babysitterActive } from '#lib/health.js';
+import { togetherFlags } from '#lib/server/together.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -28,7 +29,8 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('photos'),
 		liveKey('enroll'),
 		liveKey('travel'),
-		liveKey('health')
+		liveKey('health'),
+		liveKey('together')
 	);
 	const [
 		familyMembers,
@@ -41,7 +43,8 @@ export const load: LayoutServerLoad = async (event) => {
 		faceMembers,
 		voiceMembers,
 		travel,
-		health
+		health,
+		together
 	] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
@@ -53,7 +56,8 @@ export const load: LayoutServerLoad = async (event) => {
 		readyMembers(family, 'face'),
 		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([]),
 		travelFlags(family.id),
-		healthFlags(family.id, todayFor(family))
+		healthFlags(family.id, todayFor(family)),
+		togetherFlags(family.id)
 	]);
 	const enroll = pendingEnroll(device.id);
 	// Aktivität verlängert die PIN-Anmeldung
@@ -104,7 +108,10 @@ export const load: LayoutServerLoad = async (event) => {
 			babysitterActive(family.babysitterUntil) && family.babysitterUntil
 				? family.babysitterUntil.toISOString()
 				: null,
+		/** Aufsteh-Ampel: Aufstehzeiten je Kind – der Zustand wird im Browser berechnet */
+		ampel: together.ampel,
 		badges: {
+			family: together.newVoice + together.openPolls,
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
 			chores: board.reduce((sum, c) => sum + c.slots.filter((s) => !s.done).length, 0)
 		}

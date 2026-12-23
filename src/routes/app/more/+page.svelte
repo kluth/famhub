@@ -18,6 +18,10 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Users from '@lucide/svelte/icons/users';
 	import Utensils from '@lucide/svelte/icons/utensils';
+	import UsersRound from '@lucide/svelte/icons/users-round';
+	import Gift from '@lucide/svelte/icons/gift';
+	import Mic from '@lucide/svelte/icons/mic';
+	import Moon from '@lucide/svelte/icons/moon';
 
 	const links = [
 		{ href: '/app/members', label: 'Mitglieder', icon: Users, hint: 'Kinder, Eltern, Einladungen' },
@@ -33,6 +37,30 @@
 			label: 'Morgen',
 			icon: Sunrise,
 			hint: 'Losgehzeiten, Fahrplan in Bildern, was mit muss'
+		},
+		{
+			href: '/app/evening',
+			label: 'Abendroutine & Ampel',
+			icon: Moon,
+			hint: 'Abend-Schritte bis zur Schlafenszeit, Aufsteh-Ampel'
+		},
+		{
+			href: '/app/family',
+			label: 'Abstimmen & Ausflüge',
+			icon: UsersRound,
+			hint: 'Gemeinsam entscheiden, Ideen fürs Wochenende'
+		},
+		{
+			href: '/app/wishes',
+			label: 'Wunschzettel',
+			icon: Gift,
+			hint: 'Wünsche und geheime Geschenkideen'
+		},
+		{
+			href: '/app/messages',
+			label: 'Sprachnachrichten',
+			icon: Mic,
+			hint: 'Kurze Nachrichten ans Tablet und zurück'
 		},
 		{
 			href: '/app/school',

@@ -29,6 +29,7 @@
 		"src/lib/focus.ts",
 		"src/lib/start-view.ts",
 		"src/lib/health.ts",
+		"src/lib/together.ts",
 		"src/lib/biometrics.ts",
 		"src/lib/face/quality.ts",
 		"src/lib/voice/fbank.ts",
