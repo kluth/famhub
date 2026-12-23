@@ -61,6 +61,18 @@
 		groupByDay(myEvents, [data.today, addDays(data.today, 1)], data.family.timezone)
 	);
 	const openPost = $derived(data.posts.find((p) => p.id === openPostId) ?? null);
+	/** Angemeldetes Kind: Morgen- und Abendansicht nur mit der eigenen Karte */
+	const onlyChild = $derived(activeMember?.role === 'child' ? activeMember.id : null);
+	/** Abends die Vorschau auf morgen: der erste Termin */
+	const tomorrowFirst = $derived.by(() => {
+		const e = eventsByDay.get(addDays(data.today, 1))?.[0];
+		if (!e) return null;
+		return {
+			icon: '🗓️',
+			title: e.title,
+			time: e.allDay ? null : localTime(new Date(e.startAt), data.family.timezone)
+		};
+	});
 
 	const showMorning = $derived(
 		morningClosed !== data.morning.day &&
@@ -196,6 +208,7 @@
 		morning={data.morning}
 		members={data.members}
 		{now}
+		only={onlyChild}
 		ontoggle={toggleMorning}
 		onclose={() => (morningClosed = data.morning.day)}
 	/>
@@ -205,6 +218,8 @@
 		members={data.members}
 		{now}
 		timezone={data.family.timezone}
+		only={onlyChild}
+		tomorrow={tomorrowFirst}
 		ontoggle={toggleEvening}
 		onclose={() => (eveningClosed = data.evening.day)}
 	/>
@@ -227,6 +242,7 @@
 						weather={data.weather}
 						locationName={data.family.locationName}
 						variant="kiosk"
+						simple={!shows('details')}
 					/>
 				{/if}
 				{#if eventsShown}

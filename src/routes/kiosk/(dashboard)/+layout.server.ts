@@ -110,6 +110,8 @@ export const load: LayoutServerLoad = async (event) => {
 				: null,
 		/** Aufsteh-Ampel: Aufstehzeiten je Kind – der Zustand wird im Browser berechnet */
 		ampel: together.ampel,
+		/** Schlafenszeiten der Kinder: ab 3 Stunden vor der frühesten wird es abends warm und dunkler */
+		bedtimes: familyMembers.flatMap((m) => (m.role === 'child' && m.bedtime ? [m.bedtime] : [])),
 		badges: {
 			family: together.newVoice + together.openPolls,
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),

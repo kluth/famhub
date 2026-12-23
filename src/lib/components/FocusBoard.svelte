@@ -99,8 +99,9 @@
 		</ul>
 	{:else}
 		<p
-			class="flex items-center justify-center rounded-control border border-dashed border-line p-4 text-center text-muted"
+			class="flex flex-col items-center justify-center gap-2 rounded-control border border-dashed border-line p-4 text-center text-lg text-muted"
 		>
+			<span class="text-4xl" aria-hidden="true">🌿</span>
 			Sonst steht heute nichts an.
 		</p>
 	{/if}

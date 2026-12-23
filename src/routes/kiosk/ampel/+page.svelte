@@ -33,18 +33,22 @@
 
 <svelte:head><title>Aufsteh-Ampel · FamHub</title></svelte:head>
 
-<main class="flex h-screen flex-col items-center justify-center gap-8 bg-black p-8 select-none">
+<!-- Kinderzimmer: nur Rot und gedimmtes Amber auf Schwarz, nichts Weißes (Richtlinien N7–N11) -->
+<main
+	class="flex h-screen flex-col items-center justify-center gap-10 bg-black p-8 select-none"
+	style="color: #b07a1e;"
+>
 	<h1 class="sr-only">Aufsteh-Ampel</h1>
 	{#if entries.length}
 		<AmpelLights {entries} full />
 	{:else if data.ampel.length}
-		<p class="text-3xl text-white/60">☀️ Schönen Tag!</p>
+		<p class="text-4xl font-bold"><span aria-hidden="true">☀️</span> Schönen Tag!</p>
 	{:else}
-		<p class="max-w-xl text-center text-2xl text-white/60">
-			Noch keine Aufstehzeiten. In der App unter Mehr → Abendroutine einstellen.
+		<p class="max-w-2xl text-center text-3xl leading-snug">
+			Noch keine Aufstehzeiten.<br />In der App unter Mehr → Abendroutine einstellen.
 		</p>
 	{/if}
-	<p class="text-5xl font-bold text-white/40 tabular-nums" aria-label="Uhrzeit">
+	<p class="text-7xl font-bold tabular-nums" aria-label="Uhrzeit">
 		{localTime(now, data.timezone)}
 	</p>
 </main>
