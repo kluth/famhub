@@ -12,6 +12,7 @@ import { photoCount } from '#lib/server/photos.js';
 import { readyMembers } from '#lib/server/biometrics.js';
 import { pendingEnroll } from '#lib/server/enroll.js';
 import { speakerModelReady } from '#lib/server/voice/speaker.js';
+import { travelFlags } from '#lib/server/travel.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -23,7 +24,8 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('chores'),
 		liveKey('calendar'),
 		liveKey('photos'),
-		liveKey('enroll')
+		liveKey('enroll'),
+		liveKey('travel')
 	);
 	const [
 		familyMembers,
@@ -34,7 +36,8 @@ export const load: LayoutServerLoad = async (event) => {
 		special,
 		photos,
 		faceMembers,
-		voiceMembers
+		voiceMembers,
+		travel
 	] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
@@ -44,7 +47,8 @@ export const load: LayoutServerLoad = async (event) => {
 		upcomingFor(family, 30),
 		photoCount(family.id),
 		readyMembers(family, 'face'),
-		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([])
+		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([]),
+		travelFlags(family.id)
 	]);
 	const enroll = pendingEnroll(device.id);
 	// Aktivität verlängert die PIN-Anmeldung
@@ -84,6 +88,8 @@ export const load: LayoutServerLoad = async (event) => {
 			nightEnd: family.nightEnd,
 			photos
 		},
+		/** Schule & Unterwegs: nur eingerichtete Bereiche erscheinen in der Leiste */
+		travel,
 		badges: {
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
 			chores: board.reduce((sum, c) => sum + c.slots.filter((s) => !s.done).length, 0)

@@ -15,6 +15,8 @@ export const LIVE_TOPICS = [
 	'morning',
 	'orga',
 	'turns',
+	/** Stundenplan, Abfahrten, Pakete */
+	'travel',
 	/** Einlernen von Gesicht/Stimme am Tablet */
 	'enroll'
 ] as const;

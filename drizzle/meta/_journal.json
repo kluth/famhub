@@ -155,6 +155,13 @@
       "when": 1797971429255,
       "tag": "0021_shopping_plus",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797985149564,
+      "tag": "0022_school_travel",
+      "breakpoints": true
     }
   ]
 }

@@ -55,6 +55,13 @@
 		return () => clearInterval(tick);
 	});
 
+	$effect(() => {
+		// Im Abfahrts-Zeitfenster jede Minute frische Abfahrten holen
+		if (!data.departures.length) return;
+		const reload = setInterval(() => void invalidate(liveKey('travel')), 60_000);
+		return () => clearInterval(reload);
+	});
+
 	/** Das Wichtigste gerade – groß in der Mitte, dahinter bis zu drei weitere */
 	const focused = $derived(
 		focus({
@@ -80,7 +87,10 @@
 			chores: data.chores,
 			jar: data.jar,
 			delivery: data.delivery,
-			pantry: data.pantry
+			pantry: data.pantry,
+			school: data.school,
+			departures: data.departures,
+			parcels: data.parcels
 		})
 	);
 

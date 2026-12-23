@@ -4,6 +4,8 @@
  * Termin, abends die Mülltonne, wer gleich abholt, der Geburtstag heute …
  */
 import { localDate, localTime } from './time.js';
+import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
+import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
 
 export type FocusTone = 'alert' | 'warn' | 'happy' | 'info' | 'calm';
 
@@ -52,6 +54,26 @@ export type FocusInput = {
 	delivery?: { start: string; end: string } | null;
 	/** Vorrat: bald Ablaufendes (Dringendstes zuerst, `days` ab heute) und ein Rezept dazu */
 	pantry?: { names: string[]; days: number; recipe: string | null } | null;
+	/** Stundenplan-Zusammenfassung je Kind für heute und morgen */
+	school?: { memberId: string; today: SchoolDay | null; tomorrow: SchoolDay | null }[];
+	/** Abfahrten der Haltestellen (nur im eingestellten Zeitfenster relevant) */
+	departures?: {
+		id: string;
+		name: string;
+		/** Echter Name der Haltestelle (name kann ein eigener Anzeigename sein) */
+		stop?: string;
+		walkMinutes: number;
+		memberIds: string[];
+		showFrom: string;
+		showUntil: string;
+		departures: Departure[] | null;
+	}[];
+	/** Pakete: in Zustellung, heute erwartet, heute angekommen */
+	parcels?: {
+		out: string[];
+		expected: string[];
+		arrived: { name: string; where: string | null }[];
+	} | null;
 };
 
 /** So viele kleine Einträge neben dem großen */
@@ -354,9 +376,147 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		});
 	}
 
+	items.push(
+		...schoolItems(input, nowMin),
+		...departureItems(input),
+		...parcelItems(input, nowMin)
+	);
+
 	return items
 		.filter((i) => i.score >= FOCUS_MIN_SCORE)
 		.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
+}
+
+function list(names: string[]): string {
+	return names.length > 2
+		? `${names.slice(0, 2).join(', ')} +${names.length - 2}`
+		: names.join(', ');
+}
+
+/** Schule: später Beginn, früher aus, Ausfall – heute bis Schulschluss, morgen ab Nachmittag */
+function schoolItems(input: FocusInput, nowMin: number): FocusItem[] {
+	const out: FocusItem[] = [];
+	const nowHm = localTime(input.now, input.timeZone);
+	const name = (id: string) => input.members.find((m) => m.id === id)?.displayName ?? 'Jemand';
+	for (const s of input.school ?? []) {
+		const t = s.today;
+		if (t && isUnusual(t) && (t.end ?? t.regularEnd) > nowHm) {
+			const late = t.start !== null && t.start > t.regularStart;
+			const early = !!t.end && t.end < t.regularEnd;
+			out.push({
+				key: `school:${s.memberId}:${t.day}`,
+				score: t.start === null ? 64 : late && nowMin < 10 * 60 ? 66 : early ? 56 : 42,
+				tone: t.start === null || late || early ? 'warn' : 'info',
+				icon: '🎒',
+				eyebrow: `${name(s.memberId)} heute`,
+				title:
+					t.start === null
+						? 'Schule fällt aus'
+						: late
+							? `Erst um ${t.start}`
+							: early
+								? `Schule aus um ${t.end}`
+								: 'Stundenplan geändert',
+				detail: schoolDayText(t),
+				memberIds: [s.memberId],
+				href: '/kiosk/school'
+			});
+		}
+		const m = s.tomorrow;
+		if (m && isUnusual(m) && nowMin >= 15 * 60) {
+			const late = m.start !== null && m.start > m.regularStart;
+			out.push({
+				key: `school:${s.memberId}:${m.day}`,
+				score: m.start === null ? 38 : late ? 34 : 26,
+				tone: 'info',
+				icon: '🎒',
+				eyebrow: `${name(s.memberId)} morgen`,
+				title:
+					m.start === null
+						? 'Schule fällt aus'
+						: late
+							? `Erst um ${m.start}`
+							: 'Stundenplan geändert',
+				detail: schoolDayText(m),
+				memberIds: [s.memberId],
+				href: '/kiosk/school'
+			});
+		}
+	}
+	return out;
+}
+
+/** Abfahrt: im Zeitfenster die nächste erreichbare Verbindung je Haltestelle */
+function departureItems(input: FocusInput): FocusItem[] {
+	const nowHm = localTime(input.now, input.timeZone);
+	const out: FocusItem[] = [];
+	for (const b of input.departures ?? []) {
+		if (!b.departures || !inShowWindow(nowHm, b.showFrom, b.showUntil)) continue;
+		const next = upcoming(b.departures, b.walkMinutes, input.now, 3).filter((d) => !d.cancelled);
+		const d = next[0];
+		if (!d) continue;
+		const leave = leaveIn(d, b.walkMinutes, input.now);
+		const later = next[1] ? leaveIn(next[1], b.walkMinutes, input.now) : null;
+		out.push({
+			key: `departure:${b.id}`,
+			score: leave <= 2 ? 88 : leave <= 10 ? 70 : 40,
+			tone: leave <= 2 ? 'alert' : leave <= 10 ? 'warn' : 'info',
+			icon: '🚌',
+			eyebrow: leave <= 1 ? 'Jetzt los!' : `In ${leave} Min. losgehen`,
+			title: `${d.line} → ${d.headsign}`,
+			detail:
+				`ab ${b.stop ?? b.name} um ${localTime(new Date(d.expected), input.timeZone)}` +
+				(later !== null ? ` · danach in ${later} Min. losgehen` : ''),
+			memberIds: b.memberIds,
+			href: '/kiosk/unterwegs'
+		});
+	}
+	return out;
+}
+
+function parcelItems(input: FocusInput, nowMin: number): FocusItem[] {
+	const p = input.parcels;
+	if (!p) return [];
+	const out: FocusItem[] = [];
+	if (p.out.length) {
+		out.push({
+			key: 'parcels',
+			score: nowMin < 19 * 60 ? 48 : 20,
+			tone: 'info',
+			icon: '📦',
+			eyebrow: 'Kommt heute',
+			title: list(p.out),
+			detail: 'In Zustellung – jemand zu Hause?',
+			memberIds: [],
+			href: '/kiosk/unterwegs'
+		});
+	} else if (p.expected.length) {
+		out.push({
+			key: 'parcels',
+			score: 24,
+			tone: 'info',
+			icon: '📦',
+			eyebrow: 'Heute erwartet',
+			title: list(p.expected),
+			detail: null,
+			memberIds: [],
+			href: '/kiosk/unterwegs'
+		});
+	}
+	if (p.arrived.length) {
+		out.push({
+			key: 'parcels:arrived',
+			score: 30,
+			tone: 'happy',
+			icon: '📦',
+			eyebrow: 'Angekommen',
+			title: list(p.arrived.map((a) => a.name)),
+			detail: p.arrived[0].where,
+			memberIds: [],
+			href: '/kiosk/unterwegs'
+		});
+	}
+	return out;
 }
 
 const CALM: FocusItem = {

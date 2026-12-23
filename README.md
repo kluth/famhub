@@ -22,6 +22,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | Pinnwand     | Notizen mit Emojis, „Wer schreibt?“                              | Nachrichten schreiben, anheften                        |
 | Morgen       | Fahrplan in Bildern, Zeit bis zum Losgehen, was mit muss         | Losgehzeiten, Fahrplan, Mitbring-Regeln                |
 | Orga         | Ferien im Kalender, „Heute abholen: Papa“, Ferien-Countdown      | Elternbrief lesen, Fristen, Bringen & Abholen          |
+| Unterwegs    | Stundenplan mit Ausfällen, „In 3 Min. losgehen“, Pakete          | WebUntis verbinden, Haltestellen, Pakete verfolgen     |
 | Motivation   | Familien-Glas, Gewohnheits-Garten, „Wer ist dran?“ mit „Weiter“  | Glas aufstellen, Gewohnheiten markieren, Reihenfolgen  |
 | Sprache      | „Hallo Tablet, ich habe Zähne geputzt!“ – „Und morgen?“          | Ein-/ausschalten, Aktivierungswort, wer was darf, KI   |
 | Fotos        | Diashow als Bildschirmschoner, mit Uhr und Hinweisen             | Fotos hochladen, teilen oder aus Google Fotos wählen   |
@@ -35,6 +36,14 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 28 – Schule & Unterwegs ✅
+
+- **Stundenplan aus WebUntis** (_Mehr → Stundenplan_, einrichten nur Eltern): Schule suchen (oder die WebUntis-Adresse aus dem Browser einfügen), mit dem Zugang aus der Untis-App anmelden und unter „Wessen Stundenplan?“ jedem Kind seinen Plan zuordnen. Mit Elternzugang erscheinen die eigenen Kinder zur Auswahl, sonst die Klassen. Ausfälle sind durchgestrichen, Vertretungen und Raumwechsel markiert („Aula statt R3“), darüber steht kurz „Erst zur 2. Stunde (08:45)“ oder „Schule aus um 11:30 statt 13:10“. Am Tablet unter _Schule_ als großes Wochenraster. FamHub gleicht tagsüber alle 30 Minuten ab (abends und nachts alle 3 Stunden) und schickt den Eltern eine Mitteilung „🎒 Lina morgen“, sobald sich für heute oder morgen etwas ändert – je Stand nur einmal und nie in der Nachtruhe. Das Passwort liegt verschlüsselt in FamHub, jede Sitzung wird sofort wieder beendet.
+- **Abfahrten** (_Mehr → Abfahrten_): Haltestelle suchen, Fußweg in Minuten, auf Wunsch nur bestimmte Linien oder eine Richtung, für wen, und ein Zeitfenster für die Startseite (z. B. 06:30–08:30). Am Tablet zeigt _Unterwegs_ die nächsten Abfahrten mit Verspätung und Ausfällen; im Zeitfenster steht auf der Startseite „In 3 Min. losgehen – Bus 42 → Schulzentrum“, knapp davor ganz vorn als „Jetzt los!“. Daten von [Transitous](https://transitous.org) (offene, gemeinnützige Fahrplanauskunft, [Datenquellen](https://transitous.org/sources/), © OpenStreetMap-Mitwirkende). FamHub fragt nur, wenn jemand hinschaut, und merkt sich Abfahrten eine Minute.
+- **Pakete** (_Mehr → Pakete_, alle in der Familie): Sendungsnummer eintragen, FamHub erkennt DHL, Hermes, DPD, GLS, UPS und Amazon am Format und verlinkt die Sendungsverfolgung. **DHL** verfolgt FamHub selbst, wenn die Eltern einmal einen kostenlosen Schlüssel von [developer.dhl.com](https://developer.dhl.com/) hinterlegen (Anleitung steht auf der Seite): Mitteilung „📦 Kommt heute: Winterschuhe“ bei Zustellung und „Angekommen“, auf der Startseite „Kommt heute – jemand zu Hause?“. Andere Dienste haben keine frei nutzbare Schnittstelle; dort hakt „Ist da“ ab. Zugestellte Pakete verschwinden nach 3 Tagen.
+- Neuer Schalter unter _Mitteilungen_: „Schule & Pakete“. Die Bereiche _Schule_ und _Unterwegs_ erscheinen am Tablet erst, wenn etwas eingerichtet ist; mit allen Bereichen wird die Leiste links etwas schmaler.
+- WebUntis hat keine offizielle Schnittstelle für Familien. FamHub nutzt dieselbe wie die WebUntis-Webseite; ändert Untis sie, kann der Abgleich ausfallen – der Hinweis steht dann beim Schulkonto.
 
 ### Meilenstein 27 – Einkauf-Paket ✅
 

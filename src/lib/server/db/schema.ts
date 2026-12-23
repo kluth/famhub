@@ -1,4 +1,5 @@
 import type { LetterProposal } from '#lib/letters.js';
+import type { UntisPerson } from '#lib/school.js';
 import {
 	pgTable,
 	pgEnum,
@@ -83,6 +84,8 @@ export const families = pgTable('families', {
 	voiceAiModel: text('voice_ai_model').notNull().default('claude-opus-5-6'),
 	/** Spoonacular-API-Schlüssel für die Rezeptsuche, verschlüsselt */
 	recipeSpoonKey: text('recipe_spoon_key'),
+	/** DHL-API-Schlüssel für die Paketverfolgung (verschlüsselt); leer = nur Links */
+	dhlApiKey: text('dhl_api_key'),
 	/** Postleitzahl für Supermarkt-Angebote (marktguru); leer = aus */
 	offersZip: text('offers_zip'),
 	/** Gewählte Märkte (marktguru-Kennung, z. B. „lidl“); leer = alle */
@@ -151,6 +154,8 @@ export const members = pgTable(
 		notifyWaste: boolean('notify_waste').notNull().default(true),
 		/** Fristen, Ferien-Vorwarnung, Bringen und Abholen */
 		notifyOrga: boolean('notify_orga').notNull().default(true),
+		/** Stundenplan-Änderungen und Pakete */
+		notifyTravel: boolean('notify_travel').notNull().default(true),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
 		voiceByName: boolean('voice_by_name').notNull().default(false),
 		createdAt: createdAt()
@@ -427,6 +432,138 @@ export const picnicProducts = pgTable(
 		updatedAt: tstz('updated_at').notNull().defaultNow()
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
+);
+
+/** WebUntis-Zugang (Schüler- oder Elternkonto). Das Passwort ist verschlüsselt gespeichert. */
+export const untisAccounts = pgTable(
+	'untis_accounts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** z. B. „neilo.webuntis.com“ */
+		server: text('server').notNull(),
+		/** Anmeldename der Schule bei WebUntis */
+		school: text('school').notNull(),
+		schoolName: text('school_name').notNull(),
+		username: text('username').notNull(),
+		password: text('password').notNull(),
+		/** Gefundene Schüler bzw. Klassen zum Zuordnen */
+		people: jsonb('people').$type<UntisPerson[]>().notNull().default([]),
+		lastError: text('last_error'),
+		syncedAt: tstz('synced_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('untis_accounts_family_idx').on(t.familyId)]
+);
+
+/** Welches Kind welcher Stundenplan ist (Schüler oder Klasse) */
+export const untisLinks = pgTable(
+	'untis_links',
+	{
+		memberId: uuid('member_id')
+			.primaryKey()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		accountId: uuid('account_id')
+			.notNull()
+			.references(() => untisAccounts.id, { onDelete: 'cascade' }),
+		/** 5 = Schüler, 1 = Klasse */
+		elementType: integer('element_type').notNull(),
+		elementId: integer('element_id').notNull(),
+		elementName: text('element_name').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('untis_links_account_idx').on(t.accountId)]
+);
+
+/** Stunden der nächsten zwei Wochen aus WebUntis (wird regelmäßig ersetzt) */
+export const schoolLessons = pgTable(
+	'school_lessons',
+	{
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		key: text('key').notNull(),
+		start: text('start').notNull(),
+		end: text('end').notNull(),
+		period: integer('period'),
+		subject: text('subject').notNull(),
+		subjectLong: text('subject_long'),
+		room: text('room'),
+		teacher: text('teacher'),
+		/** normal, cancelled (fällt aus) oder changed (Vertretung, Raum, Verlegung) */
+		status: text('status').notNull(),
+		note: text('note')
+	},
+	(t) => [
+		primaryKey({ columns: [t.memberId, t.day, t.key] }),
+		index('school_lessons_family_day_idx').on(t.familyId, t.day)
+	]
+);
+
+/** Haltestellen für den Abfahrtsmonitor (Daten von Transitous) */
+export const transitStops = pgTable(
+	'transit_stops',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		stopId: text('stop_id').notNull(),
+		name: text('name').notNull(),
+		/** Eigener Name, z. B. „Schulbus“ */
+		label: text('label'),
+		walkMinutes: integer('walk_minutes').notNull().default(5),
+		/** Nur diese Linien (leer = alle) */
+		lines: text('lines').array().notNull().default([]),
+		/** Fahrtziel enthält … (leer = alle Richtungen) */
+		direction: text('direction'),
+		/** Für wen (Morgenansicht); leer = alle */
+		memberIds: uuid('member_ids').array().notNull().default([]),
+		/** Auf der Startseite zeigen von … bis … (HH:MM) */
+		showFrom: text('show_from').notNull().default('06:30'),
+		showUntil: text('show_until').notNull().default('08:30'),
+		createdAt: createdAt()
+	},
+	(t) => [index('transit_stops_family_idx').on(t.familyId)]
+);
+
+/** Sendungen, auf die die Familie wartet */
+export const parcels = pgTable(
+	'parcels',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		carrier: text('carrier').notNull(),
+		number: text('number').notNull(),
+		label: text('label'),
+		/** Für wen ist das Paket? */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
+			onDelete: 'set null'
+		}),
+		/** unknown, pre, transit, out, delivered, failed */
+		status: text('status').notNull().default('unknown'),
+		statusText: text('status_text'),
+		location: text('location'),
+		expectedFrom: tstz('expected_from'),
+		expectedTo: tstz('expected_to'),
+		deliveredAt: tstz('delivered_at'),
+		checkedAt: tstz('checked_at'),
+		lastError: text('last_error'),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('parcels_family_number_idx').on(t.familyId, t.carrier, t.number)]
 );
 
 /** Aufgabe/Ämtli. Wochentage: 1 = Montag … 7 = Sonntag. */
@@ -1141,3 +1278,7 @@ export type LetterScan = typeof letterScans.$inferSelect;
 export type BiometricSample = typeof biometricSamples.$inferSelect;
 export type PantryItem = typeof pantryItems.$inferSelect;
 export type PicnicAccount = typeof picnicAccounts.$inferSelect;
+export type UntisAccount = typeof untisAccounts.$inferSelect;
+export type SchoolLesson = typeof schoolLessons.$inferSelect;
+export type TransitStop = typeof transitStops.$inferSelect;
+export type Parcel = typeof parcels.$inferSelect;

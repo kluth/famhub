@@ -109,6 +109,25 @@ export const variables = defineEnvVars({
 			'Nur für Tests: Adresse der Picnic-API (Standard: der Picnic-Shop des gewählten Landes)',
 		schema: (value) => (value || '').replace(/\/+$/, '')
 	},
+	UNTIS_API_URL: {
+		description:
+			'Nur für Tests: Adresse eines WebUntis-Servers für alle Schulen (Standard: der Server der Schule)',
+		schema: (value) => (value || '').replace(/\/+$/, '')
+	},
+	UNTIS_SCHOOLSEARCH_URL: {
+		description:
+			'Nur für Tests: Adresse der WebUntis-Schulsuche (Standard: https://mobile.webuntis.com/ms/schoolquery2)',
+		schema: (value) => value || 'https://mobile.webuntis.com/ms/schoolquery2'
+	},
+	TRANSITOUS_API_URL: {
+		description: 'Nur für Tests: Adresse der Fahrplan-API (Standard: https://api.transitous.org)',
+		schema: (value) => (value || 'https://api.transitous.org').replace(/\/+$/, '')
+	},
+	DHL_API_URL: {
+		description:
+			'Nur für Tests: Adresse der DHL-Sendungsverfolgung (Standard: https://api-eu.dhl.com)',
+		schema: (value) => (value || 'https://api-eu.dhl.com').replace(/\/+$/, '')
+	},
 	OPENFOODFACTS_API_URL: {
 		description:
 			'Nur für Tests: Adresse von Open Food Facts (Standard: https://world.openfoodfacts.org)',

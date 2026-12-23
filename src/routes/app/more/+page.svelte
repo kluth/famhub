@@ -1,6 +1,9 @@
 <script lang="ts">
 	import InstallCard from '#lib/components/InstallCard.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
+	import Bus from '@lucide/svelte/icons/bus';
+	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+	import Package from '@lucide/svelte/icons/package';
 	import Cake from '@lucide/svelte/icons/cake';
 	import Car from '@lucide/svelte/icons/car';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
@@ -29,6 +32,24 @@
 			label: 'Morgen',
 			icon: Sunrise,
 			hint: 'Losgehzeiten, Fahrplan in Bildern, was mit muss'
+		},
+		{
+			href: '/app/school',
+			label: 'Stundenplan',
+			icon: GraduationCap,
+			hint: 'Aus WebUntis, mit Ausfällen und Vertretungen'
+		},
+		{
+			href: '/app/departures',
+			label: 'Abfahrten',
+			icon: Bus,
+			hint: 'Bus und Bahn an euren Haltestellen, mit Fußweg'
+		},
+		{
+			href: '/app/parcels',
+			label: 'Pakete',
+			icon: Package,
+			hint: 'Sendungen verfolgen, Bescheid bei Zustellung'
 		},
 		{
 			href: '/app/turns',

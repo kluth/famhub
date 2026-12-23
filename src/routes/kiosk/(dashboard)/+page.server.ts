@@ -38,11 +38,19 @@ import { listTurns, moveTurn, undoTurn } from '#lib/server/turns.js';
 import { pantryOverview } from '#lib/server/pantry.js';
 import { picnicDelivery } from '#lib/server/picnic.js';
 import { PANTRY_SOON_DAYS, daysLeft } from '#lib/pantry.js';
+import { lessonsBetween, listUntisLinks } from '#lib/server/untis.js';
+import { boards, listStops } from '#lib/server/departures.js';
+import { listParcels } from '#lib/server/parcels.js';
+import { schoolDay } from '#lib/school.js';
+import { inShowWindow } from '#lib/departures.js';
+import { parcelsToday } from '#lib/parcels.js';
+import { localTime } from '#lib/time.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
 	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'), liveKey('shopping'));
+	event.depends(liveKey('travel'));
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -64,6 +72,33 @@ export const load: PageServerLoad = async (event) => {
 			listTurns(family.id, today),
 			pantryOverview(family.id, today)
 		]);
+	const tomorrow = addDays(today, 1);
+	const [untisLinks, lessons, stops, parcelList] = await Promise.all([
+		listUntisLinks(family.id),
+		lessonsBetween(family.id, today, tomorrow),
+		listStops(family.id),
+		listParcels(family.id)
+	]);
+	// Abfahrten nur im Zeitfenster (und kurz davor) abfragen – Transitous schonen
+	const nowHm = localTime(new Date(), family.timezone);
+	const soon = localTime(new Date(Date.now() + 15 * 60_000), family.timezone);
+	const activeStops = stops.filter(
+		(s) =>
+			inShowWindow(nowHm, s.showFrom, s.showUntil) || inShowWindow(soon, s.showFrom, s.showUntil)
+	);
+	const departures = (await boards(activeStops, 2500)).map((b) => {
+		const s = activeStops.find((x) => x.id === b.id)!;
+		return {
+			id: b.id,
+			name: b.label ?? b.name,
+			stop: b.name,
+			walkMinutes: b.walkMinutes,
+			memberIds: b.memberIds,
+			showFrom: s.showFrom,
+			showUntil: s.showUntil,
+			departures: b.departures
+		};
+	});
 	// Vorrat: was in den nächsten Tagen weg muss, mit einem eigenen Rezept dazu
 	const urgent = pantry.soon.filter((i) => daysLeft(i.expiresOn, today) <= PANTRY_SOON_DAYS);
 	const recipe = pantry.recipes.find((r) => r.uses.some((u) => urgent.some((i) => i.name === u)));
@@ -106,6 +141,16 @@ export const load: PageServerLoad = async (event) => {
 					recipe: recipe ? `${recipe.icon} ${recipe.name}` : null
 				}
 			: null,
+		school: untisLinks.map((l) => {
+			const mine = lessons.filter((x) => x.memberId === l.memberId);
+			return {
+				memberId: l.memberId,
+				today: schoolDay(mine, today),
+				tomorrow: schoolDay(mine, tomorrow)
+			};
+		}),
+		departures,
+		parcels: parcelList.length ? parcelsToday(parcelList, family.timezone, today) : null,
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))

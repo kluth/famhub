@@ -333,3 +333,139 @@ describe('Fokus der Startseite', () => {
 		expect(keys(input('10:00', { pantry: { names: [], days: 0, recipe: null } }))).toEqual([]);
 	});
 });
+
+describe('Schule & Unterwegs', () => {
+	const day = (over: Partial<import('./school').SchoolDay> = {}) => ({
+		day: '2026-03-10',
+		start: '07:55',
+		end: '13:15',
+		regularStart: '07:55',
+		regularEnd: '13:15',
+		startPeriod: null,
+		changes: [],
+		...over
+	});
+
+	it('Schule heute: später Beginn morgens ganz vorn, nach Schulschluss weg', () => {
+		const late = day({
+			start: '09:50',
+			startPeriod: 3,
+			changes: ['Mathematik (1. Std.) fällt aus']
+		});
+		const school = [{ memberId: 'lina', today: late, tomorrow: null }];
+		expect(focusItems(input('07:00', { school }))[0]).toMatchObject({
+			key: 'school:lina:2026-03-10',
+			score: 66,
+			tone: 'warn',
+			eyebrow: 'Lina heute',
+			title: 'Erst um 09:50',
+			memberIds: ['lina'],
+			href: '/kiosk/school'
+		});
+		expect(focusItems(input('11:00', { school }))[0].score).toBe(42);
+		expect(keys(input('13:30', { school }))).toEqual([]);
+		const early = [
+			{ memberId: 'lina', today: day({ end: '11:30', changes: ['x'] }), tomorrow: null }
+		];
+		expect(focusItems(input('08:00', { school: early }))[0]).toMatchObject({
+			score: 56,
+			title: 'Schule aus um 11:30'
+		});
+		const off = [
+			{ memberId: 'lina', today: day({ start: null, end: null, changes: ['a'] }), tomorrow: null }
+		];
+		expect(focusItems(input('08:00', { school: off }))[0]).toMatchObject({
+			score: 64,
+			title: 'Schule fällt aus'
+		});
+		const normal = [{ memberId: 'lina', today: day(), tomorrow: day({ day: '2026-03-11' }) }];
+		expect(keys(input('16:00', { school: normal }))).toEqual([]);
+	});
+
+	it('Schule morgen erst ab Nachmittag', () => {
+		const school = [
+			{
+				memberId: 'lina',
+				today: null,
+				tomorrow: day({ day: '2026-03-11', start: '09:50', startPeriod: 3 })
+			}
+		];
+		expect(keys(input('10:00', { school }))).toEqual([]);
+		expect(focusItems(input('15:00', { school }))[0]).toMatchObject({
+			score: 34,
+			eyebrow: 'Lina morgen',
+			title: 'Erst um 09:50'
+		});
+	});
+
+	it('Abfahrt im Zeitfenster: je knapper, desto weiter vorn', () => {
+		const dep = (min: number, over: Record<string, unknown> = {}) => ({
+			line: 'Bus 42',
+			headsign: 'Schulzentrum',
+			mode: 'BUS',
+			planned: new Date(t('07:00').getTime() + min * 60_000).toISOString(),
+			expected: new Date(t('07:00').getTime() + min * 60_000).toISOString(),
+			realtime: true,
+			cancelled: false,
+			track: null,
+			color: null,
+			...over
+		});
+		const board = (list: ReturnType<typeof dep>[]) => [
+			{
+				id: 's1',
+				name: 'Lindenplatz',
+				walkMinutes: 5,
+				memberIds: ['lina'],
+				showFrom: '06:30',
+				showUntil: '08:30',
+				departures: list
+			}
+		];
+		expect(focusItems(input('07:00', { departures: board([dep(6), dep(20)]) }))[0]).toMatchObject({
+			key: 'departure:s1',
+			score: 88,
+			tone: 'alert',
+			eyebrow: 'Jetzt los!',
+			title: 'Bus 42 → Schulzentrum',
+			detail: 'ab Lindenplatz um 07:06 · danach in 15 Min. losgehen',
+			memberIds: ['lina']
+		});
+		expect(focusItems(input('07:00', { departures: board([dep(12)]) }))[0]).toMatchObject({
+			score: 70,
+			eyebrow: 'In 7 Min. losgehen'
+		});
+		expect(focusItems(input('07:00', { departures: board([dep(40)]) }))[0].score).toBe(40);
+		// Ausfall und nicht mehr Erreichbares zählen nicht
+		expect(
+			keys(input('07:00', { departures: board([dep(3), dep(10, { cancelled: true })]) }))
+		).toEqual([]);
+		// außerhalb des Fensters nichts
+		expect(keys(input('09:00', { departures: board([dep(130)]) }))).toEqual([]);
+		expect(keys(input('07:00', { departures: [{ ...board([])[0], departures: null }] }))).toEqual(
+			[]
+		);
+	});
+
+	it('Pakete', () => {
+		const parcels = { out: ['Schuhe', 'Buch', 'Lampe'], expected: [], arrived: [] };
+		expect(focusItems(input('10:00', { parcels }))[0]).toMatchObject({
+			key: 'parcels',
+			score: 48,
+			eyebrow: 'Kommt heute',
+			title: 'Schuhe, Buch +1'
+		});
+		expect(focusItems(input('20:00', { parcels }))[0].score).toBe(20);
+		expect(
+			focusItems(input('10:00', { parcels: { out: [], expected: ['Buch'], arrived: [] } }))[0]
+		).toMatchObject({ score: 24, eyebrow: 'Heute erwartet' });
+		expect(
+			focusItems(
+				input('10:00', {
+					parcels: { out: [], expected: [], arrived: [{ name: 'Buch', where: 'Packstation' }] }
+				})
+			)[0]
+		).toMatchObject({ key: 'parcels:arrived', score: 30, tone: 'happy', detail: 'Packstation' });
+		expect(keys(input('10:00', { parcels: null }))).toEqual([]);
+	});
+});

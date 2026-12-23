@@ -13,6 +13,8 @@ import { sendHolidayHeadsUp } from './holidays.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendEscortGaps } from './escort.js';
 import { sendPantryNotices } from './pantry.js';
+import { syncSchools } from './untis.js';
+import { refreshParcels } from './parcels.js';
 import { REMINDER_LEAD_MINUTES, reminderDue, reminderText } from '#lib/calendar/reminders.js';
 
 const MINUTE = 60_000;
@@ -105,6 +107,8 @@ export function startReminders() {
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));
 		sendPantryNotices().catch((e: unknown) => console.error('Vorrat-Hinweis fehlgeschlagen', e));
+		syncSchools().catch((e: unknown) => console.error('Stundenplan-Abgleich fehlgeschlagen', e));
+		refreshParcels().catch((e: unknown) => console.error('Paketverfolgung fehlgeschlagen', e));
 	}, REMINDER_INTERVAL_SECONDS * 1000);
 	timer.unref();
 }

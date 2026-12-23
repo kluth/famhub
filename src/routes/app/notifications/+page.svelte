@@ -30,6 +30,11 @@
 			key: 'orga',
 			label: 'Fristen, Ferien, Bringen & Abholen',
 			hint: 'Fällige Fristen, Ferien in 6 Wochen, wenn jemand nicht abholen kann'
+		},
+		{
+			key: 'travel',
+			label: 'Schule & Pakete',
+			hint: 'Ausfälle und Vertretungen im Stundenplan, Paket in Zustellung oder angekommen'
 		}
 	] as const;
 
