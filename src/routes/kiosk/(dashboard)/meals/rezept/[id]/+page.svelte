@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -42,7 +43,7 @@
 			<span class="text-5xl" aria-hidden="true">{dish.icon}</span>
 		{/if}
 		<h2 class="grow text-3xl font-bold break-words hyphens-auto">{dish.name}</h2>
-		{#if dish.minutes}<span class="text-xl text-muted">{dish.minutes} Min.</span>{/if}
+		{#if dish.minutes}<span class="shrink-0 text-xl text-muted">⏱️ {dish.minutes} Min.</span>{/if}
 	</div>
 
 	<div class="grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6">
@@ -53,7 +54,7 @@
 					<div class="flex items-center gap-2" role="group" aria-label="Portionen">
 						<button
 							type="button"
-							class="flex size-12 items-center justify-center rounded-full border border-line bg-raised"
+							class="flex size-14 items-center justify-center rounded-full border border-line bg-raised active:scale-95"
 							onclick={() => (portions = Math.max(1, portions - 1))}
 							aria-label="Eine Portion weniger"
 						>
@@ -64,7 +65,7 @@
 						</span>
 						<button
 							type="button"
-							class="flex size-12 items-center justify-center rounded-full border border-line bg-raised"
+							class="flex size-14 items-center justify-center rounded-full border border-line bg-raised active:scale-95"
 							onclick={() => (portions = Math.min(30, portions + 1))}
 							aria-label="Eine Portion mehr"
 						>
@@ -73,7 +74,7 @@
 					</div>
 				{/if}
 			</div>
-			<ul class="min-h-0 divide-y divide-line overflow-y-auto text-xl">
+			<ul class="min-h-0 divide-y divide-line overflow-y-auto text-2xl">
 				{#each scaled as ing, i (i)}
 					<li class="py-2" data-testid="kiosk-ingredient">
 						<span class="font-semibold">{formatQuantity(ing.amount, ing.unit) ?? ''}</span>
@@ -103,10 +104,14 @@
 							onclick={() => toggle(i)}
 						>
 							<span
-								class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-soft font-bold text-accent"
+								class="flex size-10 shrink-0 items-center justify-center rounded-full font-bold {done.includes(
+									i
+								)
+									? 'bg-accent text-on-accent'
+									: 'bg-accent-soft text-accent'}"
 								aria-hidden="true"
 							>
-								{i + 1}
+								{#if done.includes(i)}<Check class="size-6" strokeWidth={3} />{:else}{i + 1}{/if}
 							</span>
 							<span>{s}</span>
 						</button>

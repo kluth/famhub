@@ -1,9 +1,12 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
 	import Gift from '@lucide/svelte/icons/gift';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Celebration from '#lib/components/Celebration.svelte';
 	import FamilyJar from '#lib/components/FamilyJar.svelte';
+	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
+	import ScrollMore from '#lib/components/ScrollMore.svelte';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import type { PageProps } from './$types';
 
@@ -55,32 +58,50 @@
 					{me.displayName}: ⭐ <span data-testid="my-points">{myPoints}</span>
 				</p>
 			{:else}
-				<p class="text-lg text-muted">Tippe unten auf dein Bild, um deine Punkte zu sehen.</p>
+				<p class="text-lg text-muted">
+					Tippe unten auf dein Bild, dann siehst du deine Punkte <span aria-hidden="true">👇</span>
+				</p>
 			{/if}
 		</div>
 
 		{#if data.rewards.length === 0}
-			<p class="m-auto text-xl text-muted">
-				Noch keine Belohnungen – die Eltern legen sie in der App fest.
-			</p>
+			<KioskEmpty
+				icon="🎁"
+				title="Noch keine Belohnungen."
+				text="Was es für die gesammelten Sterne gibt, legen Mama oder Papa fest."
+				app="Aufgaben › Belohnungen"
+			/>
 		{:else}
-			<div class="grid min-h-0 grid-cols-3 content-start gap-4 overflow-y-auto p-1">
+			<ScrollMore class="grid grid-cols-3 content-start gap-4 p-1">
 				{#each data.rewards as reward (reward.id)}
 					<button
 						type="button"
-						class="flex flex-col items-center gap-2 rounded-card border bg-surface p-5 transition-transform active:scale-95 {me &&
+						class="relative flex flex-col items-center gap-2 rounded-card border-2 bg-surface p-5 transition-transform active:scale-95 {me &&
 						myPoints >= reward.cost
-							? 'border-star/70'
+							? 'border-star/80 bg-warn-soft'
 							: 'border-line'}"
 						onclick={() => choose(reward)}
-						aria-label="{reward.title}, {reward.cost} Punkte"
+						aria-label="{reward.title}, {reward.cost} Punkte{me && myPoints >= reward.cost
+							? ', kannst du einlösen'
+							: ''}"
+						data-testid="kiosk-reward"
 					>
-						<span class="text-6xl" aria-hidden="true">{reward.icon}</span>
-						<span class="text-center text-xl leading-tight font-semibold">{reward.title}</span>
-						<span class="text-lg font-bold text-star tabular-nums">⭐ {reward.cost}</span>
+						{#if me && myPoints >= reward.cost}
+							<span
+								class="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full bg-star text-on-accent"
+								aria-hidden="true"
+							>
+								<Check class="size-6" strokeWidth={3} />
+							</span>
+						{/if}
+						<span class="text-6xl leading-none" aria-hidden="true">{reward.icon}</span>
+						<span class="text-center text-xl leading-tight font-semibold break-words hyphens-auto">
+							{reward.title}
+						</span>
+						<span class="text-xl font-bold text-star tabular-nums">⭐ {reward.cost}</span>
 						{#if me}
 							<span
-								class="h-2.5 w-full overflow-hidden rounded-full bg-overlay"
+								class="mt-auto h-3 w-full overflow-hidden rounded-full bg-overlay"
 								role="progressbar"
 								aria-label="Fortschritt"
 								aria-valuemin={0}
@@ -92,10 +113,15 @@
 									style="width: {progress(reward.cost)}%"
 								></span>
 							</span>
+							{#if myPoints < reward.cost}
+								<span class="text-lg text-muted tabular-nums">
+									noch {reward.cost - myPoints} ⭐
+								</span>
+							{/if}
 						{/if}
 					</button>
 				{/each}
-			</div>
+			</ScrollMore>
 		{/if}
 	</section>
 
@@ -114,10 +140,14 @@
 			<h3 class="mb-3 eyebrow">Punkte</h3>
 			<ul class="space-y-2">
 				{#each data.members as m (m.id)}
-					<li class="flex items-center gap-3">
+					<li
+						class="-mx-2 flex items-center gap-3 rounded-control px-2 py-1 {m.id === me?.id
+							? 'bg-accent-soft'
+							: ''}"
+					>
 						<Avatar member={m} size="sm" />
-						<span class="min-w-0 grow text-lg break-words hyphens-auto">{m.displayName}</span>
-						<span class="text-lg font-bold text-star tabular-nums">
+						<span class="min-w-0 grow text-xl break-words hyphens-auto">{m.displayName}</span>
+						<span class="text-xl font-bold text-star tabular-nums">
 							⭐ {data.points[m.id] ?? 0}
 						</span>
 					</li>
@@ -130,7 +160,7 @@
 		>
 			<h3 class="mb-3 eyebrow">Eingelöst, noch offen</h3>
 			{#if data.wishes.length === 0}
-				<p class="text-muted">Nichts offen.</p>
+				<p class="text-lg text-muted">Nichts offen.</p>
 			{:else}
 				<ul class="space-y-2">
 					{#each data.wishes as wish (wish.id)}
@@ -146,7 +176,7 @@
 	<li class="flex items-center gap-2">
 		{#if m}<Avatar member={m} size="sm" />{/if}
 		<span class="text-2xl" aria-hidden="true">{wish.icon}</span>
-		<span class="min-w-0 break-words hyphens-auto">{wish.title}</span>
+		<span class="min-w-0 text-lg break-words hyphens-auto">{wish.title}</span>
 	</li>
 {/snippet}
 

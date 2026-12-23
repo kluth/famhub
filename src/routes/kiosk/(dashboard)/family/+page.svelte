@@ -6,9 +6,11 @@
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
 	import MessageRecorder from '#lib/components/MessageRecorder.svelte';
 	import VoiceMessageList from '#lib/components/VoiceMessageList.svelte';
 	import { resultText, type OutingSetting } from '#lib/together.js';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -46,11 +48,29 @@
 	// Abstimmen: erst wählen, dann (falls nötig) anmelden, dann abschicken
 	let voteForm = $state<HTMLFormElement>();
 	let pending = $state({ pollId: '', choice: 0 });
+	/** Angetippte Antwort: sofort markiert, bis die Stimme gezählt ist */
+	let voting = $state<string | null>(null);
 	function choose(pollId: string, choice: number) {
 		ctx.withMember(() => {
 			pending = { pollId, choice };
+			voting = `${pollId}:${choice}`;
 			void tick().then(() => voteForm?.requestSubmit());
 		}, 'Wer stimmt ab? Tippe unten auf dein Bild 👇');
+	}
+
+	/** Wie `kioskSubmit`, hebt danach aber die Markierung der Antwort auf */
+	function voteSubmit(): SubmitFunction {
+		const inner = kioskSubmit(ctx, () => ctx.notify('Abgestimmt! ✔'));
+		return (input) => {
+			const after = inner(input);
+			return async (opts) => {
+				try {
+					if (typeof after === 'function') await after(opts);
+				} finally {
+					voting = null;
+				}
+			};
+		};
 	}
 
 	let fanForm = $state<HTMLFormElement>();
@@ -64,7 +84,16 @@
 
 	// Wunschzettel
 	let wishOf = $state<string | null>(null);
-	const wishPerson = $derived(memberOf(wishOf ?? me?.id ?? null) ?? data.members[0]);
+	/** Ohne Auswahl: die eigene Liste, sonst die erste mit Wünschen (Kinder zuerst) */
+	const firstWithWishes = $derived(
+		[...data.members]
+			.sort((a, b) => Number(a.role === 'parent') - Number(b.role === 'parent'))
+			.find((m) => data.wishes.some((w) => w.memberId === m.id))
+	);
+	const wishPerson = $derived(
+		memberOf(wishOf ?? me?.id ?? null) ?? firstWithWishes ?? data.members[0]
+	);
+	const wishCount = (id: string) => data.wishes.filter((w) => w.memberId === id).length;
 	const wishes = $derived(data.wishes.filter((w) => w.memberId === wishPerson?.id));
 	const ideas = $derived(data.ideas.filter((i) => i.forMemberId === wishPerson?.id));
 
@@ -97,7 +126,13 @@
 	>
 		{#if tab === 'polls'}
 			{#if !open.length}
-				<p class="text-xl text-muted">Gerade gibt es nichts abzustimmen.</p>
+				<KioskEmpty
+					icon="🗳️"
+					title="Gerade gibt es nichts abzustimmen."
+					text="Fragen an alle stellen Mama oder Papa."
+					app="Familie › Abstimmen"
+					size={closed.length ? 'sm' : 'md'}
+				/>
 			{/if}
 			<div class="space-y-6">
 				{#each open as p (p.id)}
@@ -107,11 +142,11 @@
 							{#each p.options as option, i (i)}
 								<button
 									type="button"
-									class="relative flex min-h-20 items-center gap-3 overflow-hidden rounded-card border-2 px-5 text-left text-2xl font-bold {p.votes.some(
+									class="relative flex min-h-24 items-center gap-3 overflow-hidden rounded-card border-2 px-5 text-left text-2xl font-bold transition-transform active:scale-[0.98] {p.votes.some(
 										(v) => v.memberId === me?.id && v.choice === i
-									)
+									) || voting === `${p.id}:${i}`
 										? 'border-accent'
-										: 'border-line'}"
+										: 'border-line'} {voting === `${p.id}:${i}` ? 'animate-pulse' : ''}"
 									onclick={() => choose(p.id, i)}
 								>
 									<span
@@ -119,7 +154,7 @@
 										style="width: {percent(p.tally.counts[i], p.tally.total)}%"
 										aria-hidden="true"
 									></span>
-									<span class="relative grow">{option}</span>
+									<span class="relative grow break-words hyphens-auto">{option}</span>
 									<span class="relative flex -space-x-2">
 										{#each p.votes.filter((v) => v.choice === i) as v (v.memberId)}
 											{#if memberOf(v.memberId)}<Avatar
@@ -131,13 +166,20 @@
 								</button>
 							{/each}
 						</div>
-						<p class="text-lg text-muted">
-							Noch nicht abgestimmt:
-							{data.members
-								.filter((m) => !p.votes.some((v) => v.memberId === m.id))
-								.map((m) => m.displayName)
-								.join(', ') || 'niemand'}
-						</p>
+						<div class="flex items-center gap-3">
+							<span class="flex -space-x-2" aria-hidden="true">
+								{#each data.members.filter((m) => !p.votes.some((v) => v.memberId === m.id)) as m (m.id)}
+									<Avatar member={m} size="sm" />
+								{/each}
+							</span>
+							<p class="text-xl text-muted">
+								Noch nicht abgestimmt:
+								{data.members
+									.filter((m) => !p.votes.some((v) => v.memberId === m.id))
+									.map((m) => m.displayName)
+									.join(', ') || 'niemand'}
+							</p>
+						</div>
 					</div>
 				{/each}
 				{#if closed.length}
@@ -230,12 +272,22 @@
 						data-testid="wish-person-{m.displayName}"
 					>
 						<Avatar member={m} size="sm" />{m.displayName}
+						{#if wishCount(m.id)}<span class="count">{wishCount(m.id)}</span>{/if}
 					</button>
 				{/each}
 			</div>
 			{#if wishPerson}
 				<h2 class="mb-3 text-2xl font-bold">🎁 Wünsche von {wishPerson.displayName}</h2>
-				{#if !wishes.length}<p class="text-xl text-muted">Noch keine Wünsche.</p>{/if}
+				{#if !wishes.length}
+					<KioskEmpty
+						icon="🎁"
+						title="Noch keine Wünsche."
+						text={me?.id === wishPerson.id
+							? 'Schreib unten auf, was du dir wünschst.'
+							: `${wishPerson.displayName} kann sich am Tablet oder in der App etwas wünschen.`}
+						size="sm"
+					/>
+				{/if}
 				<ul class="grid grid-cols-2 gap-3">
 					{#each wishes as w (w.id)}
 						<li
@@ -244,13 +296,13 @@
 						>
 							<span class="text-2xl" aria-hidden="true">{w.favorite ? '⭐' : '🎁'}</span>
 							<span class="min-w-0 grow">
-								<span class="block text-xl font-bold">{w.title}</span>
-								{#if w.note}<span class="text-muted">{w.note}</span>{/if}
+								<span class="block text-xl font-bold break-words hyphens-auto">{w.title}</span>
+								{#if w.note}<span class="text-lg text-muted">{w.note}</span>{/if}
 							</span>
 							{#if me && me.id !== w.memberId && (!w.reserved || w.mine)}
 								<form method="POST" action="?/reserve" {@attach enhanced(kioskSubmit(ctx))}>
 									<input type="hidden" name="id" value={w.id} />
-									<button class="btn-secondary min-h-12 px-3">
+									<button class="btn-secondary min-h-14 px-4 text-lg">
 										{w.mine ? 'Doch nicht' : 'Ich besorge das'}
 									</button>
 								</form>
@@ -269,14 +321,16 @@
 					>
 						<label class="sr-only" for="kiosk-wish">Ich wünsche mir</label>
 						<input
-							class="input grow text-xl"
+							class="input min-h-14 grow text-xl"
 							id="kiosk-wish"
 							name="title"
 							required
 							maxlength="100"
 							placeholder="Ich wünsche mir …"
 						/>
-						<button class="btn-primary px-6 text-xl">Dazu</button>
+						<button class="btn-primary min-h-14 px-7 text-xl">
+							<span aria-hidden="true">⭐</span>Dazu
+						</button>
 					</form>
 				{/if}
 				{#if me && me.id !== wishPerson.id && ideas.length}
@@ -288,14 +342,20 @@
 					</ul>
 				{/if}
 				{#if !me}
-					<p class="mt-4 text-muted">
-						Wer sich anmeldet, kann Wünsche dazuschreiben oder besorgen.
+					<p class="mt-4 text-lg text-muted">
+						<span aria-hidden="true">👇</span> Wer sich unten anmeldet, kann Wünsche dazuschreiben oder
+						besorgen.
 					</p>
 				{/if}
 			{/if}
 		{:else}
 			{#if !data.outings.length}
-				<p class="text-xl text-muted">Noch keine Ausflugsideen – die kommen in der App dazu.</p>
+				<KioskEmpty
+					icon="🌳"
+					title="Noch keine Ausflugsideen."
+					text="Ideen fürs Wochenende sammeln Mama oder Papa – hier tippt ihr dann auf ♥."
+					app="Familie › Ausflüge"
+				/>
 			{/if}
 			<ul class="grid grid-cols-2 gap-3">
 				{#each data.outings as o (o.id)}
@@ -307,8 +367,8 @@
 					>
 						<span class="text-4xl" aria-hidden="true">{icon[o.setting as OutingSetting]}</span>
 						<span class="min-w-0 grow">
-							<span class="block text-xl font-bold">{o.title}</span>
-							<span class="text-muted">
+							<span class="block text-xl font-bold break-words hyphens-auto">{o.title}</span>
+							<span class="text-lg text-muted">
 								{[
 									data.tip?.id === o.id
 										? `Tipp fürs Wochenende${data.tip.weather ? ` ${data.tip.weather.icon}` : ''}`
@@ -351,7 +411,7 @@
 	action="?/vote"
 	class="hidden"
 	bind:this={voteForm}
-	{@attach enhanced(kioskSubmit(ctx, () => ctx.notify('Abgestimmt! ✔')))}
+	{@attach enhanced(voteSubmit())}
 >
 	<input type="hidden" name="pollId" value={pending.pollId} />
 	<input type="hidden" name="choice" value={pending.choice} />

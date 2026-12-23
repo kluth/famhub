@@ -27,6 +27,7 @@
 	import { WASTE_TYPES, pickupLabel, pickupsByDay } from '#lib/waste.js';
 	import WasteChip from '#lib/components/WasteChip.svelte';
 	import DayOff from '#lib/components/DayOff.svelte';
+	import ScrollMore from '#lib/components/ScrollMore.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -40,14 +41,20 @@
 	let newDate = $state('');
 
 	const tz = $derived(data.family.timezone);
+	/** Für „vorbei“ und „läuft gerade“ – minutengenau reicht */
+	let now = $state(Date.now());
+	$effect(() => {
+		const timer = setInterval(() => (now = Date.now()), 60_000);
+		return () => clearInterval(timer);
+	});
 	const byDay = $derived(groupByDay(data.events, data.days, tz));
 	const openEvent = $derived(data.events.find((e) => e.id === openId) ?? null);
 	const isParent = $derived(ctx.activeMember?.role === 'parent');
 	const wasteByDay = $derived(pickupsByDay(data.pickups));
 
-	/** Platz im Monatsfeld: Müll und Feiertage brauchen je eine Zeile */
+	/** Platz im Monatsfeld: Müll steht neben dem Datum, Feiertage brauchen eine Zeile */
 	function maxEvents(day: string) {
-		return 3 - (wasteByDay.has(day) ? 1 : 0) - (data.off[day] ? 1 : 0);
+		return (weeks.length > 5 ? 2 : 3) - (data.off[day] ? 1 : 0);
 	}
 	const month = $derived(data.date.slice(0, 7));
 	const weeks = $derived(
@@ -72,6 +79,21 @@
 
 	function color(e: Event) {
 		return eventColor(e, data.members);
+	}
+
+	/** Vorbei: blasser, damit das Kommende hervorsticht (vor allem abends) */
+	function past(e: Event) {
+		return e.allDay ? (e.endDate ?? '') <= data.today : e.endAt.getTime() <= now;
+	}
+
+	function running(e: Event) {
+		return !e.allDay && e.startAt.getTime() <= now && e.endAt.getTime() > now;
+	}
+
+	/** In der schmalen Wochenspalte reicht der Beginn – die volle Zeit steht im Termin */
+	function shortTime(e: Event, day: string) {
+		if (running(e)) return 'jetzt';
+		return timeLabel(e, day, tz).split('–')[0];
 	}
 
 	function people(e: Event) {
@@ -104,7 +126,7 @@
 			{#each [['week', 'Woche'], ['month', 'Monat']] as [view, label] (view)}
 				<a
 					href={href(view, data.date)}
-					class="flex min-h-12 items-center rounded-full px-5 text-lg font-semibold {data.view ===
+					class="flex min-h-14 items-center rounded-full px-6 text-xl font-semibold {data.view ===
 					view
 						? 'bg-accent text-on-accent'
 						: 'text-muted'}"
@@ -128,7 +150,7 @@
 		>
 			<ChevronRight class="size-6" aria-hidden="true" />
 		</a>
-		<h2 class="grow text-2xl font-bold">{title}</h2>
+		<h2 class="grow text-3xl font-bold">{title}</h2>
 		{#if !data.days.includes(data.today) || data.view === 'month'}
 			<a
 				href={href(data.view, data.today)}
@@ -175,29 +197,60 @@
 					</button>
 					{#if data.off[day]}<div class="mb-2"><DayOff list={data.off[day]} size="sm" /></div>{/if}
 					{@render wasteIcons(day, 'sm')}
-					<div class="flex min-h-0 flex-col gap-1.5 overflow-y-auto">
+					<ScrollMore class="flex flex-col gap-1.5" size="sm">
 						{#each byDay.get(day) ?? [] as e (e.id)}
 							<button
 								type="button"
-								class="rounded-md border-l-4 px-2 py-1.5 text-left"
-								style="border-left-color: {color(e)}; background: {color(e)}1f"
+								class="shrink-0 rounded-md border-l-4 px-2 py-1.5 text-left {past(e)
+									? 'text-subtle'
+									: ''} {running(e) ? 'ring-2 ring-fg/70' : ''}"
+								style="border-left-color: {color(e)}; background: {past(e)
+									? 'transparent'
+									: `${color(e)}1f`}"
 								onclick={() => (openId = e.id)}
 								data-testid="event"
 							>
-								<span class="block text-xs text-muted tabular-nums">
-									{timeLabel(e, day, tz)}
+								<span class="flex items-center justify-between gap-1">
+									<span
+										class="min-w-0 text-base font-semibold tabular-nums {past(e)
+											? ''
+											: 'text-muted'}"
+									>
+										{shortTime(e, day)}
+									</span>
+									{#if people(e).length}
+										<span class="flex shrink-0 -space-x-2">
+											{#each people(e).slice(0, 2) as m (m.id)}<Avatar
+													member={m}
+													size="xs"
+												/>{/each}
+										</span>
+									{/if}
 								</span>
-								<span class="block text-base leading-tight font-semibold break-words hyphens-auto">
+								<span class="block text-lg leading-tight font-semibold break-words hyphens-auto">
 									{e.title}
 								</span>
 							</button>
+						{:else}
+							{#if day >= data.today}
+								<button
+									type="button"
+									class="flex min-h-16 grow flex-col items-center justify-center gap-1 rounded-md text-subtle active:bg-raised"
+									onclick={() => startNew(day)}
+									aria-label="Termin am {dayLabel(day, data.today)} eintragen"
+									data-testid="day-free"
+								>
+									<Plus class="size-7" aria-hidden="true" />
+									{#if day === data.today}<span class="text-base">noch frei</span>{/if}
+								</button>
+							{/if}
 						{/each}
-					</div>
+					</ScrollMore>
 				</section>
 			{/each}
 		</div>
 	{:else}
-		<div class="grid grid-cols-7 gap-1 px-1 text-center font-semibold text-muted">
+		<div class="grid grid-cols-7 gap-1 px-1 text-center text-lg font-semibold text-muted">
 			{#each WEEKDAY_SHORT as d (d)}<span>{d}</span>{/each}
 		</div>
 		<div class="grid min-h-0 grow auto-rows-fr gap-1">
@@ -222,7 +275,7 @@
 	<span
 		class={size === 'sm'
 			? 'mb-2 flex min-w-0 flex-wrap gap-1'
-			: 'flex min-w-0 items-center gap-1 rounded-full border border-line-strong bg-raised px-1.5 text-xs leading-tight font-semibold'}
+			: 'flex min-w-0 items-center gap-1 rounded-full border border-line-strong bg-raised px-1.5 text-sm leading-5 font-semibold'}
 		role="img"
 		aria-label="Müllabfuhr: {list.map(pickupLabel).join(', ')}"
 		title="Müllabfuhr: {list.map(pickupLabel).join(', ')}"
@@ -253,18 +306,37 @@
 		<span class="sr-only">
 			{dayLabel(day, data.today)}, {list.length === 1 ? '1 Termin' : `${list.length} Termine`}
 		</span>
-		<span class="text-lg leading-tight font-bold" aria-hidden="true">{dayOfMonth(day)}</span>
+		<span class="flex min-w-0 items-center gap-1.5">
+			<span
+				class="shrink-0 text-xl leading-6 font-bold tabular-nums {day < data.today &&
+				day.slice(0, 7) === month
+					? 'text-muted'
+					: ''}"
+				aria-hidden="true"
+			>
+				{dayOfMonth(day)}
+			</span>
+			{@render wasteIcons(day, 'xs')}
+			{#if list.length > maxEvents(day)}
+				<span
+					class="ml-auto shrink-0 rounded-full bg-overlay px-2 text-sm leading-6 font-bold text-fg"
+					aria-hidden="true"
+				>
+					+{list.length - maxEvents(day)}
+				</span>
+			{/if}
+		</span>
 		{#if data.off[day]}<DayOff list={data.off[day]} size="xs" />{/if}
-		{@render wasteIcons(day, 'xs')}
 		{#each list.slice(0, maxEvents(day)) as e (e.id)}
-			<span class="flex items-center gap-1 truncate text-sm leading-tight">
-				<span class="size-2.5 shrink-0 rounded-full" style="background: {color(e)}"></span>
+			<span
+				class="flex min-w-0 items-center gap-1.5 text-base leading-tight {past(e)
+					? 'text-subtle'
+					: ''}"
+			>
+				<span class="size-3 shrink-0 rounded-full" style="background: {color(e)}"></span>
 				<span class="truncate">{e.title}</span>
 			</span>
 		{/each}
-		{#if list.length > maxEvents(day)}
-			<span class="text-xs text-muted">+{list.length - maxEvents(day)} mehr</span>
-		{/if}
 	</button>
 {/snippet}
 

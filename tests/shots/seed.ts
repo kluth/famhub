@@ -330,4 +330,88 @@ async function fillAll(
 		await sql`insert into photos (family_id, source, mime, taken_at, data, thumb)
 			values (${f}, 'upload', 'image/jpeg', ${at(offset, 12)}, ${jpg}, ${jpg})`;
 	}
+
+	await fillTabletAreas(sql, f, m, tz);
+}
+
+/** Viel Inhalt für die Tablet-Bereiche: lange Titel, volle Tage, alle Pflanzen-Stufen */
+async function fillTabletAreas(
+	sql: postgres.Sql,
+	f: string,
+	m: Record<string, string>,
+	tz: string
+) {
+	const { day, at } = clock(tz);
+	const [cal] = await sql`select id from calendars where family_id = ${f} limit 1`;
+	const events: [string, Date, Date, string[]][] = [
+		[
+			'Geburtstagsfeier bei Paul im Indoor-Spielplatz Kletterwald',
+			at(0, 14, 30),
+			at(0, 17),
+			[m.Ben]
+		],
+		['Klavierstunde', at(0, 18), at(0, 18, 45), [m.Lina]],
+		['Weihnachtsfeier der Theater-AG mit Aufführung', at(1, 15), at(1, 17), [m.Lina, m.Mama]]
+	];
+	for (const [title, start, end, who] of events) {
+		await sql`insert into events (family_id, calendar_id, title, start_at, end_at, member_ids)
+			values (${f}, ${cal.id as string}, ${title}, ${start}, ${end}, ${who})`;
+	}
+
+	// Aufgaben mit langen Titeln und eine Gewohnheit in jeder Stufe
+	const chores: [string, string, number, string, string[], boolean][] = [
+		['Hausaufgaben im Mathe-Arbeitsheft erledigen', '📚', 5, 'each', [m.Lina], false],
+		['Hamster füttern', '🐹', 2, 'each', [m.Lina], false],
+		['Spülmaschine ausräumen', '🫧', 5, 'anyone', [], false],
+		['Bett machen', '🛏️', 2, 'each', [m.Lina, m.Ben], true]
+	];
+	for (const [title, icon, points, assignment, assignees, habit] of chores) {
+		const [c] =
+			await sql`insert into chores (family_id, title, icon, points, recurrence, assignment, assignee_ids, habit, habit_since)
+			values (${f}, ${title}, ${icon}, ${points}, 'daily', ${assignment}, ${assignees}, ${habit}, ${habit ? day(-50) : null}) returning id`;
+		if (!habit) continue;
+		const id = c.id as string;
+		for (let i = 1; i <= 45; i++) {
+			await sql`insert into chore_completions (family_id, chore_id, period_key, slot, member_id, done_on, points)
+				values (${f}, ${id}, ${day(-i)}, ${m.Lina}, ${m.Lina}, ${day(-i)}, 0)`;
+		}
+		await sql`insert into habit_plants (chore_id, member_id, family_id, bloomed_on) values (${id}, ${m.Lina}, ${f}, ${day(-5)})`;
+		for (let i = 1; i <= 12; i++) {
+			await sql`insert into chore_completions (family_id, chore_id, period_key, slot, member_id, done_on, points)
+				values (${f}, ${id}, ${day(-i)}, ${m.Ben}, ${m.Ben}, ${day(-i)}, 2)`;
+		}
+	}
+	for (const [title, icon, cost] of [
+		['Freund oder Freundin zum Übernachten einladen', '🏕️', 80],
+		['Ausflug ins Schwimmbad mit Rutsche', '🏊', 120]
+	] as const) {
+		await sql`insert into rewards (family_id, title, icon, cost) values (${f}, ${title}, ${icon}, ${cost})`;
+	}
+
+	// Essen mit Rezept: am Tablet erscheint dann „Rezept“
+	await sql`update meals set dish_id = d.id from dishes d
+		where meals.family_id = ${f} and d.family_id = ${f} and d.name = meals.title`;
+
+	// Familie: lange Wünsche, abgeschlossene Abstimmung, Ausflug mit langem Namen
+	await sql`insert into wishes (family_id, member_id, title, note, favorite) values
+		(${f}, ${m.Ben}, 'Lego-Feuerwache mit Drehleiter und Blaulicht', null, false),
+		(${f}, ${m.Lina}, 'Buch: Die Schule der magischen Tiere, Band 14', 'Taschenbuch', false),
+		(${f}, ${m.Lina}, 'Inliner', 'Größe 34–37, verstellbar', false)`;
+	const [done] =
+		await sql`insert into polls (family_id, question, options, created_by, closed_at) values
+		(${f}, 'Welcher Film am Freitag?', ${['Paddington', 'Die Eiskönigin']}, ${m.Mama}, ${new Date()}) returning id`;
+	await sql`insert into poll_votes (poll_id, member_id, choice) values
+		(${done.id as string}, ${m.Mama}, 0), (${done.id as string}, ${m.Lina}, 1), (${done.id as string}, ${m.Ben}, 1)`;
+	await sql`insert into outings (family_id, title, place, setting, fans, added_by) values
+		(${f}, 'Wildpark mit Streichelzoo und Abenteuerspielplatz', 'Alte Fasanerie, Hanau', 'outdoor', ${[m.Lina]}, ${m.Mama})`;
+
+	// Schule: Stundenplan von WebUntis (gerade abgeglichen, damit nichts nachlädt)
+	const [untis] =
+		await sql`insert into untis_accounts (family_id, server, school, school_name, username, password, synced_at)
+		values (${f}, 'demo.webuntis.com', 'demo-schule', 'Grundschule am Park', 'eltern', 'x', ${new Date()}) returning id`;
+	await sql`insert into untis_links (member_id, family_id, account_id, element_type, element_id, element_name)
+		values (${m.Lina}, ${f}, ${untis.id as string}, 5, 1, 'Lina')`;
+	// Unterwegs: Haltestelle (Abfahrten kommen vom Test-Fahrplan)
+	await sql`insert into transit_stops (family_id, stop_id, name, label, walk_minutes)
+		values (${f}, 'de-DELFI_de:01234:5678', 'Lindenplatz', 'Schulbus', 4)`;
 }
