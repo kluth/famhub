@@ -167,7 +167,10 @@ test('Abstimmung: am Handy fragen, am Tablet abstimmen, Ergebnis als Mitteilung'
 	// Nach dem Ende zählt keine Stimme mehr
 	const late = await mama.request.post('/app/family?/vote', {
 		form: { pollId, choice: '1' },
-		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+		headers: {
+			origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+			'x-sveltekit-action': 'true'
+		}
 	});
 	expect(((await late.json()) as { type: string }).type).toBe('failure');
 });
@@ -279,7 +282,7 @@ test('Ausflüge: Idee sammeln, mitwollen, als Termin eintragen', async () => {
 
 test('Sprachnachrichten in beide Richtungen', async ({ browser }) => {
 	// Vom Handy ans Tablet (der Upload, den die Aufnahme-Taste schickt)
-	const origin = { origin: 'http://localhost:4174' };
+	const origin = { origin: `http://localhost:${process.env.E2E_PORT ?? 4174}` };
 	const sent = await mama.request.post('/app/messages/send', {
 		headers: origin,
 		multipart: {

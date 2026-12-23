@@ -3,8 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 const TEST_DB =
 	process.env.TEST_DATABASE_URL ?? 'postgres://famhub:famhub@localhost:5432/famhub_test';
 export const SETUP_TOKEN = 'e2e-setup-token';
-const PORT = 4174;
-export const MOCK_PORT = 4199;
+// Eigene Ports für parallele Läufe (z. B. mehrere Worktrees): E2E_PORT, E2E_MOCK_PORT
+const PORT = Number(process.env.E2E_PORT ?? 4174);
+export const MOCK_PORT = Number(process.env.E2E_MOCK_PORT ?? 4199);
 
 export default defineConfig({
 	testDir: 'tests/e2e',

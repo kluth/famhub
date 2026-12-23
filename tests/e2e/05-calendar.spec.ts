@@ -338,7 +338,7 @@ test('Termine ausblenden: nur für mich bzw. nur nicht am Tablet', async ({ brow
 		.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
 	const stolen = await mama.request.post('/app/calendar/settings?/deleteFilter', {
 		form: { filterId: ids[1] },
-		headers: { origin: 'http://localhost:4174' }
+		headers: { origin: `http://localhost:${process.env.E2E_PORT ?? 4174}` }
 	});
 	expect(await stolen.text()).toContain('Regel nicht gefunden.');
 	await expect(section.getByTestId('calendar-filter')).toHaveCount(2);

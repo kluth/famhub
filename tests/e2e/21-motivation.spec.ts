@@ -282,7 +282,10 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 	const id = await turns.locator('input[name="id"]').first().inputValue();
 	const stale = await tablet.request.post('/kiosk?/turn', {
 		form: { id, expect: 'ffffffff-ffff-4fff-8fff-ffffffffffff' },
-		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+		headers: {
+			origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+			'x-sveltekit-action': 'true'
+		}
 	});
 	expect(stale.ok()).toBe(true);
 	await tablet.reload();

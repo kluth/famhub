@@ -225,7 +225,7 @@ test('Familien sind voneinander abgeschottet', async ({ browser }) => {
 	// Formular-Action auf fremdes Mitglied → 404, Daten bleiben unverändert
 	const post = await other.request.post(`${lenaUrl}?/update`, {
 		form: { displayName: 'Gehackt', avatar: '🦊', color: '#e11d48' },
-		headers: { origin: 'http://localhost:4174' }
+		headers: { origin: `http://localhost:${process.env.E2E_PORT ?? 4174}` }
 	});
 	expect(post.status()).toBe(404);
 

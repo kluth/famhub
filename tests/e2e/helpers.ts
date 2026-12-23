@@ -3,7 +3,7 @@ import { expect, type Browser, type Page } from '@playwright/test';
 export const SETUP_TOKEN = 'e2e-setup-token';
 export const ADMIN = { name: 'Mama', email: 'mama@example.test', password: 'sehr-geheim-123' };
 export const TABLET = { width: 1280, height: 800 };
-export const MOCK_URL = 'http://localhost:4199';
+export const MOCK_URL = `http://localhost:${process.env.E2E_MOCK_PORT ?? 4199}`;
 
 export async function newPage(browser: Browser, viewport?: { width: number; height: number }) {
 	const context = await browser.newContext(viewport ? { viewport } : {});

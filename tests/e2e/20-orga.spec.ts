@@ -87,7 +87,10 @@ async function notice(match: (p: Payload) => boolean): Promise<Payload> {
 async function press(page: Page, action: NonNullable<Payload['actions']>[number]) {
 	const res = await page.request.post(action.post, {
 		form: action.fields,
-		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+		headers: {
+			origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+			'x-sveltekit-action': 'true'
+		}
 	});
 	expect(((await res.json()) as { type: string }).type).toBe('success');
 }

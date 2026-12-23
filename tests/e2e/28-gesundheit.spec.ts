@@ -142,7 +142,10 @@ test('Medikament: eintragen, Erinnerung mit „Gegeben“, am Tablet abhaken', a
 		expect(action.title).toBe('Gegeben');
 		const res = await mama.request.post(action.post, {
 			form: action.fields,
-			headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+			headers: {
+				origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+				'x-sveltekit-action': 'true'
+			}
 		});
 		expect(((await res.json()) as { type: string }).type).toBe('success');
 		await mama.reload();

@@ -199,7 +199,10 @@ test('Server prüft Fotos selbst', async () => {
 		mama.request
 			.post('/app/board?/create', {
 				multipart,
-				headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+				headers: {
+					origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+					'x-sveltekit-action': 'true'
+				}
 			})
 			.then((r) => r.json() as Promise<{ type: string; data: string }>);
 

@@ -184,7 +184,10 @@ test('Ohne Anmeldung am Tablet keine Punkte', async () => {
 	await expect(tablet.getByText('Wer bist du?')).toBeVisible();
 	const res = await tablet.request.post('/kiosk/rewards?/redeem', {
 		form: { rewardId: '00000000-0000-0000-0000-000000000000' },
-		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+		headers: {
+			origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+			'x-sveltekit-action': 'true'
+		}
 	});
 	const body = (await res.json()) as { type: string; data: string };
 	expect(body.type).toBe('failure');
