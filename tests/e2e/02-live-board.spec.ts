@@ -128,7 +128,10 @@ test('Server lehnt Löschen fremder Notizen auch bei direktem Aufruf ab', async 
 	expect(postId).toMatch(/^[0-9a-f-]{36}$/);
 	const res = await tablet.request.post('/kiosk?/deletePost', {
 		form: { id: postId! },
-		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+		headers: {
+			origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+			'x-sveltekit-action': 'true'
+		}
 	});
 	const body = (await res.json()) as { type: string; data: string };
 	expect(body.type).toBe('failure');

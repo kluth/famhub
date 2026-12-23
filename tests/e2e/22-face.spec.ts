@@ -23,7 +23,7 @@ let tablet: Page;
 async function cameraPage(storageState?: Awaited<ReturnType<Page['context']>>['storageState']) {
 	const context = await camera.newContext({
 		viewport: TABLET,
-		baseURL: 'http://localhost:4174',
+		baseURL: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
 		permissions: ['camera'],
 		storageState: storageState ? await storageState() : undefined
 	});

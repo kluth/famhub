@@ -202,7 +202,10 @@ test('Eingelöste Belohnung lässt sich direkt in der Mitteilung erfüllen', asy
 	const action = notice!.actions![0];
 	const res = await parent.request.post(action.post, {
 		form: action.fields,
-		headers: { origin: 'http://localhost:4174', 'x-sveltekit-action': 'true' }
+		headers: {
+			origin: `http://localhost:${process.env.E2E_PORT ?? 4174}`,
+			'x-sveltekit-action': 'true'
+		}
 	});
 	expect(((await res.json()) as { type: string }).type).toBe('success');
 	await parent.goto('/app/chores/rewards');
