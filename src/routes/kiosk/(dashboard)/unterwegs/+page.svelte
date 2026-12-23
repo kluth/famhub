@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import DepartureBoard from '#lib/components/DepartureBoard.svelte';
+	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
 	import { liveKey } from '#lib/live-topics.js';
 	import {
 		CARRIERS,
@@ -35,6 +36,16 @@
 		[...data.parcels].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9))
 	);
 
+	/** Symbol je Stand, damit man es ohne Lesen erkennt */
+	const STATUS_ICON: Record<string, string> = {
+		out: '🚚',
+		failed: '⚠️',
+		transit: '📦',
+		pre: '🏷️',
+		unknown: '📦',
+		delivered: '✅'
+	};
+
 	function nameOf(id: string | null) {
 		return id ? (data.members.find((m) => m.id === id)?.displayName ?? null) : null;
 	}
@@ -65,50 +76,64 @@
 					/>
 				</div>
 			{/each}
-			<p class="text-xs text-muted">Daten: Transitous · © OpenStreetMap-Mitwirkende</p>
+			<p class="text-sm text-muted">Daten: Transitous · © OpenStreetMap-Mitwirkende</p>
 		</div>
 	{/if}
 	{#if parcels.length}
 		<section
-			class="flex shrink-0 flex-col gap-2 {data.boards.length ? 'w-80' : 'grow'}"
+			class="flex shrink-0 flex-col gap-3 {data.boards.length ? 'w-96' : 'grow'}"
 			aria-label="Pakete"
 		>
 			<h2 class="text-2xl font-bold">📦 Pakete</h2>
 			<ul class="flex flex-col gap-2">
 				{#each parcels as p (p.id)}
 					<li
-						class="rounded-card border p-3 {p.status === 'out'
+						class="flex items-center gap-4 rounded-card border p-4 {p.status === 'out'
 							? 'border-accent bg-accent-soft'
-							: 'border-line bg-surface'}"
+							: p.status === 'failed'
+								? 'border-warn/50 bg-warn-soft'
+								: 'border-line bg-surface'}"
 						data-testid="kiosk-parcel"
 					>
-						<p class="text-lg font-bold">
-							{p.label ??
-								`Paket von ${isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier}`}
-						</p>
-						<p>
-							<span class="font-semibold">
-								{STATUS_LABELS[p.status as ParcelStatus] ?? p.status}
+						<span class="text-5xl leading-none" aria-hidden="true">
+							{STATUS_ICON[p.status] ?? '📦'}
+						</span>
+						<span class="min-w-0 grow">
+							<span class="block text-xl font-bold break-words hyphens-auto">
+								{p.label ??
+									`Paket von ${isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier}`}
 							</span>
-							{#if p.status !== 'delivered' && expectedText(p.expectedFrom, p.expectedTo, data.family.timezone, data.today, data.tomorrow)}
-								<span class="text-muted">
-									· {expectedText(
-										p.expectedFrom,
-										p.expectedTo,
-										data.family.timezone,
-										data.today,
-										data.tomorrow
-									)}
+							<span class="block text-lg">
+								<span class="font-semibold">
+									{STATUS_LABELS[p.status as ParcelStatus] ?? p.status}
 								</span>
-							{/if}
-						</p>
-						{#if nameOf(p.memberId)}<p class="text-sm text-muted">für {nameOf(p.memberId)}</p>{/if}
+								{#if p.status !== 'delivered' && expectedText(p.expectedFrom, p.expectedTo, data.family.timezone, data.today, data.tomorrow)}
+									<span class="text-muted">
+										· {expectedText(
+											p.expectedFrom,
+											p.expectedTo,
+											data.family.timezone,
+											data.today,
+											data.tomorrow
+										)}
+									</span>
+								{/if}
+							</span>
+							{#if nameOf(p.memberId)}<span class="block text-base text-muted">
+									für {nameOf(p.memberId)}
+								</span>{/if}
+						</span>
 					</li>
 				{/each}
 			</ul>
 		</section>
 	{/if}
 	{#if !data.boards.length && !parcels.length}
-		<p class="text-xl text-muted">Keine Haltestellen und keine Pakete – einrichten in der App.</p>
+		<KioskEmpty
+			icon="🚏"
+			title="Keine Haltestellen und keine Pakete."
+			text="Mit einer Haltestelle zeigt das Tablet, wann ihr los müsst. Pakete erscheinen hier bis zur Zustellung."
+			app="Unterwegs"
+		/>
 	{/if}
 </div>

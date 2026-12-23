@@ -114,6 +114,11 @@ export const variables = defineEnvVars({
 			'Nur für Tests: Adresse der Picnic-API (Standard: der Picnic-Shop des gewählten Landes)',
 		schema: (value) => (value || '').replace(/\/+$/, '')
 	},
+	FLASCHENPOST_URL: {
+		description:
+			'Nur für Tests: Adresse des Flaschenpost-Shops (Standard: https://www.flaschenpost.de)',
+		schema: (value) => (value || 'https://www.flaschenpost.de').replace(/\/+$/, '')
+	},
 	UNTIS_API_URL: {
 		description:
 			'Nur für Tests: Adresse eines WebUntis-Servers für alle Schulen (Standard: der Server der Schule)',

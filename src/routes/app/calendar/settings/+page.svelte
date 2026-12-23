@@ -193,10 +193,10 @@
 							</label>
 						{/if}
 					</fieldset>
-					<div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Farbe">
+					<div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Farbe">
 						{#each data.colors as c (c)}
 							<label
-								class="size-8 cursor-pointer rounded-full ring-offset-4 ring-offset-surface focus-within-ring has-checked:ring-2 has-checked:ring-fg"
+								class="size-11 cursor-pointer rounded-full ring-offset-2 ring-offset-surface focus-within-ring has-checked:ring-2 has-checked:ring-fg"
 								style="background: {c}"
 							>
 								<input

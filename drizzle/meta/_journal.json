@@ -183,6 +183,13 @@
       "when": 1798013988519,
       "tag": "0025_family",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798025673759,
+      "tag": "0026_flaschenpost",
+      "breakpoints": true
     }
   ]
 }

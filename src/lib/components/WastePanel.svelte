@@ -11,11 +11,14 @@
 		hint,
 		days,
 		today,
+		hour,
 		variant
 	}: {
 		hint: ReturnType<typeof pickupHint>;
 		days: PickupDay[];
 		today: string;
+		/** Stunde in der Zeitzone der Familie: spät abends lautet der Hinweis anders */
+		hour?: number;
 		variant: 'kiosk' | 'app';
 	} = $props();
 
@@ -49,7 +52,11 @@
 		{@render chips(hint.pickups, kiosk ? 'lg' : 'md')}
 	</p>
 	{#if !kiosk && hint.when === 'Morgen'}
-		<p class="mt-1.5 text-sm text-muted">Heute Abend rausstellen.</p>
+		<p class="mt-1.5 text-sm text-muted">
+			{hour !== undefined && hour >= 21
+				? 'Noch heute rausstellen – morgen früh kommt die Abfuhr.'
+				: 'Heute Abend rausstellen.'}
+		</p>
 	{/if}
 {/if}
 

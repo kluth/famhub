@@ -4,6 +4,7 @@
 	import Gift from '@lucide/svelte/icons/gift';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
+	import { tick } from 'svelte';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ChoreForm from '#lib/components/ChoreForm.svelte';
@@ -15,6 +16,17 @@
 
 	let { data, form }: PageProps = $props();
 	let creating = $state(false);
+	let newSection: HTMLElement | undefined = $state();
+
+	/** Formular öffnen und hinscrollen – aus dem Leerzustand oben heraus */
+	async function startCreating() {
+		creating = true;
+		await tick();
+		newSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		newSection
+			?.querySelector<HTMLInputElement>('input[name="title"]')
+			?.focus({ preventScroll: true });
+	}
 	let formKey = $state(0);
 
 	const isParent = $derived(data.member?.role === 'parent');
@@ -38,9 +50,9 @@
 
 <svelte:head><title>Aufgaben · FamHub</title></svelte:head>
 
-<div class="flex items-center justify-between gap-2">
+<div class="flex flex-wrap items-center justify-between gap-2">
 	<h1 class="text-2xl font-bold">Aufgaben</h1>
-	<a href="/app/chores/rewards" class="btn-secondary">
+	<a href="/app/chores/rewards" class="btn-secondary px-3">
 		<Gift class="size-4 text-star" aria-hidden="true" />Belohnungen & Punkte
 	</a>
 </div>
@@ -65,7 +77,18 @@
 <section class="space-y-3 card">
 	<h2 class="eyebrow">Heute</h2>
 	{#if data.board.length === 0}
-		<p class="text-muted">Heute steht nichts an.</p>
+		<p class="font-semibold">Heute steht nichts an.</p>
+		{#if data.chores.length === 0}
+			<p class="text-sm text-muted">
+				Zähne putzen, Tisch decken, Zimmer aufräumen: Aufgaben erscheinen am Tablet mit Bild, die
+				Kinder haken sie selbst ab und sammeln Sterne.
+			</p>
+			{#if isParent}
+				<button type="button" class="btn-primary w-full sm:w-auto" onclick={startCreating}>
+					<Plus class="size-4" aria-hidden="true" />Erste Aufgabe anlegen
+				</button>
+			{/if}
+		{/if}
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each data.board as chore (chore.id)}
@@ -191,7 +214,7 @@
 	</li>
 {/snippet}
 
-<section class="space-y-3 card">
+<section class="scroll-mt-4 space-y-3 card" bind:this={newSection}>
 	<div class="flex items-center justify-between">
 		<h2 class="eyebrow">Alle Aufgaben</h2>
 		{#if isParent && !creating}
@@ -217,8 +240,8 @@
 			{#key formKey}
 				<ChoreForm members={data.members} />
 			{/key}
-			<div class="flex gap-2">
-				<button class="btn-primary">Aufgabe anlegen</button>
+			<div class="flex flex-wrap gap-2">
+				<button class="btn-primary grow sm:grow-0">Aufgabe anlegen</button>
 				<button type="button" class="btn-secondary" onclick={() => (creating = false)}>
 					Abbrechen
 				</button>
@@ -227,7 +250,7 @@
 	{/if}
 
 	{#if data.chores.length === 0}
-		<p class="text-muted">Noch keine Aufgaben angelegt.</p>
+		{#if !creating}<p class="text-sm text-muted">Noch keine Aufgaben angelegt.</p>{/if}
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each data.chores as chore (chore.id)}

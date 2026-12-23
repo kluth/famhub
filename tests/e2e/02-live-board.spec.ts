@@ -72,7 +72,7 @@ test('Tablet zeigt Wetter, Wetter-API wird dank Cache nur einmal gefragt', async
 });
 
 test('Nachricht vom Handy erscheint ohne Neuladen auf dem Tablet', async () => {
-	await expect(tablet.getByText('offline')).toBeHidden();
+	await expect(tablet.getByTestId('kiosk-offline')).toBeHidden();
 
 	await parent.goto('/app/board');
 	await parent.getByLabel('Nachricht').fill('Abendessen um 18 Uhr 🍝');

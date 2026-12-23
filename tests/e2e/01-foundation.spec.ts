@@ -95,7 +95,10 @@ test('Admin lädt eine Familie ein und legt sie selbst an', async () => {
 	await parent.getByLabel('Name eurer Familie').fill('Familie Test');
 	await parent.getByRole('button', { name: 'Familie anlegen' }).click();
 	await expect(parent).toHaveURL(/\/app$/);
-	await expect(parent.getByRole('heading', { name: 'Hallo Mama' })).toBeVisible();
+	// Die Begrüßung richtet sich nach der Tageszeit der Familie
+	await expect(
+		parent.getByRole('heading', { name: /^(Guten Morgen|Hallo|Guten Abend|Gute Nacht) Mama$/ })
+	).toBeVisible();
 });
 
 test('Auch vorbelegte Felder und Häkchen überstehen die Hydration', async ({ browser }) => {

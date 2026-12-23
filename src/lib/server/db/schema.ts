@@ -90,6 +90,8 @@ export const families = pgTable('families', {
 	offersZip: text('offers_zip'),
 	/** Gewählte Märkte (marktguru-Kennung, z. B. „lidl“); leer = alle */
 	offersRetailers: text('offers_retailers').array().notNull().default([]),
+	/** Postleitzahl für Flaschenpost; leer = die der Angebote */
+	flaschenpostZip: text('flaschenpost_zip'),
 	/** Bildschirmschoner am Tablet: nach so vielen Minuten ohne Berührung (0 = aus) */
 	screensaverMinutes: integer('screensaver_minutes').notNull().default(5),
 	/** Sekunden je Foto in der Diashow */
@@ -449,6 +451,26 @@ export const picnicProducts = pgTable(
 		unitQuantity: text('unit_quantity'),
 		priceCents: integer('price_cents'),
 		imageId: text('image_id'),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
+);
+
+/** Welches Flaschenpost-Gebinde zu einem Artikel der Einkaufsliste passt (gemerkte Wahl). */
+export const flaschenpostProducts = pgTable(
+	'flaschenpost_products',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		/** Artikelnummer im Shop */
+		productKey: text('product_key').notNull(),
+		/** Gebinde (Variante) */
+		sku: text('sku').notNull(),
+		name: text('name').notNull(),
+		packaging: text('packaging'),
+		priceCents: integer('price_cents'),
 		updatedAt: tstz('updated_at').notNull().defaultNow()
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.key] })]

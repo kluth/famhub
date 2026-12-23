@@ -59,21 +59,46 @@
 		data-testid="lesson"
 		data-status={l.status}
 	>
-		<p class="font-bold {l.status === 'cancelled' ? 'line-through' : ''} {large ? 'text-lg' : ''}">
-			{large && l.subjectLong && l.subjectLong.length <= 14 ? l.subjectLong : l.subject}
-			{#if l.status !== 'normal'}<span class="sr-only">({statusText(l)})</span>{/if}
+		<!-- Am Tablet in einer Zeile (Fach · Raum), damit die ganze Woche ohne Blättern passt -->
+		<p class={large ? 'flex flex-wrap items-baseline gap-x-2' : ''}>
+			<span
+				class="font-bold break-words hyphens-auto {l.status === 'cancelled'
+					? 'line-through'
+					: ''} {large ? 'text-xl' : ''}"
+			>
+				{large && l.subjectLong && l.subjectLong.length <= 14 ? l.subjectLong : l.subject}
+			</span>
+			{#if l.status !== 'normal' && (!large || l.note)}<span class="sr-only">
+					({statusText(l)})
+				</span>{/if}
+			{#if large && (l.room || l.teacher)}
+				<span class="text-base text-muted {l.status === 'cancelled' ? 'line-through' : ''}">
+					{[l.room, l.teacher].filter(Boolean).join(' · ')}
+				</span>
+			{/if}
 		</p>
-		{#if l.room || l.teacher}
-			<p class="truncate text-xs text-muted {l.status === 'cancelled' ? 'line-through' : ''}">
+		{#if !large && (l.room || l.teacher)}
+			<p class="truncate text-sm text-muted {l.status === 'cancelled' ? 'line-through' : ''}">
 				{[l.room, l.teacher].filter(Boolean).join(' · ')}
 			</p>
 		{/if}
-		{#if l.note}<p class="text-xs font-semibold">{l.note}</p>{/if}
+		{#if l.note}
+			<p class="font-semibold {large ? 'text-base' : 'text-sm'}">
+				{#if large && l.status === 'cancelled'}<span aria-hidden="true">✕ </span>{/if}{l.note}
+			</p>
+		{:else if large && l.status !== 'normal'}
+			<p class="text-base font-semibold">
+				<span aria-hidden="true">{l.status === 'cancelled' ? '✕ ' : '↻ '}</span>{statusText(l)}
+			</p>
+		{/if}
 	</div>
 {/snippet}
 
 {#if !lessons.length}
-	<p class="text-muted {large ? 'text-xl' : ''}">Für diese Woche steht nichts im Stundenplan.</p>
+	<p class="text-muted {large ? 'py-8 text-center text-2xl' : ''}">
+		{#if large}<span class="mb-2 block text-6xl" aria-hidden="true">🏖️</span>{/if}
+		Für diese Woche steht nichts im Stundenplan.
+	</p>
 {:else if large}
 	<div
 		class="grid gap-1.5"
@@ -86,7 +111,7 @@
 			{#each days as day (day)}
 				<span
 					role="columnheader"
-					class="rounded-lg py-1 text-center text-lg font-bold {day === today
+					class="rounded-lg py-1 text-center text-xl font-bold {day === today
 						? 'bg-accent-soft text-accent'
 						: 'text-muted'}"
 					aria-current={day === today ? 'date' : undefined}
@@ -97,8 +122,10 @@
 		</div>
 		{#each rows as row (row.start)}
 			<div role="row" class="contents">
-				<span role="rowheader" class="py-1 text-right text-sm text-muted tabular-nums">
-					{#if row.period}<span class="block text-base font-bold text-fg">{row.period}.</span>{/if}
+				<span role="rowheader" class="text-right text-sm leading-tight text-muted tabular-nums">
+					{#if row.period}<span class="block text-lg leading-tight font-bold text-fg">
+							{row.period}.
+						</span>{/if}
 					{row.start}
 				</span>
 				{#each days as day (day)}

@@ -441,9 +441,16 @@
 			<p class="text-sm text-muted">Angebote werden geladen …</p>
 		{/if}
 		{#if grouped.groups.length === 0}
-			<p class="py-6 text-center text-muted {sizes.text}">
-				{grouped.checked.length ? 'Alles im Wagen!' : 'Die Liste ist leer.'}
-			</p>
+			<div class="py-6 text-center {sizes.text}">
+				<p class={grouped.checked.length ? 'font-bold text-success' : 'text-muted'}>
+					{grouped.checked.length ? 'Alles im Wagen!' : 'Die Liste ist leer.'}
+				</p>
+				{#if !grouped.checked.length}
+					<p class="mt-1 text-subtle {large ? 'text-lg' : 'text-sm'}">
+						Tipp ein, was fehlt – mit Menge, etwa „2 Liter Milch“.
+					</p>
+				{/if}
+			</div>
 		{/if}
 		{#each grouped.groups as group (group.key)}
 			<section aria-label={group.label} data-testid="category-{group.key}">

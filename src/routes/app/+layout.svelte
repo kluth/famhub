@@ -81,11 +81,17 @@
 	Zum Inhalt springen
 </a>
 
-<div class="min-h-screen pb-24 md:pb-0">
+<!--
+	Safe Areas: Kopf, Inhalt und untere Leiste weichen Notch, Kamera-Ausschnitt und Home-Balken aus
+	(wirkt, sobald der Viewport „viewport-fit=cover“ setzt; sonst sind die Werte 0).
+-->
+<div
+	class="min-h-dvh pr-[env(safe-area-inset-right)] pb-[calc(5.5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]"
+>
 	<header
-		class="border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/80 md:sticky md:top-0 md:z-30"
+		class="border-b border-line bg-canvas/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-canvas/80 md:sticky md:top-0 md:z-30"
 	>
-		<div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3">
+		<div class="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-2.5">
 			<div class="flex min-w-0 items-center gap-3">
 				<img src={logo} alt="" class="size-9 shrink-0 rounded-[0.6rem]" />
 				<div class="min-w-0">
@@ -165,7 +171,10 @@
 				data-testid="offline"
 			>
 				<WifiOff class="size-4 shrink-0 text-warn" aria-hidden="true" />
-				<span><strong>Offline</strong> – du siehst den zuletzt geladenen Stand.</span>
+				<span>
+					<strong>Kein Netz</strong> – du siehst den zuletzt geladenen Stand. Die Einkaufsliste geht weiter,
+					Änderungen werden nachgereicht.
+				</span>
 			</p>
 		{/if}
 		{@render children()}
@@ -174,14 +183,14 @@
 	{#if data.family}
 		<!-- Untere Navigation für Handys -->
 		<nav
-			class="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+			class="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-canvas/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur md:hidden"
 			aria-label="Hauptnavigation"
 		>
 			{#each mobileNav as item (item.href)}
 				<a
 					href={item.href}
 					aria-current={isActive(item.href) ? 'page' : undefined}
-					class="flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold {isActive(
+					class="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 pt-1 pb-1.5 text-xs font-semibold {isActive(
 						item.href
 					)
 						? 'text-accent'

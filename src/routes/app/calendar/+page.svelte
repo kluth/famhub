@@ -14,6 +14,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const now = $derived(new Date(data.now));
 
 	const days = $derived(Array.from({ length: data.days }, (_, i) => addDays(data.from, i)));
 	const byDay = $derived(groupByDay(data.events, days, data.timezone));
@@ -56,11 +57,20 @@
 		>
 			<Settings class="size-4" aria-hidden="true" />
 		</a>
-		<a href="/app/calendar/new" class="btn-primary">
+		<a href="/app/calendar/new" class="btn-primary hidden md:inline-flex">
 			<Plus class="size-4" aria-hidden="true" />Termin
 		</a>
 	</div>
 </div>
+
+<!-- Am Handy liegt „Neuer Termin“ unten rechts in Daumenreichweite, über der Navigation -->
+<a
+	href="/app/calendar/new"
+	class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 btn-primary min-h-14 rounded-full px-5 text-base shadow-lg shadow-black/50 md:hidden"
+	data-testid="calendar-fab"
+>
+	<Plus class="size-5" aria-hidden="true" />Termin
+</a>
 
 <nav class="flex items-center justify-between text-sm" aria-label="Zeitraum">
 	<a href="?from={addDays(data.from, -data.days)}" class="btn-ghost px-2 text-accent">
@@ -74,9 +84,21 @@
 	</a>
 </nav>
 
-{#if withEvents.length === 0}
-	<p class="card text-center text-muted">In den nächsten Wochen stehen keine Termine an.</p>
-{:else}
+{#if data.events.length === 0 && data.from === data.today}
+	<section class="space-y-2 card" aria-label="Noch keine Termine">
+		<p class="font-semibold">In den nächsten Wochen stehen keine Termine an.</p>
+		<p class="text-sm text-muted">
+			Was du einträgst, steht sofort am Tablet. Termine aus Google holst du unter
+			<a class="font-semibold text-accent" href="/app/calendar/settings">Kalender &amp; Google</a>.
+		</p>
+		<a href="/app/calendar/new" class="btn-primary w-full sm:w-auto">
+			<Plus class="size-4" aria-hidden="true" />Ersten Termin eintragen
+		</a>
+	</section>
+{:else if withEvents.length === 0}
+	<p class="card text-center text-muted">In diesem Zeitraum stehen keine Termine an.</p>
+{/if}
+{#if withEvents.length > 0}
 	<div class="space-y-5">
 		{#each withEvents as day (day)}
 			<section aria-label={dayLabel(day, data.today)}>
@@ -104,6 +126,7 @@
 						<EventRow
 							{event}
 							{day}
+							{now}
 							timezone={data.timezone}
 							members={data.members}
 							href="/app/calendar/{event.id}"
@@ -114,3 +137,5 @@
 		{/each}
 	</div>
 {/if}
+
+<div class="h-16 md:hidden" aria-hidden="true"></div>

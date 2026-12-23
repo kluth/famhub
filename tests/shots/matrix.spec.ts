@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { enterPin, loginAdmin, newPage, pairTablet, TABLET } from '../e2e/helpers';
+import { enterPin, gotoReady, loginAdmin, newPage, pairTablet, TABLET } from '../e2e/helpers';
 import { sceneFamily, zoneForHour, type SceneKind } from './seed';
 
 /**
@@ -184,7 +184,8 @@ async function appPages(browser: Browser, parent: Page, scene: string) {
 	// Fehler innerhalb der App (Navigation bleibt): unbekanntes Mitglied
 	await p.goto('/app/members/00000000-0000-4000-8000-000000000000');
 	await shoot(p, scene, 'app-fehler-404-mitglied', { note: 'Fehlerseite im App-Rahmen' });
-	await p.goto('/app/calendar/new');
+	// erst nach der Hydration klicken, sonst greift die Prüfung am Feld noch nicht
+	await gotoReady(p, '/app/calendar/new');
 	await p
 		.getByRole('button', { name: /Speichern|Anlegen/ })
 		.first()

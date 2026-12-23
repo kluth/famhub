@@ -122,6 +122,11 @@ test('Am Vorabend kommt eine Mitteilung – genau einmal', async () => {
 
 test('Gelöschter Countdown verschwindet live vom Tablet', async () => {
 	await parent.goto('/app/countdowns');
+	// Löschen fragt nach
+	parent.once('dialog', (d) => {
+		expect(d.message()).toContain('Urlaub');
+		void d.accept();
+	});
 	await parent.getByRole('button', { name: 'Urlaub löschen' }).click();
 	await expect(parent.getByText('Gelöscht.')).toBeVisible();
 	await expect(tablet.getByTestId('focus').filter({ hasText: 'Urlaub' })).toHaveCount(0);
