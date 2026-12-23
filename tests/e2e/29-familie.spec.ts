@@ -407,7 +407,8 @@ test('Abendroutine am Tablet und Aufsteh-Ampel', async () => {
 	await expect(card).toContainText(`Ins Bett um ${berlinClock(20)}`);
 	await expect(card.getByTestId('evening-remaining')).toContainText(/noch (19|20) Minuten/);
 	for (const step of await card.getByTestId('evening-step').all()) await step.click();
-	await expect(tablet.getByText('Lina ist bettfertig! Gute Nacht')).toBeVisible();
+	// Standard: 10 Punkte für die ganze Routine
+	await expect(tablet.getByText('Lina ist bettfertig! +10 Punkte. Gute Nacht')).toBeVisible();
 	await expect
 		.poll(async () => {
 			const [row] = await sql<{ evening: string[] }[]>`
