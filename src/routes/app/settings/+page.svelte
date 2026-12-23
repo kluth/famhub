@@ -267,6 +267,29 @@
 					Tablet jemanden oft nicht, „Locker“ wählen. Kamera und Mikrofon brauchen die
 					https-Adresse.
 				</p>
+				<div class="space-y-2 rounded-control p-3 ring-1 ring-line">
+					<label class="flex items-center gap-3">
+						<input
+							type="checkbox"
+							name="greetOnFace"
+							class="size-5 rounded"
+							checked={data.signin.greet}
+							data-testid="greet-on-face"
+						/>
+						<span>Begrüßen, wenn das Tablet jemanden am Gesicht erkennt</span>
+					</label>
+					<p class="text-sm text-muted" data-testid="greet-hint">
+						Das Tablet sagt mit der eingestellten Stimme (z. B. ElevenLabs) Hallo – passend zur
+						Person und Tageszeit, mit Geburtstag, nächstem Termin, offenen Aufgaben, Sternen oder
+						Wetter. Jede Person höchstens alle 3 Stunden, nie in der Nachtruhe.
+						{data.signin.claude
+							? 'Claude schreibt jede Begrüßung neu (dafür gehen Vorname und diese Hinweise an Anthropic).'
+							: 'Mit einem Anthropic-Schlüssel unter „Verstehen“ schreibt Claude jede Begrüßung neu; ohne wechseln sich viele Vorlagen ab.'}
+						{#if !data.signin.voiceOn}
+							<strong class="text-warn">Dafür muss die Sprachsteuerung eingeschaltet sein.</strong>
+						{/if}
+					</p>
+				</div>
 				{@render feedback('signin')}
 				<button class="btn-primary">Speichern</button>
 			</form>

@@ -314,6 +314,23 @@
 		return (window as unknown as { fully?: Fully }).fully;
 	}
 
+	/** Nach dem Erkennen am Gesicht: persönliche Begrüßung (der Server entscheidet, ob und was) */
+	async function greet() {
+		if (!data.voice.enabled || !voiceControl) return;
+		try {
+			const res = await fetch('/kiosk/greeting', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: '{}'
+			});
+			if (!res.ok) return;
+			const { say } = (await res.json()) as { say: string | null };
+			if (say) await voiceControl.announce(say);
+		} catch {
+			// Kein Server: dann eben ohne Begrüßung
+		}
+	}
+
 	/** Erste Bewegung am Morgen: den Tag ansagen (der Server entscheidet, ob es Zeit ist) */
 	async function morningHello() {
 		if (!data.voice.enabled || !voiceControl) return;
@@ -418,9 +435,10 @@
 			...(scanFor.memberId ? { memberId: scanFor.memberId } : {})
 		});
 		if (!result.ok) return { done: false, message: result.error };
+		const byFace = scanFor.kind === 'face';
 		setTimeout(() => {
 			scanFor = null;
-			void signedIn();
+			void signedIn().then(() => (byFace ? greet() : undefined));
 		}, 900);
 		return { done: true, message: `Hallo ${result.name ?? ''}! 👋` };
 	}

@@ -1,0 +1,1 @@
+ALTER TABLE "families" ADD COLUMN "greet_on_face" boolean DEFAULT true NOT NULL;

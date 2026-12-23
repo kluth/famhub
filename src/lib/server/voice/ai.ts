@@ -66,6 +66,40 @@ function withFallback(model: VoiceAiModel) {
 }
 
 /**
+ * Kurzer freier Text von Claude (z. B. eine Begrüßung). null, wenn nichts Brauchbares kam
+ * oder Claude zu lange braucht – dann nimmt der Aufrufer seinen eigenen Text.
+ */
+export async function writeWithClaude(
+	config: AiConfig,
+	system: string,
+	prompt: string,
+	timeout = 6000
+): Promise<string | null> {
+	try {
+		const res = await client(config.key, timeout).beta.messages.create({
+			model: config.model,
+			max_tokens: 1000,
+			...withFallback(config.model),
+			system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+			output_config: { effort: 'low' },
+			messages: [{ role: 'user', content: prompt }]
+		});
+		if (res.stop_reason !== 'end_turn') {
+			console.warn('Claude ohne verwertbaren Text', res.stop_reason);
+			return null;
+		}
+		const text = res.content.filter((b) => b.type === 'text').at(-1);
+		return text && text.type === 'text' ? text.text : null;
+	} catch (e) {
+		if (e instanceof Anthropic.APIError) {
+			console.warn('Claude nicht erreichbar', e.status ?? e.message);
+			return null;
+		}
+		throw e;
+	}
+}
+
+/**
  * Fragt Claude nach der Absicht. Gibt das rohe JSON zurück (wird danach streng geprüft)
  * oder null, wenn keine brauchbare Antwort kam – dann gelten die Regeln.
  */

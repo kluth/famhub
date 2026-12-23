@@ -5,6 +5,7 @@ import { getFamilyMember } from '#lib/server/families.js';
 import { checkMemberPin } from '#lib/server/pin.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { recognize } from '#lib/server/biometrics.js';
+import { forgetFaceSignIn, noteFaceSignIn } from '#lib/server/greeting.js';
 import { MAX_PROBES, noMatchText, parseVectors } from '#lib/biometrics.js';
 
 /** Zusätzlich zur Sperre pro Mitglied: max. 30 PIN-Versuche je Tablet in 15 Minuten. */
@@ -60,6 +61,7 @@ export const POST: RequestHandler = async (event) => {
 		const recognized = await getFamilyMember(family.id, result.memberId);
 		if (!recognized) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
 		await setKioskMember(device.id, recognized.id);
+		if (kind === 'face') noteFaceSignIn(device.id, recognized.id);
 		return json({ ok: true, memberId: recognized.id, name: recognized.displayName });
 	}
 
@@ -107,6 +109,7 @@ export const PUT: RequestHandler = async (event) => {
 export const DELETE: RequestHandler = async (event) => {
 	requireJson(event);
 	const { device } = requireDevice(event);
+	forgetFaceSignIn(device.id);
 	await setKioskMember(device.id, null);
 	return json({ ok: true });
 };

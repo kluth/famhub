@@ -101,7 +101,16 @@ export async function handleAnthropic(url, req, send) {
 			type: 'message',
 			role: 'assistant',
 			model: body.model,
-			content: [{ type: 'text', text: JSON.stringify(next ?? { intent: 'unknown' }) }],
+			// `{ text }` = freier Text (z. B. Begrüßung), sonst JSON wie bei strukturierter Ausgabe
+			content: [
+				{
+					type: 'text',
+					text:
+						typeof next?.text === 'string'
+							? next.text
+							: JSON.stringify(next ?? { intent: 'unknown' })
+				}
+			],
 			stop_reason: next?.stop_reason ?? 'end_turn',
 			stop_sequence: null,
 			usage: { input_tokens: 10, output_tokens: 10 }

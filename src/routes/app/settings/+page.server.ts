@@ -84,7 +84,15 @@ export const load: PageServerLoad = async (event) => {
 				}
 			: null,
 		/** Anmeldung am Tablet per Gesicht / Stimme */
-		signin: parent ? { face: levelOf(family, 'face'), voice: levelOf(family, 'voice') } : null,
+		signin: parent
+			? {
+					face: levelOf(family, 'face'),
+					voice: levelOf(family, 'voice'),
+					greet: family.greetOnFace,
+					voiceOn: family.voiceEnabled,
+					claude: !!family.voiceAiKey
+				}
+			: null,
 		/** Freie Sätze verstehen (Claude); der Schlüssel selbst verlässt den Server nie */
 		understanding: parent
 			? {
@@ -190,7 +198,11 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		const faceLevel = parseLevel(form.get('faceLevel'));
 		const voiceIdLevel = parseLevel(form.get('voiceIdLevel'));
-		await db.update(families).set({ faceLevel, voiceIdLevel }).where(eq(families.id, family.id));
+		const greetOnFace = form.get('greetOnFace') === 'on';
+		await db
+			.update(families)
+			.set({ faceLevel, voiceIdLevel, greetOnFace })
+			.where(eq(families.id, family.id));
 		publish(family.id, 'family');
 		publish(family.id, 'members');
 		return { saved: 'Anmeldung am Tablet gespeichert.' };

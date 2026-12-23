@@ -107,6 +107,8 @@ export const families = pgTable('families', {
 	morningAnnounce: boolean('morning_announce').notNull().default(true),
 	/** Anmeldung am Tablet per Gesicht / Stimme: off | relaxed | normal | strict */
 	faceLevel: text('face_level').notNull().default('normal'),
+	/** Nach der Anmeldung per Gesicht persönlich begrüßen (mit der eingestellten Stimme) */
+	greetOnFace: boolean('greet_on_face').notNull().default(true),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),

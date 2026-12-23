@@ -1,6 +1,7 @@
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { TABLET, addChild, createFamily, pairTablet, setOwnPin } from './helpers';
+import { MOCK_URL, TABLET, addChild, createFamily, pairTablet, setOwnPin } from './helpers';
+import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
 /**
  * Anmeldung per Gesicht. Die eigentliche Erkennung (Human/WebGL) ersetzt hier ein Stub:
@@ -162,6 +163,97 @@ test('Server prüft selbst: kaputte Daten und fremde Familien', async () => {
 		data: { token: 'erfunden', vectors: [] }
 	});
 	expect(enroll.status()).toBe(410);
+});
+
+test('Erkannt am Gesicht: persönliche Begrüßung – jedes Mal neu, nur einmal', async () => {
+	const spoken = async () =>
+		(
+			(await (await tablet.request.get(`${MOCK_URL}/mock/tts`)).json()) as {
+				spoken: { text: string }[];
+			}
+		).spoken.map((s) => s.text);
+	const greeting = async () =>
+		(
+			(await (await tablet.request.post('/kiosk/greeting', { data: {} })).json()) as {
+				say: string | null;
+			}
+		).say;
+
+	// Keine Nachtruhe, damit der Test zu jeder Uhrzeit gleich läuft; Sprache an
+	await parent.goto('/app/photos');
+	await parent.getByLabel('Nachtruhe ab').selectOption('0');
+	await parent.getByLabel('Nachtruhe bis').selectOption('0');
+	await parent
+		.getByLabel('Nachtruhe bis')
+		.locator('xpath=ancestor::form')
+		.getByRole('button', { name: 'Speichern' })
+		.click();
+	await parent.goto('/app/settings');
+	await expect(parent.getByTestId('greet-on-face')).toBeChecked();
+	await expect(parent.getByTestId('greet-hint')).toContainText(
+		'Sprachsteuerung eingeschaltet sein'
+	);
+	const voice = parent.getByTestId('voice-enabled');
+	await voice.check();
+	await voice.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
+	await expect(parent.getByText('Sprachsteuerung eingeschaltet.', { exact: false })).toBeVisible();
+	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+
+	// Ohne Erkennen gibt es nichts vorzulesen
+	expect(await greeting()).toBeNull();
+
+	// Ben schaut in die Kamera: Vorlage (ohne Claude), vorgelesen über die Sprachausgabe
+	const before = (await spoken()).length;
+	await showFace(tablet, 1);
+	await tablet.getByTestId('face-login').click();
+	await expect(tablet.getByTestId('face-status')).toContainText('Hallo Ben');
+	await expect
+		.poll(async () => (await spoken()).slice(before).join(' '), { timeout: 15_000 })
+		.toContain('Ben');
+	await expect(tablet.getByTestId('voice-reply')).toContainText('Ben');
+	// Dieselbe Erkennung lässt sich nicht noch einmal abholen
+	expect(await greeting()).toBeNull();
+	await expect(tablet.getByTestId('voice-overlay')).toBeHidden({ timeout: 10_000 });
+	await tablet.getByRole('button', { name: 'Abmelden' }).click();
+
+	// Mit Anthropic-Schlüssel schreibt Claude die Begrüßung – Emojis und Anführungszeichen fliegen raus
+	await parent.locator('#verstehen').getByTestId('ai-key').fill(ANTHROPIC_KEY);
+	await parent.locator('#verstehen').getByRole('button', { name: 'Speichern' }).click();
+	await expect(
+		parent.getByText('Anthropic-Schlüssel geprüft und gespeichert.', { exact: false })
+	).toBeVisible();
+	await tablet.request.delete(`${MOCK_URL}/mock/anthropic`);
+	await tablet.request.post(`${MOCK_URL}/mock/anthropic`, {
+		data: { text: '„Hey Lina, schön, dass du da bist! 🎉“' }
+	});
+	await showFace(tablet, 0);
+	await tablet.getByTestId('face-login').click();
+	await expect(tablet.getByTestId('face-status')).toContainText('Hallo Lina');
+	await expect
+		.poll(async () => (await spoken()).at(-1), { timeout: 15_000 })
+		.toBe('Hey Lina, schön, dass du da bist!');
+	const asked = (
+		(await (await tablet.request.get(`${MOCK_URL}/mock/anthropic`)).json()) as {
+			asked: { prompt: string; effort: unknown }[];
+		}
+	).asked;
+	expect(asked.at(-1)?.prompt).toContain('Name: Lina');
+	expect(asked.at(-1)?.prompt).toContain('Rolle: Kind');
+	expect(asked.at(-1)?.effort).toBe('low');
+	await expect(tablet.getByTestId('voice-overlay')).toBeHidden({ timeout: 10_000 });
+	await tablet.getByRole('button', { name: 'Abmelden' }).click();
+
+	// Aufräumen
+	await parent.goto('/app/settings');
+	await parent.getByTestId('ai-forget').click();
+	await expect(parent.getByText('Anthropic-Schlüssel gelöscht.', { exact: false })).toBeVisible();
+	await parent.getByTestId('voice-enabled').uncheck();
+	await parent
+		.getByTestId('voice-enabled')
+		.locator('xpath=ancestor::form')
+		.getByRole('button', { name: 'Speichern' })
+		.click();
+	await expect(tablet.getByTestId('voice-mic')).toHaveCount(0, { timeout: 10_000 });
 });
 
 test('Ausschalten und Löschen', async () => {
