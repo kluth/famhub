@@ -115,6 +115,10 @@ export const families = pgTable('families', {
 	faceLevel: text('face_level').notNull().default('normal'),
 	/** Nach der Anmeldung per Gesicht persönlich begrüßen (mit der eingestellten Stimme) */
 	greetOnFace: boolean('greet_on_face').notNull().default(true),
+	/** Begrüßungsart: nice (freundlich) | tease (liebevoll veräppeln) | mixed (mal so, mal so) */
+	greetStyle: text('greet_style').notNull().default('nice'),
+	/** Kamera am Tablet bleibt an und erkennt, wer vorbeikommt (dann Begrüßung ohne Antippen) */
+	faceWatch: boolean('face_watch').notNull().default(false),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
@@ -163,6 +167,8 @@ export const members = pgTable(
 		pinLockedUntil: tstz('pin_locked_until'),
 		/** Geburtstag (YYYY-MM-DD) */
 		birthday: text('birthday'),
+		/** Darf bei der Begrüßung liebevoll veräppelt werden (wenn die Familie das eingestellt hat) */
+		teaseOk: boolean('tease_ok').notNull().default(true),
 		/** Push-Benachrichtigungen je Art (nur für Mitglieder mit Konto relevant) */
 		notifyCalendar: boolean('notify_calendar').notNull().default(true),
 		notifyChores: boolean('notify_chores').notNull().default(true),

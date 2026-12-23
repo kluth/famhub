@@ -73,12 +73,13 @@ export async function writeWithClaude(
 	config: AiConfig,
 	system: string,
 	prompt: string,
-	timeout = 6000
+	timeout = 6000,
+	maxTokens = 1000
 ): Promise<string | null> {
 	try {
 		const res = await client(config.key, timeout).beta.messages.create({
 			model: config.model,
-			max_tokens: 1000,
+			max_tokens: maxTokens,
 			...withFallback(config.model),
 			system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
 			output_config: { effort: 'low' },

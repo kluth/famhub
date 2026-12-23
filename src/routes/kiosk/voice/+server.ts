@@ -13,6 +13,7 @@ import {
 } from '#lib/server/voice/handle.js';
 import type { VoiceIntent } from '#lib/voice/intents.js';
 import { identifySpeaker } from '#lib/server/voice/speaker.js';
+import { speechChunks } from '#lib/voice/say.js';
 
 /** Max. 40 Sprachbefehle je Tablet in 5 Minuten */
 const limiter = new RateLimiter(40, 5 * 60 * 1000);
@@ -88,7 +89,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
 	/** Antwort ans Tablet; den Text darf es danach vorlesen lassen (/kiosk/voice/speech) */
 	const reply = (body: { say: string } & Record<string, unknown>, init?: ResponseInit) => {
-		if (body.say) rememberSpoken(device.id, body.say);
+		for (const part of speechChunks(body.say)) rememberSpoken(device.id, part);
 		return json(body, init);
 	};
 	if (!limiter.consume(device.id)) {

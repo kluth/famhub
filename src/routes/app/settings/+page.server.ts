@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { levelOf } from '#lib/server/biometrics.js';
 import { parseLevel } from '#lib/biometrics.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -23,6 +23,8 @@ import { isTtsProvider, serverVoiceConfigured } from '#lib/server/voice/tts.js';
 import { isWakeWord } from '#lib/voice/intents.js';
 import { AiError, checkAiKey } from '#lib/server/voice/ai.js';
 import { isAiModel } from '#lib/voice/ai.js';
+import { isGreetStyle } from '#lib/greeting.js';
+import { listFamilyMembers } from '#lib/server/families.js';
 import {
 	AI_SUBSCRIPTIONS,
 	isClaudeToken,
@@ -107,8 +109,17 @@ export const load: PageServerLoad = async (event) => {
 					face: levelOf(family, 'face'),
 					voice: levelOf(family, 'voice'),
 					greet: family.greetOnFace,
+					greetStyle: family.greetStyle,
+					watch: family.faceWatch,
 					voiceOn: family.voiceEnabled,
-					claude: !!family.voiceAiKey
+					ai:
+						!!family.voiceAiKey ||
+						(isSubscription(family.aiProvider) && hasLogin(family, family.aiProvider)),
+					people: (await listFamilyMembers(family.id)).map((m) => ({
+						id: m.id,
+						name: m.displayName,
+						teaseOk: m.teaseOk
+					}))
 				}
 			: null,
 		/** KI über ein Abo (offizielle Programme der Anbieter); Anmeldungen verlassen den Server nie */
@@ -236,10 +247,26 @@ export const actions: Actions = {
 		const faceLevel = parseLevel(form.get('faceLevel'));
 		const voiceIdLevel = parseLevel(form.get('voiceIdLevel'));
 		const greetOnFace = form.get('greetOnFace') === 'on';
-		await db
-			.update(families)
-			.set({ faceLevel, voiceIdLevel, greetOnFace })
-			.where(eq(families.id, family.id));
+		const faceWatch = form.get('faceWatch') === 'on';
+		const style = form.get('greetStyle');
+		const greetStyle = isGreetStyle(style) ? style : 'nice';
+		const teased = new Set(form.getAll('teaseOk').map(String));
+		const people = await listFamilyMembers(family.id);
+		await db.transaction(async (tx) => {
+			await tx
+				.update(families)
+				.set({ faceLevel, voiceIdLevel, greetOnFace, faceWatch, greetStyle })
+				.where(eq(families.id, family.id));
+			for (const m of people) {
+				const teaseOk = teased.has(m.id);
+				if (m.teaseOk !== teaseOk) {
+					await tx
+						.update(members)
+						.set({ teaseOk })
+						.where(and(eq(members.id, m.id), eq(members.familyId, family.id)));
+				}
+			}
+		});
 		publish(family.id, 'family');
 		publish(family.id, 'members');
 		return { saved: 'Anmeldung am Tablet gespeichert.' };

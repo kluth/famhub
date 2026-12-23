@@ -276,3 +276,37 @@ describe('Motivation', () => {
 		expect(parse('Wann wird das Glas abgeholt').intent.kind).not.toBe('jar');
 	});
 });
+
+describe('Witze, Geschichten, Wissensfragen', () => {
+	const kind = (text: string) => parseUtterance(text, ctx).intent;
+	it('erkennt Witze', () => {
+		expect(kind('Erzähl mir einen Witz')).toEqual({ kind: 'joke' });
+		expect(kind('Kennst du noch einen Witz?')).toEqual({ kind: 'joke' });
+		expect(kind('Das ist kein Witz, wir brauchen Milch').kind).not.toBe('joke');
+	});
+	it('erkennt Geschichten mit Thema – auch wenn darin Essen vorkommt', () => {
+		expect(kind('Erzähl mir eine Gute-Nacht-Geschichte')).toEqual({ kind: 'story', topic: null });
+		expect(kind('Erzähl uns eine Geschichte über einen Hund, der Hunger hat')).toEqual({
+			kind: 'story',
+			topic: 'einen Hund der Hunger hat'
+		});
+		expect(kind('Lies mir ein Märchen von einer Prinzessin vor')).toEqual({
+			kind: 'story',
+			topic: 'einer Prinzessin vor'
+		});
+		// „Wer ist dran?“ bleibt „Wer ist dran?“
+		expect(kind('Wer darf die Geschichte aussuchen?').kind).toBe('turn');
+	});
+	it('erkennt Wissensfragen, aber nicht Familienfragen', () => {
+		expect(kind('Warum ist der Himmel blau?')).toEqual({
+			kind: 'ask',
+			question: 'Warum ist der Himmel blau?'
+		});
+		expect(kind('Wie funktioniert ein Regenbogen').kind).toBe('ask');
+		expect(kind('Was ist ein Vulkan?').kind).toBe('ask');
+		expect(kind('Wo leben Pinguine?').kind).toBe('ask');
+		expect(kind('Was gibt es heute zu essen?').kind).toBe('meal');
+		expect(kind('Wie spät ist es?').kind).toBe('time');
+		expect(kind('Wie lange noch bis Weihnachten?').kind).toBe('countdown');
+	});
+});

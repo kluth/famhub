@@ -71,7 +71,11 @@ export const load: LayoutServerLoad = async (event) => {
 		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat) */
 		points,
 		/** Wer sich per Gesicht bzw. Stimme anmelden kann */
-		face: { members: faceMembers },
+		face: {
+			members: faceMembers,
+			/** Kamera bleibt an und begrüßt, wen sie erkennt (braucht Sprache und Begrüßung) */
+			watch: family.faceWatch && family.voiceEnabled && family.greetOnFace && faceMembers.length > 0
+		},
 		voiceId: { members: voiceMembers },
 		/** Vom Handy angestoßen: Gesicht/Stimme einer Person hier einlernen */
 		enroll: enroll && {

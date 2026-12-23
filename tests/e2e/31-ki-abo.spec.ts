@@ -89,6 +89,16 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(() => rmSync(STATE, { recursive: true, force: true }));
 
+test('Ohne KI: eingebaute Witze, Fragen und Geschichten nur mit KI', async () => {
+	const joke = await say('Erzähl mir einen Witz');
+	expect(joke).toMatch(/[!?.]$/);
+	expect(joke).not.toContain('nicht verstanden');
+	expect(await say('Kennst du noch einen Witz?')).not.toBe(joke);
+	expect(await say('Warum ist der Himmel blau?')).toContain('nur mit KI');
+	expect(await say('Erzähl mir eine Gute-Nacht-Geschichte')).toContain('nur mit KI');
+	expect(calls()).toHaveLength(0);
+});
+
 test('Claude-Abo: Token prüfen, dann versteht das Tablet über Claude Code', async () => {
 	await parent.goto('/app/settings');
 	const card = parent.getByTestId('ai-sub-claude');
@@ -140,6 +150,36 @@ test('Claude-Abo: Token prüfen, dann versteht das Tablet über Claude Code', as
 	expect(call.envKeys).not.toContain('SETUP_TOKEN');
 	expect(call.envKeys).toContain('CLAUDE_CODE_OAUTH_TOKEN');
 	expect(call.cwdFiles).toEqual([]);
+
+	// Wissensfrage: direkt beantwortet (ohne Umweg übers Verstehen), kindgerecht
+	const asks = calls('claude').length;
+	next('claude', {
+		text: '**Weil** das Sonnenlicht in der Luft gestreut wird – vor allem das blaue! 🌈'
+	});
+	expect(await say('Warum ist der Himmel blau?')).toBe(
+		'Weil das Sonnenlicht in der Luft gestreut wird – vor allem das blaue!'
+	);
+	expect(calls('claude')).toHaveLength(asks + 1);
+	const ask = calls('claude').at(-1)!;
+	expect(ask.prompt).toContain('<frage>\nWarum ist der Himmel blau?\n</frage>');
+	expect(ask.args[ask.args.indexOf('--system-prompt') + 1]).toContain('Gefährliches');
+	expect(ask.args).not.toContain('--json-schema');
+
+	// Witz von der KI, die letzten gehen mit
+	next('claude', { text: 'Was ist grün und hüpft? Ein Frosch!' });
+	expect(await say('Erzähl mir einen Witz')).toBe('Was ist grün und hüpft? Ein Frosch!');
+	expect(calls('claude').at(-1)?.prompt).toContain('Schon erzählt');
+
+	// Gute-Nacht-Geschichte mit Thema – lang, aber am Satzende gekürzt
+	const story = `Es war einmal ein kleiner Drache. ${'Er flog über die Wiese. '.repeat(100)}`;
+	next('claude', { text: story });
+	const told = await say('Erzähl mir eine Geschichte über einen Drachen, der nicht fliegen kann');
+	expect(told.startsWith('Es war einmal ein kleiner Drache.')).toBe(true);
+	expect(told.length).toBeLessThanOrEqual(1800);
+	expect(told.endsWith('.')).toBe(true);
+	expect(calls('claude').at(-1)?.prompt).toContain(
+		'<thema>\neinen Drachen der nicht fliegen kann\n</thema>'
+	);
 
 	// Programm streikt → die Regeln verstehen trotzdem
 	next('claude', { error: 'Overloaded' });

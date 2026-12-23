@@ -9,6 +9,7 @@
 import { concat, downsample, encodeWav, Endpointer, NoiseFloor, RingBuffer, rms } from './audio.js';
 import { containsWakeWord, type KioskPage } from './intents.js';
 import { VOICE_PHRASES } from './phrases.js';
+import { speechChunks } from './say.js';
 
 export type VoiceStatus =
 	'off' | 'loading' | 'needs-tap' | 'listening' | 'recording' | 'thinking' | 'speaking' | 'error';
@@ -433,8 +434,15 @@ export class VoiceAssistant {
 		const estimate = 900 + text.length * 70;
 		const fully = (window as unknown as { fully?: Fully }).fully;
 		try {
-			if (this.config.speech && (await this.playFromServer(text))) {
+			// Lange Texte (Geschichten) stückweise vom Server – jedes Stück startet schnell
+			const parts = this.config.speech ? speechChunks(text) : [];
+			if (parts.length > 0 && (await this.playFromServer(parts[0]))) {
 				this.spokenVia = 'server';
+				for (const part of parts.slice(1)) {
+					// Abgebrochen (z. B. Fenster geschlossen)? Dann nicht weiterlesen
+					if (this.status !== 'speaking') break;
+					if (!(await this.playFromServer(part))) break;
+				}
 			} else if (fully?.textToSpeech) {
 				this.spokenVia = 'fully';
 				fully.textToSpeech(text, 'de_DE');

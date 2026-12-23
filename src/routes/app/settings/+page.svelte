@@ -7,6 +7,7 @@
 	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
 	import { VOICE_AI_MODELS } from '#lib/voice/ai.js';
+	import { GREET_STYLES } from '#lib/greeting.js';
 	import type { SubmitFunction } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import type { PageProps } from './$types';
@@ -435,12 +436,67 @@
 						Das Tablet sagt mit der eingestellten Stimme (z. B. ElevenLabs) Hallo – passend zur
 						Person und Tageszeit, mit Geburtstag, nächstem Termin, offenen Aufgaben, Sternen oder
 						Wetter. Jede Person höchstens alle 3 Stunden, nie in der Nachtruhe.
-						{data.signin.claude
-							? 'Claude schreibt jede Begrüßung neu (dafür gehen Vorname und diese Hinweise an Anthropic).'
-							: 'Mit einem Anthropic-Schlüssel unter „Verstehen“ schreibt Claude jede Begrüßung neu; ohne wechseln sich viele Vorlagen ab.'}
+						{data.signin.ai
+							? 'Die KI schreibt jede Begrüßung neu (dafür gehen Vorname und diese Hinweise an den Anbieter).'
+							: 'Mit einem Anthropic-Schlüssel oder KI-Abo schreibt die KI jede Begrüßung neu; ohne wechseln sich viele Vorlagen ab.'}
 						{#if !data.signin.voiceOn}
 							<strong class="text-warn">Dafür muss die Sprachsteuerung eingeschaltet sein.</strong>
 						{/if}
+					</p>
+					<div>
+						<label class="label" for="greetStyle">Wie begrüßen?</label>
+						<select
+							class="input"
+							id="greetStyle"
+							name="greetStyle"
+							value={data.signin.greetStyle}
+							data-testid="greet-style"
+						>
+							{#each GREET_STYLES as style (style.value)}
+								<option value={style.value}>{style.label}</option>
+							{/each}
+						</select>
+					</div>
+					<fieldset class="space-y-1">
+						<legend class="text-sm font-semibold">Wer darf veräppelt werden?</legend>
+						<p class="text-xs text-muted">
+							Frech heißt: ein kleiner, gutmütiger Spaß über Uhrzeit, Aufgaben oder Wetter – nie
+							über Aussehen, Schule oder Gefühle, und am Geburtstag gibt es Glückwünsche.
+						</p>
+						<div class="flex flex-wrap gap-x-5 gap-y-1">
+							{#each data.signin.people as person (person.id)}
+								<label class="flex items-center gap-2">
+									<input
+										type="checkbox"
+										name="teaseOk"
+										value={person.id}
+										class="size-5 rounded"
+										checked={person.teaseOk}
+										data-testid="tease-ok-{person.name}"
+									/>
+									<span>{person.name}</span>
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+				</div>
+				<div class="space-y-2 rounded-control p-3 ring-1 ring-line">
+					<label class="flex items-center gap-3">
+						<input
+							type="checkbox"
+							name="faceWatch"
+							class="size-5 rounded"
+							checked={data.signin.watch}
+							data-testid="face-watch-on"
+						/>
+						<span>Kamera bleibt an: erkennt, wer vorbeikommt</span>
+					</label>
+					<p class="text-sm text-muted">
+						Dann muss niemand mehr „Gesicht“ antippen – das Tablet sagt von selbst Hallo, sobald es
+						jemanden erkennt. Angemeldet wird dabei niemand. Die Kamerabilder verlassen das Tablet
+						nie, nur die Merkmale zum Vergleichen. In der Nachtruhe ist die Kamera aus; am Tablet
+						zeigt „Kamera an“, dass sie läuft. Braucht die Sprachsteuerung und „Begrüßen“. In Fully
+						Kiosk die eigene Bewegungserkennung ausschalten, falls die Kamera sonst belegt ist.
 					</p>
 				</div>
 				{@render feedback('signin')}

@@ -19,6 +19,9 @@ import {
 	GREETING_SYSTEM,
 	greetingPrompt,
 	isBirthday,
+	shouldTease,
+	teaseGreeting,
+	TEASE_SYSTEM,
 	templateGreeting,
 	type GreetingFacts
 } from '#lib/greeting.js';
@@ -62,12 +65,20 @@ export function claimGreeting(
 	const seen = recognized.get(deviceId);
 	recognized.delete(deviceId);
 	if (!seen || now - seen.at > CLAIM_MS || seen.memberId !== signedIn) return null;
-	const key = `${familyId}:${seen.memberId}`;
+	return takeTurn(familyId, seen.memberId, now) ? seen.memberId : null;
+}
+
+/**
+ * Ist diese Person wieder mit einer Begrüßung dran? (höchstens alle 3 Stunden, egal ob per
+ * Anmeldung oder im Vorbeigehen erkannt)
+ */
+export function takeTurn(familyId: string, memberId: string, now = Date.now()): boolean {
+	const key = `${familyId}:${memberId}`;
 	const last = greetedAt.get(key);
-	if (last !== undefined && now - last < GREET_PAUSE_MS) return null;
+	if (last !== undefined && now - last < GREET_PAUSE_MS) return false;
 	greetedAt.set(key, now);
 	trim(greetedAt);
-	return seen.memberId;
+	return true;
 }
 
 export function recentGreetings(memberId: string): string[] {
@@ -147,24 +158,32 @@ export function quietNow(family: Pick<Family, 'nightStart' | 'nightEnd' | 'timez
 	return inNight(hour, family.nightStart, family.nightEnd);
 }
 
-/** Begrüßung schreiben: mit Claude, wenn eingerichtet; sonst (oder bei Fehlern) aus Bausteinen */
+/**
+ * Begrüßung schreiben: mit der KI, wenn eingerichtet (API-Schlüssel oder Abo); sonst (oder bei
+ * Fehlern) aus Bausteinen. Je nach Einstellung freundlich oder liebevoll frech.
+ */
 export async function writeGreeting(
 	family: Family,
 	member: Member,
 	now = new Date()
-): Promise<{ text: string; by: 'ai' | 'template' }> {
+): Promise<{ text: string; by: 'ai' | 'template'; tease: boolean }> {
 	const facts = await greetingFacts(family, member, now);
 	const recent = recentGreetings(member.id);
+	const tease = shouldTease(family.greetStyle, member.teaseOk, facts.birthdayToday);
 	const ai = await aiAccess(family);
 	if (ai) {
-		const raw = await aiText(ai, GREETING_SYSTEM, greetingPrompt(facts, recent));
+		const raw = await aiText(
+			ai,
+			tease ? TEASE_SYSTEM : GREETING_SYSTEM,
+			greetingPrompt(facts, recent)
+		);
 		const text = raw ? cleanGreeting(raw, facts.name) : null;
 		if (text) {
 			remember(member.id, text);
-			return { text, by: 'ai' };
+			return { text, by: 'ai', tease };
 		}
 	}
-	const text = templateGreeting(facts, recent);
+	const text = tease ? teaseGreeting(facts, recent) : templateGreeting(facts, recent);
 	remember(member.id, text);
-	return { text, by: 'template' };
+	return { text, by: 'template', tease };
 }

@@ -266,3 +266,30 @@ describe('Regeln verstehen mehr Alltagssprache', () => {
 		expect(parse('Was soll ich mitbringen?')).not.toMatchObject({ kind: 'shopping.add' });
 	});
 });
+
+describe('Wissensfragen, Witze, Geschichten von der KI', () => {
+	it('ask: die Frage setzt der Server aus dem Satz ein', () => {
+		expect(understand({ intent: 'ask' })?.intent).toEqual({ kind: 'ask', question: '' });
+	});
+	it('story: Thema wird bereinigt und begrenzt', () => {
+		expect(understand({ intent: 'story', topic: '  ein   Drache ' })?.intent).toEqual({
+			kind: 'story',
+			topic: 'ein Drache'
+		});
+		expect(understand({ intent: 'story', topic: null })?.intent).toEqual({
+			kind: 'story',
+			topic: null
+		});
+		const long = understand({ intent: 'story', topic: 'x'.repeat(200) })?.intent;
+		expect(long?.kind === 'story' && long.topic?.length).toBe(80);
+	});
+	it('joke', () => {
+		expect(understand({ intent: 'joke' })?.intent).toEqual({ kind: 'joke' });
+	});
+	it('Schema kennt das Thema', () => {
+		expect(AI_SCHEMA.required).toContain('topic');
+		expect(AI_SCHEMA.properties.intent.enum).toEqual(
+			expect.arrayContaining(['ask', 'joke', 'story'])
+		);
+	});
+});

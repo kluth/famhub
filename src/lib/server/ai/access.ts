@@ -85,7 +85,7 @@ export async function aiAccess(family: AccessFamily): Promise<AiAccess | null> {
 }
 
 /** Wie lange ein Programm brauchen darf (es startet jedes Mal neu) */
-const CLI_TIMEOUT = { understand: 15_000, text: 20_000, check: 60_000 } as const;
+const CLI_TIMEOUT = { understand: 15_000, text: 20_000, long: 40_000, check: 60_000 } as const;
 
 export type CliAnswer =
 	{ ok: true; text: string; structured?: unknown } | { ok: false; message: string };
@@ -126,14 +126,26 @@ export async function askAi(access: AiAccess, prompt: string): Promise<unknown> 
 	return answer.ok ? structuredFrom(answer) : null;
 }
 
-/** Kurzer freier Text (z. B. Begrüßung) oder null */
+/**
+ * Freier Text (Begrüßung, Antwort, Witz) oder null. `long`: längere Texte wie eine Geschichte –
+ * mehr Zeit und mehr Platz für die Antwort.
+ */
 export async function aiText(
 	access: AiAccess,
 	system: string,
-	prompt: string
+	prompt: string,
+	opts: { long?: boolean } = {}
 ): Promise<string | null> {
-	if (access.kind === 'api') return writeWithClaude(access, system, prompt);
-	const answer = await fromProgram(access, { system, prompt }, CLI_TIMEOUT.text);
+	if (access.kind === 'api') {
+		return opts.long
+			? writeWithClaude(access, system, prompt, 25_000, 3000)
+			: writeWithClaude(access, system, prompt);
+	}
+	const answer = await fromProgram(
+		access,
+		{ system, prompt },
+		opts.long ? CLI_TIMEOUT.long : CLI_TIMEOUT.text
+	);
 	return answer.ok ? answer.text : null;
 }
 

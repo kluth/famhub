@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { VOICE_STT_URL, VOICE_TTS_MODEL } from '$app/env/private';
 import { ElevenLabsError, elevenSpeech } from './elevenlabs.js';
 import { ensureModel, isMissingModel } from './stt.js';
+import { SPEECH_CHUNK } from '#lib/voice/say.js';
 
 export const TTS_PROVIDERS = ['server', 'elevenlabs', 'tablet'] as const;
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
@@ -26,7 +27,7 @@ export type Speech = { audio: ArrayBuffer; type: string };
 
 export class TtsError extends Error {}
 
-export const MAX_SPEECH_TEXT = 600;
+export const MAX_SPEECH_TEXT = SPEECH_CHUNK;
 const TIMEOUT_MS = 20_000;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 

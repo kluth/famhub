@@ -41,6 +41,9 @@ const AI_KINDS = [
 	'chores.done',
 	'shopping.add',
 	'shopping.read',
+	'ask',
+	'joke',
+	'story',
 	'unknown'
 ] as const;
 type AiKind = (typeof AI_KINDS)[number];
@@ -67,7 +70,8 @@ export const AI_SCHEMA = {
 		'chore_ids',
 		'items',
 		'list_id',
-		'turn_id'
+		'turn_id',
+		'topic'
 	],
 	properties: {
 		intent: { type: 'string', enum: [...AI_KINDS] },
@@ -82,7 +86,8 @@ export const AI_SCHEMA = {
 		chore_ids: { type: 'array', items: { type: 'string' } },
 		items: { type: 'array', items: { type: 'string' } },
 		list_id: { type: ['string', 'null'] },
-		turn_id: { type: ['string', 'null'] }
+		turn_id: { type: ['string', 'null'] },
+		topic: { type: ['string', 'null'] }
 	}
 } as const;
 
@@ -113,6 +118,10 @@ Absichten (intent):
 - shopping.add: etwas soll auf die Einkaufsliste, fehlt, ist alle oder muss gekauft werden
   (items, list_id = Liste oder null für die erste).
 - shopping.read: was auf der Liste steht, was eingekauft werden muss (list_id).
+- ask: eine Wissensfrage oder Neugierfrage an das Tablet, die nichts mit den Daten der Familie zu tun
+  hat („Warum ist der Himmel blau?“, „Wie viele Beine hat eine Spinne?“). Die App beantwortet sie.
+- joke: einen Witz hören wollen. story: eine (Gute-Nacht-)Geschichte hören wollen (topic = Thema,
+  wenn genannt, z. B. „ein Drache, der nicht fliegen kann“; sonst null).
 - unknown: nichts davon, unverständlich, Hintergrundgespräch oder Fernseher.
 
 Regeln:
@@ -260,6 +269,13 @@ export function toUnderstanding(raw: unknown, ctx: VoiceContext): AiUnderstandin
 		}
 		case 'shopping.read':
 			return done({ kind: 'shopping.read', listId });
+		case 'ask':
+			// Die Frage ist der Satz selbst – den setzt handleTranscript ein
+			return done({ kind: 'ask', question: '' });
+		case 'story': {
+			const topic = str(r.topic)?.replace(/\s+/g, ' ').trim().slice(0, 80) || null;
+			return done({ kind: 'story', topic });
+		}
 		case 'turn': {
 			const id = str(r.turn_id);
 			return done({

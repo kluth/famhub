@@ -5,6 +5,8 @@ import {
 	daypartOf,
 	greetingPrompt,
 	isBirthday,
+	shouldTease,
+	teaseGreeting,
 	templateGreeting,
 	type GreetingFacts
 } from './greeting';
@@ -164,5 +166,41 @@ describe('Geburtstag', () => {
 		expect(isBirthday('2017-12-23', '2026-12-23')).toBe(true);
 		expect(isBirthday('2017-12-22', '2026-12-23')).toBe(false);
 		expect(isBirthday(null, '2026-12-23')).toBe(false);
+	});
+});
+
+describe('Veräppeln', () => {
+	it('nur wer darf, nie am eigenen Geburtstag', () => {
+		expect(shouldTease('tease', true, false)).toBe(true);
+		expect(shouldTease('tease', false, false)).toBe(false);
+		expect(shouldTease('tease', true, true)).toBe(false);
+		expect(shouldTease('nice', true, false)).toBe(false);
+		expect(shouldTease('mixed', true, false, () => 0.2)).toBe(true);
+		expect(shouldTease('mixed', true, false, () => 0.8)).toBe(false);
+		expect(shouldTease('kaputt', true, false)).toBe(false);
+	});
+	it('freche Begrüßung: mit Namen, passend zur Lage, freundlich am Ende', () => {
+		const morning = teaseGreeting({ ...base, time: '07:00' }, [], () => 0);
+		expect(morning).toContain('Lina');
+		expect(morning).toMatch(/[.!?]$/);
+		const done = teaseGreeting(
+			{ ...base, time: '15:00', choresDone: true, weather: null },
+			[],
+			() => 0
+		);
+		expect(done).toContain('Wer bist du und was hast du mit Lina gemacht?');
+		const chore = teaseGreeting(
+			{ ...base, time: '15:00', openChores: ['Zimmer aufräumen'], weather: null },
+			[],
+			() => 0
+		);
+		expect(chore).toContain('Zimmer aufräumen hat schon dreimal nach dir gefragt');
+	});
+	it('vermeidet die letzten Begrüßungen', () => {
+		let i = 0;
+		const random = () => [0, 0, 0.99, 0.99][i++ % 4];
+		const first = teaseGreeting({ ...base, time: '15:00' }, [], () => 0);
+		const second = teaseGreeting({ ...base, time: '15:00' }, [first], random);
+		expect(second).not.toBe(first);
 	});
 });

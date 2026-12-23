@@ -67,3 +67,32 @@ export function durationWords(seconds: number): string {
 	const minutes = m === 1 ? 'eine Minute' : `${m} Minuten`;
 	return s ? `${minutes} ${s}` : minutes;
 }
+
+/** So viel Text liest der Server auf einmal vor (Piper bzw. ElevenLabs) */
+export const SPEECH_CHUNK = 600;
+
+/**
+ * Lange Texte (z. B. eine Geschichte) in vorlesbare Stücke teilen – an Satzenden, notfalls an
+ * Kommas oder Leerzeichen. Das Tablet spielt sie nacheinander ab.
+ */
+export function speechChunks(text: string, max = SPEECH_CHUNK): string[] {
+	const clean = text.replace(/\s+/g, ' ').trim();
+	if (clean.length <= max) return clean ? [clean] : [];
+	const out: string[] = [];
+	let rest = clean;
+	while (rest.length > max) {
+		const window = rest.slice(0, max + 1);
+		let cut = Math.max(
+			window.lastIndexOf('. '),
+			window.lastIndexOf('! '),
+			window.lastIndexOf('? ')
+		);
+		if (cut < max * 0.4) cut = window.lastIndexOf(', ');
+		if (cut < max * 0.4) cut = window.lastIndexOf(' ');
+		if (cut <= 0) cut = max - 1;
+		out.push(rest.slice(0, cut + 1).trim());
+		rest = rest.slice(cut + 1).trim();
+	}
+	if (rest) out.push(rest);
+	return out;
+}

@@ -21,6 +21,7 @@
 	import Clock from '#lib/components/Clock.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
 	import FaceScan from '#lib/components/FaceScan.svelte';
+	import FaceWatch from '#lib/components/FaceWatch.svelte';
 	import VoiceScan from '#lib/components/VoiceScan.svelte';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import Screensaver from '#lib/components/Screensaver.svelte';
@@ -331,6 +332,33 @@
 		}
 	}
 
+	/**
+	 * Kamera bleibt an: jemand wurde gesehen. Erkannte Personen bekommen (höchstens alle
+	 * 3 Stunden) eine Begrüßung – freundlich oder frech, je nach Einstellung. Rückgabe: wie lange
+	 * die Kamera danach Ruhe gibt.
+	 */
+	async function seen(vectors: number[][]): Promise<number> {
+		const res = await fetch('/kiosk/greeting/seen', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ face: vectors })
+		});
+		if (!res.ok) return res.status === 429 ? 120_000 : 30_000;
+		const { say, name, off } = (await res.json()) as {
+			say: string | null;
+			name: string | null;
+			off?: boolean;
+		};
+		if (off) return 5 * 60_000;
+		if (say && voiceControl) {
+			wake();
+			await voiceControl.announce(say);
+			return 60_000;
+		}
+		// Erkannt, aber gerade schon begrüßt – oder ein Gast: kurz Ruhe
+		return name ? 45_000 : 8_000;
+	}
+
 	/** Erste Bewegung am Morgen: den Tag ansagen (der Server entscheidet, ob es Zeit ist) */
 	async function morningHello() {
 		if (!data.voice.enabled || !voiceControl) return;
@@ -608,6 +636,13 @@
 							onnavigate={(target: string) => void goto(target)}
 							onactivity={wake}
 							onchanged={() => void invalidateAll()}
+						/>
+					{/if}
+					{#if data.face.watch && data.voice.enabled}
+						<FaceWatch
+							paused={!!scanFor || !!faceEnroll || night}
+							onseen={seen}
+							onpresence={() => void morningHello()}
 						/>
 					{/if}
 					<Clock timezone={data.family.timezone} {now} />

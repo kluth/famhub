@@ -23,7 +23,22 @@ import { HOLIDAYS, nextHoliday } from '#lib/voice/holidays.js';
 import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
 import { withContext } from '#lib/voice/context.js';
 import { isoWeekday } from '#lib/chores/schedule.js';
-import { aiAccess, askAi, type AiAccess } from '../ai/access.js';
+import { aiAccess, aiText, askAi, type AiAccess } from '../ai/access.js';
+import { ageOn } from '#lib/greeting.js';
+import {
+	ASK_SYSTEM,
+	askPrompt,
+	builtinJoke,
+	cleanSpoken,
+	JOKE_SYSTEM,
+	jokePrompt,
+	MAX_ANSWER,
+	MAX_JOKE,
+	MAX_STORY,
+	STORY_SYSTEM,
+	storyPrompt,
+	type Listener
+} from '#lib/voice/fun.js';
 import { listTurns } from '../turns.js';
 import { openJar } from '../jar.js';
 import { jarSentence } from '#lib/motivation/jar.js';
@@ -163,10 +178,20 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'greet',
 	'time',
 	'date',
-	'timer'
+	'timer',
+	'ask',
+	'joke',
+	'story'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
-const FINAL = new Set<VoiceIntent['kind']>(['cancel', 'thanks', 'unknown', 'navigate', 'timer']);
+const FINAL = new Set<VoiceIntent['kind']>([
+	'cancel',
+	'thanks',
+	'unknown',
+	'navigate',
+	'timer',
+	'story'
+]);
 
 async function understand(
 	ctx: Ctx,
@@ -215,7 +240,10 @@ export async function handleTranscript(
 		if (ai) {
 			parsed = {
 				...parsed,
-				intent: ai.intent,
+				intent:
+					ai.intent.kind === 'ask' && !ai.intent.question
+						? { kind: 'ask', question: transcript.trim().slice(0, 300) }
+						: ai.intent,
 				speakerId: ai.speakerId ?? parsed.speakerId,
 				mentionedIds: [...new Set([...ai.mentionedIds, ...parsed.mentionedIds])]
 			};
@@ -295,7 +323,9 @@ async function runIntent(
 				return reply(
 					`Sprich einfach ganz normal mit mir. Frag zum Beispiel, ob du morgen eine Jacke brauchst, ` +
 						`was es heute Abend gibt oder wann der Müll kommt. Sag mir, wenn etwas alle ist, ` +
-						`oder: Ich bin ${child} und habe mein Zimmer aufgeräumt.`
+						`oder: Ich bin ${child} und habe mein Zimmer aufgeräumt. Du kannst mich auch ` +
+						`Sachen fragen wie: Warum ist der Himmel blau? Oder sag: Erzähl mir einen Witz, ` +
+						`oder: Erzähl mir eine Gute-Nacht-Geschichte über einen Drachen.`
 				);
 			return reply(
 				`Du kannst mich zum Beispiel fragen: Was gibt es heute zu essen? Wann kommt der Müll? ` +
@@ -502,12 +532,80 @@ async function runIntent(
 			);
 		}
 
+		case 'ask': {
+			if (!ctx.ai) {
+				return reply(
+					'Solche Fragen kann ich nur mit KI beantworten. Eure Eltern können sie in der App einschalten.'
+				);
+			}
+			const raw = await aiText(
+				ctx.ai,
+				ASK_SYSTEM,
+				askPrompt(intent.question, listenerOf(ctx, speaker))
+			);
+			const answer = raw ? cleanSpoken(raw, MAX_ANSWER) : null;
+			return answer
+				? reply(answer)
+				: reply('Darauf weiß ich gerade keine Antwort. Frag doch mal deine Eltern!', {
+						understood: false
+					});
+		}
+
+		case 'joke': {
+			const recent = recentJokes(family.id);
+			let joke: string | null = null;
+			if (ctx.ai) {
+				const raw = await aiText(ctx.ai, JOKE_SYSTEM, jokePrompt(listenerOf(ctx, speaker), recent));
+				joke = raw ? cleanSpoken(raw, MAX_JOKE) : null;
+			}
+			joke ??= builtinJoke(recent);
+			rememberJoke(family.id, joke);
+			return reply(joke);
+		}
+
+		case 'story': {
+			if (!ctx.ai) {
+				return reply(
+					'Geschichten ausdenken kann ich nur mit KI. Eure Eltern können sie in der App einschalten. Aber einen Witz kann ich dir erzählen!'
+				);
+			}
+			const raw = await aiText(
+				ctx.ai,
+				STORY_SYSTEM,
+				storyPrompt(listenerOf(ctx, speaker), intent.topic),
+				{ long: true }
+			);
+			const story = raw ? cleanSpoken(raw, MAX_STORY) : null;
+			return story
+				? reply(story)
+				: reply('Mir fällt gerade keine Geschichte ein. Versuch es gleich noch einmal.', {
+						understood: false
+					});
+		}
+
 		case 'unknown':
 			return reply(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
 				{ understood: false }
 			);
 	}
+}
+
+/** Wem das Tablet gerade antwortet: wer spricht, sonst wer angemeldet ist */
+function listenerOf(ctx: Ctx, speaker: Member | null): Listener | null {
+	const m = speaker ?? ctx.activeMember;
+	if (!m) return null;
+	return { name: m.displayName, child: m.role === 'child', age: ageOn(m.birthday, ctx.today) };
+}
+
+/** Zuletzt erzählte Witze je Familie – damit es nicht immer derselbe ist */
+const jokes = new Map<string, string[]>();
+function recentJokes(familyId: string): string[] {
+	return jokes.get(familyId) ?? [];
+}
+function rememberJoke(familyId: string, joke: string) {
+	jokes.set(familyId, [joke, ...recentJokes(familyId)].slice(0, 10));
+	if (jokes.size > 500) jokes.delete(jokes.keys().next().value as string);
 }
 
 // ---------------------------------------------------------------------------

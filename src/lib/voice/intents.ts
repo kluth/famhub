@@ -71,6 +71,11 @@ export type VoiceIntent =
 	| { kind: 'shopping.add'; items: string[]; listId: string | null }
 	| { kind: 'shopping.read'; listId: string | null }
 	| { kind: 'timer'; seconds: number; label: string }
+	/** Freie Wissensfrage („Warum ist der Himmel blau?“) – beantwortet die KI kindgerecht */
+	| { kind: 'ask'; question: string }
+	| { kind: 'joke' }
+	/** Gute-Nacht-Geschichte, optional mit Thema („über einen Drachen“) */
+	| { kind: 'story'; topic: string | null }
 	| { kind: 'unknown' };
 
 export type VoiceContext = {
@@ -534,6 +539,10 @@ function matchTurns(tokens: Token[], turns: { id: string; title: string }[]): st
 
 // --- Hauptfunktion ---------------------------------------------------------------
 
+/** So beginnen Wissensfragen (gefaltete Wörter) */
+const KNOWLEDGE =
+	/^(warum|wieso|weshalb|wie (funktioniert|funktionieren|entsteht|entstehen|macht|machen|kommt|kommen|gross|hoch|weit|alt|schwer|schnell|tief|viele)|was (ist|sind|war|waren) (ein|eine|einer|der|die|das)|was bedeutet|was heisst|wer (war|erfand|hat erfunden|hat die|hat den|hat das)|wo (liegt|leben|lebt|wohnen|wohnt|kommt|kommen)|woraus|wovon|wie lange (lebt|leben|dauert|braucht))\b/;
+
 export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance {
 	const all = stripLeading(tokenize(text), ctx.wakeWord);
 	const w = all.map((t) => t.norm);
@@ -591,6 +600,24 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		hasPhrase(w, 'was weisst du')
 	)
 		return result({ kind: 'help' });
+
+	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
+	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
+	if (
+		has('geschichte', 'gutenachtgeschichte', 'maerchen') &&
+		has('erzaehl', 'erzaehle', 'erzaehlst', 'erzaehlen', 'lies', 'vorlesen', 'liest', 'ausdenken')
+	) {
+		const at = w.findIndex((x) => x === 'ueber' || x === 'von' || x === 'mit');
+		const topic =
+			at >= 0
+				? all
+						.slice(at + 1)
+						.map((t) => t.raw)
+						.join(' ')
+						.slice(0, 80) || null
+				: null;
+		return result({ kind: 'story', topic });
+	}
 
 	const timer = parseTimer(all);
 	if (timer) return result({ kind: 'timer', ...timer });
@@ -792,6 +819,9 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	)
 		return result({ kind: 'agenda', day: dayOffset(w, ctx.today) });
 	if (/^was machen wir/.test(s)) return result({ kind: 'agenda', day: dayOffset(w, ctx.today) });
+
+	// Wissensfragen: „Warum ist der Himmel blau?“, „Wie funktioniert ein Regenbogen?“
+	if (KNOWLEDGE.test(s)) return result({ kind: 'ask', question: text.trim().slice(0, 300) });
 
 	return result({ kind: 'unknown' });
 }
