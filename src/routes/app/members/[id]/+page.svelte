@@ -12,9 +12,14 @@
 	import FormError from '#lib/components/FormError.svelte';
 	import ProfilePicker from '#lib/components/ProfilePicker.svelte';
 	import { PIN_HTML_PATTERN } from '#lib/profile.js';
+	import { START_PRESETS, START_TOPICS, type StartPreset } from '#lib/start-view.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const presets = Object.entries(START_PRESETS) as [
+		StartPreset,
+		(typeof START_PRESETS)[StartPreset]
+	][];
 
 	// Formularzustand aus den Daten ableiten; nach Navigation zu einem anderen Mitglied neu setzen
 	let avatar = $derived(data.target.avatar);
@@ -202,6 +207,87 @@
 				<button class="btn-secondary">Speichern</button>
 			</form>
 		{/if}
+	</section>
+{/if}
+
+{#if data.can.edit}
+	<section class="space-y-3 card" aria-labelledby="start-heading" data-testid="start-settings">
+		<h2 id="start-heading" class="text-lg font-bold">Startseite am Tablet</h2>
+		<p class="text-sm text-muted">
+			Wenn {data.target.displayName} am Tablet angemeldet ist (unten aufs eigene Bild tippen), zeigt die
+			Startseite nur diese Bereiche – und bei Kindern nur, was sie selbst betrifft. Ist niemand angemeldet,
+			sieht das Tablet alles.
+		</p>
+		<p class="text-sm" data-testid="start-current">
+			{#if data.start.custom}
+				Eingestellt: <strong>
+					{data.start.preset ? START_PRESETS[data.start.preset].label : 'eigene Auswahl'}
+				</strong>
+			{:else}
+				Automatisch: <strong>{START_PRESETS[data.start.auto].label}</strong>
+				<span class="text-muted">
+					({data.target.role === 'parent'
+						? 'Erwachsene'
+						: data.start.age !== null
+							? `${data.start.age} Jahre`
+							: 'ohne Geburtstag'})
+				</span>
+			{/if}
+		</p>
+		<form
+			method="POST"
+			action="?/start"
+			class="space-y-3"
+			{@attach enhanced(
+				() =>
+					async ({ update }) =>
+						update({ reset: false })
+			)}
+		>
+			<div class="flex flex-wrap gap-2" role="group" aria-label="Vorlagen">
+				{#each presets as [key, p] (key)}
+					<button
+						class={data.start.custom && data.start.preset === key ? 'btn-primary' : 'btn-secondary'}
+						name="preset"
+						value={key}
+						aria-pressed={data.start.custom && data.start.preset === key}
+						title={p.hint}
+					>
+						{p.label}
+					</button>
+				{/each}
+				{#if data.start.custom}
+					<button class="btn-ghost" name="preset" value="auto">Automatisch nach Alter</button>
+				{/if}
+			</div>
+			<details>
+				<summary
+					class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent"
+				>
+					Einzeln auswählen
+				</summary>
+				<fieldset class="mt-2 grid gap-2 sm:grid-cols-2">
+					<legend class="sr-only">Bereiche der Startseite</legend>
+					{#each START_TOPICS as t (t.key)}
+						<label class="flex items-start gap-2">
+							<input
+								type="checkbox"
+								name="topics"
+								value={t.key}
+								class="mt-1 size-5 rounded"
+								checked={data.start.topics.includes(t.key)}
+							/>
+							<span>
+								<span aria-hidden="true">{t.icon}</span>
+								{t.label}
+								{#if 'hint' in t}<span class="block text-xs text-muted">{t.hint}</span>{/if}
+							</span>
+						</label>
+					{/each}
+				</fieldset>
+				<button class="mt-3 btn-secondary">Auswahl speichern</button>
+			</details>
+		</form>
 	</section>
 {/if}
 

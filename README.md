@@ -37,6 +37,11 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 29 – Startseite je Person ✅
+
+- **Jede Person hat ihre eigene Startseite am Tablet.** Wer unten auf sein Bild tippt, sieht nur, was ihn betrifft und was er versteht. Ein Kindergartenkind sieht zum Beispiel seine Aufgaben, wer es abholt („Mama holt dich ab“), was es zu essen gibt und wann Oma Geburtstag hat – aber keine Mülltonne, kein Picnic, keine Pakete und keinen Elternabend. Nach dem automatischen Abmelden zeigt das Tablet wieder alles für die Familie.
+- **Einstellen** unter _Mehr → Mitglieder → Person → Startseite am Tablet_ (nur Eltern): Vorlagen „Kleines Kind“, „Schulkind“ und „Alles“ oder einzeln auswählen. Ohne Einstellung richtet sich FamHub nach dem Geburtstag: bis 5 Jahre „Kleines Kind“, ältere Kinder „Schulkind“, Erwachsene „Alles“. Mit „Uhrzeiten und Erklärungen“ aus bleiben nur Bild und Stichwort – für Kinder, die noch nicht lesen.
+
 ### Meilenstein 28 – Schule & Unterwegs ✅
 
 - **Stundenplan aus WebUntis** (_Mehr → Stundenplan_, einrichten nur Eltern): Schule suchen (oder die WebUntis-Adresse aus dem Browser einfügen), mit dem Zugang aus der Untis-App anmelden und unter „Wessen Stundenplan?“ jedem Kind seinen Plan zuordnen. Mit Elternzugang erscheinen die eigenen Kinder zur Auswahl, sonst die Klassen. Ausfälle sind durchgestrichen, Vertretungen und Raumwechsel markiert („Aula statt R3“), darüber steht kurz „Erst zur 2. Stunde (08:45)“ oder „Schule aus um 11:30 statt 13:10“. Am Tablet unter _Schule_ als großes Wochenraster. FamHub gleicht tagsüber alle 30 Minuten ab (abends und nachts alle 3 Stunden) und schickt den Eltern eine Mitteilung „🎒 Lina morgen“, sobald sich für heute oder morgen etwas ändert – je Stand nur einmal und nie in der Nachtruhe. Das Passwort liegt verschlüsselt in FamHub, jede Sitzung wird sofort wieder beendet.

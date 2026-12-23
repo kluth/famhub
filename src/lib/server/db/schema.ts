@@ -156,6 +156,8 @@ export const members = pgTable(
 		notifyOrga: boolean('notify_orga').notNull().default(true),
 		/** Stundenplan-Änderungen und Pakete */
 		notifyTravel: boolean('notify_travel').notNull().default(true),
+		/** Startseite am Tablet, wenn diese Person angemeldet ist (null: Vorlage nach Rolle/Alter) */
+		startTopics: text('start_topics').array(),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
 		voiceByName: boolean('voice_by_name').notNull().default(false),
 		createdAt: createdAt()

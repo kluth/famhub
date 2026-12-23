@@ -6,6 +6,13 @@
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { specialTitle } from '#lib/special-days.js';
 	import { focus } from '#lib/focus.js';
+	import {
+		personalize,
+		simplify,
+		startView,
+		visibleEvents,
+		visibleTurns
+	} from '#lib/start-view.js';
 	import { pickupLabel, WASTE_TYPES } from '#lib/waste.js';
 	import { enhanced } from '#lib/forms.js';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
@@ -37,8 +44,17 @@
 	let openPostId = $state<string | null>(null);
 
 	const activeMember = $derived(ctx.activeMember);
+	/** Wer angemeldet ist, sieht seine eigene Startseite – sonst die ganze Familie */
+	const view = $derived(
+		startView(data.members.find((m) => m.id === activeMember?.id) ?? null, data.today)
+	);
+	const shows = (topic: Parameters<typeof view.topics.has>[0]) => view.topics.has(topic);
+	const myEvents = $derived(visibleEvents(data.events, view));
+	const myTurns = $derived(visibleTurns(data.turns, view));
+	const eventsShown = $derived(shows('events') || shows('familyEvents'));
+	const leftColumn = $derived(shows('weather') || eventsShown || myTurns.length > 0);
 	const eventsByDay = $derived(
-		groupByDay(data.events, [data.today, addDays(data.today, 1)], data.family.timezone)
+		groupByDay(myEvents, [data.today, addDays(data.today, 1)], data.family.timezone)
 	);
 	const openPost = $derived(data.posts.find((p) => p.id === openPostId) ?? null);
 
@@ -63,36 +79,45 @@
 	});
 
 	/** Das Wichtigste gerade – groß in der Mitte, dahinter bis zu drei weitere */
-	const focused = $derived(
-		focus({
-			now,
-			timeZone: data.family.timezone,
-			today: data.today,
-			tomorrow: addDays(data.today, 1),
-			members: data.members,
-			events: data.events,
-			waste: data.waste && {
-				when: data.waste.when,
-				icons: data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join(''),
-				label: data.waste.pickups.map(pickupLabel).join(', ')
-			},
-			pickups: data.pickupsToday,
-			meal: data.meal,
-			special: data.special.map((d) => ({
-				key: d.key,
-				icon: d.icon,
-				title: specialTitle(d),
-				days: d.days
-			})),
-			chores: data.chores,
-			jar: data.jar,
-			delivery: data.delivery,
-			pantry: data.pantry,
-			school: data.school,
-			departures: data.departures,
-			parcels: data.parcels
-		})
+	const focusedAll = $derived(
+		focus(
+			personalize(
+				{
+					now,
+					timeZone: data.family.timezone,
+					today: data.today,
+					tomorrow: addDays(data.today, 1),
+					members: data.members,
+					events: data.events,
+					waste: data.waste && {
+						when: data.waste.when,
+						icons: data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join(''),
+						label: data.waste.pickups.map(pickupLabel).join(', ')
+					},
+					pickups: data.pickupsToday,
+					meal: data.meal,
+					special: data.special.map((d) => ({
+						key: d.key,
+						icon: d.icon,
+						title: specialTitle(d),
+						days: d.days
+					})),
+					chores: data.chores,
+					jar: data.jar,
+					delivery: data.delivery,
+					pantry: data.pantry,
+					school: data.school,
+					departures: data.departures,
+					parcels: data.parcels
+				},
+				view
+			)
+		)
 	);
+	const focused = $derived({
+		hero: simplify(focusedAll.hero, view),
+		more: focusedAll.more.map((i) => simplify(i, view))
+	});
 
 	async function toggleMorning(memberId: string, kind: 'steps' | 'packed', key: string) {
 		try {
@@ -135,69 +160,87 @@
 		onclose={() => (morningClosed = data.morning.day)}
 	/>
 {:else}
-	<div class="grid min-h-0 grow grid-cols-[21rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-5">
-		<section
-			class="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface p-5"
-			aria-labelledby="today-heading"
-		>
-			<h2 id="today-heading" class="sr-only">Heute</h2>
-			<WeatherCard weather={data.weather} locationName={data.family.locationName} variant="kiosk" />
-			<a href="/kiosk/calendar" class="block shrink-0" data-testid="today-events">
-				{#each [data.today, addDays(data.today, 1)] as day (day)}
-					{@render dayEvents(day, eventsByDay.get(day) ?? [])}
-				{/each}
-			</a>
-			{#if data.turns.length}
-				<section
-					class="mt-auto shrink-0 rounded-control border border-line bg-raised px-3 py-2"
-					aria-labelledby="turns-heading"
-					data-testid="turns"
-				>
-					<h3 id="turns-heading" class="text-sm font-bold text-accent">🙋 Wer ist dran?</h3>
-					<ul class="divide-y divide-line">
-						{#each data.turns.slice(0, 3) as turn (turn.id)}
-							{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
+	<div
+		class="grid min-h-0 grow grid-rows-[minmax(0,1fr)] gap-5 {leftColumn
+			? 'grid-cols-[21rem_minmax(0,1fr)]'
+			: 'grid-cols-1'}"
+		data-testid="start"
+		data-view={view.memberId ?? 'family'}
+	>
+		{#if leftColumn}
+			<section
+				class="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface p-5"
+				aria-labelledby="today-heading"
+			>
+				<h2 id="today-heading" class="sr-only">Heute</h2>
+				{#if shows('weather')}
+					<WeatherCard
+						weather={data.weather}
+						locationName={data.family.locationName}
+						variant="kiosk"
+					/>
+				{/if}
+				{#if eventsShown}
+					<a href="/kiosk/calendar" class="block shrink-0" data-testid="today-events">
+						{#each [data.today, addDays(data.today, 1)] as day (day)}
+							{@render dayEvents(day, eventsByDay.get(day) ?? [])}
 						{/each}
-					</ul>
-				</section>
-			{/if}
-		</section>
+					</a>
+				{/if}
+				{#if myTurns.length}
+					<section
+						class="mt-auto shrink-0 rounded-control border border-line bg-raised px-3 py-2"
+						aria-labelledby="turns-heading"
+						data-testid="turns"
+					>
+						<h3 id="turns-heading" class="text-sm font-bold text-accent">🙋 Wer ist dran?</h3>
+						<ul class="divide-y divide-line">
+							{#each myTurns.slice(0, 3) as turn (turn.id)}
+								{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
+							{/each}
+						</ul>
+					</section>
+				{/if}
+			</section>
+		{/if}
 
 		<div class="flex min-h-0 flex-col gap-5">
 			<FocusBoard hero={focused.hero} more={focused.more} members={data.members} />
 
-			<section
-				class="flex min-h-0 grow flex-col rounded-card border border-line bg-surface p-4"
-				aria-labelledby="board-heading"
-			>
-				<div class="mb-3 flex items-center justify-between">
-					<h2 id="board-heading" class="flex items-center gap-2.5 text-xl font-bold">
-						<StickyNote class="size-5 text-accent" aria-hidden="true" />Pinnwand
-					</h2>
-					<button
-						type="button"
-						class="btn-secondary min-h-12 px-5 text-lg"
-						onclick={startCompose}
-						aria-label="Neue Notiz"
-					>
-						<Plus class="size-5" aria-hidden="true" />Notiz
-					</button>
-				</div>
-				{#if data.posts.length === 0}
-					<p class="m-auto text-lg text-muted">Noch keine Nachrichten – schreib die erste!</p>
-				{:else}
-					<div class="grid min-h-0 grid-cols-3 content-start gap-3 overflow-y-auto p-1">
-						{#each data.posts as post (post.id)}
-							<Note
-								{post}
-								timezone={data.family.timezone}
-								compact
-								onclick={() => (openPostId = post.id)}
-							/>
-						{/each}
+			{#if shows('board')}
+				<section
+					class="flex min-h-0 grow flex-col rounded-card border border-line bg-surface p-4"
+					aria-labelledby="board-heading"
+				>
+					<div class="mb-3 flex items-center justify-between">
+						<h2 id="board-heading" class="flex items-center gap-2.5 text-xl font-bold">
+							<StickyNote class="size-5 text-accent" aria-hidden="true" />Pinnwand
+						</h2>
+						<button
+							type="button"
+							class="btn-secondary min-h-12 px-5 text-lg"
+							onclick={startCompose}
+							aria-label="Neue Notiz"
+						>
+							<Plus class="size-5" aria-hidden="true" />Notiz
+						</button>
 					</div>
-				{/if}
-			</section>
+					{#if data.posts.length === 0}
+						<p class="m-auto text-lg text-muted">Noch keine Nachrichten – schreib die erste!</p>
+					{:else}
+						<div class="grid min-h-0 grid-cols-3 content-start gap-3 overflow-y-auto p-1">
+							{#each data.posts as post (post.id)}
+								<Note
+									{post}
+									timezone={data.family.timezone}
+									compact
+									onclick={() => (openPostId = post.id)}
+								/>
+							{/each}
+						</div>
+					{/if}
+				</section>
+			{/if}
 		</div>
 	</div>
 {/if}

@@ -16,6 +16,31 @@ import { addSamples, clearSamples, levelOf, sampleCounts } from '#lib/server/bio
 import { requestEnroll } from '#lib/server/enroll.js';
 import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { MIN_SAMPLES, parseVectors, type BiometricKind } from '#lib/biometrics.js';
+import { todayFor } from '#lib/server/today.js';
+import {
+	START_PRESETS,
+	ageOn,
+	defaultPreset,
+	parseStartTopics,
+	presetOf,
+	startView,
+	type StartPreset
+} from '#lib/start-view.js';
+
+/** Startseite am Tablet: aktuelle Auswahl, Vorlage, und was ohne Einstellung gälte */
+function startSettings(
+	target: { id: string; role: string; birthday: string | null; startTopics: string[] | null },
+	today: string
+) {
+	const topics = [...startView(target, today).topics];
+	return {
+		topics,
+		custom: target.startTopics !== null,
+		preset: presetOf(topics),
+		auto: defaultPreset(target, today),
+		age: ageOn(target.birthday, today)
+	};
+}
 
 function kindOf(form: FormData): BiometricKind {
 	return form.get('kind') === 'voice' ? 'voice' : 'face';
@@ -55,6 +80,7 @@ export const load: PageServerLoad = async (event) => {
 			tablets
 		},
 		target: publicMember(target),
+		start: startSettings(target, todayFor(family)),
 		pinLocked: !!target.pinLockedUntil && target.pinLockedUntil > new Date(),
 		voiceByName: target.voiceByName,
 		can: {
@@ -121,6 +147,23 @@ export const actions: Actions = {
 		await db.update(members).set({ voiceByName }).where(eq(members.id, target.id));
 		publish(family.id, 'members');
 		return { saved: 'Sprachsteuerung gespeichert.' };
+	},
+
+	/** Startseite am Tablet: Vorlage, automatisch (nach Rolle/Alter) oder eigene Auswahl */
+	start: async (event) => {
+		const { family } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const form = await event.request.formData();
+		const preset = raw(form, 'preset');
+		const startTopics =
+			preset === 'auto'
+				? null
+				: preset in START_PRESETS
+					? [...START_PRESETS[preset as StartPreset].topics]
+					: parseStartTopics(form.getAll('topics').map(String));
+		await db.update(members).set({ startTopics }).where(eq(members.id, target.id));
+		publish(family.id, 'members');
+		return { saved: 'Startseite gespeichert.' };
 	},
 
 	/** Merkmale aus der Kamera dieses Geräts speichern (JSON in `vectors`) */

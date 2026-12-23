@@ -19,6 +19,8 @@ export function publicMember(member: Member) {
 		role: member.role,
 		userId: member.userId,
 		birthday: member.birthday,
+		/** Startseite am Tablet (null: Vorlage nach Rolle und Alter) */
+		startTopics: member.startTopics,
 		hasPin: !!member.pinHash
 	};
 }

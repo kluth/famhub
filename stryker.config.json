@@ -27,6 +27,7 @@
 		"src/lib/motivation/garden.ts",
 		"src/lib/motivation/turns.ts",
 		"src/lib/focus.ts",
+		"src/lib/start-view.ts",
 		"src/lib/biometrics.ts",
 		"src/lib/face/quality.ts",
 		"src/lib/voice/fbank.ts",

@@ -54,6 +54,8 @@ export type FocusInput = {
 	delivery?: { start: string; end: string } | null;
 	/** Vorrat: bald Ablaufendes (Dringendstes zuerst, `days` ab heute) und ein Rezept dazu */
 	pantry?: { names: string[]; days: number; recipe: string | null } | null;
+	/** Wer schaut gerade? (angemeldet am Tablet) – dann „dich“ statt des eigenen Namens */
+	viewerId?: string | null;
 	/** Stundenplan-Zusammenfassung je Kind für heute und morgen */
 	school?: { memberId: string; today: SchoolDay | null; tomorrow: SchoolDay | null }[];
 	/** Abfahrten der Haltestellen (nur im eingestellten Zeitfenster relevant) */
@@ -179,6 +181,9 @@ export function focusItems(input: FocusInput): FocusItem[] {
 	const nowMin = minutesOfDay(localTime(input.now, input.timeZone));
 	const name = (id: string | null) =>
 		input.members.find((m) => m.id === id)?.displayName ?? 'Jemand';
+	const me = input.viewerId ?? null;
+	/** Name im Akkusativ: „dich“ für die Person, die gerade schaut */
+	const whom = (id: string | null) => (me && id === me ? 'dich' : name(id));
 	const items: FocusItem[] = eventItems(input, nowMin);
 
 	// Müll: am Vorabend ab 16 Uhr ganz vorn
@@ -220,7 +225,7 @@ export function focusItems(input: FocusInput): FocusItem[] {
 				tone: 'alert',
 				icon: '🏠',
 				eyebrow: 'Abholen noch offen',
-				title: `Wer holt ${name(p.memberId)} ab?`,
+				title: `Wer holt ${whom(p.memberId)} ab?`,
 				detail: p.time ? `um ${p.time}` : null,
 				memberIds: [p.memberId],
 				href: null
@@ -234,7 +239,10 @@ export function focusItems(input: FocusInput): FocusItem[] {
 			tone: 'info',
 			icon: '🏠',
 			eyebrow: soon ? 'Gleich abholen' : 'Heute abholen',
-			title: `${name(p.escortId)} holt ${name(p.memberId)} ab`,
+			title:
+				me && p.escortId === me
+					? `Du holst ${name(p.memberId)} ab`
+					: `${name(p.escortId)} holt ${whom(p.memberId)} ab`,
 			detail: p.time ? `um ${p.time}` : null,
 			memberIds: [p.memberId],
 			href: null
@@ -287,7 +295,10 @@ export function focusItems(input: FocusInput): FocusItem[] {
 			title: open === 1 ? '1 Aufgabe' : `${open} Aufgaben`,
 			detail: input.chores.open
 				.filter((o) => o.count > 0)
-				.map((o) => `${o.memberId ? name(o.memberId) : 'Wer mag'} ${o.count}`)
+				.map(
+					(o) =>
+						`${o.memberId === me && me ? 'Du' : o.memberId ? name(o.memberId) : 'Wer mag'} ${o.count}`
+				)
 				.join(' · '),
 			memberIds: input.chores.open.flatMap((o) => (o.memberId ? [o.memberId] : [])),
 			href: '/kiosk/chores'
@@ -408,7 +419,7 @@ function schoolItems(input: FocusInput, nowMin: number): FocusItem[] {
 				score: t.start === null ? 64 : late && nowMin < 10 * 60 ? 66 : early ? 56 : 42,
 				tone: t.start === null || late || early ? 'warn' : 'info',
 				icon: '🎒',
-				eyebrow: `${name(s.memberId)} heute`,
+				eyebrow: s.memberId === input.viewerId ? 'Schule heute' : `${name(s.memberId)} heute`,
 				title:
 					t.start === null
 						? 'Schule fällt aus'
@@ -430,7 +441,7 @@ function schoolItems(input: FocusInput, nowMin: number): FocusItem[] {
 				score: m.start === null ? 38 : late ? 34 : 26,
 				tone: 'info',
 				icon: '🎒',
-				eyebrow: `${name(s.memberId)} morgen`,
+				eyebrow: s.memberId === input.viewerId ? 'Schule morgen' : `${name(s.memberId)} morgen`,
 				title:
 					m.start === null
 						? 'Schule fällt aus'
