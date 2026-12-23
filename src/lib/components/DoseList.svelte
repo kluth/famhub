@@ -59,7 +59,7 @@
 		{#each shown as s (s.medicationId + s.time)}
 			<li
 				class="flex items-center gap-3 rounded-card border p-3 {s.given
-					? 'border-line bg-surface opacity-70'
+					? 'border-line bg-surface'
 					: s.inMinutes < -15
 						? 'border-danger/60 bg-danger-soft'
 						: 'border-line bg-raised'}"
