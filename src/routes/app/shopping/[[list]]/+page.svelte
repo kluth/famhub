@@ -239,6 +239,13 @@
 				? 'Zu Picnic'
 				: 'Picnic verbinden'}
 		</a>
+		<a
+			class="btn-secondary"
+			href="/app/shopping/flaschenpost?list={data.list.id}"
+			data-testid="flaschenpost-link"
+		>
+			<Truck class="size-4" aria-hidden="true" />Flaschenpost
+		</a>
 	{/if}
 	<button type="button" class="btn-secondary" onclick={shareList}>
 		<Share2 class="size-4" aria-hidden="true" />Liste teilen

@@ -58,6 +58,7 @@ export default defineConfig({
 				MARKTGURU_WEB_URL: `http://localhost:${MOCK_PORT}/mg-web`,
 				MARKTGURU_API_URL: `http://localhost:${MOCK_PORT}/mg-api`,
 				PICNIC_API_URL: `http://localhost:${MOCK_PORT}/picnic`,
+				FLASCHENPOST_URL: `http://localhost:${MOCK_PORT}/flaschenpost`,
 				OPENFOODFACTS_API_URL: `http://localhost:${MOCK_PORT}/off`,
 				UNTIS_API_URL: `http://localhost:${MOCK_PORT}/untis`,
 				UNTIS_SCHOOLSEARCH_URL: `http://localhost:${MOCK_PORT}/untis-search`,

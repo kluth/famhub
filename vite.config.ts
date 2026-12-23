@@ -37,14 +37,15 @@ export default defineConfig({
 					'script-src': ['self', 'wasm-unsafe-eval'],
 					'worker-src': ['self', 'blob:'],
 					'style-src': ['self', 'unsafe-inline'],
-					// Rezeptbilder der Rezeptsuche, Produktbilder der Angebote
+					// Rezeptbilder der Rezeptsuche, Produktbilder der Angebote und von Flaschenpost
 					'img-src': [
 						'self',
 						'data:',
 						'blob:',
 						'https://www.themealdb.com',
 						'https://img.spoonacular.com',
-						'https://mg2de.b-cdn.net'
+						'https://mg2de.b-cdn.net',
+						'https://img2.flaschenpost.de'
 					],
 					'font-src': ['self', 'data:'],
 					'connect-src': ['self'],
