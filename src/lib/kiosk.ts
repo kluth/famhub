@@ -13,12 +13,23 @@ export type KioskMember = {
 /** Gemeinsamer Zustand aller Kiosk-Seiten (Anmeldung, Hinweise). */
 export interface KioskContext {
 	readonly activeMember: KioskMember | null;
-	/** Führt `action` aus – vorher ggf. Anmeldung per Avatar/PIN anfordern. */
-	withMember(action: () => void, prompt?: string): void;
+	/**
+	 * Führt `action` aus – vorher ggf. Anmeldung per Avatar/PIN anfordern.
+	 * `once`: eine persönliche Wahl (Abstimmen, „Will ich mit“). Sie zählt nur für jemanden,
+	 * der sich gerade eben dafür ausgewiesen hat – sonst wird abgemeldet und neu gefragt,
+	 * damit niemand aus Versehen für die zuletzt angemeldete Person abstimmt.
+	 */
+	withMember(action: () => void, prompt?: string, opts?: { once?: boolean }): void;
 	notify(text: string): void;
 }
 
 const KEY = Symbol('kiosk');
+
+/** Formularfeld: für wen das Tablet eine Aktion hält */
+export const KIOSK_AS = 'kioskAs';
+
+/** So lange nach dem Antippen des eigenen Bildes zählt eine persönliche Wahl ohne neue Frage */
+export const KIOSK_FRESH_MS = 30_000;
 
 export function setKioskContext(ctx: KioskContext) {
 	setContext(KEY, ctx);
@@ -62,8 +73,11 @@ export function kioskSubmit(
 	ctx: KioskContext,
 	onSuccess?: (data: Record<string, unknown> | undefined) => void
 ): SubmitFunction {
-	return () =>
-		async ({ result, update }) => {
+	return ({ formData }) => {
+		// Für wen das Tablet die Aktion hält – der Server lehnt ab, wenn inzwischen
+		// jemand anderes angemeldet ist (siehe requireKioskMember)
+		formData.set(KIOSK_AS, ctx.activeMember?.id ?? '');
+		return async ({ result, update }) => {
 			await update({ reset: false, invalidateAll: true });
 			if (result.type === 'success') onSuccess?.(result.data);
 			else if (result.type === 'failure') {
@@ -71,4 +85,5 @@ export function kioskSubmit(
 				ctx.notify(error ?? 'Das hat nicht geklappt.');
 			} else if (result.type === 'error') ctx.notify('Fehler – bitte nochmal versuchen.');
 		};
+	};
 }

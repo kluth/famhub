@@ -27,6 +27,7 @@ import { publish } from './events.js';
 import { todayFor } from './today.js';
 import { createEvent, ensureLocalCalendar, writableCalendarIds } from './calendar.js';
 import { getWeather } from './weather.js';
+import { creditBonus } from './bonus.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { isValidDate } from '#lib/special-days.js';
 import { hourIn, localTime, startOfLocalDay, zonedToUtc } from '#lib/time.js';
@@ -330,10 +331,15 @@ async function getOuting(familyId: string, id: string) {
 export async function toggleFan(familyId: string, outingId: string, memberId: string) {
 	const o = await getOuting(familyId, outingId);
 	if (!o || !(await memberOf(familyId, memberId))) return;
-	const fans = o.fans.includes(memberId)
-		? o.fans.filter((f) => f !== memberId)
-		: [...o.fans, memberId];
-	await db.update(outings).set({ fans }).where(eq(outings.id, o.id));
+	// In einer Anweisung umschalten: tippen zwei gleichzeitig, bleiben beide drin
+	await db
+		.update(outings)
+		.set({
+			fans: sql`case when ${memberId}::uuid = any(${outings.fans})
+				then array_remove(${outings.fans}, ${memberId}::uuid)
+				else array_append(${outings.fans}, ${memberId}::uuid) end`
+		})
+		.where(eq(outings.id, o.id));
 	publish(familyId, 'together');
 }
 
@@ -498,10 +504,15 @@ export async function reserveWish(familyId: string, id: string, by: Member) {
 	if (w.memberId === by.id) throw new FormError('Den eigenen Wunsch kannst du nicht besorgen.');
 	if (w.reservedBy && w.reservedBy !== by.id) throw new FormError('Das besorgt schon jemand.');
 	const mine = w.reservedBy === by.id;
-	await db
+	// Nur, wenn sich seitdem nichts geändert hat – sonst hätte jemand anderes gerade reserviert
+	const [changed] = await db
 		.update(wishes)
 		.set({ reservedBy: mine ? null : by.id, reservedAt: mine ? null : new Date() })
-		.where(eq(wishes.id, w.id));
+		.where(
+			and(eq(wishes.id, w.id), mine ? eq(wishes.reservedBy, by.id) : isNull(wishes.reservedBy))
+		)
+		.returning({ id: wishes.id });
+	if (!changed) throw new FormError('Das besorgt schon jemand.');
 	publish(familyId, 'together');
 	return !mine;
 }
@@ -732,6 +743,11 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 	if (!Number.isInteger(yellow) || yellow < 0 || yellow > 60) {
 		throw new FormError('Gelb zwischen 0 und 60 Minuten.', 'yellowMinutes');
 	}
+	/** Ohne Feld: bisheriger Wert bleibt */
+	const points = form.has('points') ? Number(raw(form, 'points') || 0) : undefined;
+	if (points !== undefined && (!Number.isInteger(points) || points < 0 || points > 100)) {
+		throw new FormError('Punkte zwischen 0 und 100.', 'points');
+	}
 	const wakeTimes = Array.from({ length: 7 }, (_, i) => raw(form, `wake${i}`));
 	if (wakeTimes.some((t) => t && !TIME.test(t))) throw new FormError('Bitte Uhrzeiten HH:MM.');
 	const steps: MorningStep[] = raw(form, 'steps')
@@ -761,11 +777,19 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 			steps,
 			leadMinutes: lead,
 			wakeTimes,
-			yellowMinutes: yellow
+			yellowMinutes: yellow,
+			points
 		})
 		.onConflictDoUpdate({
 			target: eveningPlans.memberId,
-			set: { steps, leadMinutes: lead, wakeTimes, yellowMinutes: yellow, updatedAt: new Date() }
+			set: {
+				steps,
+				leadMinutes: lead,
+				wakeTimes,
+				yellowMinutes: yellow,
+				...(points === undefined ? {} : { points }),
+				updatedAt: new Date()
+			}
 		});
 	publish(familyId, 'together');
 	publish(familyId, 'members');
@@ -817,7 +841,7 @@ export async function toggleEveningStep(
 		.select()
 		.from(eveningPlans)
 		.where(and(eq(eveningPlans.memberId, memberId), eq(eveningPlans.familyId, family.id)));
-	if (!plan?.steps.some((s) => s.id === stepId)) return false;
+	if (!plan?.steps.some((s) => s.id === stepId)) return { finished: false, points: 0 };
 	const day = todayFor(family);
 	// In einer Anweisung umschalten – schnelles Tippen schickt mehrere Anfragen gleichzeitig
 	const [row] = await db
@@ -835,7 +859,18 @@ export async function toggleEveningStep(
 	publish(family.id, 'together');
 	const evening = row?.evening ?? [];
 	/** Gerade fertig geworden: dieser Schritt kam dazu und jetzt ist alles abgehakt */
-	return evening.includes(stepId) && plan.steps.every((s) => evening.includes(s.id));
+	const finished = evening.includes(stepId) && plan.steps.every((s) => evening.includes(s.id));
+	if (!finished) return { finished, points: 0 };
+	// Einmal je Abend – abhaken, zurücknehmen und wieder abhaken gibt nichts doppelt
+	const credited = await creditBonus({
+		familyId: family.id,
+		key: `evening:${memberId}`,
+		day,
+		memberId,
+		points: plan.points,
+		reason: '🌙 Abendroutine geschafft'
+	});
+	return { finished, points: credited ? plan.points : 0 };
 }
 
 /** Aufsteh-Ampel je Kind (nur Kinder mit Aufstehzeit) */

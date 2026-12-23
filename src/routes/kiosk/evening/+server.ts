@@ -14,6 +14,6 @@ export const POST: RequestHandler = async (event) => {
 	if (typeof body?.memberId !== 'string' || typeof body.stepId !== 'string') {
 		error(400, 'Ungültige Anfrage.');
 	}
-	const finished = await toggleEveningStep(family, body.memberId, body.stepId);
-	return json({ ok: true, finished });
+	const result = await toggleEveningStep(family, body.memberId, body.stepId);
+	return json({ ok: true, ...(result || { finished: false, points: 0 }) });
 };

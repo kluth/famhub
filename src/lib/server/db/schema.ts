@@ -28,7 +28,7 @@ export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green'
 export const calendarFilterScope = pgEnum('calendar_filter_scope', ['private', 'kiosk']);
 export const choreRecurrence = pgEnum('chore_recurrence', ['once', 'daily', 'weekdays', 'weekly']);
 export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
-export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust']);
+export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust', 'bonus']);
 export const countdownKind = pgEnum('countdown_kind', ['once', 'yearly', 'birthday']);
 export const mealSlot = pgEnum('meal_slot', ['lunch', 'dinner']);
 export const wasteType = pgEnum('waste_type', [
@@ -119,6 +119,8 @@ export const families = pgTable('families', {
 	greetStyle: text('greet_style').notNull().default('nice'),
 	/** Kamera am Tablet bleibt an und erkennt, wer vorbeikommt (dann Begrüßung ohne Antippen) */
 	faceWatch: boolean('face_watch').notNull().default(false),
+	/** Punkte für jedes Bringen und Abholen (0: keine) */
+	escortPoints: integer('escort_points').notNull().default(5),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
@@ -777,6 +779,31 @@ export const choreCompletions = pgTable(
 	(t) => [
 		uniqueIndex('chore_completions_uq').on(t.choreId, t.periodKey, t.slot),
 		index('chore_completions_family_idx').on(t.familyId, t.doneOn)
+	]
+);
+
+/**
+ * Punkte außerhalb der Aufgaben (Bringen/Abholen, fertige Abendroutine). Der Schlüssel macht
+ * jede Gutschrift einmalig: escort:<Kind>:<bring|pick> bzw. evening:<Kind>, je Tag.
+ */
+export const bonusCredits = pgTable(
+	'bonus_credits',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		day: text('day').notNull(),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		points: integer('points').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		uniqueIndex('bonus_credits_uq').on(t.familyId, t.key, t.day),
+		index('bonus_credits_family_idx').on(t.familyId, t.createdAt)
 	]
 );
 
@@ -1598,6 +1625,8 @@ export const eveningPlans = pgTable('evening_plans', {
 	wakeTimes: text('wake_times').array().notNull().default(['', '', '', '', '', '', '']),
 	/** So lange vorher wird die Ampel gelb */
 	yellowMinutes: integer('yellow_minutes').notNull().default(15),
+	/** Punkte, wenn die ganze Abendroutine abgehakt ist (0: keine) */
+	points: integer('points').notNull().default(10),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
 

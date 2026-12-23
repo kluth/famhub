@@ -3,6 +3,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { todayFor } from '#lib/server/today.js';
 import { formFail, raw } from '#lib/server/validation.js';
+import { OTHER_MEMBER, kioskActor } from '#lib/server/kiosk.js';
 import {
 	addWish,
 	listGiftIdeas,
@@ -79,16 +80,16 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+/** Wer handelt – null, wenn niemand oder inzwischen jemand anderes angemeldet ist */
 async function actor(event: Parameters<Actions[string]>[0]) {
-	const { family, device } = requireDevice(event);
-	const member = await getKioskMember(device);
-	return { family, member };
+	const { family, member, mismatch } = await kioskActor(event);
+	return { family, member, error: mismatch ? OTHER_MEMBER : 'Bitte erst antippen, wer du bist.' };
 }
 
 export const actions: Actions = {
 	vote: async (event) => {
-		const { family, member } = await actor(event);
-		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const { family, member, error } = await actor(event);
+		if (!member) return fail(401, { error });
 		const form = await event.request.formData();
 		const result = await vote(family, raw(form, 'pollId'), member.id, Number(raw(form, 'choice')));
 		if (result === 'closed') return fail(400, { error: 'Die Abstimmung ist schon vorbei.' });
@@ -96,15 +97,15 @@ export const actions: Actions = {
 		return { voted: true };
 	},
 	fan: async (event) => {
-		const { family, member } = await actor(event);
-		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const { family, member, error } = await actor(event);
+		if (!member) return fail(401, { error });
 		const form = await event.request.formData();
 		await toggleFan(family.id, raw(form, 'id'), member.id);
 		return {};
 	},
 	reserve: async (event) => {
-		const { family, member } = await actor(event);
-		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const { family, member, error } = await actor(event);
+		if (!member) return fail(401, { error });
 		const form = await event.request.formData();
 		try {
 			await reserveWish(family.id, raw(form, 'id'), member);
@@ -114,8 +115,8 @@ export const actions: Actions = {
 		}
 	},
 	wish: async (event) => {
-		const { family, member } = await actor(event);
-		if (!member) return fail(401, { error: 'Bitte erst antippen, wer du bist.' });
+		const { family, member, error } = await actor(event);
+		if (!member) return fail(401, { error });
 		const form = await event.request.formData();
 		form.set('memberId', member.id);
 		try {

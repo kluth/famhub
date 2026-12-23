@@ -125,6 +125,25 @@
 					/>
 					{#if at === child.id}<FieldError {form} name="leadMinutes" />{/if}
 				</div>
+				<div class="col-span-2">
+					<label class="label" for="points-{child.id}">Punkte, wenn alles geschafft ist</label>
+					<input
+						class="input w-32"
+						id="points-{child.id}"
+						name="points"
+						type="number"
+						inputmode="numeric"
+						min="0"
+						max="100"
+						value={child.points}
+						disabled={!isParent}
+						aria-describedby="points-hint-{child.id}"
+					/>
+					<p class="mt-1 text-xs text-muted" id="points-hint-{child.id}">
+						Einmal je Abend, 0 = keine Punkte.
+					</p>
+					{#if at === child.id}<FieldError {form} name="points" />{/if}
+				</div>
 			</div>
 			<div>
 				<label class="label" for="steps-{child.id}">
@@ -199,7 +218,12 @@
 			</div>
 		</fieldset>
 
-		{#if at === child.id}{@render feedback(['bedtime', 'leadMinutes', 'yellowMinutes'])}{/if}
+		{#if at === child.id}{@render feedback([
+				'bedtime',
+				'leadMinutes',
+				'yellowMinutes',
+				'points'
+			])}{/if}
 		{#if isParent}
 			<button class="btn-primary w-full sm:w-auto">Speichern</button>
 		{:else}

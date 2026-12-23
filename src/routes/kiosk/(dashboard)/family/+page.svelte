@@ -51,11 +51,15 @@
 	/** Angetippte Antwort: sofort markiert, bis die Stimme gezählt ist */
 	let voting = $state<string | null>(null);
 	function choose(pollId: string, choice: number) {
-		ctx.withMember(() => {
-			pending = { pollId, choice };
-			voting = `${pollId}:${choice}`;
-			void tick().then(() => voteForm?.requestSubmit());
-		}, 'Wer stimmt ab? Tippe unten auf dein Bild 👇');
+		ctx.withMember(
+			() => {
+				pending = { pollId, choice };
+				voting = `${pollId}:${choice}`;
+				void tick().then(() => voteForm?.requestSubmit());
+			},
+			'Wer stimmt ab? Tippe unten auf dein Bild 👇',
+			{ once: true }
+		);
 	}
 
 	/** Wie `kioskSubmit`, hebt danach aber die Markierung der Antwort auf */
@@ -76,10 +80,14 @@
 	let fanForm = $state<HTMLFormElement>();
 	let fanId = $state('');
 	function fan(id: string) {
-		ctx.withMember(() => {
-			fanId = id;
-			void tick().then(() => fanForm?.requestSubmit());
-		}, 'Wer will mit? Tippe unten auf dein Bild 👇');
+		ctx.withMember(
+			() => {
+				fanId = id;
+				void tick().then(() => fanForm?.requestSubmit());
+			},
+			'Wer will mit? Tippe unten auf dein Bild 👇',
+			{ once: true }
+		);
 	}
 
 	// Wunschzettel

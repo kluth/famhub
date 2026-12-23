@@ -136,3 +136,25 @@ export function takenNotice(who: string, child: string, kind: EscortKind, day: s
 }
 
 export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Ohne Uhrzeit gilt das Bringen ab mittags, das Abholen ab abends als erledigt */
+const DONE_WITHOUT_TIME: Record<EscortKind, string> = { bring: '12:00', pick: '18:00' };
+
+/**
+ * Wer bekommt jetzt Punkte? Einträge, die jemand übernommen hat und deren Zeit vorbei ist
+ * (frühere Tage immer). Offene oder ausfallende Einträge zählen nicht.
+ */
+export function escortsDone(entries: EscortEntry[], today: string, hm: string): EscortEntry[] {
+	return entries.filter(
+		(e) =>
+			(e.status === 'planned' || e.status === 'taken') &&
+			!!e.escortId &&
+			e.day <= today &&
+			(e.day < today || hm >= (e.time || DONE_WITHOUT_TIME[e.kind]))
+	);
+}
+
+/** Begründung im Punktekonto: „🚸 Lina gebracht“ / „🏠 Lina abgeholt“ */
+export function escortReason(child: string, kind: EscortKind): string {
+	return `${ESCORT_ICONS[kind]} ${child} ${kind === 'bring' ? 'gebracht' : 'abgeholt'}`;
+}

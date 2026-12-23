@@ -191,6 +191,34 @@
 				</details>
 				{#if at === `plan-${child.id}`}{@render feedback()}{/if}
 			{/each}
+			<form
+				method="POST"
+				action="?/points"
+				class="flex flex-wrap items-end gap-3 card"
+				data-testid="escort-points"
+				{@attach enhanced(from('points', false))}
+			>
+				<div>
+					<label class="label" for="escort-points">Punkte fürs Bringen und Abholen</label>
+					<input
+						class="input w-32"
+						id="escort-points"
+						name="escortPoints"
+						type="number"
+						inputmode="numeric"
+						min="0"
+						max="100"
+						value={data.escortPoints}
+					/>
+				</div>
+				<button class="btn-secondary">Speichern</button>
+				<p class="w-full text-sm text-muted">
+					Wer bringt oder abholt, bekommt die Punkte, sobald die Uhrzeit vorbei ist (ohne Uhrzeit:
+					Bringen ab 12 Uhr, Abholen ab 18 Uhr). Wer übernimmt, bekommt sie statt der geplanten
+					Person. 0 = keine Punkte.
+				</p>
+			</form>
+			{#if at === 'points'}{@render feedback()}{/if}
 		</section>
 	{/if}
 {/if}

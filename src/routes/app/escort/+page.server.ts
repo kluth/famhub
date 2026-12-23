@@ -1,4 +1,10 @@
+import { fail } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
+import { creditEscortsFor } from '#lib/server/bonus.js';
+import { db } from '#lib/server/db/index.js';
+import { families } from '#lib/server/db/schema.js';
+import { publish } from '#lib/server/events.js';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import {
 	changeEscort,
@@ -25,6 +31,8 @@ export const load: PageServerLoad = async (event) => {
 	event.depends(liveKey('morning'), liveKey('members'), liveKey('family'));
 	const today = todayFor(family);
 	const until = addDays(today, DAYS - 1);
+	// Wer heute schon gebracht/abgeholt hat, bekommt seine Punkte (sonst alle paar Minuten)
+	await creditEscortsFor(family).catch((e: unknown) => console.error('Punkte fürs Bringen', e));
 	const [people, plan, changes, school, holidayFree] = await Promise.all([
 		listFamilyMembers(family.id),
 		listEscortPlan(family.id),
@@ -44,6 +52,7 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		today,
 		me: member.id,
+		escortPoints: family.escortPoints,
 		people: people.map(publicMember),
 		plan: plan.map(({ memberId, weekday, kind, escortId, time }) => ({
 			memberId,
@@ -57,6 +66,21 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
+	points: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const points = Number(raw(form, 'escortPoints') || 0);
+		if (!Number.isInteger(points) || points < 0 || points > 100) {
+			return fail(400, { error: 'Punkte zwischen 0 und 100.', field: 'escortPoints' });
+		}
+		await db.update(families).set({ escortPoints: points }).where(eq(families.id, family.id));
+		publish(family.id, 'family');
+		return {
+			saved: points
+				? `Jedes Bringen und Abholen gibt jetzt ${points} Punkte.`
+				: 'Bringen und Abholen geben keine Punkte mehr.'
+		};
+	},
 	plan: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();

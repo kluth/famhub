@@ -91,9 +91,11 @@
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ memberId, stepId })
 			});
-			return res.ok && ((await res.json()) as { finished?: boolean }).finished === true;
+			if (!res.ok) return null;
+			const body = (await res.json()) as { finished?: boolean; points?: number };
+			return body.finished === true ? (body.points ?? 0) : null;
 		} catch {
-			return false;
+			return null;
 		} finally {
 			await invalidate(liveKey('together'));
 		}

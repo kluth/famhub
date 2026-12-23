@@ -1,7 +1,7 @@
 /** Familien-Glas: gemeinsames Ziel, gefüllt mit allen Aufgaben-Punkten seit dem Start. */
 import { and, desc, eq, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { choreCompletions, familyJars, type FamilyJar } from './db/schema.js';
+import { bonusCredits, choreCompletions, familyJars, type FamilyJar } from './db/schema.js';
 import { publish } from './events.js';
 import { notify } from './notify.js';
 import { FormError, raw } from './validation.js';
@@ -26,6 +26,23 @@ export type JarView = {
 };
 
 async function pointsBetween(familyId: string, from: Date, to: Date | null) {
+	const [chores, bonus] = await Promise.all([
+		choreSum(familyId, from, to),
+		db
+			.select({ sum: sql<number>`coalesce(sum(${bonusCredits.points}), 0)::int` })
+			.from(bonusCredits)
+			.where(
+				and(
+					eq(bonusCredits.familyId, familyId),
+					gte(bonusCredits.createdAt, from),
+					to ? lte(bonusCredits.createdAt, to) : undefined
+				)
+			)
+	]);
+	return chores + (bonus[0]?.sum ?? 0);
+}
+
+async function choreSum(familyId: string, from: Date, to: Date | null) {
 	const [row] = await db
 		.select({ sum: sql<number>`coalesce(sum(${choreCompletions.points}), 0)::int` })
 		.from(choreCompletions)

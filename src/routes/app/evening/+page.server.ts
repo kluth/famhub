@@ -26,6 +26,7 @@ export const load: PageServerLoad = async (event) => {
 					steps: plan ? plan.steps.map((s) => `${s.icon} ${s.label}`).join('\n') : fallback,
 					leadMinutes: plan?.leadMinutes ?? 45,
 					yellowMinutes: plan?.yellowMinutes ?? 15,
+					points: plan?.points ?? 10,
 					wakeTimes: plan?.wakeTimes ?? Array(7).fill('')
 				};
 			})

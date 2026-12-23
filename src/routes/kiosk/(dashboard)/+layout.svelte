@@ -33,6 +33,7 @@
 	import TimerDisc from '#lib/components/TimerDisc.svelte';
 	import { VOICE_PHRASES } from '#lib/voice/phrases.js';
 	import {
+		KIOSK_FRESH_MS,
 		kioskSession,
 		setKioskContext,
 		type KioskMember,
@@ -120,6 +121,8 @@
 	let saverLoading = false;
 	let saverLoadedAt = 0;
 	let afterSignIn: (() => void) | null = null;
+	/** Wer sich zuletzt hier am Tablet ausgewiesen hat und wann (für persönliche Wahl) */
+	const signedIn_: { id: string | null; at: number } = { id: null, at: 0 };
 	let lastActivity = Date.now();
 	let lastPing = Date.now();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -186,7 +189,20 @@
 		get activeMember() {
 			return activeMember;
 		},
-		withMember(action, prompt = 'Wer bist du? Tippe unten auf dein Bild 👇') {
+		withMember(action, prompt = 'Wer bist du? Tippe unten auf dein Bild 👇', opts) {
+			if (opts?.once) {
+				// Persönliche Wahl: nur für jemanden, der sich gerade eben ausgewiesen hat. Danach
+				// muss sich die nächste Person (oder dieselbe) wieder neu melden.
+				const fresh =
+					!!activeMember &&
+					signedIn_.id === activeMember.id &&
+					Date.now() - signedIn_.at < KIOSK_FRESH_MS;
+				if (fresh) {
+					signedIn_.at = 0;
+					action();
+				} else void askFresh(action, prompt);
+				return;
+			}
 			if (activeMember) action();
 			else {
 				afterSignIn = action;
@@ -423,9 +439,24 @@
 		pinError = null;
 		notice = null;
 		await invalidateAll();
+		signedIn_.id = data.activeMemberId;
+		signedIn_.at = Date.now();
 		const action = afterSignIn;
 		afterSignIn = null;
 		action?.();
+	}
+
+	/** Vorherige Anmeldung beenden und fragen, wer es ist – dann `action` für diese Person */
+	async function askFresh(action: () => void, prompt: string) {
+		if (activeMember) {
+			await kioskSession('DELETE');
+			await invalidateAll();
+		}
+		afterSignIn = () => {
+			signedIn_.at = 0;
+			action();
+		};
+		notify(prompt);
 	}
 
 	async function signOut() {

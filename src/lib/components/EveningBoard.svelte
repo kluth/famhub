@@ -27,13 +27,14 @@
 		only?: string | null;
 		/** Vorschau auf morgen: erster Termin */
 		tomorrow?: { time: string | null; title: string; icon: string } | null;
-		/** true: damit ist alles abgehakt */
-		ontoggle: (memberId: string, stepId: string) => Promise<boolean>;
+		/** Damit ist alles abgehakt: gutgeschriebene Punkte (0: schon heute bekommen); sonst null */
+		ontoggle: (memberId: string, stepId: string) => Promise<number | null>;
 		onclose: () => void;
 	} = $props();
 
 	let pending = $state<Record<string, boolean>>({});
 	let cheer = $state<string | null>(null);
+	let cheerPoints = $state(0);
 
 	const kidsAll = $derived(
 		children.flatMap((c) => {
@@ -61,7 +62,11 @@
 		const next = !done(k, step);
 		pending[id] = next;
 		try {
-			if (await ontoggle(k.memberId, step.id)) cheer = k.member.displayName;
+			const points = await ontoggle(k.memberId, step.id);
+			if (points !== null) {
+				cheerPoints = points;
+				cheer = k.member.displayName;
+			}
 		} finally {
 			delete pending[id];
 		}
@@ -184,5 +189,9 @@
 </section>
 
 {#if cheer}
-	<Celebration icon="🌙" text="{cheer} ist bettfertig! Gute Nacht" ondone={() => (cheer = null)} />
+	<Celebration
+		icon="🌙"
+		text="{cheer} ist bettfertig!{cheerPoints ? ` +${cheerPoints} Punkte.` : ''} Gute Nacht"
+		ondone={() => (cheer = null)}
+	/>
 {/if}

@@ -3,12 +3,15 @@ import {
 	askNotice,
 	escortDay,
 	escortGaps,
+	escortReason,
 	escortSentence,
+	escortsDone,
 	gapNotice,
 	isEscortKind,
 	resolveEscort,
 	shortDay,
-	takenNotice
+	takenNotice,
+	type EscortEntry
 } from './escort';
 
 // 2026-12-21 ist ein Montag
@@ -99,5 +102,54 @@ describe('Bringen und Abholen', () => {
 			title: '✅ Papa übernimmt',
 			body: 'Lina bringen am Do 24.12.'
 		});
+	});
+});
+
+describe('Punkte fürs Bringen und Abholen', () => {
+	const entry = (over: Partial<EscortEntry>): EscortEntry => ({
+		memberId: 'lina',
+		kind: 'bring',
+		day: '2026-12-23',
+		status: 'planned',
+		escortId: 'papa',
+		time: '07:30',
+		...over
+	});
+
+	it('zählt erst, wenn die Uhrzeit vorbei ist', () => {
+		expect(escortsDone([entry({})], '2026-12-23', '07:29')).toEqual([]);
+		expect(escortsDone([entry({})], '2026-12-23', '07:30')).toHaveLength(1);
+		expect(
+			escortsDone([entry({ status: 'taken', escortId: 'oma' })], '2026-12-23', '08:00')
+		).toEqual([entry({ status: 'taken', escortId: 'oma' })]);
+	});
+
+	it('ohne Uhrzeit: Bringen ab 12, Abholen ab 18 Uhr', () => {
+		const bring = entry({ time: '' });
+		const pick = entry({ kind: 'pick', time: '' });
+		expect(escortsDone([bring, pick], '2026-12-23', '11:59')).toEqual([]);
+		expect(escortsDone([bring, pick], '2026-12-23', '12:00')).toEqual([bring]);
+		expect(escortsDone([bring, pick], '2026-12-23', '18:00')).toEqual([bring, pick]);
+	});
+
+	it('gestern zählt immer, morgen nie; offen oder fällt aus nie', () => {
+		expect(
+			escortsDone([entry({ day: '2026-12-22', time: '23:00' })], '2026-12-23', '00:01')
+		).toHaveLength(1);
+		expect(
+			escortsDone([entry({ day: '2026-12-24', time: '00:00' })], '2026-12-23', '23:59')
+		).toEqual([]);
+		expect(
+			escortsDone(
+				[entry({ status: 'open', escortId: null }), entry({ status: 'off', escortId: null })],
+				'2026-12-23',
+				'23:59'
+			)
+		).toEqual([]);
+	});
+
+	it('Begründung im Punktekonto', () => {
+		expect(escortReason('Lina', 'bring')).toBe('🚸 Lina gebracht');
+		expect(escortReason('Lina', 'pick')).toBe('🏠 Lina abgeholt');
 	});
 });
