@@ -75,7 +75,12 @@ test('Ohne Netz: Unbekannte Seiten zeigen einen Hinweis statt eines Fehlers', as
 	await parent.context().setOffline(true);
 	await parent.goto('/app/waste');
 	await expect(parent.getByRole('heading', { name: 'Keine Verbindung' })).toBeVisible();
+	// Ist das Netz zurück, lädt die Hinweisseite die gewünschte Seite von selbst
 	await parent.context().setOffline(false);
+	await expect(parent.getByRole('heading', { name: 'Keine Verbindung' })).toBeHidden({
+		timeout: 10_000
+	});
+	await expect(parent.getByRole('heading', { name: /Müll/ })).toBeVisible();
 });
 
 test('Teilen aus einer anderen App: Liste aus dem Messenger landet im Einkauf', async () => {
