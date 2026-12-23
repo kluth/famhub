@@ -5,6 +5,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
 
@@ -96,7 +97,7 @@
 			<legend class="mb-2 flex items-center gap-2 font-semibold">
 				<Moon class="size-4 text-accent" aria-hidden="true" />Abends
 			</legend>
-			<div class="grid grid-cols-2 gap-3">
+			<div class="grid grid-cols-2 items-end gap-3">
 				<div>
 					<label class="label" for="bed-{child.id}">Schlafenszeit</label>
 					<input
@@ -107,6 +108,7 @@
 						value={child.bedtime}
 						disabled={!isParent}
 					/>
+					{#if at === child.id}<FieldError {form} name="bedtime" />{/if}
 				</div>
 				<div>
 					<label class="label" for="lead-{child.id}">Routine beginnt (Min. vorher)</label>
@@ -121,6 +123,7 @@
 						value={child.leadMinutes}
 						disabled={!isParent}
 					/>
+					{#if at === child.id}<FieldError {form} name="leadMinutes" />{/if}
 				</div>
 			</div>
 			<div>
@@ -192,10 +195,11 @@
 					value={child.yellowMinutes}
 					disabled={!isParent}
 				/>
+				{#if at === child.id}<FieldError {form} name="yellowMinutes" />{/if}
 			</div>
 		</fieldset>
 
-		{#if at === child.id}{@render feedback()}{/if}
+		{#if at === child.id}{@render feedback(['bedtime', 'leadMinutes', 'yellowMinutes'])}{/if}
 		{#if isParent}
 			<button class="btn-primary w-full sm:w-auto">Speichern</button>
 		{:else}
@@ -204,8 +208,8 @@
 	</form>
 {/each}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

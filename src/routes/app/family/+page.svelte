@@ -6,6 +6,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { OUTING_SETTINGS, resultText, type OutingSetting } from '#lib/together.js';
 	import type { PageProps } from './$types';
@@ -60,7 +61,9 @@
 
 <section id="abstimmungen" class="card p-0" aria-labelledby="polls-heading">
 	<h2 id="polls-heading" class="px-4 pt-4 text-lg font-bold">🗳️ Abstimmungen</h2>
-	{#if at === 'polls'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+	{#if at === 'polls'}
+		<div class="px-4 pt-3">{@render feedback(['options', 'closesAt'])}</div>
+	{/if}
 	{#if !open.length}
 		<div class="px-4 pt-2">
 			<p class="text-sm font-semibold">Gerade läuft keine Abstimmung.</p>
@@ -103,8 +106,13 @@
 				id="poll-options"
 				name="options"
 				required
-				placeholder="z. B. Pizza, Nudeln, Pfannkuchen">{values.options ?? ''}</textarea
+				placeholder="z. B. Pizza, Nudeln, Pfannkuchen"
+				aria-invalid={(at === 'polls' && form?.field === 'options') || undefined}
+				aria-describedby={at === 'polls' && form?.field === 'options'
+					? 'options-fehler'
+					: undefined}>{values.options ?? ''}</textarea
 			>
+			{#if at === 'polls'}<FieldError {form} name="options" />{/if}
 		</div>
 		<div>
 			<label class="label" for="poll-until">Endet am (optional)</label>
@@ -114,7 +122,9 @@
 				name="closesAt"
 				type="datetime-local"
 				aria-describedby="poll-until-hint"
+				aria-invalid={(at === 'polls' && form?.field === 'closesAt') || undefined}
 			/>
+			{#if at === 'polls'}<FieldError {form} name="closesAt" />{/if}
 			<p class="mt-1 text-sm text-muted" id="poll-until-hint">
 				Ohne Ende ist die Abstimmung vorbei, sobald alle abgestimmt haben – auch die Kinder am
 				Tablet.
@@ -225,7 +235,9 @@
 		Sammelt, was ihr mal machen wollt. Freitagabend schlägt FamHub etwas Passendes fürs Wochenende
 		vor: bei Regen drinnen, bald endende Veranstaltungen zuerst.
 	</p>
-	{#if at === 'outings'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+	{#if at === 'outings'}
+		<div class="px-4 pt-3">{@render feedback(['url', 'startOn', 'endOn'])}</div>
+	{/if}
 	{#if !data.outings.length}
 		<p class="px-4 pt-2 text-sm font-semibold">Noch keine Ideen.</p>
 		<p class="px-4 text-sm text-muted">
@@ -399,15 +411,19 @@
 				placeholder="https://"
 				inputmode="url"
 				autocomplete="url"
+				aria-invalid={(at === 'outings' && form?.field === 'url') || undefined}
 			/>
+			{#if at === 'outings'}<FieldError {form} name="url" />{/if}
 		</div>
 		<div>
 			<label class="label" for="o-start">Veranstaltung ab (optional)</label>
 			<input class="input" id="o-start" name="startOn" type="date" />
+			{#if at === 'outings'}<FieldError {form} name="startOn" />{/if}
 		</div>
 		<div>
 			<label class="label" for="o-end">bis</label>
 			<input class="input" id="o-end" name="endOn" type="date" />
+			{#if at === 'outings'}<FieldError {form} name="endOn" />{/if}
 		</div>
 		<div class="sm:col-span-2">
 			<label class="label" for="o-note">Hinweis (optional)</label>
@@ -425,8 +441,8 @@
 	</form>
 </section>
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

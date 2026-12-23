@@ -4,6 +4,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { CheckupState } from '#lib/health.js';
 	import type { PageProps } from './$types';
@@ -142,7 +143,7 @@
 			</a>.
 		</p>
 	</div>
-	{#if at === 'vacc'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+	{#if at === 'vacc'}<div class="px-4 pt-3">{@render feedback(['givenOn'])}</div>{/if}
 	{#if due.length}
 		<h3 class="px-4 pt-3 text-sm font-semibold text-muted">Fällig</h3>
 		<ul class="divide-y divide-line">
@@ -214,6 +215,7 @@
 			<div>
 				<label class="label" for="v-given">Geimpft am</label>
 				<input class="input" id="v-given" name="givenOn" type="date" max={data.today} />
+				{#if at === 'vacc'}<FieldError {form} name="givenOn" />{/if}
 			</div>
 			<div>
 				<label class="label" for="v-due">Nächste fällig am</label>
@@ -244,8 +246,8 @@
 	</form>
 {/snippet}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import type { SubmitFunction } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import { WEEKDAYS } from '#lib/chores/schedule.js';
@@ -289,6 +289,7 @@
 						min={data.today}
 						required
 					/>
+					{#if at === 'pack'}<FieldError {form} name="day" />{/if}
 				</div>
 			{:else}
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage">
@@ -303,7 +304,7 @@
 			{#if ruleMode === 'keyword'}
 				<p class="text-sm text-muted">Ohne Wochentag gilt das Stichwort an jedem Tag.</p>
 			{/if}
-			{#if at === 'pack'}{@render feedback()}{/if}
+			{#if at === 'pack'}{@render feedback(['day'])}{/if}
 			<button class="btn-primary"><Plus class="size-4" aria-hidden="true" />Hinzufügen</button>
 		</form>
 	{/if}
@@ -423,6 +424,7 @@
 						max="120"
 						value={planOf(person.id)?.travelMinutes ?? 15}
 					/>
+					{#if at === person.id}<FieldError {form} name="travel" />{/if}
 				</div>
 				<input type="hidden" name="holidayFreeShown" value="1" />
 				<label class="flex items-start gap-3">
@@ -482,15 +484,6 @@
 								<button
 									type="button"
 									class="btn-secondary min-w-11 shrink-0 px-0"
-									disabled={i === drafts[person.id].length - 1}
-									onclick={() => move(person.id, i, 1)}
-									aria-label="Schritt {i + 1} nach unten"
-								>
-									<ArrowDown class="size-4" aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									class="btn-secondary min-w-11 shrink-0 px-0"
 									onclick={() => (drafts[person.id] = drafts[person.id].filter((s) => s !== step))}
 									aria-label="Schritt {i + 1} entfernen"
 								>
@@ -505,15 +498,15 @@
 						</button>
 					{/if}
 				</fieldset>
-				{#if at === person.id}{@render feedback()}{/if}
+				{#if at === person.id}{@render feedback(['travel'])}{/if}
 				<button class="btn-primary w-full sm:w-auto">Speichern</button>
 			</form>
 		{/if}
 	</section>
 {/snippet}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

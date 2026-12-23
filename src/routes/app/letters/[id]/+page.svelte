@@ -78,7 +78,7 @@
 		data-testid="letter-proposal"
 	>
 		<legend class="sr-only">{PROPOSAL_LABELS[p.kind]}: {p.title}</legend>
-		<label class="-my-2 flex min-h-11 cursor-pointer items-center gap-3">
+		<label class="flex min-h-11 cursor-pointer items-center gap-3">
 			<input
 				type="checkbox"
 				name="use-{p.id}"

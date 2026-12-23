@@ -4,6 +4,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import {
 		DEADLINE_ICONS,
@@ -93,16 +94,11 @@
 	{/if}
 </section>
 
-{#if isParent}
-	<section class="card">
-		<h2 class="mb-3 text-lg font-bold" id="new-deadline">Neue Frist</h2>
-		{@render editor(null, 'new')}
-	</section>
-{/if}
-
 {#if done.length}
 	<details class="card">
-		<summary class="cursor-pointer font-semibold">Erledigt ({done.length})</summary>
+		<summary class="flex min-h-11 cursor-pointer items-center font-semibold">
+			Erledigt ({done.length})
+		</summary>
 		<ul class="mt-2 divide-y divide-line">
 			{#each done as d (d.id)}
 				<li class="flex items-center gap-3 py-2" data-testid="deadline-done">
@@ -123,9 +119,16 @@
 	</details>
 {/if}
 
+{#if isParent}
+	<section class="card">
+		<h2 class="mb-3 text-lg font-bold" id="new-deadline">Neue Frist</h2>
+		{@render editor(null, 'new')}
+	</section>
+{/if}
+
 {#snippet row(d: Deadline)}
-	<li class="p-4" data-testid="deadline">
-		<div class="flex items-start gap-3">
+	<li class="p-4 sm:flex sm:flex-wrap sm:items-start sm:gap-x-3" data-testid="deadline">
+		<div class="flex items-start gap-3 sm:min-w-0 sm:flex-1">
 			<span class="text-3xl leading-none" aria-hidden="true">{d.icon}</span>
 			<div class="min-w-0 grow">
 				<p class="font-semibold break-words">{d.title}</p>
@@ -147,7 +150,7 @@
 		</div>
 		{#if isParent}
 			<div
-				class="mt-2 flex flex-wrap items-center justify-between gap-2 pl-12 has-[details[open]]:[&>form]:order-first"
+				class="mt-2 flex flex-wrap items-center justify-between gap-2 pl-12 sm:mt-0 sm:pl-0 sm:has-[details[open]]:basis-full sm:has-[details[open]]:pt-2 sm:has-[details[open]]:pl-12 has-[details[open]]:[&>form]:order-first"
 			>
 				<details class="open:basis-full">
 					<summary
@@ -210,6 +213,7 @@
 					required
 					value={d?.due ?? ''}
 				/>
+				{#if at === (d ? d.id : 'new')}<FieldError {form} name="due" />{/if}
 			</div>
 			<div>
 				<label class="label" for="{prefix}-member">Für wen?</label>
@@ -253,7 +257,7 @@
 				enterkeyhint="done"
 			/>
 		</div>
-		{#if at === (d ? d.id : 'new')}{@render feedback()}{/if}
+		{#if at === (d ? d.id : 'new')}{@render feedback(['due'])}{/if}
 		<div class="flex flex-wrap gap-2">
 			{#if d}
 				<button class="btn-primary">Speichern</button>
@@ -267,8 +271,8 @@
 	</form>
 {/snippet}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

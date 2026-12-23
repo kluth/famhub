@@ -5,6 +5,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { CONTACT_KINDS, EMERGENCY_NUMBERS, telHref, type ContactKind } from '#lib/health.js';
 	import type { PageProps } from './$types';
@@ -71,7 +72,7 @@
 
 <section class="card p-0" aria-labelledby="contacts-heading" data-testid="contacts">
 	<h2 id="contacts-heading" class="px-4 pt-4 text-lg font-bold">Eure Nummern</h2>
-	{#if at === 'contacts'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+	{#if at === 'contacts'}<div class="px-4 pt-3">{@render feedback(['phone'])}</div>{/if}
 	{#if !data.contacts.length}
 		<p class="px-4 pt-2 text-sm text-muted">
 			Noch keine Nummern. Tragt mindestens eure Handynummern ein, dazu Kinderarzt oder Nachbarn –
@@ -109,7 +110,7 @@
 		<form
 			method="POST"
 			action="?/addContact"
-			class="mt-2 grid gap-3 border-t border-line p-4 sm:grid-cols-2"
+			class="mt-2 grid gap-3 border-t border-line p-4 sm:grid-cols-2 lg:grid-cols-4"
 			{@attach enhanced(from('contacts'))}
 		>
 			<div>
@@ -145,7 +146,12 @@
 					placeholder="z. B. 0151 2345678"
 					autocomplete="off"
 					enterkeyhint="next"
+					aria-invalid={(at === 'contacts' && form?.field === 'phone') || undefined}
+					aria-describedby={at === 'contacts' && form?.field === 'phone'
+						? 'phone-fehler'
+						: undefined}
 				/>
+				{#if at === 'contacts'}<FieldError {form} name="phone" />{/if}
 			</div>
 			<div>
 				<label class="label" for="c-note">Hinweis (optional)</label>
@@ -158,7 +164,7 @@
 					enterkeyhint="done"
 				/>
 			</div>
-			<div class="sm:col-span-2">
+			<div class="sm:col-span-2 lg:col-span-4">
 				<button class="btn-primary w-full sm:w-auto">Hinzufügen</button>
 			</div>
 		</form>
@@ -277,8 +283,8 @@
 	{/if}
 </section>
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

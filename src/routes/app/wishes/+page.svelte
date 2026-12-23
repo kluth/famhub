@@ -7,6 +7,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
 
@@ -82,7 +83,7 @@
 				</span>
 			{/if}
 		</h2>
-		{#if at === 'wish'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+		{#if at === 'wish'}<div class="px-4 pt-3">{@render feedback(['url'])}</div>{/if}
 		{#if !wishes.length}
 			<p class="px-4 pt-2 text-sm font-semibold">Noch keine Wünsche.</p>
 			<p class="px-4 text-sm text-muted">
@@ -189,7 +190,10 @@
 						placeholder="https://"
 						autocomplete="url"
 						enterkeyhint="next"
+						aria-invalid={(at === 'wish' && form?.field === 'url') || undefined}
+						aria-describedby={at === 'wish' && form?.field === 'url' ? 'url-fehler' : undefined}
 					/>
+					{#if at === 'wish'}<FieldError {form} name="url" />{/if}
 				</div>
 				<div>
 					<label class="label" for="w-note">Hinweis (optional)</label>
@@ -302,8 +306,8 @@
 	{/if}
 {/if}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

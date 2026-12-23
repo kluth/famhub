@@ -4,6 +4,7 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import {
 		CARRIERS,
@@ -89,7 +90,10 @@
 					autocapitalize="characters"
 					spellcheck="false"
 					enterkeyhint="next"
+					aria-invalid={(at === 'add' && form?.field === 'number') || undefined}
+					aria-describedby={at === 'add' && form?.field === 'number' ? 'number-fehler' : undefined}
 				/>
+				{#if at === 'add'}<FieldError {form} name="number" />{/if}
 			</div>
 			<div>
 				<label class="label" for="p-carrier">Paketdienst</label>
@@ -121,7 +125,7 @@
 				</select>
 			</div>
 		</div>
-		{#if at === 'add'}{@render feedback()}{/if}
+		{#if at === 'add'}{@render feedback(['number'])}{/if}
 		<button class="btn-primary w-full sm:w-auto sm:self-start">Hinzufügen</button>
 	</form>
 </section>
@@ -174,13 +178,13 @@
 					/>
 				</label>
 				<button class="btn-secondary">Prüfen & speichern</button>
-				{#if at === 'dhl'}<div class="basis-full">{@render feedback()}</div>{/if}
 				{#if data.hasDhlKey}
 					<button class="btn-ghost text-danger" name="clear" value="1">Entfernen</button>
 				{/if}
 			</form>
 		</div>
 	</details>
+	{#if at === 'dhl'}{@render feedback()}{/if}
 {/if}
 
 {#snippet row(p: Parcel)}
@@ -244,8 +248,8 @@
 	</li>
 {/snippet}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

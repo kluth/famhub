@@ -6,6 +6,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { enhanced } from '#lib/forms.js';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { POLLEN_TYPES, levelWord, pollenLabel, pollenRegionName, uvWord } from '#lib/health.js';
@@ -52,6 +53,7 @@
 				if (result.type === 'success') after?.();
 			};
 		};
+	const medKey = (m: { id: string } | null) => (m ? `med-${m.id}` : 'meds-new');
 	const confirmRemove =
 		(name: string): SubmitFunction =>
 		({ cancel }) => {
@@ -129,7 +131,9 @@
 
 <section class="card p-0" aria-labelledby="meds-heading">
 	<h2 id="meds-heading" class="px-4 pt-4 text-lg font-bold">Medikamente</h2>
-	{#if at === 'meds'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+	{#if at === 'meds' || (at?.startsWith('med') && form && 'saved' in form)}
+		<div class="px-4 pt-3">{@render feedback()}</div>
+	{/if}
 	{#if !running.length}
 		<p class="p-4 text-sm text-muted">
 			Gerade nimmt niemand etwas regelmäßig. Tragt Antibiotika, Fiebersaft oder Dauermedikamente ein
@@ -216,7 +220,7 @@
 		action={m ? '?/update' : '?/add'}
 		class="grid gap-3 sm:grid-cols-2"
 		{@attach enhanced(
-			from('meds', !m, () => {
+			from(medKey(m), !m, () => {
 				if (m) editing = null;
 			})
 		)}
@@ -264,7 +268,9 @@
 				aria-describedby="med-times-hint-{m?.id ?? 'new'}"
 				value={m?.times.join(', ') ?? ''}
 				disabled={m ? m.asNeeded : asNeeded}
+				aria-invalid={(at === medKey(m) && form?.field === 'times') || undefined}
 			/>
+			{#if at === medKey(m)}<FieldError {form} name="times" />{/if}
 			<p class="mt-1 text-sm text-muted" id="med-times-hint-{m?.id ?? 'new'}">
 				Mehrere mit Komma trennen.
 			</p>
@@ -295,7 +301,9 @@
 				name="endOn"
 				type="date"
 				value={m?.endOn ?? ''}
+				aria-invalid={(at === medKey(m) && form?.field === 'endOn') || undefined}
 			/>
+			{#if at === medKey(m)}<FieldError {form} name="endOn" />{/if}
 		</div>
 		{#if !m}
 			<div>
@@ -323,6 +331,9 @@
 				value={m?.note ?? ''}
 			/>
 		</div>
+		{#if at === medKey(m) && form && 'error' in form}
+			<div class="sm:col-span-2"><FormError {form} fields={['times', 'endOn']} /></div>
+		{/if}
 		<div class="sm:col-span-2">
 			<button class="btn-primary w-full sm:w-auto">{m ? 'Speichern' : 'Eintragen'}</button>
 		</div>
@@ -482,8 +493,8 @@
 	{/if}
 </section>
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}
