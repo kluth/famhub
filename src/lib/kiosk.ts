@@ -68,6 +68,21 @@ export async function kioskSession(
 	}
 }
 
+/** Abgeschickte Tablet-Formulare, deren Antwort noch aussteht */
+const inflight = new Set<Promise<void>>();
+
+/**
+ * Warten, bis abgeschickte Formulare beantwortet sind (höchstens `maxMs`) – erst danach darf
+ * sich das Tablet abmelden, sonst käme die Abmeldung womöglich vor der Stimme an.
+ */
+export async function kioskSettled(maxMs = 5000): Promise<void> {
+	if (!inflight.size) return;
+	await Promise.race([
+		Promise.allSettled([...inflight]),
+		new Promise((resolve) => setTimeout(resolve, maxMs))
+	]);
+}
+
 /** Formular-Handler für Kiosk-Seiten: Fehler als Hinweis anzeigen, Erfolg melden. */
 export function kioskSubmit(
 	ctx: KioskContext,
@@ -77,13 +92,21 @@ export function kioskSubmit(
 		// Für wen das Tablet die Aktion hält – der Server lehnt ab, wenn inzwischen
 		// jemand anderes angemeldet ist (siehe requireKioskMember)
 		formData.set(KIOSK_AS, ctx.activeMember?.id ?? '');
+		let done = () => {};
+		const pending = new Promise<void>((resolve) => (done = resolve));
+		inflight.add(pending);
 		return async ({ result, update }) => {
-			await update({ reset: false, invalidateAll: true });
-			if (result.type === 'success') onSuccess?.(result.data);
-			else if (result.type === 'failure') {
-				const error = (result.data as { error?: string } | undefined)?.error;
-				ctx.notify(error ?? 'Das hat nicht geklappt.');
-			} else if (result.type === 'error') ctx.notify('Fehler – bitte nochmal versuchen.');
+			try {
+				await update({ reset: false, invalidateAll: true });
+				if (result.type === 'success') onSuccess?.(result.data);
+				else if (result.type === 'failure') {
+					const error = (result.data as { error?: string } | undefined)?.error;
+					ctx.notify(error ?? 'Das hat nicht geklappt.');
+				} else if (result.type === 'error') ctx.notify('Fehler – bitte nochmal versuchen.');
+			} finally {
+				inflight.delete(pending);
+				done();
+			}
 		};
 	};
 }

@@ -93,24 +93,29 @@
 			const done = tile.done;
 			ctx.withMember(
 				() => (undoTarget = { tile, done }),
-				'Wer macht das rückgängig? Tippe unten auf dein Bild 👇'
+				'Wer macht das rückgängig? Tippe unten auf dein Bild 👇',
+				{ once: true }
 			);
 			return;
 		}
 		const prompt = tile.memberId
 			? `${nameOf(tile.memberId)}, tippe unten auf dein Bild 👇`
 			: 'Wer hat es gemacht? Tippe unten auf dein Bild 👇';
-		ctx.withMember(() => {
-			const me = ctx.activeMember;
-			if (!me) return;
-			if (tile.memberId && tile.memberId !== me.id && me.role !== 'parent') {
-				ctx.notify(`Das ist die Aufgabe von ${nameOf(tile.memberId)}.`);
-				return;
-			}
-			pending = { choreId: tile.chore.id, forMemberId: tile.memberId ?? '' };
-			busy = keyOf(tile);
-			void tick().then(() => completeForm?.requestSubmit());
-		}, prompt);
+		ctx.withMember(
+			() => {
+				const me = ctx.activeMember;
+				if (!me) return;
+				if (tile.memberId && tile.memberId !== me.id && me.role !== 'parent') {
+					ctx.notify(`Das ist die Aufgabe von ${nameOf(tile.memberId)}.`);
+					return;
+				}
+				pending = { choreId: tile.chore.id, forMemberId: tile.memberId ?? '' };
+				busy = keyOf(tile);
+				void tick().then(() => completeForm?.requestSubmit());
+			},
+			prompt,
+			{ once: true }
+		);
 	}
 
 	function celebrate(result: Record<string, unknown> | undefined) {

@@ -158,3 +158,30 @@ export function escortsDone(entries: EscortEntry[], today: string, hm: string): 
 export function escortReason(child: string, kind: EscortKind): string {
 	return `${ESCORT_ICONS[kind]} ${child} ${kind === 'bring' ? 'gebracht' : 'abgeholt'}`;
 }
+
+// ── Fällt aus: krank, Urlaub, Kita zu ───────────────────────────────────────
+
+export const ABSENCE_REASONS = {
+	sick: { icon: '🤒', label: 'krank' },
+	vacation: { icon: '🧳', label: 'Urlaub' },
+	closed: { icon: '🏫', label: 'Kita/Schule zu' },
+	off: { icon: '🏠', label: 'frei' }
+} as const;
+export type AbsenceReason = keyof typeof ABSENCE_REASONS;
+
+export function isAbsenceReason(value: unknown): value is AbsenceReason {
+	return typeof value === 'string' && Object.hasOwn(ABSENCE_REASONS, value);
+}
+
+export type AbsenceLike = { memberId: string; fromDay: string; toDay: string; reason: string };
+
+/** Wer fällt an dem Tag aus – und warum („🤒 krank“) */
+export function absentOn(absences: AbsenceLike[], day: string): Map<string, string> {
+	const out = new Map<string, string>();
+	for (const a of absences) {
+		if (a.fromDay > day || a.toDay < day || out.has(a.memberId)) continue;
+		const r = isAbsenceReason(a.reason) ? ABSENCE_REASONS[a.reason] : ABSENCE_REASONS.off;
+		out.set(a.memberId, `${r.icon} ${r.label}`);
+	}
+	return out;
+}

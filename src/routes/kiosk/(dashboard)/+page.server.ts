@@ -27,6 +27,7 @@ import { morningFor } from '#lib/server/morning.js';
 import {
 	freeChildren,
 	holidayFreeMap,
+	listAbsences,
 	listEscortChanges,
 	listEscortPlan
 } from '#lib/server/escort.js';
@@ -83,7 +84,7 @@ export const load: PageServerLoad = async (event) => {
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
 	]);
-	const [morning, people, plan, changes, school, holidayFree, jar, turnList, pantry] =
+	const [morning, people, plan, changes, school, holidayFree, jar, turnList, pantry, absent] =
 		await Promise.all([
 			morningFor(family, today, events, weather),
 			listFamilyMembers(family.id),
@@ -93,7 +94,8 @@ export const load: PageServerLoad = async (event) => {
 			holidayFreeMap(family.id),
 			openJar(family.id),
 			listTurns(family.id, today),
-			pantryOverview(family.id, today)
+			pantryOverview(family.id, today),
+			listAbsences(family.id, today, today)
 		]);
 	const tomorrow = addDays(today, 1);
 	const [untisLinks, lessons, stops, parcelList] = await Promise.all([
@@ -152,7 +154,7 @@ export const load: PageServerLoad = async (event) => {
 				plan,
 				changes,
 				today,
-				freeChildren(today, family.state, school, holidayFree, childIds)
+				freeChildren(today, family.state, school, holidayFree, childIds, absent)
 			).filter((e) => e.kind === 'pick' && e.status !== 'off')
 		: [];
 	// Offene Aufgaben pro Person (null = „wer mag“)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	absentOn,
 	askNotice,
 	escortDay,
 	escortGaps,
@@ -151,5 +152,23 @@ describe('Punkte fürs Bringen und Abholen', () => {
 	it('Begründung im Punktekonto', () => {
 		expect(escortReason('Lina', 'bring')).toBe('🚸 Lina gebracht');
 		expect(escortReason('Lina', 'pick')).toBe('🏠 Lina abgeholt');
+	});
+});
+
+describe('Fällt aus', () => {
+	const away = [
+		{ memberId: 'lina', fromDay: '2026-12-21', toDay: '2026-12-23', reason: 'sick' },
+		{ memberId: 'ben', fromDay: '2026-12-23', toDay: '2026-12-23', reason: 'closed' },
+		{ memberId: 'ben', fromDay: '2026-12-23', toDay: '2026-12-30', reason: 'kaputt' }
+	];
+	it('gilt von–bis einschließlich, erster Grund zählt', () => {
+		expect([...absentOn(away, '2026-12-20')]).toEqual([]);
+		expect(absentOn(away, '2026-12-21').get('lina')).toBe('🤒 krank');
+		expect([...absentOn(away, '2026-12-23')]).toEqual([
+			['lina', '🤒 krank'],
+			['ben', '🏫 Kita/Schule zu']
+		]);
+		// Unbekannter Grund: einfach frei
+		expect([...absentOn(away, '2026-12-24')]).toEqual([['ben', '🏠 frei']]);
 	});
 });

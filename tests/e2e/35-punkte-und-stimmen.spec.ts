@@ -202,3 +202,85 @@ test('Bringen und Abholen geben Punkte, sobald die Zeit vorbei ist', async () =>
 	await parent.goto('/app/chores/rewards');
 	await expect(parent.getByText('🚸 Ben gebracht')).toBeVisible();
 });
+
+test('Fällt aus (krank): Tag frei, schon vergebene Punkte zurück – gelöscht: wieder da', async () => {
+	await parent.goto('/app/escort');
+	test.skip(
+		await parent.getByTestId('escort-day').first().getByText('🏖️').isVisible(),
+		'Heute ist frei'
+	);
+	const withPoints = await points('Mama');
+	await parent.goto('/app/escort');
+	const box = parent.getByTestId('escort-absences');
+	await box.getByLabel('Kind').selectOption({ label: 'Ben' });
+	await box.getByLabel('Grund').selectOption({ label: '🤒 krank' });
+	await box.getByRole('button', { name: 'Eintragen' }).click();
+	await expect(
+		parent.getByText('Eingetragen – Bringen und Abholen fallen dann aus.')
+	).toBeVisible();
+	await expect(box.getByTestId('absence')).toContainText('Ben 🤒 krank');
+	const today = parent.getByTestId('escort-day').first();
+	await expect(today.getByTestId('escort-absent')).toHaveText('Ben: 🤒 krank');
+	await expect(today.getByTestId('escort-entry')).toHaveCount(0);
+
+	// Mamas Punkte fürs Bringen werden zurückgebucht
+	await parent.goto('/app/escort');
+	await expect.poll(() => points('Mama')).toBe(withPoints - 3);
+	await parent.goto('/app/chores/rewards');
+	await expect(parent.getByText('↩️ 🚸 Ben gebracht (fiel aus)')).toBeVisible();
+
+	// War doch nicht krank: löschen – die Punkte kommen wieder
+	await parent.goto('/app/escort');
+	await box.getByRole('button', { name: 'Ben: Ausfall löschen' }).click();
+	await expect(parent.getByText('Gelöscht – es gilt wieder der Wochenplan.')).toBeVisible();
+	await parent.goto('/app/escort');
+	await expect.poll(() => points('Mama')).toBe(withPoints);
+
+	// Falsche Eingaben lehnt der Server ab (das Formular lässt sie gar nicht erst zu)
+	const soon = (days: number) =>
+		new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+	for (const [form, error] of [
+		[{ memberId: ids.Ben, from: '2020-01-01', reason: 'sick' }, 'Frühestens ab gestern.'],
+		[{ memberId: ids.Ben, from: soon(6), to: soon(5), reason: 'sick' }, 'nach „von“'],
+		[{ memberId: ids.Ben, from: soon(5), to: soon(80), reason: 'sick' }, 'Höchstens 60 Tage'],
+		[{ memberId: ids.Ben, from: '2099-01-01', reason: 'sick' }, 'ein Jahr im Voraus'],
+		[{ memberId: ids.Mama, from: soon(5), reason: 'sick' }, 'Bitte ein Kind wählen.'],
+		[{ memberId: ids.Ben, from: soon(5), reason: 'blau' }, 'Bitte einen Grund wählen.']
+	] as const) {
+		const res = await parent.request.post('/app/escort?/absence', { form, headers: ACTION });
+		const body = (await res.json()) as { type: string; data: string };
+		expect(body.type).toBe('failure');
+		expect(body.data).toContain(error);
+	}
+});
+
+test('Aufgaben am Tablet: jede Erledigung fragt neu, wer es war', async () => {
+	await gotoReady(parent, '/app/chores');
+	await parent.getByRole('button', { name: 'Neue Aufgabe' }).click();
+	const form = parent.locator('form[action="?/create"]');
+	await form.getByRole('button', { name: '🪥 Zähne putzen' }).click();
+	await form.getByRole('button', { name: '⭐ 5', exact: true }).click();
+	await form.getByText('Jeder für sich').click();
+	await form.getByRole('button', { name: 'Aufgabe anlegen' }).click();
+	await expect(parent.getByRole('button', { name: 'Neue Aufgabe' })).toBeVisible();
+	const before = { lina: await points('Lina'), ben: await points('Ben') };
+
+	await gotoReady(tablet, '/kiosk/chores');
+	const brush = (child: string) =>
+		tablet
+			.getByRole('region', { name: `Aufgaben von ${child}` })
+			.getByRole('button', { name: /^Zähne putzen/ });
+	// Lina hakt ab (erst fragt das Tablet, wer es war)
+	await brush('Lina').click();
+	await expect(tablet.getByText('Lina, tippe unten auf dein Bild 👇')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
+	await expect.poll(() => points('Lina')).toBe(before.lina + 5);
+
+	// Gleich danach Ben – Lina ist noch angemeldet, trotzdem fragt das Tablet neu
+	await brush('Ben').click();
+	await expect(tablet.getByText('Ben, tippe unten auf dein Bild 👇')).toBeVisible();
+	await expect(tablet.getByText('Das ist die Aufgabe von Ben.')).toBeHidden();
+	await tablet.getByTestId('member-Ben').click();
+	await expect.poll(() => points('Ben')).toBe(before.ben + 5);
+	expect(await points('Lina')).toBe(before.lina + 5);
+});

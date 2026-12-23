@@ -138,6 +138,8 @@ export type FreeContext = {
 	state?: string | null;
 	/** Schulferien – nur für Kinder, die in den Ferien frei haben */
 	school?: SchoolHoliday[];
+	/** Eingetragener Ausfall („🤒 krank“) */
+	absent?: string | null;
 };
 
 /**
@@ -149,6 +151,7 @@ export function freeReason(
 	events: MorningEvent[],
 	ctx: FreeContext = {}
 ): string | null {
+	if (ctx.absent) return ctx.absent;
 	const holiday = holidayName(date, ctx.state ?? null);
 	if (holiday) return holiday;
 	const ferien = schoolHolidayOn(date, ctx.school ?? []);

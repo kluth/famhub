@@ -42,6 +42,9 @@ describe('Feiertage und freie Tage', () => {
 		// Landesweite Feiertage nur mit Bundesland
 		expect(freeReason('2026-11-01', [])).toBe(null);
 		expect(freeReason('2027-11-01', [], { state: 'DE-NW' })).toBe('Allerheiligen');
+		// Eingetragener Ausfall geht vor
+		expect(freeReason('2026-12-25', [], { absent: '🤒 krank' })).toBe('🤒 krank');
+		expect(freeReason('2026-11-02', [], { absent: null })).toBe(null);
 		// Schulferien
 		const school = [{ name: 'Weihnachtsferien', start: '2026-12-23', end: '2027-01-06' }];
 		expect(freeReason('2026-12-22', [], { school })).toBe(null);

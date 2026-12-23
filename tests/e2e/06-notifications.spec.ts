@@ -181,9 +181,10 @@ test('Eingelöste Belohnung lässt sich direkt in der Mitteilung erfüllen', asy
 	await expect(parent.getByRole('listitem').filter({ hasText: 'Zimmer aufgeräumt' })).toBeVisible();
 
 	await gotoReady(tablet, '/kiosk/rewards');
-	if (await tablet.getByText('Wer bist du?').isVisible())
-		await tablet.getByTestId('member-Lina').click();
+	// Einlösen fragt jedes Mal, wer es ist
 	await tablet.getByRole('button', { name: 'Eis, 5 Punkte' }).click();
+	await expect(tablet.getByText('Wer möchte etwas einlösen?')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
 	await tablet
 		.getByRole('dialog', { name: 'Belohnung einlösen' })
 		.getByRole('button', { name: 'Einlösen' })

@@ -7,9 +7,12 @@ import { families } from '#lib/server/db/schema.js';
 import { publish } from '#lib/server/events.js';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import {
+	addAbsence,
 	changeEscort,
 	freeChildren,
 	holidayFreeMap,
+	listAbsences,
+	removeAbsence,
 	listEscortChanges,
 	listEscortPlan,
 	saveEscortPlan
@@ -20,7 +23,7 @@ import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
-import { escortDay } from '#lib/escort.js';
+import { absentOn, escortDay } from '#lib/escort.js';
 import { holidayName, schoolHolidayOn } from '#lib/holidays.js';
 import { liveKey } from '#lib/live-topics.js';
 
@@ -33,19 +36,21 @@ export const load: PageServerLoad = async (event) => {
 	const until = addDays(today, DAYS - 1);
 	// Wer heute schon gebracht/abgeholt hat, bekommt seine Punkte (sonst alle paar Minuten)
 	await creditEscortsFor(family).catch((e: unknown) => console.error('Punkte fürs Bringen', e));
-	const [people, plan, changes, school, holidayFree] = await Promise.all([
+	const [people, plan, changes, school, holidayFree, away] = await Promise.all([
 		listFamilyMembers(family.id),
 		listEscortPlan(family.id),
 		listEscortChanges(family.id, today, until),
 		schoolHolidaysFor(family.state),
-		holidayFreeMap(family.id)
+		holidayFreeMap(family.id),
+		listAbsences(family.id, addDays(today, -1), addDays(today, 400))
 	]);
 	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
 	const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i)).map((day) => {
-		const free = freeChildren(day, family.state, school, holidayFree, childIds);
+		const free = freeChildren(day, family.state, school, holidayFree, childIds, away);
 		return {
 			day,
 			off: holidayName(day, family.state) ?? schoolHolidayOn(day, school)?.name ?? null,
+			absent: [...absentOn(away, day)].map(([memberId, label]) => ({ memberId, label })),
 			entries: escortDay(childIds, plan, changes, day, free)
 		};
 	});
@@ -53,6 +58,15 @@ export const load: PageServerLoad = async (event) => {
 		today,
 		me: member.id,
 		escortPoints: family.escortPoints,
+		absences: away
+			.filter((a) => a.toDay >= today)
+			.map(({ id, memberId, fromDay, toDay, reason }) => ({
+				id,
+				memberId,
+				fromDay,
+				toDay,
+				reason
+			})),
 		people: people.map(publicMember),
 		plan: plan.map(({ memberId, weekday, kind, escortId, time }) => ({
 			memberId,
@@ -80,6 +94,27 @@ export const actions: Actions = {
 				? `Jedes Bringen und Abholen gibt jetzt ${points} Punkte.`
 				: 'Bringen und Abholen geben keine Punkte mehr.'
 		};
+	},
+	absence: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await addAbsence(family, member, form);
+			return { saved: 'Eingetragen – Bringen und Abholen fallen dann aus.' };
+		} catch (e) {
+			return formFail(e, {
+				memberId: raw(form, 'memberId'),
+				from: raw(form, 'from'),
+				to: raw(form, 'to'),
+				reason: raw(form, 'reason')
+			});
+		}
+	},
+	removeAbsence: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await removeAbsence(family.id, raw(form, 'id'));
+		return { saved: 'Gelöscht – es gilt wieder der Wochenplan.' };
 	},
 	plan: async (event) => {
 		const { family } = requireParent(event);

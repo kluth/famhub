@@ -1310,6 +1310,27 @@ export const escortChanges = pgTable(
 	]
 );
 
+/** Ein Kind fällt aus (krank, Urlaub, Kita zu …): kein Bringen/Abholen, kein Morgenplan */
+export const absences = pgTable(
+	'absences',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		fromDay: text('from_day').notNull(),
+		toDay: text('to_day').notNull(),
+		/** sick | vacation | closed | off */
+		reason: text('reason').notNull(),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('absences_family_idx').on(t.familyId, t.toDay)]
+);
+
 /** Mitbringsel für einen bestimmten Tag (z. B. aus einem Elternbrief) */
 export const packItems = pgTable(
 	'pack_items',

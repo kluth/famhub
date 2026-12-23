@@ -173,7 +173,8 @@ Gewünscht, in dieser Reihenfolge:
 
 Bewusst nicht: Taschengeld, Bildschirmzeit, Lese-Tracker, „Bin unterwegs“, Home Assistant, Waschmaschine, Strompreis, E-Mail-Postfach. Das Smart-Home-Paket ist zurückgestellt.
 
-Weitere Ideen aus dem Brainstorming, noch nicht gewählt: Statusampel und externes Backup mit Wiederherstellungstest, Gastzugang für Oma/Babysitter, ruhigere Startseite je Tageszeit, Familienzeit-Modus, Gesundheitsakte/Impfwecker, Packlisten, Wochenbriefing, Gefühls-Check-in, Jahresrückblick.
+35. ✅ **Fällt aus (krank, Urlaub, Kita zu) und jedes Mal neu fragen** (Tabelle `absences`: Kind, `from_day`–`to_day`, `reason` sick/vacation/closed/off; `addAbsence`/`removeAbsence` unter _Bringen & Abholen_, nur Eltern, ab gestern, höchstens 60 Tage am Stück und ein Jahr im Voraus. `freeChildren` und `freeReason` (Morgenansicht) zählen Ausfälle als frei. `creditEscortsFor` gleicht ab: Gutschriften für gestern/heute, die nicht mehr passen (Ausfall, „Fällt aus“, jemand anderes), werden gelöscht und mit `points_ledger.kind = 'undo'` zurückgebucht, dann neu vergeben. Tablet: Aufgaben abhaken, Rückgängig und Belohnung einlösen nutzen `withMember(…, { once: true })`; bevor das Tablet abmeldet und neu fragt, wartet es auf noch laufende Formulare (`kioskSettled`))
+    Weitere Ideen aus dem Brainstorming, noch nicht gewählt: Statusampel und externes Backup mit Wiederherstellungstest, Gastzugang für Oma/Babysitter, ruhigere Startseite je Tageszeit, Familienzeit-Modus, Gesundheitsakte/Impfwecker, Packlisten, Wochenbriefing, Gefühls-Check-in, Jahresrückblick.
 
 ## 8. Offene Punkte / Risiken
 

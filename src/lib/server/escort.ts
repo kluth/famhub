@@ -3,6 +3,7 @@ import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
 import {
+	absences,
 	escortChanges,
 	escortPlan,
 	families,
@@ -23,12 +24,15 @@ import { holidayName, schoolHolidayOn, type SchoolHoliday } from '#lib/holidays.
 import {
 	ESCORT_KINDS,
 	TIME,
+	absentOn,
 	askNotice,
 	escortDay,
 	escortGaps,
 	gapNotice,
+	isAbsenceReason,
 	isEscortKind,
 	takenNotice,
+	type AbsenceLike,
 	type EscortKind
 } from '#lib/escort.js';
 
@@ -188,17 +192,84 @@ export async function changeEscort(
 	}
 }
 
-/** Kinder, die an diesem Tag frei haben (Feiertag, Ferien bei Schulkindern) */
+/** Kinder, die an diesem Tag frei haben (Feiertag, Ferien bei Schulkindern, eingetragener Ausfall) */
 export function freeChildren(
 	day: string,
 	state: string | null,
 	school: SchoolHoliday[],
 	holidayFree: Map<string, boolean>,
-	childIds: string[]
+	childIds: string[],
+	absences: AbsenceLike[] = []
 ): Set<string> {
 	if (holidayName(day, state)) return new Set(childIds);
+	const absent = absentOn(absences, day);
 	const ferien = schoolHolidayOn(day, school);
-	return new Set(ferien ? childIds.filter((id) => holidayFree.get(id) ?? true) : []);
+	return new Set(
+		childIds.filter((id) => absent.has(id) || (!!ferien && (holidayFree.get(id) ?? true)))
+	);
+}
+
+// ── Fällt aus ───────────────────────────────────────────────────────────────
+
+/** Ausfälle, die den Zeitraum berühren */
+export function listAbsences(familyId: string, from: string, to: string) {
+	return db
+		.select()
+		.from(absences)
+		.where(
+			and(eq(absences.familyId, familyId), lte(absences.fromDay, to), gte(absences.toDay, from))
+		)
+		.orderBy(asc(absences.fromDay));
+}
+
+/** Längstens so viele Tage am Stück */
+const MAX_ABSENCE_DAYS = 60;
+
+/** Formular: Kind, von, bis (leer: nur ein Tag), Grund. Ab gestern (Punkte werden korrigiert). */
+export async function addAbsence(
+	family: Pick<Family, 'id' | 'timezone'>,
+	actor: Pick<Member, 'id'>,
+	form: FormData
+) {
+	const childId = raw(form, 'memberId');
+	const fromDay = raw(form, 'from');
+	const toDay = raw(form, 'to') || fromDay;
+	const reason = raw(form, 'reason');
+	if (!UUID.test(childId)) throw new FormError('Bitte ein Kind wählen.', 'memberId');
+	const [child] = await db
+		.select({ id: members.id, role: members.role })
+		.from(members)
+		.where(and(eq(members.id, childId), eq(members.familyId, family.id)));
+	if (!child || child.role !== 'child') throw new FormError('Bitte ein Kind wählen.', 'memberId');
+	if (!DATE.test(fromDay)) throw new FormError('Bitte ein Datum angeben.', 'from');
+	if (!DATE.test(toDay) || toDay < fromDay) {
+		throw new FormError('„Bis“ muss nach „von“ liegen.', 'to');
+	}
+	const today = todayFor(family);
+	if (fromDay < addDays(today, -1)) {
+		throw new FormError('Frühestens ab gestern.', 'from');
+	}
+	if (toDay > addDays(today, 365)) throw new FormError('Höchstens ein Jahr im Voraus.', 'to');
+	if (toDay > addDays(fromDay, MAX_ABSENCE_DAYS - 1)) {
+		throw new FormError(`Höchstens ${MAX_ABSENCE_DAYS} Tage am Stück.`, 'to');
+	}
+	if (!isAbsenceReason(reason)) throw new FormError('Bitte einen Grund wählen.', 'reason');
+	await db.insert(absences).values({
+		familyId: family.id,
+		memberId: child.id,
+		fromDay,
+		toDay,
+		reason,
+		createdBy: actor.id
+	});
+	publish(family.id, 'morning');
+}
+
+/** Ausfall löschen („wieder da“) */
+export async function removeAbsence(familyId: string, id: string) {
+	if (!UUID.test(id)) return;
+	await db.delete(absences).where(and(eq(absences.id, id), eq(absences.familyId, familyId)));
+	publish(familyId, 'morning');
 }
 
 export async function holidayFreeMap(familyId: string): Promise<Map<string, boolean>> {
@@ -229,7 +300,8 @@ export async function sendEscortGaps(now = new Date()) {
 			family.state,
 			await schoolHolidaysFor(family.state),
 			await holidayFreeMap(family.id),
-			childIds
+			childIds,
+			await listAbsences(family.id, tomorrow, tomorrow)
 		);
 		const gaps = escortGaps(escortDay(childIds, plan, changes, tomorrow, free));
 		if (!gaps.length) continue;

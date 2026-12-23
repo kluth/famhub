@@ -15,8 +15,8 @@ import { FormError, raw, str } from './validation.js';
 import type { EventItem } from './calendar.js';
 import type { Weather } from './weather.js';
 import { schoolHolidaysFor } from './holidays.js';
-import { listEscortChanges, listEscortPlan } from './escort.js';
-import { resolveEscort } from '#lib/escort.js';
+import { listAbsences, listEscortChanges, listEscortPlan } from './escort.js';
+import { absentOn, resolveEscort } from '#lib/escort.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { localDate, localTime, zonedToUtc } from '#lib/time.js';
 import {
@@ -290,24 +290,28 @@ export async function morningFor(
 	weather: Weather | null,
 	now = new Date()
 ): Promise<MorningView> {
-	const [plans, rules, progress, school, dated, escortPlan, escortChanges] = await Promise.all([
-		listPlans(family.id),
-		listPackRules(family.id),
-		db
-			.select()
-			.from(morningProgress)
-			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, day))),
-		schoolHolidaysFor(family.state),
-		listPackItems(family.id, day),
-		listEscortPlan(family.id),
-		listEscortChanges(family.id, day, day)
-	]);
+	const [plans, rules, progress, school, dated, escortPlan, escortChanges, away] =
+		await Promise.all([
+			listPlans(family.id),
+			listPackRules(family.id),
+			db
+				.select()
+				.from(morningProgress)
+				.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, day))),
+			schoolHolidaysFor(family.state),
+			listPackItems(family.id, day),
+			listEscortPlan(family.id),
+			listEscortChanges(family.id, day, day),
+			listAbsences(family.id, day, day)
+		]);
+	const absent = absentOn(away, day);
 	const today = weather?.days.find((d) => d.date === day) ?? null;
 	const children = plans.map((plan): MorningChildView => {
 		const { own, shared } = eventsFor(plan.memberId, events, day, family.timezone);
 		const leave = leavePlan(day, plan.leaveTimes, plan.travelMinutes, [...own, ...shared], {
 			state: family.state,
-			school: plan.holidayFree ? school : []
+			school: plan.holidayFree ? school : [],
+			absent: absent.get(plan.memberId) ?? null
 		});
 		const done = progress.find((p) => p.memberId === plan.memberId);
 		const pack = leave.leaveAt

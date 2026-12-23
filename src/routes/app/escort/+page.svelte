@@ -2,22 +2,29 @@
 	import type { SubmitFunction } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import { WEEKDAYS } from '#lib/chores/schedule.js';
 	import {
+		ABSENCE_REASONS,
 		ESCORT_ICONS,
 		ESCORT_KINDS,
 		ESCORT_LABELS,
+		shortDay,
+		type AbsenceReason,
 		type EscortEntry,
 		type EscortKind
 	} from '#lib/escort.js';
+	import { addDays } from '#lib/chores/schedule.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const isParent = $derived(data.member?.role === 'parent');
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
-	const shown = $derived(data.days.filter((d) => d.entries.length > 0 || d.off));
+	const shown = $derived(
+		data.days.filter((d) => d.entries.length > 0 || d.off || d.absent.length > 0)
+	);
 	const gaps = $derived(
 		data.days.reduce((n, d) => n + d.entries.filter((e) => e.status === 'open').length, 0)
 	);
@@ -41,6 +48,8 @@
 			at = key;
 			return async ({ update }) => update({ reset });
 		};
+	const yesterday = $derived(addDays(data.today, -1));
+	const short = (day: string) => shortDay(day);
 	const keyOf = (e: EscortEntry) => `${e.day}-${e.memberId}-${e.kind}`;
 
 	type Person = (typeof data.people)[number];
@@ -131,6 +140,83 @@
 
 {#if children.length}
 	{#if isParent}
+		<section class="space-y-3 card" aria-labelledby="absence-heading" data-testid="escort-absences">
+			<h2 id="absence-heading" class="text-lg font-bold">Fällt aus</h2>
+			<p class="text-sm text-muted">
+				Krank, Urlaub, Kita oder Schule zu: In der Zeit muss niemand bringen oder abholen, es gibt
+				keine Warnung, keine Punkte und keinen Morgenplan. Schon vergebene Punkte für gestern und
+				heute werden zurückgebucht.
+			</p>
+			{#if data.absences.length}
+				<ul class="divide-y divide-line">
+					{#each data.absences as a (a.id)}
+						<li class="flex items-center gap-3 py-2" data-testid="absence">
+							<span class="min-w-0 grow">
+								<span class="font-semibold">{person(a.memberId)?.displayName}</span>
+								{ABSENCE_REASONS[a.reason as AbsenceReason]?.icon ?? '🏠'}
+								{ABSENCE_REASONS[a.reason as AbsenceReason]?.label ?? 'frei'} ·
+								{a.fromDay === a.toDay
+									? short(a.fromDay)
+									: `${short(a.fromDay)} – ${short(a.toDay)}`}
+							</span>
+							<form method="POST" action="?/removeAbsence" {@attach enhanced(from('absence'))}>
+								<input type="hidden" name="id" value={a.id} />
+								<button
+									class="btn-secondary px-3"
+									aria-label="{person(a.memberId)?.displayName}: Ausfall löschen"
+								>
+									Löschen
+								</button>
+							</form>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<form
+				method="POST"
+				action="?/absence"
+				class="grid gap-3 sm:grid-cols-2"
+				{@attach enhanced(from('absence'))}
+			>
+				<div>
+					<label class="label" for="absence-child">Kind</label>
+					<select class="input" id="absence-child" name="memberId">
+						{#each children as c (c.id)}<option value={c.id}>{c.displayName}</option>{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="absence-reason">Grund</label>
+					<select class="input" id="absence-reason" name="reason">
+						{#each Object.entries(ABSENCE_REASONS) as [value, r] (value)}
+							<option {value}>{r.icon} {r.label}</option>
+						{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="absence-from">Von</label>
+					<input
+						class="input"
+						id="absence-from"
+						name="from"
+						type="date"
+						min={yesterday}
+						value={data.today}
+						required
+					/>
+					{#if at === 'absence'}<FieldError {form} name="from" />{/if}
+				</div>
+				<div>
+					<label class="label" for="absence-to">Bis (leer: nur ein Tag)</label>
+					<input class="input" id="absence-to" name="to" type="date" min={yesterday} />
+					{#if at === 'absence'}<FieldError {form} name="to" />{/if}
+				</div>
+				<div class="sm:col-span-2">
+					<button class="btn-primary w-full sm:w-auto">Eintragen</button>
+				</div>
+			</form>
+			{#if at === 'absence'}{@render feedback(['from', 'to'])}{/if}
+		</section>
+
 		<section class="space-y-3" aria-labelledby="plan-heading">
 			<h2 id="plan-heading" class="text-lg font-bold">Wochenplan</h2>
 			{#each children as child (child.id)}
@@ -323,6 +409,11 @@
 			{dayLabel(day.day)}
 			{#if day.off}<span class="ml-1 normal-case">· 🏖️ {day.off}</span>{/if}
 		</h2>
+		{#if day.absent.length}
+			<p class="text-sm text-muted" data-testid="escort-absent">
+				{day.absent.map((a) => `${person(a.memberId)?.displayName ?? '?'}: ${a.label}`).join(' · ')}
+			</p>
+		{/if}
 		{#if day.entries.length === 0}
 			<p class="text-sm text-muted">Frei – niemand muss los.</p>
 		{:else}
@@ -335,8 +426,8 @@
 	</section>
 {/snippet}
 
-{#snippet feedback()}
-	<FormError {form} />
+{#snippet feedback(fields: string[] = [])}
+	<FormError {form} {fields} />
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}

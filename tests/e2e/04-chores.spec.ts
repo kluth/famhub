@@ -97,20 +97,27 @@ test('Kind hakt am Tablet ab und bekommt Punkte – live in der App', async () =
 });
 
 test('Fremde Aufgaben, „wer mag“ und Rückgängig', async () => {
+	// Jedes Abhaken fragt neu, wer es war – auch wenn Lina noch angemeldet ist
 	const tom = tablet.getByRole('region', { name: 'Aufgaben von Tom' });
 	await tom.getByRole('button', { name: 'Zähne putzen' }).click();
+	await expect(tablet.getByText('Tom, tippe unten auf dein Bild')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
 	await expect(tablet.getByText('Das ist die Aufgabe von Tom.')).toBeVisible();
 
 	await tablet
 		.getByRole('region', { name: 'Aufgaben für alle' })
 		.getByRole('button', { name: 'Tisch decken' })
 		.click();
+	await expect(tablet.getByText('Wer hat es gemacht? Tippe unten auf dein Bild')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
 	await expect(tablet.getByText('+2 ⭐ Super, Lina!')).toBeVisible();
 	await tablet.getByRole('button', { name: 'Schließen' }).click();
 	await expect(parent.getByTestId('points-Lina')).toHaveText('⭐ 7', { timeout: 10_000 });
 
 	const lina = tablet.getByRole('region', { name: 'Aufgaben von Lina' });
 	await lina.getByRole('button', { name: /^Zähne putzen, \d+ Punkte, erledigt von Lina$/ }).click();
+	await expect(tablet.getByText('Wer macht das rückgängig?')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
 	const dialog = tablet.getByRole('dialog', { name: 'Rückgängig machen' });
 	await dialog.getByRole('button', { name: 'Rückgängig' }).click();
 	await expect(dialog).toBeHidden();
@@ -149,7 +156,11 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 		.getByRole('link', { name: /Belohnung/ })
 		.click();
 	await expect(tablet.getByTestId('my-points')).toHaveText('2');
+	// Einlösen fragt jedes Mal, wer es ist
+	const ask = tablet.getByText('Wer möchte etwas einlösen?');
 	await tablet.getByRole('button', { name: 'Kino, 100 Punkte' }).click();
+	await expect(ask).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
 	await expect(tablet.getByText('Noch 98 Punkte bis „Kino“ – weiter so!')).toBeVisible();
 	await tablet.screenshot({ path: 'test-results/kiosk-belohnungen.png' });
 
@@ -162,6 +173,8 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 	await expect(tablet.getByTestId('my-points')).toHaveText('12', { timeout: 10_000 });
 
 	await tablet.getByRole('button', { name: 'Eis essen, 10 Punkte' }).click();
+	await expect(ask).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
 	const dialog = tablet.getByRole('dialog', { name: 'Belohnung einlösen' });
 	await expect(dialog).toContainText('Danach hast du noch 2 Punkte.');
 	await dialog.getByRole('button', { name: 'Einlösen' }).click();

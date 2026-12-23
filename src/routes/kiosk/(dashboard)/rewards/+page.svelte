@@ -28,12 +28,16 @@
 	});
 
 	function choose(reward: Reward) {
-		ctx.withMember(() => {
-			const points = ctx.activeMember ? (data.points[ctx.activeMember.id] ?? 0) : 0;
-			if (points < reward.cost) {
-				ctx.notify(`Noch ${reward.cost - points} Punkte bis „${reward.title}“ – weiter so! 💪`);
-			} else confirmId = reward.id;
-		}, 'Wer möchte etwas einlösen? Tippe unten auf dein Bild 👇');
+		ctx.withMember(
+			() => {
+				const points = ctx.activeMember ? (data.points[ctx.activeMember.id] ?? 0) : 0;
+				if (points < reward.cost) {
+					ctx.notify(`Noch ${reward.cost - points} Punkte bis „${reward.title}“ – weiter so! 💪`);
+				} else confirmId = reward.id;
+			},
+			'Wer möchte etwas einlösen? Tippe unten auf dein Bild 👇',
+			{ once: true }
+		);
 	}
 
 	function progress(cost: number) {

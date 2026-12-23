@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Bus from '@lucide/svelte/icons/bus';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -35,6 +36,7 @@
 	import {
 		KIOSK_FRESH_MS,
 		kioskSession,
+		kioskSettled,
 		setKioskContext,
 		type KioskMember,
 		type SessionResult
@@ -434,20 +436,36 @@
 		saver = null;
 	}
 
-	async function signedIn() {
-		pinFor = null;
-		pinError = null;
-		notice = null;
-		await invalidateAll();
-		signedIn_.id = data.activeMemberId;
-		signedIn_.at = Date.now();
-		const action = afterSignIn;
-		afterSignIn = null;
-		action?.();
+	/** Läuft gerade eine Anmeldung samt der Aktion danach? */
+	let signingIn: Promise<void> | null = null;
+
+	function signedIn() {
+		const run = (async () => {
+			pinFor = null;
+			pinError = null;
+			notice = null;
+			await invalidateAll();
+			signedIn_.id = data.activeMemberId;
+			signedIn_.at = Date.now();
+			const action = afterSignIn;
+			afterSignIn = null;
+			action?.();
+			// Die Aktion schickt ihr Formular einen Tick später ab
+			await tick();
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		})();
+		signingIn = run;
+		void run.finally(() => {
+			if (signingIn === run) signingIn = null;
+		});
+		return run;
 	}
 
 	/** Vorherige Anmeldung beenden und fragen, wer es ist – dann `action` für diese Person */
 	async function askFresh(action: () => void, prompt: string) {
+		// Erst die laufende Anmeldung und ihre Eingabe fertig werden lassen
+		if (signingIn) await signingIn;
+		await kioskSettled();
 		if (activeMember) {
 			await kioskSession('DELETE');
 			await invalidateAll();
