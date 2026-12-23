@@ -3,6 +3,8 @@
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import FieldError from '#lib/components/FieldError.svelte';
+	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
 	import { VOICE_AI_MODELS } from '#lib/voice/ai.js';
 	import type { SubmitFunction } from '$app/forms';
@@ -10,21 +12,39 @@
 
 	let { data, form }: PageProps = $props();
 	const isParent = $derived(data.member?.role === 'parent');
-	const keep =
-		() =>
-		({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
+	// Mit Bereichs-Überschriften (Eltern) sind Karten eine Ebene tiefer
+	const cardHeading = $derived(isParent && data.family ? 'h3' : 'h2');
+
+	/**
+	 * Welches Formular zuletzt abgeschickt wurde: Erfolg und Fehler erscheinen dort, nicht
+	 * oben auf der langen Seite. Ohne JavaScript (null) bleiben sie oben.
+	 */
+	let where = $state<string | null>(null);
+
+	const keep = (key: string) => () => {
+		where = key;
+		return ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+	};
 
 	/** Wie keep, aber der eingegebene Schlüssel verschwindet nach dem Speichern aus dem Feld */
-	const keepButKey: SubmitFunction =
-		({ formElement }) =>
-		async ({ update, result }) => {
-			await update({ reset: false });
-			if (result.type === 'success') {
-				for (const key of formElement.querySelectorAll<HTMLInputElement>('input[type=password]'))
-					key.value = '';
-			}
+	const keepButKey =
+		(key: string): SubmitFunction =>
+		({ formElement }) => {
+			where = key;
+			return async ({ update, result }) => {
+				await update({ reset: false });
+				if (result.type === 'success') {
+					for (const input of formElement.querySelectorAll<HTMLInputElement>(
+						'input[type=password]'
+					))
+						input.value = '';
+				}
+			};
 		};
+	const mark = (key: string) => () => {
+		where = key;
+	};
 
 	let sampling = $state(false);
 	let sampleNote = $state('');
@@ -69,17 +89,34 @@
 	}
 </script>
 
+{#snippet feedback(key: string | null)}
+	{#if where === key}
+		<FormError {form} />
+		{#if form && 'saved' in form}
+			<p class="alert-success" role="status">{form.saved}</p>
+		{/if}
+	{/if}
+{/snippet}
+
+<svelte:head><title>Einstellungen · FamHub</title></svelte:head>
+
 <h1 class="text-2xl font-bold">Einstellungen</h1>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success">{form.saved}</p>
+{#if isParent && data.family}
+	<nav aria-label="Bereiche der Einstellungen" class="flex flex-wrap gap-2">
+		<a class="chip" href="#familie">Familie & Wetter</a>
+		<a class="chip" href="#tablet">Tablet & Sprache</a>
+		<a class="chip" href="#konto">Mein Konto</a>
+	</nav>
 {/if}
 
+{@render feedback(null)}
+
 {#if isParent && data.family}
+	<h2 id="familie" class="scroll-mt-20 pt-2 eyebrow">Familie & Wetter</h2>
 	<section class="card">
-		<form method="POST" action="?/family" {@attach enhanced(keep)} class="space-y-4">
-			<h2 class="text-lg font-bold">Familie</h2>
+		<form method="POST" action="?/family" {@attach enhanced(keep('family'))} class="space-y-4">
+			<h3 class="text-lg font-bold">Familie</h3>
 			<div>
 				<label class="label" for="name">Familienname</label>
 				<input
@@ -93,7 +130,13 @@
 			</div>
 			<div>
 				<label class="label" for="timezone">Zeitzone</label>
-				<select class="input" id="timezone" name="timezone" value={data.family.timezone}>
+				<select
+					class="input"
+					id="timezone"
+					name="timezone"
+					value={data.family.timezone}
+					aria-invalid={form && 'field' in form && form.field === 'timezone' ? true : undefined}
+				>
 					{#each data.timezones as tz (tz)}<option value={tz}>{tz}</option>{/each}
 				</select>
 			</div>
@@ -118,12 +161,14 @@
 					{/if}
 				</p>
 			</div>
+			{@render feedback('family')}
 			<button class="btn-primary">Speichern</button>
 		</form>
 	</section>
 
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-bold">Standort für das Wetter</h2>
+		<h3 class="text-lg font-bold">Standort für das Wetter</h3>
+		{@render feedback('location')}
 		{#if data.family.locationName}
 			<div class="flex items-center justify-between gap-3">
 				<p class="flex items-center gap-2">
@@ -131,7 +176,7 @@
 						{data.family.locationName}
 					</strong>
 				</p>
-				<form method="POST" action="?/clearLocation" {@attach enhanced()}>
+				<form method="POST" action="?/clearLocation" {@attach enhanced(mark('location'))}>
 					<button class="btn-secondary">Entfernen</button>
 				</form>
 			</div>
@@ -140,7 +185,13 @@
 				Noch kein Standort gesetzt – das Tablet zeigt dann kein Wetter an.
 			</p>
 		{/if}
-		<form method="POST" action="?/searchLocation" {@attach enhanced(keep)} class="flex gap-3">
+		<form
+			method="POST"
+			action="?/searchLocation"
+			{@attach enhanced(keep('location'))}
+			class="flex gap-3"
+			role="search"
+		>
 			<input
 				class="input"
 				name="query"
@@ -162,7 +213,7 @@
 							<form
 								method="POST"
 								action="?/setLocation"
-								{@attach enhanced()}
+								{@attach enhanced(mark('location'))}
 								class="flex items-center justify-between gap-3 py-2"
 							>
 								<input type="hidden" name="locationName" value={locationLabel(r)} />
@@ -182,10 +233,11 @@
 		</p>
 	</section>
 
+	<h2 id="tablet" class="scroll-mt-20 pt-4 eyebrow">Tablet & Sprache</h2>
 	{#if data.signin}
-		<section class="card" id="anmeldung">
-			<form method="POST" action="?/signin" {@attach enhanced(keep)} class="space-y-4">
-				<h2 class="text-lg font-bold">Anmeldung am Tablet</h2>
+		<section class="scroll-mt-20 card" id="anmeldung">
+			<form method="POST" action="?/signin" {@attach enhanced(keep('signin'))} class="space-y-4">
+				<h3 class="text-lg font-bold">Anmeldung am Tablet</h3>
 				<p class="text-sm text-muted">
 					Wer Zahlen noch nicht sicher tippt, kann sich am Tablet auch mit dem Gesicht oder der
 					Stimme anmelden. Eingelernt wird bei jedem Mitglied unter
@@ -215,14 +267,15 @@
 					Tablet jemanden oft nicht, „Locker“ wählen. Kamera und Mikrofon brauchen die
 					https-Adresse.
 				</p>
+				{@render feedback('signin')}
 				<button class="btn-primary">Speichern</button>
 			</form>
 		</section>
 	{/if}
 
 	<section class="card">
-		<form method="POST" action="?/voice" {@attach enhanced(keep)} class="space-y-4">
-			<h2 class="text-lg font-bold">Sprachsteuerung am Tablet</h2>
+		<form method="POST" action="?/voice" {@attach enhanced(keep('voice'))} class="space-y-4">
+			<h3 class="text-lg font-bold">Sprachsteuerung am Tablet</h3>
 			<p class="text-sm text-muted">
 				Die Kinder sagen das Aktivierungswort und dann z. B. „Was gibt es heute zu essen?“, „Ich
 				habe Zähne geputzt“ oder „Schreib Milch auf die Einkaufsliste“. Das Aktivierungswort erkennt
@@ -273,14 +326,20 @@
 				anderen lässt sich das bei <a class="underline" href="/app/members">Mitglieder</a> freischalten.
 				Das Tablet braucht dafür die https-Adresse und Zugriff aufs Mikrofon.
 			</p>
+			{@render feedback('voice')}
 			<button class="btn-primary">Speichern</button>
 		</form>
 	</section>
 
 	{#if data.speech}
-		<section class="space-y-4 card" id="sprachausgabe">
-			<form method="POST" action="?/speech" {@attach enhanced(keepButKey)} class="space-y-4">
-				<h2 class="text-lg font-bold">Erkennen und antworten</h2>
+		<section class="scroll-mt-20 space-y-4 card" id="sprachausgabe">
+			<form
+				method="POST"
+				action="?/speech"
+				{@attach enhanced(keepButKey('speech'))}
+				class="space-y-4"
+			>
+				<h3 class="text-lg font-bold">Erkennen und antworten</h3>
 				<p class="text-sm text-muted">
 					Wer versteht, was am Tablet gesagt wird, und mit welcher Stimme antwortet es? Alles auf
 					eurem Server bleibt im Haus; ElevenLabs klingt natürlicher, braucht aber ein Konto und
@@ -309,7 +368,7 @@
 					{/if}
 				</div>
 				<div class="space-y-3 rounded-control p-3 ring-1 ring-line">
-					<h3 class="font-semibold">ElevenLabs</h3>
+					<h4 class="font-semibold">ElevenLabs</h4>
 					<div>
 						<label class="label" for="elevenKey">API-Schlüssel</label>
 						<input
@@ -353,6 +412,7 @@
 						{/if}
 					{/if}
 				</div>
+				{@render feedback('speech')}
 				<div class="flex flex-wrap items-center gap-3">
 					<button class="btn-primary">Speichern</button>
 					<button type="button" class="btn-secondary" onclick={sample} disabled={sampling}>
@@ -364,7 +424,7 @@
 				{/if}
 			</form>
 			{#if data.speech.hasKey}
-				<form method="POST" action="?/forgetElevenKey" {@attach enhanced(keep)}>
+				<form method="POST" action="?/forgetElevenKey" {@attach enhanced(keep('speech'))}>
 					<button class="btn-ghost text-danger" data-testid="eleven-forget">
 						ElevenLabs-Schlüssel löschen
 					</button>
@@ -374,9 +434,14 @@
 	{/if}
 
 	{#if data.understanding}
-		<section class="space-y-4 card" id="verstehen">
-			<form method="POST" action="?/understanding" {@attach enhanced(keepButKey)} class="space-y-4">
-				<h2 class="text-lg font-bold">Verstehen</h2>
+		<section class="scroll-mt-20 space-y-4 card" id="verstehen">
+			<form
+				method="POST"
+				action="?/understanding"
+				{@attach enhanced(keepButKey('understanding'))}
+				class="space-y-4"
+			>
+				<h3 class="text-lg font-bold">Verstehen</h3>
 				<p class="text-sm text-muted">
 					Das Tablet merkt sich, worüber gerade gesprochen wird: Nach „Wie wird das Wetter?“ reicht
 					ein „Und morgen?“, nach „Schreib Milch auf“ ein „Und Brot“.
@@ -392,7 +457,7 @@
 					<span>Nach einer Antwort kurz weiter zuhören – für Nachfragen wie „Und morgen?“</span>
 				</label>
 				<div class="space-y-3 rounded-control p-3 ring-1 ring-line">
-					<h3 class="font-semibold">Freie Sätze verstehen mit Claude (optional)</h3>
+					<h4 class="font-semibold">Freie Sätze verstehen mit Claude (optional)</h4>
 					<p class="text-sm text-muted">
 						Ohne Schlüssel versteht das Tablet feste Muster. Mit einem Anthropic-Schlüssel versteht
 						es auch „Brauch ich morgen ’ne Jacke?“, „Der Kaffee ist alle“ oder „Ich geh gleich
@@ -445,10 +510,11 @@
 							: 'Kein Schlüssel – das Tablet versteht mit Regeln.'}
 					</p>
 				</div>
+				{@render feedback('understanding')}
 				<button class="btn-primary">Speichern</button>
 			</form>
 			{#if data.understanding.hasKey}
-				<form method="POST" action="?/forgetAiKey" {@attach enhanced(keep)}>
+				<form method="POST" action="?/forgetAiKey" {@attach enhanced(keep('understanding'))}>
 					<button class="btn-ghost text-danger" data-testid="ai-forget">
 						Anthropic-Schlüssel löschen
 					</button>
@@ -458,9 +524,12 @@
 	{/if}
 {/if}
 
+{#if isParent && data.family}
+	<h2 id="konto" class="scroll-mt-20 pt-4 eyebrow">Mein Konto</h2>
+{/if}
 <section class="card">
-	<form method="POST" action="?/account" {@attach enhanced(keep)} class="space-y-4">
-		<h2 class="text-lg font-bold">Mein Konto</h2>
+	<form method="POST" action="?/account" {@attach enhanced(keep('account'))} class="space-y-4">
+		<svelte:element this={cardHeading} class="text-lg font-bold">Mein Konto</svelte:element>
 		<p class="text-sm text-muted">{data.user.email}</p>
 		<div>
 			<label class="label" for="displayName">Name</label>
@@ -471,38 +540,56 @@
 				value={data.user.displayName}
 				required
 				maxlength="60"
+				autocomplete="name"
 			/>
 		</div>
+		{@render feedback('account')}
 		<button class="btn-primary">Speichern</button>
 	</form>
 </section>
 
 <section class="card">
-	<form method="POST" action="?/password" {@attach enhanced()} class="space-y-4">
-		<h2 class="text-lg font-bold">Passwort ändern</h2>
+	<form method="POST" action="?/password" {@attach enhanced(mark('password'))} class="space-y-4">
+		<svelte:element this={cardHeading} class="text-lg font-bold">Passwort ändern</svelte:element>
+		<!-- Für Passwort-Manager: zu welchem Konto das neue Passwort gehört -->
+		<input type="text" name="username" value={data.user.email} autocomplete="username" hidden />
 		<div>
-			<label class="label" for="currentPassword">Aktuelles Passwort</label>
-			<input
-				class="input"
+			<PasswordInput
 				id="currentPassword"
+				label="Aktuelles Passwort"
 				name="currentPassword"
-				type="password"
 				required
 				autocomplete="current-password"
+				enterkeyhint="next"
+				invalid={where === 'password' &&
+					!!form &&
+					'field' in form &&
+					form.field === 'currentPassword'}
+				errorId="currentPassword-fehler"
 			/>
+			{#if where === 'password'}<FieldError {form} name="currentPassword" />{/if}
 		</div>
 		<div>
-			<label class="label" for="newPassword">Neues Passwort (mind. 10 Zeichen)</label>
-			<input
-				class="input"
+			<PasswordInput
 				id="newPassword"
+				label="Neues Passwort"
+				hint="Mindestens 10 Zeichen. Danach werden andere Geräte abgemeldet."
 				name="newPassword"
-				type="password"
-				minlength="10"
+				minlength={10}
 				required
 				autocomplete="new-password"
+				enterkeyhint="done"
+				invalid={where === 'password' && !!form && 'field' in form && form.field === 'newPassword'}
+				errorId="newPassword-fehler"
 			/>
+			{#if where === 'password'}<FieldError {form} name="newPassword" />{/if}
 		</div>
+		{#if where === 'password'}
+			<FormError {form} fields={['currentPassword', 'newPassword']} />
+			{#if form && 'saved' in form}
+				<p class="alert-success" role="status">{form.saved}</p>
+			{/if}
+		{/if}
 		<button class="btn-primary">Passwort ändern</button>
 	</form>
 </section>

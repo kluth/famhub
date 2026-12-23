@@ -50,6 +50,17 @@ async function shoot(
 	writeFileSync(`${DIR}/index.json`, JSON.stringify(index, null, '\t'));
 }
 
+/** Warten, bis der Service Worker die Seite steuert (für Offline-Aufnahmen) */
+async function swControlled(page: Page) {
+	await page.evaluate(async () => {
+		await navigator.serviceWorker.ready;
+		if (navigator.serviceWorker.controller) return;
+		await new Promise((resolve) =>
+			navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })
+		);
+	});
+}
+
 async function phoneOf(browser: Browser, parent: Page) {
 	const ctx = await browser.newContext({
 		viewport: PHONE,
@@ -170,6 +181,9 @@ async function appPages(browser: Browser, parent: Page, scene: string) {
 		await shoot(p, scene, name);
 	}
 	// Aufgeklappte Navigation und Formular mit Fehlermeldung
+	// Fehler innerhalb der App (Navigation bleibt): unbekanntes Mitglied
+	await p.goto('/app/members/00000000-0000-4000-8000-000000000000');
+	await shoot(p, scene, 'app-fehler-404-mitglied', { note: 'Fehlerseite im App-Rahmen' });
 	await p.goto('/app/calendar/new');
 	await p
 		.getByRole('button', { name: /Speichern|Anlegen/ })
@@ -333,4 +347,43 @@ test('Szene zugang: Anmelden, Einladung, Koppeln, Fehler', async ({ browser }) =
 	await shoot(tablet, 'zugang', 'kiosk-koppeln', { full: false });
 	await tablet.goto('/kiosk/gibt-es-nicht');
 	await shoot(tablet, 'zugang', 'fehler-404-kiosk', { full: false });
+
+	// Weitere Zustände: Einladung mit Fehler am Feld, ungültiger Link, falsches Passwort
+	await anon.goto(invite);
+	await anon.getByLabel('Name eurer Familie').fill('Familie Doppelt');
+	await anon.getByLabel('Dein Name').fill('Mama');
+	await anon.getByLabel('E-Mail').fill('mama@example.test');
+	await anon.getByLabel('Passwort').fill('sehr-geheim-123');
+	await anon.getByRole('button', { name: 'Konto & Familie anlegen' }).click();
+	await anon.getByRole('alert').first().waitFor();
+	await shoot(anon, 'zugang', 'einladung-fehler', { note: 'E-Mail schon vergeben' });
+	await anon.goto('/invite/kaputt');
+	await shoot(anon, 'zugang', 'einladung-ungueltig');
+	await anon.goto('/login');
+	await anon.getByLabel('E-Mail').fill('mama@example.test');
+	await anon.getByLabel('Passwort').fill('falsches-passwort');
+	await anon.getByRole('button', { name: 'Anmelden' }).click();
+	await anon.getByRole('alert').first().waitFor();
+	await shoot(anon, 'zugang', 'login-falsch', { note: 'falsches Passwort' });
+
+	// Nachts am Tablet: Fehlerseite in Amber auf Schwarz (Uhr des Tablets auf 23 Uhr)
+	const night = await newPage(browser, TABLET);
+	await night.clock.setFixedTime(new Date('2026-12-23T23:00:00'));
+	await night.goto('/kiosk/gibt-es-nicht');
+	await shoot(night, 'zugang', 'fehler-404-kiosk-nacht', { full: false });
+	await night.context().close();
+
+	// Offline-Seite der PWA: Seite, die noch nicht gespeichert ist, ohne Netz öffnen
+	await admin.goto('/app');
+	await swControlled(admin);
+	await admin.context().setOffline(true);
+	await admin.goto('/app/noch-nie-geoeffnet').catch(() => {});
+	await shoot(admin, 'zugang', 'offline-handy', { note: 'Netz aus, Seite nicht gespeichert' });
+	await admin.context().setOffline(false);
+	await tablet.goto('/kiosk');
+	await swControlled(tablet);
+	await tablet.context().setOffline(true);
+	await tablet.goto('/kiosk/noch-nie-geoeffnet').catch(() => {});
+	await shoot(tablet, 'zugang', 'offline-tablet', { full: false, note: 'Netz aus' });
+	await tablet.context().setOffline(false);
 });

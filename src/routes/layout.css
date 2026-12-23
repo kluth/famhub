@@ -16,7 +16,8 @@
 	--color-transparent: transparent;
 	--color-current: currentColor;
 	--color-black: #000;
-	--color-white: #fff;
+	/* gebrochenes Weiß: reines #fff auf Schwarz verschwimmt bei Astigmatismus (Halation) */
+	--color-white: #f2f1ea;
 
 	/* Flächen, von hinten nach vorn */
 	--color-canvas: #121312;
@@ -30,7 +31,8 @@
 	/* Text */
 	--color-fg: #e8e7e0;
 	--color-muted: #b0b0a6;
-	--color-subtle: #8f9088;
+	/* ≥ 4.5:1 auch auf overlay */
+	--color-subtle: #95968e;
 
 	/* Akzent (Salbei) und Signalfarben, jeweils mit gedämpfter Fläche */
 	--color-accent: #86cfae;
@@ -121,10 +123,15 @@
 		@apply tracking-tight text-balance;
 	}
 
-	/* Sichtbarer Fokus für Tastatur und Schalter, nie für Maus/Touch */
+	/* Sichtbarer Fokus für Tastatur und Schalter, nie für Maus/Touch.
+	   3px Salbei (≥ 7.6:1 auf allen Flächen), damit der Ring auch aus Abstand auffällt. */
 	:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 3px solid var(--color-accent);
 		outline-offset: 2px;
+	}
+	/* Auf Salbei-Flächen (Hauptknopf, gewählter Chip) hebt sich der Ring durch den Abstand ab */
+	:focus-visible:is(.btn-primary, [aria-pressed='true']) {
+		outline-offset: 3px;
 	}
 
 	a {
@@ -144,6 +151,11 @@
 			animation-iteration-count: 1 !important;
 			transition-duration: 0.01ms !important;
 			scroll-behavior: auto !important;
+		}
+		/* Kein Zoom, kein Schwenk, kein Wiegen: Endzustand statt Bewegung */
+		.animate-saver-zoom,
+		.animate-sway {
+			animation: none !important;
 		}
 	}
 
@@ -181,7 +193,7 @@
 }
 
 @utility input {
-	@apply block min-h-11 w-full rounded-control border-line-strong bg-raised text-fg placeholder:text-subtle focus:border-accent focus:ring-1 focus:ring-accent;
+	@apply block min-h-11 w-full rounded-control border-line-strong bg-raised text-fg placeholder:text-subtle focus:border-accent focus:ring-1 focus:ring-accent aria-invalid:border-danger;
 }
 
 @utility btn {
@@ -201,15 +213,15 @@
 }
 
 @utility btn-danger {
-	@apply btn border border-danger/40 bg-danger-soft text-danger hover:border-danger;
+	@apply btn border border-danger/60 bg-danger-soft text-danger hover:border-danger;
 }
 
 @utility alert-error {
-	@apply rounded-control border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger;
+	@apply rounded-control border border-danger/60 bg-danger-soft px-4 py-3 text-sm text-danger;
 }
 
 @utility alert-success {
-	@apply rounded-control border border-success/40 bg-success-soft px-4 py-3 text-sm text-success;
+	@apply rounded-control border border-success/60 bg-success-soft px-4 py-3 text-sm text-success;
 }
 
 /* Kleine Überschrift über Abschnitten („Heute“, „Im Wagen“) */
@@ -251,4 +263,20 @@
 
 @utility panel {
 	@apply rounded-card border border-line bg-surface p-6 shadow-2xl shadow-black/60;
+}
+
+/* Sichere Ränder (Notch, Home-Leiste, abgerundete Ecken): Abstand plus Geräte-Einzug */
+@utility pt-safe {
+	padding-top: max(1rem, env(safe-area-inset-top, 0px));
+}
+@utility pb-safe {
+	padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+@utility px-safe {
+	padding-left: max(1rem, env(safe-area-inset-left, 0px));
+	padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+/* Für fest positionierte Leisten und Hinweise am unteren Rand */
+@utility bottom-safe {
+	bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }

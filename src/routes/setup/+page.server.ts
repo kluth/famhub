@@ -21,7 +21,10 @@ export const actions: Actions = {
 			}
 			if (!(await needsSetup())) redirect(303, '/login');
 			if (!checkSetupToken(form.get('token') as string | null)) {
-				throw new FormError('Das Einrichtungs-Token ist ungültig. Du findest es im Server-Log.');
+				throw new FormError(
+					'Das Einrichtungs-Token ist ungültig. Du findest es im Server-Log.',
+					'token'
+				);
 			}
 			const user = await createUser({
 				displayName: str(form, 'displayName', { label: 'Name', max: 60 }),

@@ -12,10 +12,13 @@
 	let problem = $state<string | null>(null);
 	let currentEndpoint = $state<string | null>(null);
 
-	const keep =
-		() =>
-		({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
+	/** Welches Formular zuletzt abgeschickt wurde: dort erscheint die Rückmeldung */
+	let where = $state<'prefs' | 'devices' | null>(null);
+	const keep = (key: 'prefs' | 'devices') => () => {
+		where = key;
+		return ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+	};
 
 	const KINDS = [
 		{
@@ -116,7 +119,9 @@
 			deviceState = 'on';
 			await invalidateAll();
 		} catch (e) {
-			problem = `Aktivieren fehlgeschlagen: ${(e as Error).message}`;
+			console.warn('Mitteilungen aktivieren', e);
+			problem =
+				'Das Aktivieren hat nicht geklappt. Prüfe die Verbindung und versuch es gleich noch einmal.';
 		} finally {
 			busy = false;
 		}
@@ -146,16 +151,22 @@
 
 <h1 class="text-2xl font-bold">Mitteilungen</h1>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success">{form.saved}</p>
-{/if}
-{#if problem}
-	<p class="alert-error">{problem}</p>
-{/if}
+{#snippet feedback(key: 'prefs' | 'devices' | null)}
+	{#if where === key}
+		<FormError {form} />
+		{#if form && 'saved' in form}
+			<p class="alert-success" role="status">{form.saved}</p>
+		{/if}
+	{/if}
+{/snippet}
+
+{@render feedback(null)}
 
 <section class="space-y-3 card" aria-labelledby="device-heading">
 	<h2 id="device-heading" class="text-lg font-semibold">Dieses Gerät</h2>
+	{#if problem}
+		<p class="alert-error" role="alert">{problem}</p>
+	{/if}
 	{#if deviceState === 'checking'}
 		<p class="text-sm text-muted">Wird geprüft …</p>
 	{:else if deviceState === 'unsupported'}
@@ -190,12 +201,14 @@
 </section>
 
 <section class="card">
-	<form method="POST" action="?/prefs" {@attach enhanced(keep)} class="space-y-4">
+	<form method="POST" action="?/prefs" {@attach enhanced(keep('prefs'))} class="space-y-4">
 		<h2 class="text-lg font-bold">Worüber möchtest du informiert werden?</h2>
 		<p class="text-sm text-muted">Gilt für alle deine Geräte in dieser Familie.</p>
 		<div class="space-y-3">
 			{#each KINDS as kind (kind.key)}
-				<label class="flex items-start gap-3">
+				<label
+					class="-mx-2 flex min-h-11 cursor-pointer items-start gap-3 rounded-control px-2 py-1 hover:bg-raised"
+				>
 					<input
 						type="checkbox"
 						class="mt-1 size-5 rounded text-accent"
@@ -209,6 +222,7 @@
 				</label>
 			{/each}
 		</div>
+		{@render feedback('prefs')}
 		<button class="btn-primary">Speichern</button>
 	</form>
 </section>
@@ -217,13 +231,16 @@
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 id="devices-heading" class="text-lg font-semibold">Deine Geräte</h2>
 		{#if data.subscriptions.length > 0}
-			<form method="POST" action="?/test" {@attach enhanced(keep)}>
+			<form method="POST" action="?/test" {@attach enhanced(keep('devices'))}>
 				<button class="btn-secondary">Testnachricht senden</button>
 			</form>
 		{/if}
 	</div>
+	{@render feedback('devices')}
 	{#if data.subscriptions.length === 0}
-		<p class="text-sm text-muted">Noch auf keinem Gerät aktiviert.</p>
+		<p class="text-sm text-muted">
+			Noch auf keinem Gerät aktiviert. Oben bei „Dieses Gerät“ geht es mit einem Tipp.
+		</p>
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each data.subscriptions as sub (sub.id)}
@@ -241,7 +258,7 @@
 								: ''}
 						</span>
 					</span>
-					<form method="POST" action="?/removeDevice" {@attach enhanced()}>
+					<form method="POST" action="?/removeDevice" {@attach enhanced(keep('devices'))}>
 						<input type="hidden" name="id" value={sub.id} />
 						<button class="btn-secondary" aria-label="{sub.label} entfernen">Entfernen</button>
 					</form>

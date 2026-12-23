@@ -9,7 +9,7 @@
 
 <fieldset>
 	<legend class="label">Avatar</legend>
-	<div class="grid grid-cols-8 gap-2">
+	<div class="grid grid-cols-6 gap-2 sm:grid-cols-8">
 		{#each AVATARS as a (a)}
 			<label
 				class="flex aspect-square cursor-pointer items-center justify-center rounded-control text-2xl ring-2 focus-within-ring transition {avatar ===
@@ -28,7 +28,7 @@
 	<div class="flex flex-wrap gap-2">
 		{#each COLORS as c (c)}
 			<label
-				class="size-10 cursor-pointer rounded-full ring-offset-4 ring-offset-surface focus-within-ring transition {color ===
+				class="size-11 cursor-pointer rounded-full ring-offset-4 ring-offset-surface focus-within-ring transition {color ===
 				c
 					? 'ring-2 ring-fg'
 					: ''}"

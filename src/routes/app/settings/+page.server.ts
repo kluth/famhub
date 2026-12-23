@@ -59,7 +59,9 @@ export const load: PageServerLoad = async (event) => {
 	const { member, family } = requireFamilyMember(event);
 	const parent = member.role === 'parent';
 	return {
-		timezones: [...TIMEZONES],
+		// Eine gespeicherte Zone, die der Browser-Katalog nicht kennt (z. B. Etc/GMT-1), bleibt wählbar –
+		// sonst stünde die erste Zone der Liste da und würde beim Speichern übernommen.
+		timezones: TIMEZONES.has(family.timezone) ? [...TIMEZONES] : [family.timezone, ...TIMEZONES],
 		states: STATES,
 		holidays:
 			parent && family.state
@@ -101,7 +103,9 @@ export const actions: Actions = {
 		try {
 			const name = str(form, 'name', { label: 'Familienname', max: 60 });
 			const timezone = str(form, 'timezone', { label: 'Zeitzone' });
-			if (!TIMEZONES.has(timezone)) throw new FormError('Unbekannte Zeitzone.');
+			if (!TIMEZONES.has(timezone) && timezone !== family.timezone) {
+				throw new FormError('Unbekannte Zeitzone.', 'timezone');
+			}
 			const stateValue = raw(form, 'state');
 			if (stateValue && !isState(stateValue)) throw new FormError('Unbekanntes Bundesland.');
 			const state = stateValue || null;
@@ -364,7 +368,7 @@ export const actions: Actions = {
 		try {
 			const current = raw(form, 'currentPassword');
 			if (!(await verifySecret(user.passwordHash, current))) {
-				throw new FormError('Das aktuelle Passwort ist falsch.');
+				throw new FormError('Das aktuelle Passwort ist falsch.', 'currentPassword');
 			}
 			const next = password(form, 'newPassword');
 			await db
