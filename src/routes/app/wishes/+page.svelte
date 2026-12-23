@@ -115,21 +115,23 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold break-words">{w.title}</p>
 						{#if w.note}<p class="text-sm text-muted">{w.note}</p>{/if}
-						{#if w.url}
-							<a
-								class="inline-flex min-h-11 items-center gap-1 text-sm text-accent underline"
-								href={w.url}
-								rel="noopener noreferrer"
-								target="_blank"
-							>
-								Ansehen<ExternalLink class="size-3.5" aria-hidden="true" />
-							</a>
-						{/if}
-						{#if !own && w.reserved}
-							<p class="text-sm font-semibold text-success" data-testid="reserved">
-								{w.mine ? 'Besorgst du' : `Besorgt ${nameOf(w.reservedBy)}`}
-							</p>
-						{/if}
+						<div class="flex flex-wrap items-center gap-x-3 empty:hidden">
+							{#if w.url}
+								<a
+									class="inline-flex min-h-11 items-center gap-1 text-sm text-accent underline"
+									href={w.url}
+									rel="noopener noreferrer"
+									target="_blank"
+								>
+									Ansehen<ExternalLink class="size-3.5" aria-hidden="true" />
+								</a>
+							{/if}
+							{#if !own && w.reserved}
+								<p class="text-sm font-semibold text-success" data-testid="reserved">
+									{w.mine ? 'Besorgst du' : `Besorgt ${nameOf(w.reservedBy)}`}
+								</p>
+							{/if}
+						</div>
 					</div>
 					{#if !own && (!w.reserved || w.mine)}
 						<form method="POST" action="?/reserve" {@attach enhanced(from('wish'))}>
