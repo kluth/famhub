@@ -6,7 +6,9 @@
 	import { onMount } from 'svelte';
 	import { invalidateAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { SCREENSAVER_MINUTES, SLIDE_SECONDS } from '#lib/photos.js';
 	import { takeSharedFiles, uploadPhoto } from '#lib/photos-client.js';
@@ -30,6 +32,15 @@
 
 	const busy = $derived(!!upload && upload.done < upload.total);
 	const hours = Array.from({ length: 24 }, (_, i) => i);
+
+	/** Rückmeldung erscheint im Abschnitt, in dem abgeschickt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, reset = true): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ update }) => update({ reset });
+		};
 
 	function minutesLabel(m: number) {
 		return m === 0 ? 'aus' : m === 1 ? 'nach 1 Minute' : `nach ${m} Minuten`;
@@ -82,16 +93,14 @@
 
 <svelte:head><title>Fotos · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Fotos & Bildschirmschoner</h1>
 <p class="text-sm text-muted">
 	Wenn am Tablet eine Weile niemand tippt, zeigt es eure Fotos als Diashow – mit Uhrzeit, Wetter und
 	was heute ansteht. Antippen weckt es wieder auf.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 {#if data.oauthError}
 	<p class="alert-error" role="alert">{data.oauthError}</p>
 {/if}
@@ -101,7 +110,11 @@
 		<ImagePlus class="size-5 text-accent" aria-hidden="true" />Fotos hinzufügen
 	</h2>
 	<div class="flex flex-wrap gap-2">
-		<label class="btn-primary cursor-pointer {busy ? 'pointer-events-none opacity-60' : ''}">
+		<label
+			class="btn-primary min-h-12 grow cursor-pointer focus-within-ring sm:grow-0 {busy
+				? 'pointer-events-none opacity-60'
+				: ''}"
+		>
 			<ImagePlus class="size-4" aria-hidden="true" />Fotos hochladen
 			<input
 				class="sr-only"
@@ -130,8 +143,10 @@
 	</p>
 	{#if !data.google}
 		<p class="text-sm text-muted">
-			Google Fotos lässt sich nutzen, sobald Google auf diesem Server eingerichtet ist (Kalender →
-			Einstellungen).
+			Google Fotos lässt sich nutzen, sobald Google auf diesem Server eingerichtet ist:
+			<a class="font-semibold text-accent underline" href="/app/calendar/settings">
+				Kalender → Einstellungen
+			</a>.
 		</p>
 	{/if}
 
@@ -189,53 +204,6 @@
 	{/if}
 </section>
 
-{#if data.isParent}
-	<section class="space-y-4 card" aria-labelledby="saver-heading">
-		<h2 id="saver-heading" class="text-lg font-bold">Bildschirmschoner</h2>
-		<form method="POST" action="?/settings" class="grid gap-3 sm:grid-cols-2" {@attach enhanced()}>
-			<div>
-				<label class="label" for="minutes">Starten</label>
-				<select class="input" id="minutes" name="minutes">
-					{#each SCREENSAVER_MINUTES as m (m)}
-						<option value={m} selected={m === data.settings.minutes}>{minutesLabel(m)}</option>
-					{/each}
-				</select>
-			</div>
-			<div>
-				<label class="label" for="seconds">Jedes Foto zeigen</label>
-				<select class="input" id="seconds" name="seconds">
-					{#each SLIDE_SECONDS as s (s)}
-						<option value={s} selected={s === data.settings.seconds}>{s} Sekunden</option>
-					{/each}
-				</select>
-			</div>
-			<div>
-				<label class="label" for="nightStart">Nachtruhe ab</label>
-				<select class="input" id="nightStart" name="nightStart">
-					{#each hours as h (h)}
-						<option value={h} selected={h === data.settings.nightStart}>{h} Uhr</option>
-					{/each}
-				</select>
-			</div>
-			<div>
-				<label class="label" for="nightEnd">Nachtruhe bis</label>
-				<select class="input" id="nightEnd" name="nightEnd">
-					{#each hours as h (h)}
-						<option value={h} selected={h === data.settings.nightEnd}>{h} Uhr</option>
-					{/each}
-				</select>
-			</div>
-			<p class="text-sm text-muted sm:col-span-2">
-				In der Nachtruhe zeigt das Tablet keine Fotos, sondern dunkelt den Bildschirm ab. Gleiche
-				Uhrzeit bei Beginn und Ende heißt: keine Nachtruhe.
-			</p>
-			<div class="sm:col-span-2">
-				<button class="btn-primary">Speichern</button>
-			</div>
-		</form>
-	</section>
-{/if}
-
 <section class="space-y-3" aria-labelledby="photos-heading">
 	<div class="flex items-center justify-between gap-2">
 		<h2 id="photos-heading" class="text-lg font-bold">
@@ -247,17 +215,23 @@
 				method="POST"
 				action="?/deleteAll"
 				{@attach enhanced(({ cancel }) => {
-					if (!confirm('Wirklich alle Fotos löschen?')) cancel();
+					if (!confirm('Wirklich alle Fotos löschen?')) return cancel();
+					at = 'photos';
 				})}
 			>
 				<button class="btn-ghost text-danger">Alle löschen</button>
 			</form>
 		{/if}
 	</div>
+	{#if at === 'photos'}{@render feedback()}{/if}
 	{#if data.photos.length === 0}
-		<p class="card text-center text-muted">
-			Noch keine Fotos. Ohne Fotos bleibt das Tablet einfach beim Startbildschirm.
-		</p>
+		<div class="card text-center">
+			<p class="font-semibold">Noch keine Fotos.</p>
+			<p class="mt-1 text-sm text-muted">
+				Ohne Fotos bleibt das Tablet einfach beim Startbildschirm. Oben „Fotos hochladen“ antippen –
+				Landschaften und Ausflüge wirken am besten.
+			</p>
+		</div>
 	{:else}
 		<ul class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
 			{#each data.photos as photo (photo.id)}
@@ -275,16 +249,20 @@
 						<form
 							method="POST"
 							action="?/delete"
-							class="absolute top-1 right-1"
-							{@attach enhanced()}
+							class="absolute top-0 right-0"
+							{@attach enhanced(from('photos'))}
 						>
 							<input type="hidden" name="id" value={photo.id} />
 							<button
-								class="flex size-9 items-center justify-center rounded-full bg-black/70 text-white"
+								class="flex size-11 items-center justify-center"
 								aria-label="Foto löschen"
 								title="Foto löschen"
 							>
-								<Trash2 class="size-4" aria-hidden="true" />
+								<span
+									class="flex size-8 items-center justify-center rounded-full bg-black/75 text-white"
+								>
+									<Trash2 class="size-4" aria-hidden="true" />
+								</span>
 							</button>
 						</form>
 					{/if}
@@ -293,3 +271,64 @@
 		</ul>
 	{/if}
 </section>
+
+{#if data.isParent}
+	<section class="space-y-4 card" aria-labelledby="saver-heading">
+		<h2 id="saver-heading" class="text-lg font-bold">Bildschirmschoner</h2>
+		<form
+			method="POST"
+			action="?/settings"
+			class="grid gap-3 sm:grid-cols-2"
+			{@attach enhanced(from('saver', false))}
+		>
+			<div>
+				<label class="label" for="minutes">Starten</label>
+				<select class="input" id="minutes" name="minutes">
+					{#each SCREENSAVER_MINUTES as m (m)}
+						<option value={m} selected={m === data.settings.minutes}>{minutesLabel(m)}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label class="label" for="seconds">Jedes Foto zeigen</label>
+				<select class="input" id="seconds" name="seconds">
+					{#each SLIDE_SECONDS as s (s)}
+						<option value={s} selected={s === data.settings.seconds}>{s} Sekunden</option>
+					{/each}
+				</select>
+			</div>
+			<h3 class="pt-2 font-semibold sm:col-span-2">Nachtruhe</h3>
+			<div>
+				<label class="label" for="nightStart">Nachtruhe ab</label>
+				<select class="input" id="nightStart" name="nightStart">
+					{#each hours as h (h)}
+						<option value={h} selected={h === data.settings.nightStart}>{h} Uhr</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label class="label" for="nightEnd">Nachtruhe bis</label>
+				<select class="input" id="nightEnd" name="nightEnd">
+					{#each hours as h (h)}
+						<option value={h} selected={h === data.settings.nightEnd}>{h} Uhr</option>
+					{/each}
+				</select>
+			</div>
+			<p class="text-sm text-muted sm:col-span-2">
+				In der Nachtruhe zeigt das Tablet keine Fotos und dunkelt den Bildschirm ab. Gleiche Uhrzeit
+				bei Beginn und Ende heißt: keine Nachtruhe.
+			</p>
+			{#if at === 'saver'}<div class="sm:col-span-2">{@render feedback()}</div>{/if}
+			<div class="sm:col-span-2">
+				<button class="btn-primary w-full sm:w-auto">Speichern</button>
+			</div>
+		</form>
+	</section>
+{/if}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
+{/snippet}

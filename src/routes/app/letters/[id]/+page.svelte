@@ -1,6 +1,6 @@
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { PROPOSAL_LABELS, type LetterProposal } from '#lib/letters.js';
 	import type { PageProps } from './$types';
@@ -9,13 +9,15 @@
 
 	const ICONS = { event: '📅', pack: '🎒', deadline: '✍️' } as const;
 	const applied = $derived(data.scan.done || (!!form && 'saved' in form));
+
+	/** Abgewählte Vorschläge: Felder ruhen und werden nicht geprüft */
+	let skipped = $state<Record<string, boolean>>({});
+	const chosen = $derived(data.scan.proposals.filter((p) => !skipped[p.id]).length);
 </script>
 
 <svelte:head><title>{data.scan.title} · Elternbrief · FamHub</title></svelte:head>
 
-<a href="/app/letters" class="-ml-2 btn-ghost w-fit text-accent">
-	<ChevronLeft class="size-4" aria-hidden="true" />Elternbriefe
-</a>
+<BackLink href="/app/letters" label="Elternbriefe" />
 <h1 class="text-2xl font-bold break-words">{data.scan.title}</h1>
 {#if data.scan.summary}
 	<p class="card" data-testid="letter-summary">{data.scan.summary}</p>
@@ -27,9 +29,14 @@
 {/if}
 
 {#if data.scan.proposals.length === 0}
-	<p class="card text-sm text-muted">
-		Claude hat nichts mit Datum gefunden, das übernommen werden könnte.
-	</p>
+	<div class="space-y-3 card">
+		<p class="font-semibold">Nichts zum Übernehmen gefunden.</p>
+		<p class="text-sm text-muted">
+			Claude hat keinen Termin, kein Mitbringsel und keine Frist mit Datum erkannt. Ist das Foto
+			unscharf oder abgeschnitten, hilft ein neues.
+		</p>
+		<a class="btn-secondary" href="/app/letters">Neues Foto</a>
+	</div>
 {:else if applied}
 	<p class="text-sm text-muted">
 		Schon übernommen. Termine stehen im <a class="font-semibold text-accent" href="/app/calendar">
@@ -38,25 +45,52 @@
 		Fristen unter <a class="font-semibold text-accent" href="/app/deadlines">Fristen</a>.
 	</p>
 {:else}
-	<form method="POST" action="?/apply" class="space-y-3" {@attach enhanced()}>
-		<p class="text-sm text-muted">Prüfen, bei Bedarf ändern, dann übernehmen.</p>
+	<form
+		method="POST"
+		action="?/apply"
+		class="space-y-3"
+		{@attach enhanced(({ submitter, cancel }) => {
+			const discard = submitter?.getAttribute('formaction') === '?/remove';
+			if (discard && !confirm('Brief verwerfen? Nichts wird übernommen.')) cancel();
+		})}
+	>
+		<p class="text-sm text-muted">
+			{data.scan.proposals.length === 1
+				? 'Ein Vorschlag'
+				: `${data.scan.proposals.length} Vorschläge`}. Prüfen, bei Bedarf ändern, dann übernehmen.
+			Was nicht passt, abwählen.
+		</p>
 		{#each data.scan.proposals as p (p.id)}
 			{@render proposal(p)}
 		{/each}
-		<div class="flex flex-wrap gap-2">
-			<button class="btn-primary" data-testid="letter-apply">Angehakte übernehmen</button>
+		<div class="flex flex-wrap items-center gap-2">
+			<button class="btn-primary grow sm:grow-0" data-testid="letter-apply" disabled={!chosen}>
+				Angehakte übernehmen{chosen ? ` (${chosen})` : ''}
+			</button>
 			<button class="btn-ghost text-danger" formaction="?/remove" formnovalidate>Verwerfen</button>
 		</div>
 	</form>
 {/if}
 
 {#snippet proposal(p: LetterProposal)}
-	<fieldset class="space-y-3 card" data-testid="letter-proposal">
+	<fieldset
+		class="space-y-3 card transition-opacity {skipped[p.id] ? 'opacity-60' : ''}"
+		data-testid="letter-proposal"
+	>
 		<legend class="sr-only">{PROPOSAL_LABELS[p.kind]}: {p.title}</legend>
-		<label class="flex items-center gap-3">
-			<input type="checkbox" name="use-{p.id}" class="size-5 accent-accent" checked />
+		<label class="-my-2 flex min-h-11 cursor-pointer items-center gap-3">
+			<input
+				type="checkbox"
+				name="use-{p.id}"
+				class="size-5 accent-accent"
+				checked={!skipped[p.id]}
+				onchange={(e) => (skipped[p.id] = !e.currentTarget.checked)}
+			/>
 			<span class="text-2xl" aria-hidden="true">{ICONS[p.kind]}</span>
 			<span class="eyebrow">{PROPOSAL_LABELS[p.kind]}</span>
+			<span class="ml-auto text-sm text-muted">
+				{skipped[p.id] ? 'nicht übernehmen' : 'übernehmen'}
+			</span>
 		</label>
 		<div>
 			<label class="label" for="title-{p.id}">
@@ -69,6 +103,7 @@
 				value={p.title}
 				maxlength="80"
 				required
+				disabled={skipped[p.id]}
 			/>
 		</div>
 		<div class="grid gap-3 sm:grid-cols-2">
@@ -84,11 +119,12 @@
 					min={data.today}
 					value={p.date}
 					required
+					disabled={skipped[p.id]}
 				/>
 			</div>
 			<div>
 				<label class="label" for="member-{p.id}">Für wen?</label>
-				<select class="input" id="member-{p.id}" name="member-{p.id}">
+				<select class="input" id="member-{p.id}" name="member-{p.id}" disabled={skipped[p.id]}>
 					<option value="">{p.kind === 'deadline' ? 'Eltern' : 'Alle'}</option>
 					{#each data.people as m (m.id)}
 						<option value={m.id} selected={m.id === p.memberId}>{m.displayName}</option>
@@ -104,11 +140,19 @@
 						name="start-{p.id}"
 						type="time"
 						value={p.start ?? ''}
+						disabled={skipped[p.id]}
 					/>
 				</div>
 				<div>
 					<label class="label" for="end-{p.id}">Ende</label>
-					<input class="input" id="end-{p.id}" name="end-{p.id}" type="time" value={p.end ?? ''} />
+					<input
+						class="input"
+						id="end-{p.id}"
+						name="end-{p.id}"
+						type="time"
+						value={p.end ?? ''}
+						disabled={skipped[p.id]}
+					/>
 				</div>
 			{/if}
 		</div>

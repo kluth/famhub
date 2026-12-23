@@ -22,6 +22,7 @@
 		endpoint,
 		to = '',
 		big = false,
+		wide = false,
 		label = 'Sprachnachricht aufnehmen',
 		onsent,
 		onfail
@@ -29,6 +30,8 @@
 		endpoint: string;
 		to?: string;
 		big?: boolean;
+		/** Volle Breite (Handy: Daumenzone, M9) */
+		wide?: boolean;
 		label?: string;
 		onsent?: () => void;
 		onfail?: (message: string) => void;
@@ -127,7 +130,9 @@
 	type="button"
 	class="{phase === 'recording'
 		? 'btn-danger animate-pulse'
-		: 'btn-primary'} flex items-center gap-2 {big ? 'min-h-16 px-6 text-xl' : ''}"
+		: 'btn-primary'} flex items-center gap-2 {big ? 'min-h-16 px-6 text-xl' : 'min-h-12'} {wide
+		? 'w-full'
+		: ''}"
 	disabled={phase === 'sending'}
 	aria-label={phase === 'recording' ? `Aufnahme läuft – tippen zum Senden` : label}
 	onclick={() => (phase === 'recording' ? void finish() : void start())}
@@ -135,7 +140,12 @@
 >
 	{#if phase === 'recording'}
 		<Square class="size-5" aria-hidden="true" />
-		<span aria-live="polite">{durationText(elapsed)} · Senden</span>
+		<span class="tabular-nums">
+			{durationText(elapsed)}<span class="opacity-70">
+				/ {durationText(VOICE_MAX_SECONDS * 1000)}
+			</span>
+			· Senden
+		</span>
 	{:else if phase === 'sending'}
 		<span>Wird geschickt …</span>
 	{:else}

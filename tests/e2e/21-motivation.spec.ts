@@ -322,6 +322,7 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 	await expect(mama).toHaveURL(/\/app\/turns$/);
 
 	await mama.getByText('Ändern', { exact: true }).click();
+	mama.once('dialog', (d) => void d.accept());
 	await mama.getByRole('button', { name: 'Löschen' }).click();
 	await expect(mama.getByText('Noch keine Reihenfolge angelegt.')).toBeVisible();
 	await tablet.reload();

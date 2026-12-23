@@ -2,7 +2,10 @@
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
+	import type { SubmitFunction } from '$app/forms';
+	import Plus from '@lucide/svelte/icons/plus';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { POLLEN_TYPES, levelWord, pollenLabel, pollenRegionName, uvWord } from '#lib/health.js';
@@ -37,23 +40,40 @@
 		return data.doseToday.find((d) => d.medicationId === s.medicationId && d.time === s.time);
 	}
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
+
+	/** Rückmeldung erscheint am Bereich, in dem abgeschickt wurde (lange Seite) */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, reset = true, after?: () => void): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ result, update }) => {
+				await update({ reset });
+				if (result.type === 'success') after?.();
+			};
+		};
+	const confirmRemove =
+		(name: string): SubmitFunction =>
+		({ cancel }) => {
+			if (!confirm(`„${name}“ mit allen Einträgen löschen?`)) return cancel();
+			at = 'meds';
+		};
 </script>
 
 <svelte:head><title>Gesundheit · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Gesundheit</h1>
 <p class="text-sm text-muted">
-	Medikamente mit Erinnerung, Pollenflug und UV, Vorsorge und Impfungen – und alles, was ein
+	Medikamente mit Erinnerung, Vorsorge und Impfungen, Pollenflug und UV – und alles, was ein
 	Babysitter wissen muss.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 <section class="card" aria-labelledby="today-heading" data-testid="doses-today">
 	<h2 id="today-heading" class="mb-2 text-lg font-bold">💊 Heute</h2>
+	{#if at === 'today'}{@render feedback()}{/if}
 	{#if !data.slots.length && !data.asNeeded.length}
 		<p class="text-sm text-muted">Heute ist kein Medikament dran.</p>
 	{:else}
@@ -69,14 +89,14 @@
 						<span class="flex items-center gap-1 text-sm font-semibold text-success">
 							<Check class="size-4" aria-hidden="true" />Gegeben
 						</span>
-						<form method="POST" action="?/undo" {@attach enhanced()}>
+						<form method="POST" action="?/undo" {@attach enhanced(from('today'))}>
 							<input type="hidden" name="id" value={doseOf(s)?.id} />
-							<button class="btn-ghost min-h-11 px-2" aria-label="{s.name} {s.time}: wieder öffnen">
+							<button class="btn-ghost min-w-11 px-0" aria-label="{s.name} {s.time}: wieder öffnen">
 								<Undo2 class="size-4" aria-hidden="true" />
 							</button>
 						</form>
 					{:else}
-						<form method="POST" action="?/give" {@attach enhanced()}>
+						<form method="POST" action="?/give" {@attach enhanced(from('today'))}>
 							<input type="hidden" name="medicationId" value={s.medicationId} />
 							<input type="hidden" name="time" value={s.time} />
 							<button class="btn-primary" aria-label="{s.name} {s.time}: gegeben">Gegeben</button>
@@ -95,7 +115,7 @@
 								: ''}
 						</span>
 					</span>
-					<form method="POST" action="?/give" {@attach enhanced()}>
+					<form method="POST" action="?/give" {@attach enhanced(from('today'))}>
 						<input type="hidden" name="medicationId" value={m.id} />
 						<button class="btn-secondary" aria-label="{m.name}: jetzt gegeben">
 							Jetzt gegeben
@@ -109,8 +129,12 @@
 
 <section class="card p-0" aria-labelledby="meds-heading">
 	<h2 id="meds-heading" class="px-4 pt-4 text-lg font-bold">Medikamente</h2>
+	{#if at === 'meds'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
 	{#if !running.length}
-		<p class="p-4 text-sm text-muted">Gerade nimmt niemand etwas regelmäßig.</p>
+		<p class="p-4 text-sm text-muted">
+			Gerade nimmt niemand etwas regelmäßig. Tragt Antibiotika, Fiebersaft oder Dauermedikamente ein
+			– FamHub erinnert zur Uhrzeit, und am Tablet kann abgehakt werden.
+		</p>
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each running as m (m.id)}
@@ -130,14 +154,19 @@
 			</ul>
 		</details>
 	{/if}
+	{#if isParent}
+		<details class="border-t border-line" open={!data.medications.length}>
+			<summary
+				class="flex min-h-12 cursor-pointer items-center gap-2 px-4 font-semibold text-accent"
+			>
+				<Plus class="size-4" aria-hidden="true" />Medikament eintragen
+			</summary>
+			<div class="px-4 pb-4">
+				{@render medForm(null)}
+			</div>
+		</details>
+	{/if}
 </section>
-
-{#if isParent}
-	<section class="card">
-		<h2 class="mb-3 text-lg font-bold">Medikament eintragen</h2>
-		{@render medForm(null)}
-	</section>
-{/if}
 
 {#snippet medRow(m: Med)}
 	<li class="px-4 py-3" data-testid="medication">
@@ -153,7 +182,7 @@
 			{#if isParent}
 				<button
 					type="button"
-					class="btn-ghost min-h-11 px-3 text-sm"
+					class="btn-ghost px-3"
 					onclick={() => (editing = editing === m.id ? null : m.id)}
 					aria-expanded={editing === m.id}
 				>
@@ -166,12 +195,12 @@
 				{@render medForm(m)}
 				<div class="flex flex-wrap gap-2">
 					{#if m.active && m.startOn < data.today}
-						<form method="POST" action="?/stop" {@attach enhanced()}>
+						<form method="POST" action="?/stop" {@attach enhanced(from('meds'))}>
 							<input type="hidden" name="id" value={m.id} />
 							<button class="btn-secondary">Ab heute beenden</button>
 						</form>
 					{/if}
-					<form method="POST" action="?/remove" {@attach enhanced()}>
+					<form method="POST" action="?/remove" {@attach enhanced(confirmRemove(m.name))}>
 						<input type="hidden" name="id" value={m.id} />
 						<button class="btn-danger">Löschen</button>
 					</form>
@@ -186,10 +215,11 @@
 		method="POST"
 		action={m ? '?/update' : '?/add'}
 		class="grid gap-3 sm:grid-cols-2"
-		{@attach enhanced(() => async ({ result, update }) => {
-			await update({ reset: !m });
-			if (result.type === 'success' && m) editing = null;
-		})}
+		{@attach enhanced(
+			from('meds', !m, () => {
+				if (m) editing = null;
+			})
+		)}
 	>
 		{#if m}<input type="hidden" name="id" value={m.id} />{/if}
 		<div>
@@ -209,6 +239,7 @@
 				required
 				maxlength="60"
 				value={m?.name ?? ''}
+				enterkeyhint="next"
 			/>
 		</div>
 		<div>
@@ -229,11 +260,16 @@
 				id="med-times-{m?.id ?? 'new'}"
 				name="times"
 				placeholder="z. B. 8:00, 13:00, 20:00"
+				enterkeyhint="next"
+				aria-describedby="med-times-hint-{m?.id ?? 'new'}"
 				value={m?.times.join(', ') ?? ''}
 				disabled={m ? m.asNeeded : asNeeded}
 			/>
+			<p class="mt-1 text-sm text-muted" id="med-times-hint-{m?.id ?? 'new'}">
+				Mehrere mit Komma trennen.
+			</p>
 		</div>
-		<label class="flex items-center gap-2 sm:col-span-2">
+		<label class="flex min-h-11 items-center gap-3 sm:col-span-2">
 			{#if m}
 				<input type="checkbox" name="asNeeded" class="size-5 rounded" checked={m.asNeeded} />
 			{:else}
@@ -269,6 +305,7 @@
 					id="med-days-new"
 					name="days"
 					type="number"
+					inputmode="numeric"
 					min="1"
 					max="365"
 					placeholder="z. B. 7"
@@ -287,13 +324,44 @@
 			/>
 		</div>
 		<div class="sm:col-span-2">
-			<button class="btn-primary">{m ? 'Speichern' : 'Eintragen'}</button>
+			<button class="btn-primary w-full sm:w-auto">{m ? 'Speichern' : 'Eintragen'}</button>
 		</div>
 	</form>
 {/snippet}
 
+<section class="card p-0" aria-labelledby="checkups-heading">
+	<h2 id="checkups-heading" class="px-4 pt-4 text-lg font-bold">🩺 Vorsorge & Impfungen</h2>
+	<ul class="divide-y divide-line">
+		{#each data.people as p (p.id)}
+			<li>
+				<a href="/app/health/{p.id}" class="flex min-h-14 items-center gap-3 px-4 py-2">
+					<Avatar member={p} size="sm" />
+					<span class="grow font-semibold">{p.displayName}</span>
+					<span class="text-sm text-muted">
+						{p.role === 'child' ? 'U-Untersuchungen, Impfungen' : 'Impfungen'}
+					</span>
+					<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+				</a>
+			</li>
+		{/each}
+	</ul>
+	{#if !children.length}
+		<p class="px-4 pb-4 text-sm text-muted">Noch keine Kinder angelegt.</p>
+	{/if}
+</section>
+
+<a href="/app/health/babysitter" class="flex items-center gap-3 card">
+	<span class="text-2xl" aria-hidden="true">🧸</span>
+	<span class="grow">
+		<span class="block font-bold">Babysitter</span>
+		<span class="text-sm text-muted">Notfallnummern, Hinweise zu den Kindern, Tablet-Modus</span>
+	</span>
+	<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+</a>
+
 <section class="space-y-3 card" aria-labelledby="pollen-heading" data-testid="pollen">
 	<h2 id="pollen-heading" class="text-lg font-bold">🤧 Pollen & UV</h2>
+	{#if at === 'pollen'}{@render feedback()}{/if}
 	{#if data.uv !== null}
 		<p>
 			UV-Index heute: <strong>{data.uv} ({uvWord(data.uv)})</strong>{#if data.uv >= 3}
@@ -350,7 +418,7 @@
 			method="POST"
 			action="?/region"
 			class="flex flex-wrap items-end gap-2"
-			{@attach enhanced()}
+			{@attach enhanced(from('pollen'))}
 		>
 			<div class="grow">
 				<label class="label" for="pollen-region">Gebiet</label>
@@ -375,25 +443,26 @@
 
 		<div class="space-y-2">
 			<h3 class="font-semibold">Wer reagiert auf welche Pollen?</h3>
+			<p class="text-sm text-muted">
+				Wird es für jemanden stark, zeigt die Startseite einen Hinweis.
+			</p>
 			{#each data.people as p (p.id)}
 				<form
 					method="POST"
 					action="?/allergies"
 					class="rounded-control border border-line p-3"
-					{@attach enhanced(
-						() =>
-							async ({ update }) =>
-								update({ reset: false })
-					)}
+					{@attach enhanced(from('pollen', false))}
 				>
 					<input type="hidden" name="memberId" value={p.id} />
 					<fieldset>
 						<legend class="mb-1 flex items-center gap-2 font-semibold">
 							<Avatar member={p} size="sm" />{p.displayName}
 						</legend>
-						<div class="flex flex-wrap gap-x-4 gap-y-1">
+						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 							{#each POLLEN_TYPES as t (t.key)}
-								<label class="flex items-center gap-1.5 text-sm">
+								<label
+									class="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line bg-raised px-3 text-sm has-[:checked]:border-accent"
+								>
 									<input
 										type="checkbox"
 										name="pollen"
@@ -406,39 +475,16 @@
 							{/each}
 						</div>
 					</fieldset>
-					<button class="mt-2 btn-ghost min-h-10 px-3 text-sm">Speichern</button>
+					<button class="mt-3 btn-secondary">Speichern</button>
 				</form>
 			{/each}
 		</div>
 	{/if}
 </section>
 
-<section class="card p-0" aria-labelledby="checkups-heading">
-	<h2 id="checkups-heading" class="px-4 pt-4 text-lg font-bold">🩺 Vorsorge & Impfungen</h2>
-	<ul class="divide-y divide-line">
-		{#each data.people as p (p.id)}
-			<li>
-				<a href="/app/health/{p.id}" class="flex min-h-14 items-center gap-3 px-4 py-2">
-					<Avatar member={p} size="sm" />
-					<span class="grow font-semibold">{p.displayName}</span>
-					<span class="text-sm text-muted">
-						{p.role === 'child' ? 'U-Untersuchungen, Impfungen' : 'Impfungen'}
-					</span>
-					<ChevronRight class="size-5 text-muted" aria-hidden="true" />
-				</a>
-			</li>
-		{/each}
-	</ul>
-	{#if !children.length}
-		<p class="px-4 pb-4 text-sm text-muted">Noch keine Kinder angelegt.</p>
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}
-</section>
-
-<a href="/app/health/babysitter" class="flex items-center gap-3 card">
-	<span class="text-2xl" aria-hidden="true">🧸</span>
-	<span class="grow">
-		<span class="block font-bold">Babysitter</span>
-		<span class="text-sm text-muted">Notfallnummern, Hinweise zu den Kindern, Tablet-Modus</span>
-	</span>
-	<ChevronRight class="size-5 text-muted" aria-hidden="true" />
-</a>
+{/snippet}

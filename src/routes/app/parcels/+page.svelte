@@ -1,7 +1,9 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import {
 		CARRIERS,
@@ -27,6 +29,14 @@
 	function nameOf(id: string | null) {
 		return id ? (data.people.find((p) => p.id === id)?.displayName ?? null) : null;
 	}
+	/** Rückmeldung erscheint am Abschnitt, in dem abgeschickt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string): SubmitFunction =>
+		() => {
+			at = key;
+		};
+
 	const TONE: Record<string, string> = {
 		out: 'text-accent',
 		failed: 'text-danger',
@@ -36,6 +46,7 @@
 
 <svelte:head><title>Pakete · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Pakete</h1>
 <p class="text-sm text-muted">
 	Sendungsnummer eintragen, FamHub erkennt den Paketdienst. DHL-Pakete verfolgt FamHub selbst und
@@ -43,14 +54,17 @@
 	Sendungsverfolgung.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 <section class="card p-0" aria-label="Unterwegs">
+	{#if at === 'list'}<div class="px-4 pt-4">{@render feedback()}</div>{/if}
 	{#if !open.length}
-		<p class="p-4 text-sm text-muted">Gerade ist kein Paket unterwegs.</p>
+		<div class="p-4">
+			<p class="text-sm font-semibold">Gerade ist kein Paket unterwegs.</p>
+			<p class="text-sm text-muted">
+				Bestellt? Die Sendungsnummer aus der Versandmail unten einfügen.
+			</p>
+		</div>
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each open as p (p.id)}
@@ -62,11 +76,20 @@
 
 <section class="card">
 	<h2 class="mb-3 text-lg font-bold">Paket hinzufügen</h2>
-	<form method="POST" action="?/add" class="flex flex-col gap-3" {@attach enhanced()}>
+	<form method="POST" action="?/add" class="flex flex-col gap-3" {@attach enhanced(from('add'))}>
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div>
 				<label class="label" for="p-number">Sendungsnummer</label>
-				<input class="input" id="p-number" name="number" required autocomplete="off" />
+				<input
+					class="input tabular-nums"
+					id="p-number"
+					name="number"
+					required
+					autocomplete="off"
+					autocapitalize="characters"
+					spellcheck="false"
+					enterkeyhint="next"
+				/>
 			</div>
 			<div>
 				<label class="label" for="p-carrier">Paketdienst</label>
@@ -85,6 +108,7 @@
 					name="label"
 					maxlength={PARCEL_LABEL_MAX}
 					placeholder="z. B. Winterschuhe"
+					enterkeyhint="done"
 				/>
 			</div>
 			<div>
@@ -97,7 +121,8 @@
 				</select>
 			</div>
 		</div>
-		<button class="btn-primary self-start">Hinzufügen</button>
+		{#if at === 'add'}{@render feedback()}{/if}
+		<button class="btn-primary w-full sm:w-auto sm:self-start">Hinzufügen</button>
 	</form>
 </section>
 
@@ -114,7 +139,7 @@
 
 {#if isParent}
 	<details class="card" open={!data.hasDhlKey && data.parcels.some((p) => p.carrier === 'dhl')}>
-		<summary class="cursor-pointer font-semibold">
+		<summary class="flex min-h-11 cursor-pointer items-center font-semibold">
 			DHL-Verfolgung {data.hasDhlKey ? '· eingerichtet ✓' : 'einrichten'}
 		</summary>
 		<div class="mt-3 flex flex-col gap-2 text-sm">
@@ -136,7 +161,7 @@
 				method="POST"
 				action="?/dhlKey"
 				class="flex flex-wrap items-end gap-2"
-				{@attach enhanced()}
+				{@attach enhanced(from('dhl'))}
 			>
 				<label class="grow">
 					<span class="label">API Key</span>
@@ -149,6 +174,7 @@
 					/>
 				</label>
 				<button class="btn-secondary">Prüfen & speichern</button>
+				{#if at === 'dhl'}<div class="basis-full">{@render feedback()}</div>{/if}
 				{#if data.hasDhlKey}
 					<button class="btn-ghost text-danger" name="clear" value="1">Entfernen</button>
 				{/if}
@@ -183,12 +209,12 @@
 						{p.statusText}{#if p.location}&nbsp;({p.location}){/if}
 					</p>
 				{/if}
-				{#if p.lastError}<p class="text-xs text-warn">{p.lastError}</p>{/if}
-				<p class="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted">
+				{#if p.lastError}<p class="text-sm text-warn">⚠ {p.lastError}</p>{/if}
+				<p class="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
 					<span class="tabular-nums">{carrierName(p.carrier)} · {p.number}</span>
 					{#if p.url}
 						<a
-							class="inline-flex items-center gap-1 text-accent underline"
+							class="inline-flex min-h-11 items-center gap-1 text-accent underline"
 							href={p.url}
 							target="_blank"
 							rel="noopener"
@@ -200,23 +226,27 @@
 			</div>
 			<div class="flex shrink-0 flex-col items-end gap-1">
 				{#if p.status !== 'delivered'}
-					<form method="POST" action="?/delivered" {@attach enhanced()}>
+					<form method="POST" action="?/delivered" {@attach enhanced(from('list'))}>
 						<input type="hidden" name="id" value={p.id} />
 						<button class="btn-secondary">
 							<Check class="size-4" aria-hidden="true" />Ist da
 						</button>
 					</form>
 				{/if}
-				<form method="POST" action="?/remove" {@attach enhanced()}>
+				<form method="POST" action="?/remove" {@attach enhanced(from('list'))}>
 					<input type="hidden" name="id" value={p.id} />
-					<button
-						class="btn-ghost text-sm text-danger"
-						aria-label="{p.label ?? p.number} entfernen"
-					>
+					<button class="btn-ghost text-danger" aria-label="{p.label ?? p.number} entfernen">
 						Entfernen
 					</button>
 				</form>
 			</div>
 		</div>
 	</li>
+{/snippet}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
 {/snippet}

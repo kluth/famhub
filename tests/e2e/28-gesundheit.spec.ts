@@ -243,7 +243,10 @@ test('Babysitter: Nummern und Hinweise eintragen, Tablet zeigt alles Wichtige', 
 	// Hessen: Giftnotruf Mainz vorgeschlagen
 	await expect(mama.getByLabel('Giftnotruf')).toContainText('Automatisch: Giftnotruf Mainz');
 	await mama.getByLabel('Allgemeine Hinweise').fill('Pflaster im Bad, oberste Schublade');
-	await mama.getByRole('button', { name: 'Speichern' }).first().click();
+	await mama
+		.getByRole('region', { name: 'Notfallnummern und Hinweise' })
+		.getByRole('button', { name: 'Speichern' })
+		.click();
 	await expect(mama.getByText('Gespeichert.')).toBeVisible();
 
 	const contacts = mama.getByTestId('contacts');
@@ -263,7 +266,10 @@ test('Babysitter: Nummern und Hinweise eintragen, Tablet zeigt alles Wichtige', 
 
 	await mama.getByLabel('Allergien, Unverträglichkeiten, Wichtiges').fill('Erdnussallergie');
 	await mama.getByLabel('Schlafenszeit').fill('19:30');
-	await mama.getByRole('button', { name: 'Speichern' }).last().click();
+	await mama
+		.getByRole('form', { name: 'Hinweise zu Lina' })
+		.getByRole('button', { name: 'Speichern' })
+		.click();
 	await expect(mama.getByLabel('Schlafenszeit')).toHaveValue('19:30');
 	await axe(mama);
 

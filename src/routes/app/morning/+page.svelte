@@ -3,7 +3,9 @@
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
+	import type { SubmitFunction } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import { WEEKDAYS } from '#lib/chores/schedule.js';
@@ -37,6 +39,25 @@
 	});
 
 	let ruleMode = $state<'weekday' | 'keyword' | 'day'>('weekday');
+
+	/** Rückmeldung erscheint am Formular, das abgeschickt wurde (lange Seite) */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, reset = true): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ update }) => update({ reset });
+		};
+
+	/** Montag auf Di–Fr übernehmen: die häufigste Eingabe */
+	function copyMonday(e: MouseEvent) {
+		const el = (e.currentTarget as HTMLButtonElement).form?.elements;
+		const monday = (el?.namedItem('leave1') as HTMLInputElement | null)?.value ?? '';
+		for (let d = 2; d <= 5; d++) {
+			const input = el?.namedItem(`leave${d}`) as HTMLInputElement | null;
+			if (input) input.value = monday;
+		}
+	}
 
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
 	const adults = $derived(data.people.filter((p) => p.role !== 'child'));
@@ -87,76 +108,38 @@
 
 <svelte:head><title>Morgen · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Morgen</h1>
 <p class="text-sm text-muted">
-	Vor dem Losgehen zeigt das Tablet jedem Kind seinen Fahrplan in Bildern, was es heute mitnehmen
-	muss und wie viel Zeit noch bleibt. An Feiertagen und bei ganztägigen Terminen wie „Herbstferien“
-	oder „Kita zu“ ist frei. Steht ein Termin im Kalender, der früher losgehen verlangt (z. B.
-	„Zahnarzt 7:30“), gilt dessen Zeit minus Wegzeit.
+	Vor dem Losgehen zeigt das Tablet jedem Kind seinen Fahrplan in Bildern, was heute mit muss und
+	wie viel Zeit noch bleibt.
 </p>
+<details class="text-sm text-muted">
+	<summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent">
+		Ferien, Feiertage und frühe Termine
+	</summary>
+	<p>
+		An Feiertagen und bei ganztägigen Terminen wie „Herbstferien“ oder „Kita zu“ ist frei. Steht ein
+		Termin im Kalender, der früher losgehen verlangt (z. B. „Zahnarzt 7:30“), gilt dessen Zeit minus
+		Wegzeit.
+	</p>
+</details>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
-{#if isParent}
-	<section class="card" aria-labelledby="morning-settings">
-		<h2 id="morning-settings" class="mb-3 text-lg font-bold">Am Tablet</h2>
-		<form method="POST" action="?/settings" class="space-y-3" {@attach enhanced()}>
-			<div>
-				<label class="label" for="lead">Morgenansicht beginnt</label>
-				<select class="input" id="lead" name="lead" value={String(data.settings.lead)}>
-					{#each [30, 45, 60, 90, 120, 150] as m (m)}
-						<option value={String(m)}>{m} Minuten vor dem ersten Losgehen</option>
-					{/each}
-				</select>
-			</div>
-			<label class="flex items-start gap-3">
-				<input
-					type="checkbox"
-					name="weather"
-					class="mt-1 size-5"
-					checked={data.settings.weather}
-					data-testid="morning-weather"
-				/>
-				<span>Wetter-Tipps auf die Mitbringliste (Regenjacke, Mütze, Sonnencreme)</span>
-			</label>
-			<label class="flex items-start gap-3">
-				<input
-					type="checkbox"
-					name="announce"
-					class="mt-1 size-5"
-					checked={data.settings.announce}
-					data-testid="morning-announce"
-				/>
-				<span>
-					Bei der ersten Bewegung am Morgen den Tag ansagen
-					<span class="block text-sm text-muted">
-						Braucht die Sprachsteuerung und in Fully Kiosk die Bewegungserkennung (Plus). Ohne sie
-						sagt das Tablet den Tag beim ersten Antippen an.
-					</span>
-				</span>
-			</label>
-			<button class="btn-primary">Speichern</button>
-		</form>
-	</section>
+{#if !children.length}
+	<div class="space-y-3 card">
+		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
+		<p class="text-sm text-muted">
+			Den Morgen-Fahrplan gibt es für jedes Kind einzeln. Legt zuerst die Kinder an.
+		</p>
+		{#if isParent}<a class="btn-primary" href="/app/members">Kind anlegen</a>{/if}
+	</div>
 {/if}
 
 {#each children as person (person.id)}
 	{@render planCard(person)}
 {/each}
-
-{#if adults.length}
-	<details class="card">
-		<summary class="cursor-pointer font-semibold">Auch für Erwachsene</summary>
-		<div class="mt-3 space-y-4">
-			{#each adults as person (person.id)}
-				{@render planCard(person)}
-			{/each}
-		</div>
-	</details>
-{/if}
 
 <section class="card" aria-labelledby="pack-heading">
 	<h2 id="pack-heading" class="text-lg font-bold">Mitnehmen</h2>
@@ -177,7 +160,7 @@
 						</span>
 					</span>
 					{#if isParent}
-						<form method="POST" action="?/removeItem" {@attach enhanced()}>
+						<form method="POST" action="?/removeItem" {@attach enhanced(from('pack'))}>
 							<input type="hidden" name="id" value={item.id} />
 							<button class="btn-secondary" aria-label="{item.item} löschen">
 								<X class="size-4" aria-hidden="true" />
@@ -189,7 +172,9 @@
 		</ul>
 	{/if}
 	{#if data.rules.length === 0}
-		<p class="text-sm text-muted">Noch keine Regeln.</p>
+		<p class="mb-3 text-sm text-muted" data-testid="pack-empty">
+			Noch nichts eingetragen. Zum Beispiel: Turnbeutel jeden Dienstag, Badesachen bei „Schwimmen“.
+		</p>
 	{:else}
 		<ul class="mb-4 divide-y divide-line">
 			{#each data.rules as rule (rule.id)}
@@ -202,7 +187,7 @@
 						</span>
 					</span>
 					{#if isParent}
-						<form method="POST" action="?/removeRule" {@attach enhanced()}>
+						<form method="POST" action="?/removeRule" {@attach enhanced(from('pack'))}>
 							<input type="hidden" name="id" value={rule.id} />
 							<button class="btn-secondary" aria-label="{rule.item} löschen">
 								<X class="size-4" aria-hidden="true" />
@@ -219,7 +204,7 @@
 			method="POST"
 			action="?/addRule"
 			class="space-y-3 border-t border-line pt-3"
-			{@attach enhanced()}
+			{@attach enhanced(from('pack'))}
 		>
 			<div class="grid grid-cols-[auto_1fr] gap-2">
 				<div>
@@ -238,6 +223,7 @@
 						name="item"
 						maxlength={PACK_ITEM_MAX}
 						placeholder="Turnbeutel"
+						enterkeyhint="done"
 						required
 					/>
 				</div>
@@ -254,7 +240,7 @@
 				<div class="flex flex-wrap gap-2" role="group" aria-labelledby="rule-when">
 					<button
 						type="button"
-						class="chip min-h-10 px-3"
+						class="chip px-3"
 						aria-pressed={ruleMode === 'weekday'}
 						onclick={() => (ruleMode = 'weekday')}
 					>
@@ -262,7 +248,7 @@
 					</button>
 					<button
 						type="button"
-						class="chip min-h-10 px-3"
+						class="chip px-3"
 						aria-pressed={ruleMode === 'keyword'}
 						onclick={() => (ruleMode = 'keyword')}
 					>
@@ -270,7 +256,7 @@
 					</button>
 					<button
 						type="button"
-						class="chip min-h-10 px-3"
+						class="chip px-3"
 						aria-pressed={ruleMode === 'day'}
 						onclick={() => (ruleMode = 'day')}
 					>
@@ -307,7 +293,7 @@
 			{:else}
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage">
 					{#each WEEKDAYS as d (d.value)}
-						<label class="chip min-h-10 px-3" title={d.long}>
+						<label class="chip px-3" title={d.long}>
 							<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
 							{d.short}
 						</label>
@@ -317,10 +303,71 @@
 			{#if ruleMode === 'keyword'}
 				<p class="text-sm text-muted">Ohne Wochentag gilt das Stichwort an jedem Tag.</p>
 			{/if}
+			{#if at === 'pack'}{@render feedback()}{/if}
 			<button class="btn-primary"><Plus class="size-4" aria-hidden="true" />Hinzufügen</button>
 		</form>
 	{/if}
 </section>
+
+{#if adults.length}
+	<details class="card">
+		<summary class="cursor-pointer font-semibold">Auch für Erwachsene</summary>
+		<div class="mt-3 space-y-4">
+			{#each adults as person (person.id)}
+				{@render planCard(person)}
+			{/each}
+		</div>
+	</details>
+{/if}
+
+{#if isParent}
+	<section class="card" aria-labelledby="morning-settings">
+		<h2 id="morning-settings" class="mb-3 text-lg font-bold">Am Tablet</h2>
+		<form
+			method="POST"
+			action="?/settings"
+			class="space-y-3"
+			{@attach enhanced(from('settings', false))}
+		>
+			<div>
+				<label class="label" for="lead">Morgenansicht beginnt</label>
+				<select class="input" id="lead" name="lead" value={String(data.settings.lead)}>
+					{#each [30, 45, 60, 90, 120, 150] as m (m)}
+						<option value={String(m)}>{m} Minuten vor dem ersten Losgehen</option>
+					{/each}
+				</select>
+			</div>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="weather"
+					class="mt-1 size-5"
+					checked={data.settings.weather}
+					data-testid="morning-weather"
+				/>
+				<span>Wetter-Tipps auf die Mitbringliste (Regenjacke, Mütze, Sonnencreme)</span>
+			</label>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="announce"
+					class="mt-1 size-5"
+					checked={data.settings.announce}
+					data-testid="morning-announce"
+				/>
+				<span>
+					Bei der ersten Bewegung am Morgen den Tag ansagen
+					<span class="block text-sm text-muted">
+						Braucht die Sprachsteuerung und in Fully Kiosk die Bewegungserkennung (Plus). Ohne sie
+						sagt das Tablet den Tag beim ersten Antippen an.
+					</span>
+				</span>
+			</label>
+			{#if at === 'settings'}{@render feedback()}{/if}
+			<button class="btn-primary">Speichern</button>
+		</form>
+	</section>
+{/if}
 
 {#snippet planCard(person: Person)}
 	<section
@@ -340,11 +387,7 @@
 				method="POST"
 				action="?/plan"
 				class="space-y-4"
-				{@attach enhanced(
-					() =>
-						({ update }) =>
-							update({ reset: false })
-				)}
+				{@attach enhanced(from(person.id, false))}
 			>
 				<input type="hidden" name="memberId" value={person.id} />
 				<fieldset>
@@ -363,7 +406,10 @@
 							</label>
 						{/each}
 					</div>
-					<p class="mt-1 text-sm text-muted">Leer lassen, wenn an dem Tag niemand losmuss.</p>
+					<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+						<p class="text-sm text-muted">Leer lassen, wenn an dem Tag niemand losmuss.</p>
+						<button type="button" class="btn-secondary" onclick={copyMonday}>Mo für Di–Fr</button>
+					</div>
 				</fieldset>
 				<div>
 					<label class="label" for="travel-{person.id}">Wegzeit zu Terminen (Minuten)</label>
@@ -372,6 +418,7 @@
 						id="travel-{person.id}"
 						name="travel"
 						type="number"
+						inputmode="numeric"
 						min="0"
 						max="120"
 						value={planOf(person.id)?.travelMinutes ?? 15}
@@ -396,16 +443,20 @@
 				<fieldset>
 					<legend class="label">Fahrplan</legend>
 					{#if (drafts[person.id] ?? []).length === 0}
+						<p class="mb-2 text-sm text-muted">
+							Noch keine Schritte. Der Vorschlag bringt sieben übliche, vom Anziehen bis zu Schuhen
+							und Jacke – danach anpassen.
+						</p>
 						<button type="button" class="btn-secondary" onclick={() => useDefaults(person.id)}>
 							Vorschlag einfügen
 						</button>
 					{/if}
 					<ol class="space-y-2">
 						{#each drafts[person.id] ?? [] as step, i (step.id)}
-							<li class="flex items-center gap-2" data-testid="plan-step">
+							<li class="flex items-center gap-1.5" data-testid="plan-step">
 								<input type="hidden" name="stepId" value={step.id} />
 								<select
-									class="input w-16 px-1 text-xl"
+									class="input w-14 shrink-0 px-1 text-xl"
 									name="stepIcon"
 									bind:value={step.icon}
 									aria-label="Bild für Schritt {i + 1}"
@@ -421,7 +472,7 @@
 								/>
 								<button
 									type="button"
-									class="btn-secondary px-2"
+									class="btn-secondary min-w-11 shrink-0 px-0"
 									disabled={i === 0}
 									onclick={() => move(person.id, i, -1)}
 									aria-label="Schritt {i + 1} nach oben"
@@ -430,7 +481,7 @@
 								</button>
 								<button
 									type="button"
-									class="btn-secondary px-2"
+									class="btn-secondary min-w-11 shrink-0 px-0"
 									disabled={i === drafts[person.id].length - 1}
 									onclick={() => move(person.id, i, 1)}
 									aria-label="Schritt {i + 1} nach unten"
@@ -439,7 +490,7 @@
 								</button>
 								<button
 									type="button"
-									class="btn-secondary px-2"
+									class="btn-secondary min-w-11 shrink-0 px-0"
 									onclick={() => (drafts[person.id] = drafts[person.id].filter((s) => s !== step))}
 									aria-label="Schritt {i + 1} entfernen"
 								>
@@ -454,10 +505,18 @@
 						</button>
 					{/if}
 				</fieldset>
-				<button class="btn-primary">Speichern</button>
+				{#if at === person.id}{@render feedback()}{/if}
+				<button class="btn-primary w-full sm:w-auto">Speichern</button>
 			</form>
 		{/if}
 	</section>
+{/snippet}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
 {/snippet}
 
 {#snippet todayLine(today: ReturnType<typeof todayOf>)}

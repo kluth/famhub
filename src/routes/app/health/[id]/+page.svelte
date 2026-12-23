@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
@@ -20,6 +21,20 @@
 		upcoming: { label: 'kommt noch', tone: 'text-muted' },
 		missed: { label: 'vorbei', tone: 'text-muted' }
 	};
+	/** Rückmeldung erscheint im Abschnitt, in dem abgeschickt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string): SubmitFunction =>
+		() => {
+			at = key;
+		};
+	const confirmRemove =
+		(name: string): SubmitFunction =>
+		({ cancel }) => {
+			if (!confirm(`„${name}“ löschen?`)) return cancel();
+			at = 'vacc';
+		};
+
 	const given = $derived(data.vaccinations.filter((v) => v.givenOn && !v.dueOn));
 	const due = $derived(
 		data.vaccinations
@@ -35,10 +50,7 @@
 	<Avatar member={data.target} size="md" />{data.target.displayName}
 </h1>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 {#if data.target.role === 'child'}
 	<section class="card p-0" aria-labelledby="u-heading" data-testid="checkups">
@@ -49,6 +61,7 @@
 				erinnert, wenn eine Untersuchung dran ist und zwei Wochen bevor sie zu spät wäre.
 			</p>
 		</div>
+		{#if at === 'checkups'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
 		{#if !data.plan}
 			<p class="p-4 text-sm">
 				Bitte zuerst den Geburtstag eintragen:
@@ -82,32 +95,26 @@
 							<form
 								method="POST"
 								action="?/checkup"
-								class="flex items-center gap-2"
-								{@attach enhanced()}
+								class="flex w-full items-center gap-2 sm:w-auto"
+								{@attach enhanced(from('checkups'))}
 							>
 								<input type="hidden" name="code" value={c.code} />
 								{#if c.state === 'done'}
 									<input type="hidden" name="done" value="false" />
-									<button
-										class="btn-ghost min-h-10 px-3 text-sm"
-										aria-label="Zurücknehmen: {c.code}"
-									>
+									<button class="ml-auto btn-ghost px-3" aria-label="Zurücknehmen: {c.code}">
 										Zurücknehmen
 									</button>
 								{:else if c.state !== 'upcoming'}
 									<input type="hidden" name="done" value="true" />
 									<label class="sr-only" for="done-{c.code}">{c.code} am</label>
 									<input
-										class="input min-h-10 w-36 py-1 text-sm"
+										class="input min-w-0 grow sm:w-40 sm:grow-0"
 										id="done-{c.code}"
 										type="date"
 										name="doneOn"
 										max={data.today}
 									/>
-									<button
-										class="btn-secondary min-h-10 px-3 text-sm"
-										aria-label="Erledigt: {c.code}"
-									>
+									<button class="btn-secondary shrink-0" aria-label="Erledigt: {c.code}">
 										Erledigt
 									</button>
 								{/if}
@@ -135,6 +142,7 @@
 			</a>.
 		</p>
 	</div>
+	{#if at === 'vacc'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
 	{#if due.length}
 		<h3 class="px-4 pt-3 text-sm font-semibold text-muted">Fällig</h3>
 		<ul class="divide-y divide-line">
@@ -149,9 +157,9 @@
 						</span>
 					</span>
 					{#if isParent}
-						<form method="POST" action="?/vaccinationDone" {@attach enhanced()}>
+						<form method="POST" action="?/vaccinationDone" {@attach enhanced(from('vacc'))}>
 							<input type="hidden" name="id" value={v.id} />
-							<button class="btn-secondary min-h-10 px-3 text-sm">Geimpft</button>
+							<button class="btn-secondary px-3">Geimpft</button>
 						</form>
 						{@render remove(v.id, v.name)}
 					{/if}
@@ -174,19 +182,31 @@
 		</ul>
 	{/if}
 	{#if !due.length && !given.length}
-		<p class="px-4 pt-3 text-sm text-muted">Noch nichts eingetragen.</p>
+		<p class="px-4 pt-3 text-sm text-muted">
+			Noch nichts eingetragen. Übertragt, was im Impfpass steht, und tragt die nächste fällige
+			Impfung ein – dann erinnert FamHub rechtzeitig.
+		</p>
 	{/if}
 
 	{#if isParent}
 		<form
 			method="POST"
 			action="?/vaccination"
-			class="grid gap-3 border-t border-line p-4 sm:grid-cols-2"
-			{@attach enhanced()}
+			class="mt-3 grid gap-3 border-t border-line p-4 sm:grid-cols-2"
+			{@attach enhanced(from('vacc'))}
 		>
 			<div class="sm:col-span-2">
 				<label class="label" for="v-name">Impfung</label>
-				<input class="input" id="v-name" name="name" list="v-suggestions" required maxlength="80" />
+				<input
+					class="input"
+					id="v-name"
+					name="name"
+					list="v-suggestions"
+					required
+					maxlength="80"
+					autocomplete="off"
+					enterkeyhint="next"
+				/>
 				<datalist id="v-suggestions">
 					{#each data.suggestions as s (s)}<option value={s}></option>{/each}
 				</datalist>
@@ -201,20 +221,32 @@
 			</div>
 			<div class="sm:col-span-2">
 				<label class="label" for="v-note">Hinweis (optional)</label>
-				<input class="input" id="v-note" name="note" maxlength="120" placeholder="z. B. 2. Dosis" />
+				<input
+					class="input"
+					id="v-note"
+					name="note"
+					maxlength="120"
+					placeholder="z. B. 2. Dosis"
+					enterkeyhint="done"
+				/>
 			</div>
 			<div class="sm:col-span-2">
-				<button class="btn-primary">Eintragen</button>
+				<button class="btn-primary w-full sm:w-auto">Eintragen</button>
 			</div>
 		</form>
 	{/if}
 </section>
 
 {#snippet remove(id: string, name: string)}
-	<form method="POST" action="?/removeVaccination" {@attach enhanced()}>
+	<form method="POST" action="?/removeVaccination" {@attach enhanced(confirmRemove(name))}>
 		<input type="hidden" name="id" value={id} />
-		<button class="btn-ghost min-h-10 px-2 text-sm text-danger" aria-label="{name} löschen">
-			Löschen
-		</button>
+		<button class="btn-ghost px-2 text-danger" aria-label="{name} löschen"> Löschen </button>
 	</form>
+{/snippet}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
 {/snippet}

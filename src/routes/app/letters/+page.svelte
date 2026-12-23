@@ -2,7 +2,9 @@
 	import Camera from '@lucide/svelte/icons/camera';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ScanText from '@lucide/svelte/icons/scan-text';
+	import Settings from '@lucide/svelte/icons/settings';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { MAX_PAGES } from '#lib/letters.js';
 	import { shrinkPage } from '#lib/letters-client.js';
@@ -46,19 +48,24 @@
 
 <svelte:head><title>Elternbrief lesen · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Elternbrief lesen</h1>
 <p class="text-sm text-muted">
 	Foto vom Elternbrief, Aushang oder Zettel machen – Claude liest ihn und schlägt Termine,
-	Mitbringsel und Fristen vor. Du prüfst alles und übernimmst nur, was passt. Die Fotos gehen an
-	Anthropic und werden in FamHub nicht gespeichert.
+	Mitbringsel und Fristen vor. Du prüfst alles und übernimmst nur, was passt.
 </p>
 
 {#if !data.hasKey}
-	<p class="alert-error" data-testid="letters-no-key">
-		Dafür braucht FamHub einen Anthropic-Schlüssel. Unter
-		<a class="font-semibold underline" href="/app/settings#verstehen">Einstellungen → Verstehen</a>
-		eintragen.
-	</p>
+	<div class="space-y-3 card" data-testid="letters-no-key">
+		<p class="font-semibold">Noch nicht eingerichtet</p>
+		<p class="text-sm text-muted">
+			Zum Lesen braucht FamHub einen Anthropic-Schlüssel. Einmal unter Einstellungen → Verstehen
+			eintragen, dann geht es hier mit einem Foto los.
+		</p>
+		<a class="btn-primary" href="/app/settings#verstehen">
+			<Settings class="size-4" aria-hidden="true" />Schlüssel eintragen
+		</a>
+	</div>
 {:else}
 	<FormError {form} />
 	{#if problem}<p class="alert-error">{problem}</p>{/if}
@@ -101,13 +108,16 @@
 				{count === 1 ? '1 Seite' : `${count} Seiten`} bereit.
 			{/if}
 		</p>
-		<button class="btn-primary" disabled={preparing || reading || !count}>
+		<button class="btn-primary w-full sm:w-auto" disabled={preparing || reading || !count}>
 			<ScanText class="size-4" aria-hidden="true" />
 			{reading ? 'Claude liest den Brief …' : 'Brief lesen'}
 		</button>
 		{#if reading}
 			<p class="text-sm text-muted" role="status">Das dauert meist 10 bis 30 Sekunden.</p>
 		{/if}
+		<p class="text-xs text-muted">
+			Die Fotos gehen zum Lesen an Anthropic und werden in FamHub nicht gespeichert.
+		</p>
 	</form>
 {/if}
 

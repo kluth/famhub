@@ -1,5 +1,7 @@
 <script lang="ts">
+	import type { SubmitFunction } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import { WEEKDAYS } from '#lib/chores/schedule.js';
@@ -19,6 +21,27 @@
 	const gaps = $derived(
 		data.days.reduce((n, d) => n + d.entries.filter((e) => e.status === 'open').length, 0)
 	);
+
+	/** Die erste Woche sofort, der Rest auf Wunsch (lange Liste am Handy) */
+	const FIRST = 7;
+	const soon = $derived(shown.slice(0, FIRST));
+	const later = $derived(shown.slice(FIRST));
+	const laterGaps = $derived(
+		later.reduce((n, d) => n + d.entries.filter((e) => e.status === 'open').length, 0)
+	);
+	const nothingPlanned = $derived(
+		data.plan.length === 0 && !data.days.some((d) => d.entries.length)
+	);
+
+	/** Rückmeldung erscheint am Eintrag oder Plan, der abgeschickt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, reset = true): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ update }) => update({ reset });
+		};
+	const keyOf = (e: EscortEntry) => `${e.day}-${e.memberId}-${e.kind}`;
 
 	type Person = (typeof data.people)[number];
 
@@ -54,24 +77,30 @@
 
 <svelte:head><title>Bringen & Abholen · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Bringen & Abholen</h1>
 <p class="text-sm text-muted">
-	Wer bringt die Kinder, wer holt sie ab? Kannst du einmal nicht, tippe auf „Ich kann nicht“ – die
-	anderen Eltern bekommen eine Mitteilung und können mit einem Tipp übernehmen. Fehlt am Abend für
-	morgen noch jemand, erinnert FamHub alle Eltern.
+	Kannst du einmal nicht, tippe auf „Ich kann nicht“ – die anderen Eltern bekommen eine Mitteilung
+	und übernehmen mit einem Tipp. Fehlt am Abend für morgen noch jemand, erinnert FamHub alle Eltern.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 {#if children.length === 0}
-	<p class="card text-sm text-muted">
-		Noch keine Kinder eingetragen. Unter <a class="font-semibold text-accent" href="/app/members">
-			Mitglieder
-		</a> anlegen.
-	</p>
+	<div class="space-y-3 card">
+		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
+		<p class="text-sm text-muted">Wer bringt und abholt, plant ihr für jedes Kind einzeln.</p>
+		{#if isParent}<a class="btn-primary" href="/app/members">Kind anlegen</a>{/if}
+	</div>
+{:else if nothingPlanned}
+	<div class="space-y-3 card" data-testid="escort-empty">
+		<p class="font-semibold">Noch kein Wochenplan.</p>
+		<p class="text-sm text-muted">
+			Tragt einmal ein, wer an welchem Wochentag bringt und abholt. Danach seht ihr hier die
+			nächsten zwei Wochen, mit Ferien und Feiertagen.
+		</p>
+		{#if isParent}<a class="btn-primary" href="#plan-heading">Wochenplan eintragen</a>{/if}
+	</div>
 {:else}
 	{#if gaps > 0}
 		<p class="alert-error" data-testid="escort-gaps">
@@ -80,48 +109,44 @@
 	{/if}
 
 	<section class="space-y-3" aria-label="Die nächsten zwei Wochen">
-		{#if shown.length === 0}
-			<p class="card text-sm text-muted">
-				Noch nichts geplant. Unten den Wochenplan für jedes Kind eintragen.
-			</p>
-		{/if}
-		{#each shown as day (day.day)}
-			<section class="card" aria-label={dayLabel(day.day)} data-testid="escort-day">
-				<h2 class="mb-2 eyebrow {day.day === data.today ? 'text-accent' : ''}">
-					{dayLabel(day.day)}
-					{#if day.off}<span class="ml-1 normal-case">· 🏖️ {day.off}</span>{/if}
-				</h2>
-				{#if day.entries.length === 0}
-					<p class="text-sm text-muted">Frei – niemand muss los.</p>
-				{:else}
-					<ul class="divide-y divide-line">
-						{#each day.entries as entry (`${entry.memberId}-${entry.kind}`)}
-							{@render entryRow(entry)}
-						{/each}
-					</ul>
-				{/if}
-			</section>
+		{#each soon as day (day.day)}
+			{@render dayCard(day)}
 		{/each}
+		{#if later.length}
+			<details class="space-y-3" open={laterGaps > 0}>
+				<summary
+					class="flex min-h-11 cursor-pointer items-center justify-center rounded-control border border-line px-4 text-sm font-semibold text-accent"
+				>
+					Weitere {later.length} Tage{laterGaps ? ` · ${laterGaps}-mal fehlt jemand` : ''}
+				</summary>
+				<div class="mt-3 space-y-3">
+					{#each later as day (day.day)}
+						{@render dayCard(day)}
+					{/each}
+				</div>
+			</details>
+		{/if}
 	</section>
+{/if}
 
+{#if children.length}
 	{#if isParent}
 		<section class="space-y-3" aria-labelledby="plan-heading">
 			<h2 id="plan-heading" class="text-lg font-bold">Wochenplan</h2>
 			{#each children as child (child.id)}
 				<details class="card" data-testid="escort-plan-{child.displayName}">
-					<summary class="flex cursor-pointer items-center gap-3 font-semibold">
+					<summary class="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
 						<Avatar member={child} size="sm" />
-						{child.displayName}
+						<span class="grow">{child.displayName}</span>
+						<span class="text-sm font-normal text-muted">
+							{data.plan.some((p) => p.memberId === child.id) ? 'Ändern' : 'Noch leer'}
+						</span>
 					</summary>
 					<form
 						method="POST"
 						action="?/plan"
 						class="mt-3 space-y-2"
-						{@attach enhanced(
-							() =>
-								({ update }) =>
-									update({ reset: false })
-						)}
+						{@attach enhanced(from(`plan-${child.id}`, false))}
 					>
 						<input type="hidden" name="memberId" value={child.id} />
 						{#each WEEKDAYS as d (d.value)}
@@ -161,9 +186,10 @@
 						<p class="text-sm text-muted">
 							🚸 Bringen · 🏠 Abholen. „—“ heißt: an dem Tag muss niemand.
 						</p>
-						<button class="btn-primary">Speichern</button>
+						<button class="btn-primary w-full sm:w-auto">Speichern</button>
 					</form>
 				</details>
+				{#if at === `plan-${child.id}`}{@render feedback()}{/if}
 			{/each}
 		</section>
 	{/if}
@@ -174,60 +200,72 @@
 {/snippet}
 
 {#snippet entryContent(entry: EscortEntry, child: Person | null, escort: Person | null)}
-	<li class="py-2" data-testid="escort-entry">
-		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-			<span class="text-xl" aria-hidden="true">{ESCORT_ICONS[entry.kind]}</span>
-			<span class="min-w-0 grow">
-				<span class="block font-semibold">
-					{child?.displayName}
-					{entry.kind === 'bring' ? 'bringen' : 'abholen'}{entry.time ? ` · ${entry.time}` : ''}
-				</span>
-				<span
-					class="block text-sm {entry.status === 'open'
-						? 'font-semibold text-danger'
-						: entry.status === 'off'
-							? 'text-muted line-through'
-							: 'text-muted'}"
-					data-testid="escort-who"
-				>
-					{#if entry.status === 'open'}
-						{STATUS.open}
-					{:else if entry.status === 'off'}
-						{STATUS.off}
-					{:else}
-						{escort?.displayName ?? '?'}{entry.status === 'taken' ? ` ${STATUS.taken}` : ''}
-					{/if}
-				</span>
+	<li
+		class="grid grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 py-2"
+		data-testid="escort-entry"
+	>
+		<span class="text-xl" aria-hidden="true">{ESCORT_ICONS[entry.kind]}</span>
+		<span class="min-w-0">
+			<span class="block font-semibold">
+				{child?.displayName}
+				{entry.kind === 'bring' ? 'bringen' : 'abholen'}{entry.time ? ` · ${entry.time}` : ''}
 			</span>
-			{#if isParent}
-				<form method="POST" action="?/change" class="flex flex-wrap gap-2" {@attach enhanced()}>
-					<input type="hidden" name="memberId" value={entry.memberId} />
-					<input type="hidden" name="day" value={entry.day} />
-					<input type="hidden" name="kind" value={entry.kind} />
-					{#if entry.status === 'open' || entry.status === 'off' || (entry.escortId && entry.escortId !== data.me)}
-						<button class="btn-secondary" name="action" value="take">🙋 Ich übernehme</button>
-					{/if}
-					{#if entry.escortId === data.me}
-						<button class="btn-secondary" name="action" value="cant">Ich kann nicht</button>
-					{/if}
-				</form>
-			{/if}
-		</div>
+			<span
+				class="block text-sm {entry.status === 'open'
+					? 'font-semibold text-danger'
+					: entry.status === 'off'
+						? 'text-muted line-through'
+						: 'text-muted'}"
+				data-testid="escort-who"
+			>
+				{#if entry.status === 'open'}
+					{STATUS.open}
+				{:else if entry.status === 'off'}
+					{STATUS.off}
+				{:else}
+					{escort?.displayName ?? '?'}{entry.status === 'taken' ? ` ${STATUS.taken}` : ''}
+				{/if}
+			</span>
+		</span>
 		{#if isParent}
-			<details class="mt-1">
-				<summary class="inline-flex min-h-11 cursor-pointer items-center text-sm text-accent">
+			<form
+				method="POST"
+				action="?/change"
+				class="flex flex-col items-end gap-2"
+				{@attach enhanced(from(keyOf(entry)))}
+			>
+				<input type="hidden" name="memberId" value={entry.memberId} />
+				<input type="hidden" name="day" value={entry.day} />
+				<input type="hidden" name="kind" value={entry.kind} />
+				{#if entry.status === 'open' || entry.status === 'off' || (entry.escortId && entry.escortId !== data.me)}
+					<button
+						class="{entry.status === 'open' ? 'btn-primary' : 'btn-secondary'} px-3"
+						name="action"
+						value="take"
+					>
+						🙋 Ich übernehme
+					</button>
+				{/if}
+				{#if entry.escortId === data.me}
+					<button class="btn-secondary px-3" name="action" value="cant">Ich kann nicht</button>
+				{/if}
+			</form>
+			<details class="col-span-2 col-start-2">
+				<summary
+					class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent"
+				>
 					Mehr
 				</summary>
 				<form
 					method="POST"
 					action="?/change"
-					class="mt-2 flex flex-wrap items-end gap-2"
-					{@attach enhanced()}
+					class="mt-1 mb-2 flex flex-wrap items-end gap-2"
+					{@attach enhanced(from(keyOf(entry)))}
 				>
 					<input type="hidden" name="memberId" value={entry.memberId} />
 					<input type="hidden" name="day" value={entry.day} />
 					<input type="hidden" name="kind" value={entry.kind} />
-					<label class="text-sm">
+					<label class="min-w-0 grow text-sm">
 						<span class="mb-0.5 block text-muted">Jemand anderes</span>
 						<select class="input" name="escortId">
 							{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
@@ -240,6 +278,38 @@
 					{/if}
 				</form>
 			</details>
+			{#if at === keyOf(entry)}<div class="col-span-2 col-start-2 pb-1">
+					{@render feedback()}
+				</div>{/if}
 		{/if}
 	</li>
+{/snippet}
+
+{#snippet dayCard(day: (typeof data.days)[number])}
+	<section
+		class="card {day.day === data.today ? 'border-accent/50' : ''}"
+		aria-label={dayLabel(day.day)}
+		data-testid="escort-day"
+	>
+		<h2 class="mb-1 eyebrow {day.day === data.today ? 'text-accent' : ''}">
+			{dayLabel(day.day)}
+			{#if day.off}<span class="ml-1 normal-case">· 🏖️ {day.off}</span>{/if}
+		</h2>
+		{#if day.entries.length === 0}
+			<p class="text-sm text-muted">Frei – niemand muss los.</p>
+		{:else}
+			<ul class="divide-y divide-line">
+				{#each day.entries as entry (`${entry.memberId}-${entry.kind}`)}
+					{@render entryRow(entry)}
+				{/each}
+			</ul>
+		{/if}
+	</section>
+{/snippet}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
 {/snippet}

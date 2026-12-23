@@ -1,7 +1,9 @@
 <script lang="ts">
 	import Search from '@lucide/svelte/icons/search';
 	import { invalidate } from '$app/navigation';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import DepartureBoard from '#lib/components/DepartureBoard.svelte';
 	import { MAX_STOPS, MAX_WALK_MINUTES, STOP_LABEL_MAX } from '#lib/departures.js';
@@ -25,20 +27,28 @@
 	});
 
 	type Stop = (typeof data.stops)[number];
+
+	/** Rückmeldung erscheint am Abschnitt, in dem abgeschickt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, opts: { reset?: boolean; ask?: string } = {}): SubmitFunction =>
+		({ cancel }) => {
+			if (opts.ask && !confirm(opts.ask)) return cancel();
+			at = key;
+			return async ({ update }) => update({ reset: opts.reset ?? true });
+		};
 </script>
 
 <svelte:head><title>Abfahrten · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Abfahrten</h1>
 <p class="text-sm text-muted">
 	Bus und Bahn an euren Haltestellen, mit Verspätungen und Fußweg. Auf dem Tablet erscheinen sie
 	morgens im gewählten Zeitfenster auf der Startseite.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 {#each data.boards as b (b.id)}
 	<div class="card">
@@ -51,33 +61,59 @@
 		/>
 	</div>
 {:else}
-	{#if !isParent}<p class="card text-muted">Noch keine Haltestelle eingerichtet.</p>{/if}
+	{#if !isParent}
+		<div class="card">
+			<p class="font-semibold">Noch keine Haltestelle eingerichtet.</p>
+			<p class="mt-1 text-sm text-muted">Das richten Mama oder Papa ein.</p>
+		</div>
+	{/if}
 {/each}
 
 {#if isParent}
 	{#each data.stops as s (s.id)}
 		<details class="card">
-			<summary class="cursor-pointer font-semibold">{s.label ?? s.name} einstellen</summary>
+			<summary class="flex min-h-11 cursor-pointer items-center font-semibold">
+				{s.label ?? s.name} einstellen
+			</summary>
 			<div class="mt-3">{@render settings(s, `s-${s.id}`)}</div>
-			<form method="POST" action="?/remove" class="mt-3" {@attach enhanced()}>
+			<form
+				method="POST"
+				action="?/remove"
+				class="mt-3"
+				{@attach enhanced(from(s.id, { ask: `${s.label ?? s.name} entfernen?` }))}
+			>
 				<input type="hidden" name="id" value={s.id} />
 				<button class="btn-ghost text-danger">Haltestelle entfernen</button>
 			</form>
 		</details>
+		{#if at === s.id}{@render feedback()}{/if}
 	{/each}
 
 	{#if data.stops.length < MAX_STOPS}
 		<section class="card">
-			<h2 class="mb-3 text-lg font-bold">Haltestelle hinzufügen</h2>
-			<form method="POST" action="?/search" class="flex items-end gap-2" {@attach enhanced()}>
-				<label class="grow">
+			<h2 class="mb-1 text-lg font-bold">Haltestelle hinzufügen</h2>
+			<p class="mb-3 text-sm text-muted">
+				{data.stops.length
+					? `Bis zu ${MAX_STOPS} Haltestellen.`
+					: 'Noch keine Haltestelle. Sucht die, von der ihr morgens losfahrt – mit Ort, damit es eindeutig ist.'}
+			</p>
+			{#if at === 'new'}{@render feedback()}{/if}
+			<form
+				method="POST"
+				action="?/search"
+				class="flex items-end gap-2"
+				{@attach enhanced(from('new', { reset: false }))}
+			>
+				<label class="min-w-0 grow">
 					<span class="label">Haltestelle suchen</span>
 					<input
 						class="input"
 						name="query"
+						type="search"
 						placeholder="z. B. Lindenplatz Musterstadt"
 						value={form && 'query' in form ? form.query : ''}
 						autocomplete="off"
+						enterkeyhint="search"
 					/>
 				</label>
 				<button class="btn-secondary"><Search class="size-4" aria-hidden="true" />Suchen</button>
@@ -102,13 +138,7 @@
 		method="POST"
 		action={s ? '?/update' : '?/add'}
 		class="flex flex-col gap-3"
-		{@attach enhanced(
-			s
-				? () =>
-						({ update }) =>
-							update({ reset: false })
-				: undefined
-		)}
+		{@attach enhanced(s ? from(s.id, { reset: false }) : from('new'))}
 	>
 		{#if s}
 			<input type="hidden" name="id" value={s.id} />
@@ -116,7 +146,9 @@
 			<fieldset class="flex flex-col gap-1">
 				<legend class="label">Gefunden</legend>
 				{#each found as f, i (f.id)}
-					<label class="flex items-start gap-2 rounded-lg border border-line p-2">
+					<label
+						class="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-line p-3 has-checked:border-accent"
+					>
 						<input
 							type="radio"
 							name="pick"
@@ -151,6 +183,7 @@
 					id="{prefix}-walk"
 					name="walkMinutes"
 					type="number"
+					inputmode="numeric"
 					min="0"
 					max={MAX_WALK_MINUTES}
 					value={s?.walkMinutes ?? 5}
@@ -164,6 +197,7 @@
 					name="lines"
 					value={s?.lines.join(', ') ?? ''}
 					placeholder="z. B. 42, S1"
+					autocapitalize="characters"
 				/>
 			</div>
 			<div>
@@ -215,6 +249,15 @@
 				{/each}
 			</div>
 		</fieldset>
-		<button class="btn-primary self-start">{s ? 'Speichern' : 'Hinzufügen'}</button>
+		<button class="btn-primary w-full sm:w-auto sm:self-start">
+			{s ? 'Speichern' : 'Hinzufügen'}
+		</button>
 	</form>
+{/snippet}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
 {/snippet}

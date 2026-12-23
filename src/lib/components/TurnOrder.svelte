@@ -29,6 +29,9 @@
 
 <fieldset>
 	<legend class="label">Reihenfolge</legend>
+	{#if !order.length}
+		<p class="mb-2 text-sm text-muted">Noch niemand in der Reihe. Unten antippen, wer mitmacht.</p>
+	{/if}
 	<ol class="space-y-1.5">
 		{#each order as id, i (id)}
 			{@render row(id, i, person(id))}
@@ -39,7 +42,7 @@
 			{#each rest as p (p.id)}
 				<button
 					type="button"
-					class="flex min-h-10 items-center gap-2 rounded-full border border-dashed border-line-strong py-1 pr-3 pl-1 text-sm"
+					class="flex min-h-11 items-center gap-2 rounded-full border border-dashed border-line-strong py-1 pr-3 pl-1 text-sm hover:border-accent"
 					onclick={() => (order = [...order, p.id])}
 					aria-label="{p.displayName} dazunehmen"
 				>
@@ -59,7 +62,7 @@
 			<span class="min-w-0 grow">{p.displayName}</span>
 			<button
 				type="button"
-				class="btn-ghost min-h-10 px-2"
+				class="btn-ghost min-w-11 px-0"
 				disabled={i === 0}
 				onclick={() => up(i)}
 				aria-label="{p.displayName} nach vorn"
@@ -68,7 +71,7 @@
 			</button>
 			<button
 				type="button"
-				class="btn-ghost min-h-10 px-2 text-sm"
+				class="btn-ghost px-3"
 				onclick={() => (order = order.filter((x) => x !== id))}
 				aria-label="{p.displayName} herausnehmen"
 			>

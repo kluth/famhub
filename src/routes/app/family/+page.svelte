@@ -2,8 +2,10 @@
 	import Check from '@lucide/svelte/icons/check';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Heart from '@lucide/svelte/icons/heart';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { OUTING_SETTINGS, resultText, type OutingSetting } from '#lib/together.js';
 	import type { PageProps } from './$types';
@@ -25,30 +27,48 @@
 		(form as { values?: Record<string, string> } | null)?.values ?? { question: '', options: '' }
 	);
 	const settingIcon: Record<OutingSetting, string> = { outdoor: '🌳', indoor: '🏛️', any: '☂️' };
-	const keep =
-		() =>
-		async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
-			update({ reset: false });
+	/** Rückmeldung erscheint im Abschnitt, in dem getippt wurde (lange Seite) */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, reset = true, after?: () => void): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ result, update }) => {
+				await update({ reset });
+				if (result.type === 'success') after?.();
+			};
+		};
+	const confirmFirst =
+		(key: string, question: string): SubmitFunction =>
+		({ cancel }) => {
+			if (!confirm(question)) return cancel();
+			at = key;
+		};
 </script>
 
-<svelte:head><title>Familie · FamHub</title></svelte:head>
+<svelte:head><title>Abstimmen & Ausflüge · FamHub</title></svelte:head>
 
-<h1 class="text-2xl font-bold">Familie</h1>
+<BackLink href="/app/more" label="Mehr" />
+<h1 class="text-2xl font-bold">Abstimmen & Ausflüge</h1>
 <p class="text-sm text-muted">
-	Gemeinsam entscheiden und Ausflüge sammeln. Wunschzettel und Sprachnachrichten findet ihr unter
-	<a class="font-semibold text-accent underline" href="/app/wishes">Wünsche</a> und
+	Gemeinsam entscheiden und Ausflüge sammeln – die Kinder machen am Tablet mit. Außerdem:
+	<a class="font-semibold text-accent underline" href="/app/wishes">Wunschzettel</a> und
 	<a class="font-semibold text-accent underline" href="/app/messages">Sprachnachrichten</a>.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 <section id="abstimmungen" class="card p-0" aria-labelledby="polls-heading">
 	<h2 id="polls-heading" class="px-4 pt-4 text-lg font-bold">🗳️ Abstimmungen</h2>
+	{#if at === 'polls'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
 	{#if !open.length}
-		<p class="px-4 pt-2 text-sm text-muted">Gerade läuft keine Abstimmung.</p>
+		<div class="px-4 pt-2">
+			<p class="text-sm font-semibold">Gerade läuft keine Abstimmung.</p>
+			<p class="text-sm text-muted">
+				Fragt die Familie, was es am Samstag gibt oder wohin es geht. Die Kinder tippen am Tablet
+				auf ihr Bild und stimmen mit ab.
+			</p>
+		</div>
 	{/if}
 	<ul class="divide-y divide-line">
 		{#each open as p (p.id)}
@@ -59,8 +79,8 @@
 	<form
 		method="POST"
 		action="?/poll"
-		class="space-y-3 border-t border-line p-4"
-		{@attach enhanced()}
+		class="mt-3 space-y-3 border-t border-line p-4"
+		{@attach enhanced(from('polls'))}
 	>
 		<h3 class="font-semibold">Neue Abstimmung</h3>
 		<div>
@@ -73,6 +93,7 @@
 				maxlength="120"
 				value={values.question ?? ''}
 				placeholder="z. B. Was essen wir am Samstag?"
+				enterkeyhint="next"
 			/>
 		</div>
 		<div>
@@ -87,18 +108,24 @@
 		</div>
 		<div>
 			<label class="label" for="poll-until">Endet am (optional)</label>
-			<input class="input w-auto" id="poll-until" name="closesAt" type="datetime-local" />
-			<p class="mt-1 text-xs text-muted">
+			<input
+				class="input w-auto"
+				id="poll-until"
+				name="closesAt"
+				type="datetime-local"
+				aria-describedby="poll-until-hint"
+			/>
+			<p class="mt-1 text-sm text-muted" id="poll-until-hint">
 				Ohne Ende ist die Abstimmung vorbei, sobald alle abgestimmt haben – auch die Kinder am
 				Tablet.
 			</p>
 		</div>
-		<button class="btn-primary">Abstimmen lassen</button>
+		<button class="btn-primary w-full sm:w-auto">Abstimmen lassen</button>
 	</form>
 
 	{#if closed.length}
 		<details class="border-t border-line px-4 py-2">
-			<summary class="cursor-pointer py-2 text-sm font-semibold text-muted">
+			<summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted">
 				Ergebnisse ({closed.length})
 			</summary>
 			<ul class="divide-y divide-line">
@@ -112,11 +139,12 @@
 
 {#snippet poll(p: (typeof data.polls)[number])}
 	<li class="space-y-2 px-4 py-3" data-testid="poll">
-		<div class="flex items-start gap-2">
-			<p class="grow font-semibold">{p.question}</p>
-			<span class="text-xs text-muted">
-				{p.votes.length} von {data.people.length} · von {personOf(p.createdBy)?.displayName ?? '–'}
-			</span>
+		<div>
+			<p class="font-semibold break-words">{p.question}</p>
+			<p class="text-sm text-muted">
+				{p.votes.length} von {data.people.length} abgestimmt · gefragt von {personOf(p.createdBy)
+					?.displayName ?? '–'}
+			</p>
 		</div>
 		{#if !p.open}
 			<p class="text-sm font-semibold text-accent" data-testid="poll-result">
@@ -126,7 +154,7 @@
 		<ul class="space-y-1.5">
 			{#each p.options as option, i (i)}
 				<li>
-					<form method="POST" action="?/vote" {@attach enhanced(keep)}>
+					<form method="POST" action="?/vote" {@attach enhanced(from('polls', false))}>
 						<input type="hidden" name="pollId" value={p.id} />
 						<input type="hidden" name="choice" value={i} />
 						<button
@@ -159,9 +187,9 @@
 				</li>
 			{/each}
 		</ul>
-		<div class="flex flex-wrap gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			{#if p.open && p.closesAt}
-				<span class="text-xs text-muted">
+				<span class="text-sm text-muted">
 					Endet {new Date(p.closesAt).toLocaleString('de-DE', {
 						weekday: 'short',
 						day: 'numeric',
@@ -173,14 +201,18 @@
 			{/if}
 			{#if p.createdBy === me || isParent}
 				{#if p.open}
-					<form method="POST" action="?/closePoll" {@attach enhanced()}>
+					<form method="POST" action="?/closePoll" {@attach enhanced(from('polls'))}>
 						<input type="hidden" name="pollId" value={p.id} />
-						<button class="btn-ghost min-h-10 px-3 text-sm">Jetzt beenden</button>
+						<button class="btn-ghost px-3">Jetzt beenden</button>
 					</form>
 				{/if}
-				<form method="POST" action="?/deletePoll" {@attach enhanced()}>
+				<form
+					method="POST"
+					action="?/deletePoll"
+					{@attach enhanced(confirmFirst('polls', `Abstimmung „${p.question}“ löschen?`))}
+				>
 					<input type="hidden" name="pollId" value={p.id} />
-					<button class="btn-ghost min-h-10 px-3 text-sm text-danger">Löschen</button>
+					<button class="btn-ghost px-3 text-danger">Löschen</button>
 				</form>
 			{/if}
 		</div>
@@ -190,12 +222,15 @@
 <section id="ausfluege" class="card p-0" aria-labelledby="outings-heading">
 	<h2 id="outings-heading" class="px-4 pt-4 text-lg font-bold">🌳 Ausflugsideen</h2>
 	<p class="px-4 text-sm text-muted">
-		Sammelt, was ihr mal machen wollt – Ideen für jederzeit oder Veranstaltungen mit Zeitraum. Am
-		Wochenende schlägt FamHub etwas Passendes vor: bei Regen drinnen, Veranstaltungen, die bald
-		enden, zuerst. Freitagabend kommt der Tipp als Mitteilung.
+		Sammelt, was ihr mal machen wollt. Freitagabend schlägt FamHub etwas Passendes fürs Wochenende
+		vor: bei Regen drinnen, bald endende Veranstaltungen zuerst.
 	</p>
+	{#if at === 'outings'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
 	{#if !data.outings.length}
-		<p class="px-4 pt-2 text-sm text-muted">Noch keine Ideen.</p>
+		<p class="px-4 pt-2 text-sm font-semibold">Noch keine Ideen.</p>
+		<p class="px-4 text-sm text-muted">
+			Fangt unten mit einer an – Zoo, Schwimmbad, der Weihnachtsmarkt im Dezember.
+		</p>
 	{/if}
 	<ul class="mt-2 divide-y divide-line">
 		{#each data.outings as o (o.id)}
@@ -239,7 +274,7 @@
 							</a>
 						{/if}
 					</div>
-					<form method="POST" action="?/fan" {@attach enhanced(keep)}>
+					<form method="POST" action="?/fan" {@attach enhanced(from(o.id, false))}>
 						<input type="hidden" name="id" value={o.id} />
 						<button
 							class="btn-ghost flex min-h-11 items-center gap-1 px-2"
@@ -261,22 +296,23 @@
 				<div class="flex flex-wrap gap-2">
 					<button
 						type="button"
-						class="btn-secondary min-h-10 px-3 text-sm"
+						class="btn-secondary px-3"
 						aria-expanded={planning === o.id}
 						onclick={() => (planning = planning === o.id ? null : o.id)}
 					>
 						Planen
 					</button>
-					<form method="POST" action="?/done" {@attach enhanced()}>
+					<form method="POST" action="?/done" {@attach enhanced(from(o.id))}>
 						<input type="hidden" name="id" value={o.id} />
-						<button class="btn-ghost min-h-10 px-3 text-sm">Gemacht</button>
+						<button class="btn-ghost px-3">Gemacht</button>
 					</form>
-					<form method="POST" action="?/removeOuting" {@attach enhanced()}>
+					<form
+						method="POST"
+						action="?/removeOuting"
+						{@attach enhanced(confirmFirst('outings', `„${o.title}“ löschen?`))}
+					>
 						<input type="hidden" name="id" value={o.id} />
-						<button
-							class="btn-ghost min-h-10 px-3 text-sm text-danger"
-							aria-label="{o.title} löschen"
-						>
+						<button class="btn-ghost px-3 text-danger" aria-label="{o.title} löschen">
 							Löschen
 						</button>
 					</form>
@@ -286,10 +322,11 @@
 						method="POST"
 						action="?/plan"
 						class="flex flex-wrap items-end gap-2"
-						{@attach enhanced(() => async ({ result, update }) => {
-							await update();
-							if (result.type === 'success') planning = null;
-						})}
+						{@attach enhanced(
+							from(o.id, true, () => {
+								planning = null;
+							})
+						)}
 					>
 						<input type="hidden" name="id" value={o.id} />
 						<div>
@@ -308,6 +345,7 @@
 						<button class="btn-primary">In den Kalender</button>
 					</form>
 				{/if}
+				{#if at === o.id}{@render feedback()}{/if}
 			</li>
 		{/each}
 	</ul>
@@ -316,7 +354,7 @@
 		method="POST"
 		action="?/outing"
 		class="grid gap-3 border-t border-line p-4 sm:grid-cols-2"
-		{@attach enhanced()}
+		{@attach enhanced(from('outings'))}
 	>
 		<h3 class="font-semibold sm:col-span-2">Idee oder Veranstaltung eintragen</h3>
 		<div>
@@ -328,11 +366,19 @@
 				required
 				maxlength="80"
 				placeholder="z. B. Zoo"
+				enterkeyhint="next"
 			/>
 		</div>
 		<div>
 			<label class="label" for="o-place">Wo? (optional)</label>
-			<input class="input" id="o-place" name="place" maxlength="80" />
+			<input
+				class="input"
+				id="o-place"
+				name="place"
+				maxlength="80"
+				placeholder="z. B. Tierpark Nord"
+				enterkeyhint="next"
+			/>
 		</div>
 		<div>
 			<label class="label" for="o-setting">Wetter</label>
@@ -351,6 +397,8 @@
 				type="url"
 				maxlength="500"
 				placeholder="https://"
+				inputmode="url"
+				autocomplete="url"
 			/>
 		</div>
 		<div>
@@ -371,6 +419,15 @@
 				placeholder="z. B. Tickets vorher online, Mo geschlossen"
 			/>
 		</div>
-		<div class="sm:col-span-2"><button class="btn-primary">Speichern</button></div>
+		<div class="sm:col-span-2">
+			<button class="btn-primary w-full sm:w-auto">Speichern</button>
+		</div>
 	</form>
 </section>
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
+{/snippet}

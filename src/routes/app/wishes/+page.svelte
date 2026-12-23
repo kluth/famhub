@@ -1,9 +1,12 @@
 <script lang="ts">
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Star from '@lucide/svelte/icons/star';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import type { SubmitFunction } from '$app/forms';
 	import { page } from '$app/state';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
 
@@ -19,25 +22,32 @@
 	const wishes = $derived(data.wishes.filter((w) => w.memberId === current?.id));
 	const ideas = $derived(data.ideas.filter((i) => i.forMemberId === current?.id));
 	const nameOf = (id: string | null) => data.people.find((p) => p.id === id)?.displayName ?? '–';
-	const keep =
-		() =>
-		async ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
-			update({ reset: false });
+	/** Rückmeldung erscheint im Abschnitt, in dem getippt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, reset = true): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ update }) => update({ reset });
+		};
+	const confirmFirst =
+		(key: string, question: string): SubmitFunction =>
+		({ cancel }) => {
+			if (!confirm(question)) return cancel();
+			at = key;
+		};
 </script>
 
-<svelte:head><title>Wünsche · FamHub</title></svelte:head>
+<svelte:head><title>Wunschzettel · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Wunschzettel</h1>
 <p class="text-sm text-muted">
 	Jeder schreibt auf, was er sich wünscht. Wer etwas besorgt, tippt „Ich besorge das“ – das sieht
-	nur der Rest der Familie, nie der, der es sich wünscht. Geheime Geschenkideen sieht ebenfalls
-	jeder außer der Person, für die sie sind.
+	nur der Rest der Familie, nie der, der es sich wünscht. Dasselbe gilt für geheime Ideen.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 <div class="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Wessen Wunschzettel?">
 	{#each data.people as p (p.id)}
@@ -49,7 +59,10 @@
 			p.id
 				? 'border-accent bg-accent/10'
 				: 'border-line'}"
-			onclick={() => (chosen = p.id)}
+			onclick={() => {
+				chosen = p.id;
+				at = null;
+			}}
 		>
 			<Avatar member={p} size="sm" />
 			<span class="font-semibold">{p.id === me ? 'Ich' : p.displayName}</span>
@@ -69,17 +82,23 @@
 				</span>
 			{/if}
 		</h2>
+		{#if at === 'wish'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
 		{#if !wishes.length}
-			<p class="px-4 pt-2 text-sm text-muted">Noch keine Wünsche.</p>
+			<p class="px-4 pt-2 text-sm font-semibold">Noch keine Wünsche.</p>
+			<p class="px-4 text-sm text-muted">
+				{own
+					? 'Schreib auf, was du dir wünschst – mit Link und Größe, wenn es hilft.'
+					: `${current.displayName} hat noch nichts aufgeschrieben. Kinder können am Tablet selbst etwas dazuschreiben.`}
+			</p>
 		{/if}
 		<ul class="mt-2 divide-y divide-line">
 			{#each wishes as w (w.id)}
 				<li class="flex items-start gap-3 px-4 py-3" data-testid="wish">
 					{#if own || isParent}
-						<form method="POST" action="?/favorite" {@attach enhanced(keep)}>
+						<form method="POST" action="?/favorite" {@attach enhanced(from('wish', false))}>
 							<input type="hidden" name="id" value={w.id} />
 							<button
-								class="btn-ghost min-h-10 px-1.5"
+								class="-my-1 btn-ghost min-w-11 px-0"
 								aria-pressed={w.favorite}
 								aria-label="{w.title}: Herzenswunsch"
 							>
@@ -90,14 +109,14 @@
 							</button>
 						</form>
 					{:else if w.favorite}
-						<Star class="mt-2 size-5 fill-warn text-warn" aria-label="Herzenswunsch" />
+						<Star class="mt-0.5 size-5 shrink-0 fill-warn text-warn" aria-label="Herzenswunsch" />
 					{/if}
 					<div class="min-w-0 grow">
-						<p class="font-semibold">{w.title}</p>
+						<p class="font-semibold break-words">{w.title}</p>
 						{#if w.note}<p class="text-sm text-muted">{w.note}</p>{/if}
 						{#if w.url}
 							<a
-								class="inline-flex items-center gap-1 text-sm text-accent underline"
+								class="inline-flex min-h-11 items-center gap-1 text-sm text-accent underline"
 								href={w.url}
 								rel="noopener noreferrer"
 								target="_blank"
@@ -112,21 +131,25 @@
 						{/if}
 					</div>
 					{#if !own && (!w.reserved || w.mine)}
-						<form method="POST" action="?/reserve" {@attach enhanced()}>
+						<form method="POST" action="?/reserve" {@attach enhanced(from('wish'))}>
 							<input type="hidden" name="id" value={w.id} />
-							<button class="{w.mine ? 'btn-ghost' : 'btn-secondary'} min-h-10 px-3 text-sm">
+							<button class="{w.mine ? 'btn-ghost' : 'btn-secondary'} px-3">
 								{w.mine ? 'Doch nicht' : 'Ich besorge das'}
 							</button>
 						</form>
 					{/if}
 					{#if own || isParent}
-						<form method="POST" action="?/removeWish" {@attach enhanced()}>
+						<form
+							method="POST"
+							action="?/removeWish"
+							{@attach enhanced(confirmFirst('wish', `„${w.title}“ vom Zettel streichen?`))}
+						>
 							<input type="hidden" name="id" value={w.id} />
 							<button
-								class="btn-ghost min-h-10 px-2 text-sm text-danger"
+								class="-my-1 btn-ghost min-w-11 px-0 text-danger"
 								aria-label="{w.title} löschen"
 							>
-								Löschen
+								<Trash2 class="size-5" aria-hidden="true" />
 							</button>
 						</form>
 					{/if}
@@ -137,15 +160,23 @@
 			<form
 				method="POST"
 				action="?/wish"
-				class="grid gap-3 border-t border-line p-4 sm:grid-cols-2"
-				{@attach enhanced()}
+				class="mt-2 grid gap-3 border-t border-line p-4 sm:grid-cols-2"
+				{@attach enhanced(from('wish'))}
 			>
 				<input type="hidden" name="memberId" value={current.id} />
 				<div class="sm:col-span-2">
 					<label class="label" for="w-title">
 						{own ? 'Ich wünsche mir' : `${current.displayName} wünscht sich`}
 					</label>
-					<input class="input" id="w-title" name="title" required maxlength="100" />
+					<input
+						class="input"
+						id="w-title"
+						name="title"
+						required
+						maxlength="100"
+						placeholder="z. B. Fahrrad"
+						enterkeyhint="next"
+					/>
 				</div>
 				<div>
 					<label class="label" for="w-url">Link (optional)</label>
@@ -156,6 +187,8 @@
 						type="url"
 						maxlength="500"
 						placeholder="https://"
+						autocomplete="url"
+						enterkeyhint="next"
 					/>
 				</div>
 				<div>
@@ -166,13 +199,16 @@
 						name="note"
 						maxlength="300"
 						placeholder="z. B. Größe 128, in Blau"
+						enterkeyhint="done"
 					/>
 				</div>
-				<label class="flex items-center gap-2 sm:col-span-2">
+				<label class="flex min-h-11 items-center gap-3 sm:col-span-2">
 					<input type="checkbox" name="favorite" class="size-5 rounded" />
 					Herzenswunsch (steht ganz oben)
 				</label>
-				<div class="sm:col-span-2"><button class="btn-primary">Auf den Zettel</button></div>
+				<div class="sm:col-span-2">
+					<button class="btn-primary w-full sm:w-auto">Auf den Zettel</button>
+				</div>
 			</form>
 		{/if}
 	</section>
@@ -185,13 +221,17 @@
 			<p class="px-4 text-sm text-muted">
 				Sieht {current.displayName} nicht – auch nicht am Tablet.
 			</p>
+			{#if at === 'ideas'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+			{#if !ideas.length}
+				<p class="px-4 pt-2 text-sm text-muted">Noch keine Ideen. Was fällt euch ein?</p>
+			{/if}
 			<ul class="mt-2 divide-y divide-line">
 				{#each ideas as i (i.id)}
 					<li class="flex items-center gap-3 px-4 py-2.5" data-testid="gift-idea">
-						<form method="POST" action="?/ideaDone" {@attach enhanced(keep)}>
+						<form method="POST" action="?/ideaDone" {@attach enhanced(from('ideas', false))}>
 							<input type="hidden" name="id" value={i.id} />
 							<button
-								class="btn-ghost min-h-10 px-1.5"
+								class="btn-ghost min-w-11 px-0"
 								aria-pressed={i.done}
 								aria-label="{i.title}: besorgt"
 							>
@@ -213,13 +253,14 @@
 								{i.note ? `${i.note} · ` : ''}von {nameOf(i.byMemberId)}
 							</span>
 						</span>
-						<form method="POST" action="?/removeIdea" {@attach enhanced()}>
+						<form
+							method="POST"
+							action="?/removeIdea"
+							{@attach enhanced(confirmFirst('ideas', `Idee „${i.title}“ löschen?`))}
+						>
 							<input type="hidden" name="id" value={i.id} />
-							<button
-								class="btn-ghost min-h-10 px-2 text-sm text-danger"
-								aria-label="{i.title} löschen"
-							>
-								Löschen
+							<button class="btn-ghost min-w-11 px-0 text-danger" aria-label="{i.title} löschen">
+								<Trash2 class="size-5" aria-hidden="true" />
 							</button>
 						</form>
 					</li>
@@ -229,19 +270,41 @@
 				method="POST"
 				action="?/idea"
 				class="flex flex-wrap items-end gap-2 border-t border-line p-4"
-				{@attach enhanced()}
+				{@attach enhanced(from('ideas'))}
 			>
 				<input type="hidden" name="forMemberId" value={current.id} />
 				<div class="grow">
 					<label class="label" for="i-title">Idee</label>
-					<input class="input" id="i-title" name="title" required maxlength="100" />
+					<input
+						class="input"
+						id="i-title"
+						name="title"
+						required
+						maxlength="100"
+						placeholder="z. B. Puzzle"
+						enterkeyhint="next"
+					/>
 				</div>
 				<div class="grow">
 					<label class="label" for="i-note">Hinweis (optional)</label>
-					<input class="input" id="i-note" name="note" maxlength="300" />
+					<input
+						class="input"
+						id="i-note"
+						name="note"
+						maxlength="300"
+						placeholder="z. B. gesehen bei Spielwaren Kühn"
+						enterkeyhint="done"
+					/>
 				</div>
 				<button class="btn-secondary">Merken</button>
 			</form>
 		</section>
 	{/if}
 {/if}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
+{/snippet}

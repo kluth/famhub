@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Play from '@lucide/svelte/icons/play';
 	import Pause from '@lucide/svelte/icons/pause';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { invalidateAll } from '$app/navigation';
 	import Avatar from './Avatar.svelte';
 	import { durationText } from '#lib/together.js';
@@ -75,14 +76,20 @@
 </script>
 
 {#if !messages.length}
-	<p class="text-muted {big ? 'text-lg' : 'text-sm'}">
-		Keine Sprachnachrichten in den letzten 7 Tagen.
-	</p>
+	<div class="flex items-center gap-3 text-muted {big ? 'text-lg' : 'text-sm'}">
+		<span class={big ? 'text-4xl' : 'text-2xl'} aria-hidden="true">📭</span>
+		<p>
+			Keine Sprachnachrichten in den letzten 7 Tagen.
+			{#if !big}<span class="block">Was die Kinder am Tablet aufnehmen, kommt hier an.</span>{/if}
+		</p>
+	</div>
 {:else}
 	<ul class="space-y-2" data-testid="voice-messages">
 		{#each messages as m (m.id)}
 			<li
-				class="flex items-center gap-3 rounded-card border p-3 {m.listenedAt
+				class="flex items-center {big
+					? 'gap-4 p-3'
+					: 'gap-3 p-2.5'} rounded-card border {m.listenedAt
 					? 'border-line bg-surface'
 					: 'border-accent/60 bg-raised'}"
 				data-testid="voice-message"
@@ -107,17 +114,29 @@
 					<span class="block font-semibold {big ? 'text-xl' : ''}">
 						{from(m)} <span class="font-normal text-muted">{toText(m)}</span>
 					</span>
-					<span class="text-sm text-muted">
-						{durationText(m.durationMs)} · {when(m.createdAt)}{m.listenedAt ? '' : ' · neu'}
+					<span
+						class="flex flex-wrap items-center gap-x-2 {big ? 'text-base' : 'text-sm'} text-muted"
+					>
+						<span class="tabular-nums">{durationText(m.durationMs)} · {when(m.createdAt)}</span>
+						{#if !m.listenedAt}
+							<span
+								class="rounded-full bg-accent-soft px-2 text-xs font-bold tracking-wide text-accent uppercase"
+							>
+								neu
+							</span>
+						{/if}
 					</span>
 				</span>
 				{#if ondelete}
 					<button
 						type="button"
-						class="btn-ghost min-h-10 px-2 text-sm text-danger"
-						onclick={() => ondelete(m.id)}
+						class="btn-ghost min-w-11 shrink-0 px-0 text-danger"
+						aria-label="{from(m)} {toText(m)} löschen"
+						onclick={() => {
+							if (confirm('Sprachnachricht löschen?')) ondelete(m.id);
+						}}
 					>
-						Löschen
+						<Trash2 class="size-5" aria-hidden="true" />
 					</button>
 				{/if}
 			</li>

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import TurnOrder from '#lib/components/TurnOrder.svelte';
 	import {
@@ -23,6 +25,16 @@
 	let newIcon = $state<string>(TURN_ICONS[0]);
 	let formKey = $state(0);
 
+	/** Rückmeldung erscheint an der Karte, an der getippt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, opts: { confirmRemove?: string } = {}): SubmitFunction =>
+		({ submitter, cancel }) => {
+			const remove = submitter?.getAttribute('formaction') === '?/remove';
+			if (remove && opts.confirmRemove && !confirm(opts.confirmRemove)) return cancel();
+			at = key;
+		};
+
 	function person(id: string | null) {
 		return data.people.find((p) => p.id === id) ?? null;
 	}
@@ -30,18 +42,24 @@
 
 <svelte:head><title>Wer ist dran? · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Wer ist dran?</h1>
 <p class="text-sm text-muted">
-	Schluss mit „Ich war aber zuerst!“: FamHub merkt sich die Reihenfolge – beim Vorne-Sitzen, beim
-	Geschichte-Aussuchen oder wer zuerst baden darf. Am Tablet steht auf der Startseite, wer dran ist;
-	„Weiter“ reicht an die/den Nächsten. Auch per Sprache: „Wer ist dran mit vorne sitzen?“
+	Schluss mit „Ich war aber zuerst!“: Am Tablet steht auf der Startseite, wer dran ist, „Weiter“
+	reicht an die/den Nächsten. Auch per Sprache: „Wer ist dran mit vorne sitzen?“
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}<p class="alert-success" role="status">{form.saved}</p>{/if}
+{#if at === null}{@render feedback()}{/if}
 
 {#if data.turns.length === 0}
-	<p class="card text-muted">Noch keine Reihenfolge angelegt.</p>
+	<div class="space-y-3 card">
+		<p class="font-semibold">Noch keine Reihenfolge angelegt.</p>
+		<p class="text-sm text-muted">
+			Zum Beispiel: wer vorne sitzt, wer die Gute-Nacht-Geschichte aussucht, wer zuerst baden darf.
+			FamHub merkt sich, wer dran ist.
+		</p>
+		{#if isParent && !creating}{@render createButton()}{/if}
+	</div>
 {:else}
 	<ul class="space-y-3">
 		{#each data.turns as turn (turn.id)}
@@ -58,7 +76,7 @@
 				{#each TURN_PRESETS as p (p.title)}
 					<button
 						type="button"
-						class="min-h-10 rounded-full border border-line bg-raised px-3 text-sm"
+						class="min-h-11 rounded-full border border-line bg-raised px-3 text-sm hover:border-line-strong"
 						onclick={() => {
 							newTitle = p.title;
 							newIcon = p.icon;
@@ -73,63 +91,83 @@
 				{@render editor(null)}
 			{/key}
 		</section>
-	{:else}
-		<button type="button" class="btn-primary w-fit" onclick={() => (creating = true)}>
-			<Plus class="size-4" aria-hidden="true" />Neue Reihenfolge
-		</button>
+	{:else if data.turns.length}
+		{@render createButton()}
 	{/if}
 {/if}
 
+{#snippet createButton()}
+	<button type="button" class="btn-primary w-full sm:w-fit" onclick={() => (creating = true)}>
+		<Plus class="size-4" aria-hidden="true" />Neue Reihenfolge
+	</button>
+{/snippet}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}<p class="alert-success" role="status">{form.saved}</p>{/if}
+{/snippet}
+
 {#snippet turnCard(turn: Turn, current: ReturnType<typeof person>, next: ReturnType<typeof person>)}
-	<li class="space-y-3 card" data-testid="turn-card">
-		<div class="flex items-center gap-3">
-			<span class="text-4xl" aria-hidden="true">{turn.icon}</span>
+	<li class="space-y-2 card" data-testid="turn-card">
+		<div class="flex items-start gap-3">
+			<span class="text-4xl leading-none" aria-hidden="true">{turn.icon}</span>
 			<div class="min-w-0 grow">
 				<p class="font-semibold break-words">{turn.title}</p>
-				<p class="flex flex-wrap items-center gap-1.5 text-lg" data-testid="turn-who">
-					{#if current}
-						<Avatar member={current} size="sm" /><strong>{current.displayName}</strong> ist dran
-					{/if}
-					{#if next}<span class="text-sm text-muted">· danach {next.displayName}</span>{/if}
-				</p>
 				<p class="text-xs text-muted">{TURN_MODE_LABELS[turn.mode]}</p>
 			</div>
-			{#if next}
-				<form method="POST" action="?/move" {@attach enhanced()}>
+		</div>
+		<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg" data-testid="turn-who">
+			{#if current}
+				<Avatar member={current} size="md" /><strong class="text-xl">{current.displayName}</strong>
+				ist dran
+			{:else}
+				<span class="text-muted">Noch niemand in der Reihe.</span>
+			{/if}
+			{#if next}<span class="basis-full text-sm text-muted">danach {next.displayName}</span>{/if}
+		</p>
+		{#if at === turn.id}{@render feedback()}{/if}
+		<div
+			class="flex flex-wrap items-center justify-between gap-2 has-[details[open]]:[&>form]:order-first"
+		>
+			<details class="open:basis-full">
+				<summary
+					class="inline-flex min-h-11 cursor-pointer items-center px-1 text-sm font-semibold text-accent"
+				>
+					{isParent ? 'Ändern' : 'Jemand anderes ist dran'}
+				</summary>
+				<form
+					method="POST"
+					action="?/move"
+					class="mt-2 flex flex-wrap items-end gap-2"
+					{@attach enhanced(from(turn.id))}
+				>
 					<input type="hidden" name="id" value={turn.id} />
-					<button class="btn-secondary" aria-label="{turn.title}: weiter zu {next.displayName}">
+					<label class="text-sm">
+						<span class="mb-0.5 block text-muted">Jetzt dran</span>
+						<select class="input" name="to">
+							{#each turn.memberIds as id (id)}
+								<option value={id} selected={id === turn.current}>{person(id)?.displayName}</option>
+							{/each}
+						</select>
+					</label>
+					<button class="btn-secondary">Setzen</button>
+				</form>
+				{#if isParent}
+					<div class="mt-3 border-t border-line pt-3">{@render editor(turn)}</div>
+				{/if}
+			</details>
+			{#if next}
+				<form method="POST" action="?/move" {@attach enhanced(from(turn.id))}>
+					<input type="hidden" name="id" value={turn.id} />
+					<button
+						class="btn-primary whitespace-nowrap"
+						aria-label="{turn.title}: weiter zu {next.displayName}"
+					>
 						Weiter →
 					</button>
 				</form>
 			{/if}
 		</div>
-		<details>
-			<summary
-				class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent"
-			>
-				{isParent ? 'Ändern' : 'Jemand anderes ist dran'}
-			</summary>
-			<form
-				method="POST"
-				action="?/move"
-				class="mt-2 flex flex-wrap items-end gap-2"
-				{@attach enhanced()}
-			>
-				<input type="hidden" name="id" value={turn.id} />
-				<label class="text-sm">
-					<span class="mb-0.5 block text-muted">Jetzt dran</span>
-					<select class="input" name="to">
-						{#each turn.memberIds as id (id)}
-							<option value={id} selected={id === turn.current}>{person(id)?.displayName}</option>
-						{/each}
-					</select>
-				</label>
-				<button class="btn-secondary">Setzen</button>
-			</form>
-			{#if isParent}
-				<div class="mt-3 border-t border-line pt-3">{@render editor(turn)}</div>
-			{/if}
-		</details>
 	</li>
 {/snippet}
 
@@ -140,7 +178,7 @@
 		class="space-y-3"
 		{@attach enhanced(
 			turn
-				? undefined
+				? from(turn.id, { confirmRemove: `„${turn.title}“ löschen?` })
 				: () =>
 						async ({ result, update }) => {
 							await update({ reset: false });
@@ -172,6 +210,7 @@
 					maxlength={TURN_TITLE_MAX}
 					bind:value={newTitle}
 					placeholder="Vorne sitzen"
+					enterkeyhint="done"
 					required
 				/>
 			{/if}
@@ -204,7 +243,7 @@
 			<legend class="label">Wann ist die/der Nächste dran?</legend>
 			<div class="flex flex-wrap gap-2">
 				{#each TURN_MODES as mode (mode)}
-					<label class="chip min-h-10 px-3">
+					<label class="chip px-3">
 						<input
 							type="radio"
 							name="mode"

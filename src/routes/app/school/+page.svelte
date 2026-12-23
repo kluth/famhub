@@ -1,7 +1,9 @@
 <script lang="ts">
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Search from '@lucide/svelte/icons/search';
+	import type { SubmitFunction } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
+	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import Timetable from '#lib/components/Timetable.svelte';
 	import { isUnusual, schoolDay, schoolDayText } from '#lib/school.js';
@@ -26,6 +28,16 @@
 		const [server, school, name] = (kept?.pick ?? '').split('|');
 		return server && school ? [{ server, school, name: name ?? school, address: null }] : null;
 	});
+
+	/** Rückmeldung erscheint im Abschnitt, in dem abgeschickt wurde */
+	let at = $state<string | null>(null);
+	const from =
+		(key: string, opts: { reset?: boolean; ask?: string } = {}): SubmitFunction =>
+		({ cancel }) => {
+			if (opts.ask && !confirm(opts.ask)) return cancel();
+			at = key;
+			return async ({ update }) => update({ reset: opts.reset ?? true });
+		};
 
 	const timeFmt = new Intl.DateTimeFormat('de-DE', {
 		day: 'numeric',
@@ -52,16 +64,14 @@
 
 <svelte:head><title>Stundenplan · FamHub</title></svelte:head>
 
+<BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Stundenplan</h1>
 <p class="text-sm text-muted">
 	Aus WebUntis, mit Ausfällen und Vertretungen. FamHub gleicht tagsüber alle halbe Stunde ab und
 	sagt den Eltern Bescheid, wenn sich für heute oder morgen etwas ändert.
 </p>
 
-<FormError {form} />
-{#if form && 'saved' in form}
-	<p class="alert-success" role="status">{form.saved}</p>
-{/if}
+{#if at === null}{@render feedback()}{/if}
 
 {#if linked.length}
 	<section class="card" aria-label="Woche">
@@ -87,12 +97,13 @@
 			<a class="btn-ghost" href="?woche={data.week ? 0 : 1}" data-sveltekit-noscroll>
 				{data.week ? '← Diese Woche' : 'Nächste Woche →'}
 			</a>
-			<form method="POST" action="?/refresh" {@attach enhanced()}>
+			<form method="POST" action="?/refresh" {@attach enhanced(from('week'))}>
 				<button class="btn-ghost" aria-label="Stundenplan aktualisieren">
 					<RefreshCw class="size-4" aria-hidden="true" />Aktualisieren
 				</button>
 			</form>
 		</div>
+		{#if at === 'week'}<div class="mb-3">{@render feedback()}</div>{/if}
 		{#if current}
 			{#each notices(current.memberId) as n (n.day)}
 				<p class="mb-2 rounded-lg bg-warn-soft p-2 text-sm" data-testid="school-notice">
@@ -111,7 +122,10 @@
 		<Timetable {lessons} days={data.days} today={data.today} />
 	</section>
 {:else if !isParent}
-	<p class="card text-muted">Noch kein Stundenplan verbunden. Das richten die Eltern ein.</p>
+	<div class="card">
+		<p class="font-semibold">Noch kein Stundenplan verbunden.</p>
+		<p class="mt-1 text-sm text-muted">Das richten Mama oder Papa mit dem WebUntis-Zugang ein.</p>
+	</div>
 {/if}
 
 {#if isParent}
@@ -123,10 +137,14 @@
 					· zuletzt abgeglichen {timeFmt.format(a.syncedAt)}{/if}
 			</p>
 			{#if a.lastError}<p class="mt-2 alert-error" role="alert">{a.lastError}</p>{/if}
+			{#if at === a.id}<div class="mt-3">{@render feedback()}</div>{/if}
 
 			<h3 class="mt-4 mb-2 font-semibold">Wessen Stundenplan?</h3>
 			{#if !children.length}
-				<p class="text-sm text-muted">Legt zuerst die Kinder unter „Familie“ an.</p>
+				<p class="text-sm text-muted">
+					Legt zuerst die Kinder an:
+					<a class="font-semibold text-accent underline" href="/app/members">Mitglieder</a>.
+				</p>
 			{/if}
 			<ul class="flex flex-col gap-2">
 				{#each children as c (c.id)}
@@ -135,7 +153,7 @@
 							method="POST"
 							action="?/link"
 							class="flex flex-wrap items-end gap-2"
-							{@attach enhanced()}
+							{@attach enhanced(from(a.id, { reset: false }))}
 						>
 							<input type="hidden" name="memberId" value={c.id} />
 							<label class="grow">
@@ -159,12 +177,19 @@
 				{/each}
 			</ul>
 			{#if a.people.every((p) => p.type === 1)}
-				<p class="mt-2 text-xs text-muted">
+				<p class="mt-2 text-sm text-muted">
 					Dieses Konto sieht nur Klassenpläne. Mit dem Schüler- oder Elternzugang aus der Untis-App
 					zeigt FamHub den persönlichen Plan mit Kursen.
 				</p>
 			{/if}
-			<form method="POST" action="?/disconnect" class="mt-4" {@attach enhanced()}>
+			<form
+				method="POST"
+				action="?/disconnect"
+				class="mt-4"
+				{@attach enhanced(
+					from(a.id, { ask: `${a.schoolName} trennen? Der Stundenplan verschwindet aus FamHub.` })
+				)}
+			>
 				<input type="hidden" name="id" value={a.id} />
 				<button class="btn-ghost text-danger">Schulkonto entfernen</button>
 			</form>
@@ -176,29 +201,46 @@
 			{data.accounts.length ? 'Weitere Schule verbinden' : 'Mit WebUntis verbinden'}
 		</h2>
 		<p class="mb-3 text-sm text-muted">
-			Ihr braucht den Zugang, mit dem ihr euch in der Untis-App oder auf webuntis.com anmeldet
-			(Eltern- oder Schülerzugang). Das Passwort liegt verschlüsselt in FamHub.
+			{#if !data.accounts.length}Noch kein Stundenplan verbunden.{/if}
+			Ihr braucht den Zugang, mit dem ihr euch in der Untis-App oder auf webuntis.com anmeldet (Eltern-
+			oder Schülerzugang). Das Passwort liegt verschlüsselt in FamHub.
 		</p>
-		<form method="POST" action="?/search" class="flex items-end gap-2" {@attach enhanced()}>
-			<label class="grow">
+		{#if at === 'connect'}{@render feedback()}{/if}
+		<h3 class="mb-2 font-semibold">1. Schule finden</h3>
+		<form
+			method="POST"
+			action="?/search"
+			class="flex items-end gap-2"
+			{@attach enhanced(from('connect', { reset: false }))}
+		>
+			<label class="min-w-0 grow">
 				<span class="label">Schule suchen</span>
 				<input
 					class="input"
 					name="query"
-					placeholder="Name der Schule und Ort"
+					type="search"
+					placeholder="z. B. Goetheschule Mainz"
 					value={form && 'query' in form ? form.query : ''}
 					autocomplete="off"
+					enterkeyhint="search"
 				/>
 			</label>
 			<button class="btn-secondary"><Search class="size-4" aria-hidden="true" />Suchen</button>
 		</form>
 
-		<form method="POST" action="?/connect" class="mt-4 flex flex-col gap-3" {@attach enhanced()}>
+		<form
+			method="POST"
+			action="?/connect"
+			class="mt-4 flex flex-col gap-3"
+			{@attach enhanced(from('connect'))}
+		>
 			{#if schools?.length}
 				<fieldset class="flex flex-col gap-1">
 					<legend class="label">Gefundene Schulen</legend>
 					{#each schools as s, i (`${s.server}|${s.school}`)}
-						<label class="flex items-start gap-2 rounded-lg border border-line p-2">
+						<label
+							class="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-line p-3 has-checked:border-accent"
+						>
 							<input
 								type="radio"
 								name="pick"
@@ -221,9 +263,11 @@
 						name="url"
 						type="url"
 						placeholder="https://….webuntis.com/WebUntis/?school=…"
+						autocomplete="url"
 					/>
 				</label>
 			{/if}
+			<h3 class="font-semibold">2. Anmelden</h3>
 			<div class="grid gap-3 sm:grid-cols-2">
 				<label>
 					<span class="label">Benutzername</span>
@@ -231,21 +275,38 @@
 						class="input"
 						name="username"
 						autocomplete="off"
+						autocapitalize="none"
+						spellcheck="false"
+						enterkeyhint="next"
 						required
 						value={kept?.username ?? ''}
 					/>
 				</label>
 				<label>
 					<span class="label">Passwort</span>
-					<input class="input" name="password" type="password" autocomplete="off" required />
+					<input
+						class="input"
+						name="password"
+						type="password"
+						autocomplete="off"
+						enterkeyhint="go"
+						required
+					/>
 				</label>
 			</div>
-			<button class="btn-primary self-start">Verbinden</button>
+			<button class="btn-primary w-full sm:w-auto sm:self-start">Verbinden</button>
 		</form>
-		<p class="mt-3 text-xs text-muted">
+		<p class="mt-3 text-sm text-muted">
 			FamHub nutzt dieselbe Schnittstelle wie die WebUntis-Webseite. Untis bietet dafür keine
 			offizielle Schnittstelle für Familien an – sollte sich etwas ändern, kann der Abgleich
 			ausfallen.
 		</p>
 	</section>
 {/if}
+
+{#snippet feedback()}
+	<FormError {form} />
+	{#if form && 'saved' in form}
+		<p class="alert-success" role="status">{form.saved}</p>
+	{/if}
+{/snippet}
