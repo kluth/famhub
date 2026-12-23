@@ -12,7 +12,7 @@
 <BackLink href="/app/calendar" label="Kalender" />
 <h1 class="text-2xl font-bold">{data.event.title}</h1>
 
-<FormError {form} />
+{#if !form?.field}<FormError {form} />{/if}
 
 {#if !data.event.writable}
 	<p class="alert-error">
@@ -32,10 +32,11 @@
 			members={data.members}
 			initial={data.initial}
 			lockCalendar
+			error={form}
 		/>
 	</fieldset>
 	{#if data.event.writable}
-		<button class="btn-primary">Speichern</button>
+		<button class="btn-primary w-full sm:w-auto">Speichern</button>
 	{/if}
 </form>
 
@@ -43,7 +44,7 @@
 	<form
 		method="POST"
 		action="?/delete"
-		class="flex items-center justify-between card"
+		class="flex items-center justify-between gap-3 card"
 		onsubmit={(e) => {
 			if (!confirm(`„${data.event.title}“ löschen?`)) e.preventDefault();
 		}}

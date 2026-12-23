@@ -12,7 +12,8 @@
 		members,
 		href,
 		onclick,
-		large = false
+		large = false,
+		now
 	}: {
 		event: ViewEvent & { location?: string | null; pending?: boolean; onlyFor?: string | null };
 		day: string;
@@ -21,6 +22,8 @@
 		href?: string;
 		onclick?: () => void;
 		large?: boolean;
+		/** Mit Uhrzeit: vorbei (gedämpft) und „läuft“ (markiert) unterscheiden */
+		now?: Date;
 	} = $props();
 
 	const color = $derived(eventColor(event, members));
@@ -29,17 +32,55 @@
 			.map((id) => members.find((m) => m.id === id))
 			.filter((m) => m !== undefined)
 	);
+	const state = $derived(
+		!now || event.allDay
+			? 'later'
+			: event.endAt <= now
+				? 'past'
+				: event.startAt <= now
+					? 'running'
+					: 'later'
+	);
+	// Uhrzeit zweizeilig: Beginn groß, Ende darunter – so bleibt dem Titel die ganze Breite
+	const time = $derived.by(() => {
+		const label = timeLabel(event, day, timezone);
+		const dash = label.indexOf('–');
+		return dash > 0 ? { start: label.slice(0, dash), end: label.slice(dash) } : { start: label };
+	});
 	const classes = $derived(
-		`flex min-h-12 w-full items-center gap-3 rounded-control border border-l-4 border-line bg-raised py-2 pr-3 pl-3 text-left transition-colors ${large ? 'text-lg' : ''}`
+		`flex min-h-14 w-full items-center gap-3 rounded-control border border-l-4 py-2 pr-3 pl-3 text-left transition-colors ${
+			state === 'running' ? 'border-accent/60 bg-accent-soft' : 'border-line bg-raised'
+		} ${large ? 'text-lg' : ''}`
 	);
 </script>
 
 {#snippet content()}
-	<span class="w-24 shrink-0 text-sm text-muted tabular-nums {large ? 'text-base' : ''}">
-		{timeLabel(event, day, timezone)}
+	<span
+		class="flex w-14 shrink-0 flex-col leading-tight tabular-nums {large
+			? 'w-20 text-lg'
+			: ''} {state === 'past' ? 'text-subtle' : 'text-fg'}"
+	>
+		<span class="font-bold {time.end ? '' : 'text-xs font-semibold text-muted'}">
+			{time.start}
+		</span>{#if time.end}<span class="text-xs text-muted">{time.end}</span>{/if}
 	</span>
 	<span class="min-w-0 grow">
-		<span class="block font-bold break-words hyphens-auto">{event.title}</span>
+		{#if state !== 'later'}
+			<span
+				class="block text-xs font-bold tracking-wide uppercase {state === 'running'
+					? 'text-accent'
+					: 'text-subtle'}"
+			>
+				{state === 'running' ? 'Läuft gerade' : 'Vorbei'}
+			</span>
+		{/if}
+		<span
+			class="block font-bold break-words hyphens-auto {state === 'past'
+				? 'font-semibold text-muted'
+				: ''}"
+		>
+			{event.title}
+		</span>
 		{#if event.location}
 			<span class="flex items-start gap-1 text-xs break-words hyphens-auto text-muted">
 				<MapPin class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">Ort:</span>

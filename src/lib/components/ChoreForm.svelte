@@ -66,7 +66,7 @@
 			{#each CHORE_TEMPLATES as t (t.title)}
 				<button
 					type="button"
-					class="min-h-10 rounded-full border border-line bg-raised px-3 text-sm hover:border-line-strong"
+					class="min-h-11 rounded-full border border-line bg-raised px-3 text-sm hover:border-line-strong"
 					onclick={() => {
 						title = t.title;
 						icon = t.icon;
@@ -82,7 +82,17 @@
 
 <label class="block">
 	<span class="label">Aufgabe</span>
-	<input class="input" name="title" bind:value={title} maxlength="60" required />
+	<input
+		class="input"
+		name="title"
+		bind:value={title}
+		maxlength="60"
+		required
+		autocomplete="off"
+		autocapitalize="sentences"
+		enterkeyhint="next"
+		placeholder="z. B. Tisch decken"
+	/>
 </label>
 
 <fieldset>
@@ -105,7 +115,7 @@
 		{#each POINT_PRESETS as p (p)}
 			<button
 				type="button"
-				class="min-h-10 rounded-full border px-3 text-sm font-semibold {points === p
+				class="min-h-11 rounded-full border px-3 text-sm font-semibold {points === p
 					? 'border-star bg-warn-soft text-star'
 					: 'border-line text-fg'}"
 				aria-pressed={points === p}
@@ -117,6 +127,7 @@
 		<input
 			class="input w-24"
 			type="number"
+			inputmode="numeric"
 			name="points"
 			min="0"
 			max="1000"

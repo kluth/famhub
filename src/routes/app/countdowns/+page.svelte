@@ -50,19 +50,29 @@
 
 <FormError {form} />
 {#if form && 'saved' in form}
-	<p class="alert-success">{form.saved}</p>
+	<p class="alert-success" role="status">{form.saved}</p>
 {/if}
 
 <section class="card p-0" aria-label="Demnächst">
 	{#if data.days.length === 0}
-		<p class="p-4 text-sm text-muted">Noch nichts eingetragen.</p>
+		<div class="space-y-1 p-4">
+			<p class="font-semibold">Noch nichts eingetragen.</p>
+			<p class="text-sm text-muted">
+				Urlaub, Einschulung oder Omas Geburtstag – das Tablet zählt die Tage mit.
+			</p>
+			{#if isParent}
+				<a href="#title" class="inline-flex min-h-11 items-center font-bold text-accent">
+					Ersten Tag eintragen
+				</a>
+			{/if}
+		</div>
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each data.days as day (day.key)}
 				<li class="flex items-center gap-4 p-4" data-testid="special-day">
 					<span class="text-3xl" aria-hidden="true">{day.icon}</span>
-					<span class="grow">
-						<span class="block font-semibold">{specialTitle(day)}</span>
+					<span class="min-w-0 grow">
+						<span class="block font-semibold break-words">{specialTitle(day)}</span>
 						<span class="block text-sm text-muted">
 							{longDate(day.on)} · {when(day.days)}{day.kind !== 'birthday' || !day.memberId
 								? ` · ${KIND_LABELS[day.kind]}`
@@ -70,7 +80,14 @@
 						</span>
 					</span>
 					{#if isParent && day.key.startsWith('countdown:')}
-						<form method="POST" action="?/remove" {@attach enhanced()}>
+						<form
+							method="POST"
+							action="?/remove"
+							class="shrink-0"
+							{@attach enhanced(({ cancel }) => {
+								if (!confirm(`„${day.title}“ löschen?`)) cancel();
+							})}
+						>
 							<input type="hidden" name="id" value={day.key.slice('countdown:'.length)} />
 							<button class="btn-secondary" aria-label="{day.title} löschen">Löschen</button>
 						</form>
@@ -93,6 +110,9 @@
 					name="title"
 					required
 					maxlength="40"
+					autocomplete="off"
+					autocapitalize="sentences"
+					enterkeyhint="next"
 					placeholder="z. B. Urlaub in Italien, Omas Geburtstag"
 				/>
 			</div>
@@ -138,7 +158,7 @@
 					{/each}
 				</div>
 			</fieldset>
-			<button class="btn-primary">Speichern</button>
+			<button class="btn-primary w-full sm:w-auto">Speichern</button>
 		</form>
 	</section>
 {/if}

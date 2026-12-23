@@ -21,13 +21,26 @@ import { WASTE_HORIZON_DAYS, pickupHint, upcomingPickupDays } from '#lib/waste.j
 import { addDays } from '#lib/chores/schedule.js';
 import { listTurns, moveTurn } from '#lib/server/turns.js';
 import { formFail, raw } from '#lib/server/validation.js';
+import { hourIn, isNightHour } from '#lib/time.js';
+
+/** Tageszeit der Familie: bestimmt, was auf der Übersicht oben steht */
+export type Phase = 'morgen' | 'tag' | 'abend' | 'nacht';
+
+function phaseFor(hour: number, nightStart: number, nightEnd: number): Phase {
+	if (isNightHour(hour, nightStart, nightEnd)) return 'nacht';
+	if (hour < 11) return 'morgen';
+	if (hour >= 17) return 'abend';
+	return 'tag';
+}
 
 export const load: PageServerLoad = async (event) => {
 	const { family, user, member } = requireFamilyMember(event);
 	event.depends(liveKey('posts'), liveKey('devices'), liveKey('members'));
 	event.depends(liveKey('family'), liveKey('calendar'), liveKey('chores'), liveKey('shopping'));
 	event.depends(liveKey('meals'), liveKey('turns'));
-	const today = todayFor(family);
+	const now = new Date();
+	const today = todayFor(family, now);
+	const hour = hourIn(now, family.timezone);
 	const [
 		familyMembers,
 		activeDevices,
@@ -68,6 +81,9 @@ export const load: PageServerLoad = async (event) => {
 		}
 	}
 	return {
+		now,
+		hour,
+		phase: phaseFor(hour, family.nightStart, family.nightEnd),
 		members: familyMembers.map(publicMember),
 		deviceCount: activeDevices.length,
 		posts,

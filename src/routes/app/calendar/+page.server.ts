@@ -33,6 +33,7 @@ export const load: PageServerLoad = async (event) => {
 		school
 	);
 	return {
+		now: new Date(),
 		today,
 		from,
 		to,

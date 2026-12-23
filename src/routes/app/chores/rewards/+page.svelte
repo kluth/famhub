@@ -58,7 +58,7 @@
 				{#each [5, 10, 25] as delta (delta)}
 					<form method="POST" action="?/jarBonus" {@attach enhanced()}>
 						<input type="hidden" name="delta" value={delta} />
-						<button class="btn-secondary min-h-10 px-3">+{delta}</button>
+						<button class="btn-secondary px-3">+{delta}</button>
 					</form>
 				{/each}
 			</div>
@@ -265,7 +265,7 @@
 	<div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Bild">
 		{#each REWARD_ICONS as i (i)}
 			<label
-				class="flex size-10 cursor-pointer items-center justify-center rounded-control border border-line text-xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
+				class="flex size-11 cursor-pointer items-center justify-center rounded-control border border-line text-xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				<input type="radio" name="icon" value={i} checked={i === icon} class="sr-only" />
 				{i}

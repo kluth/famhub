@@ -9,8 +9,10 @@
 	import { addDays } from '#lib/chores/schedule.js';
 	import { specialTitle } from '#lib/special-days.js';
 	import { SLOT_LABELS } from '#lib/meals.js';
+	import { greetingFor } from '#lib/time.js';
 	import WastePanel from '#lib/components/WastePanel.svelte';
 	import type { PageProps } from './$types';
+	import type { Snippet } from 'svelte';
 	import SectionTitle from '#lib/components/SectionTitle.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Cake from '@lucide/svelte/icons/cake';
@@ -29,6 +31,59 @@
 	const days = $derived([data.today, addDays(data.today, 1)]);
 	const byDay = $derived(groupByDay(data.events, days, data.timezone));
 
+	const now = $derived(new Date(data.now));
+	const tomorrow = $derived(addDays(data.today, 1));
+	/** Abends und nachts zählt das Wetter von morgen (Kleidung rauslegen), früh das von heute */
+	const forecastDay = $derived(data.hour >= 12 && data.phase !== 'tag' ? tomorrow : data.today);
+	const forecast = $derived(data.weather?.days.find((d) => d.date === forecastDay) ?? null);
+
+	type Section =
+		| 'setup'
+		| 'agenda'
+		| 'chores'
+		| 'turns'
+		| 'shopping'
+		| 'waste'
+		| 'meals'
+		| 'special'
+		| 'push'
+		| 'weather'
+		| 'board'
+		| 'family';
+	/**
+	 * Reihenfolge je Tageszeit: morgens Wetter und Aufbruch, tagsüber Termine und Aufgaben,
+	 * abends die Tonne und der nächste Tag, nachts nur noch, was morgen früh wichtig ist.
+	 */
+	const ORDER: Record<typeof data.phase, Section[]> = {
+		morgen: ['setup', 'weather', 'agenda', 'chores', 'waste', 'turns', 'meals', 'shopping'],
+		tag: ['setup', 'agenda', 'chores', 'turns', 'shopping', 'waste', 'meals', 'weather'],
+		abend: ['setup', 'waste', 'agenda', 'weather', 'meals', 'chores', 'turns', 'shopping'],
+		nacht: ['setup', 'agenda', 'waste', 'weather', 'board', 'chores', 'shopping', 'meals']
+	};
+	const ALL: Section[] = ['agenda', 'chores', 'turns', 'shopping', 'waste', 'meals', 'special'];
+	const order = $derived.by(() => {
+		// Die Tonne rückt nur nach oben, wenn heute oder morgen eine raus muss
+		const first = ORDER[data.phase].filter((k) => k !== 'waste' || data.waste);
+		const rest = [...ALL, 'push', 'weather', 'board', 'family'] as Section[];
+		return [...first, ...rest.filter((k) => !first.includes(k))];
+	});
+
+	/** Heute schon beendete Termine klappen ein, damit oben steht, was als Nächstes kommt */
+	function split(day: string) {
+		const list = byDay.get(day) ?? [];
+		if (day !== data.today) return { past: [], coming: list };
+		return {
+			past: list.filter((e) => !e.allDay && e.endAt <= now),
+			coming: list.filter((e) => e.allDay || e.endAt > now)
+		};
+	}
+	/** Nach dem Abendessen ist „heute“ vorbei: ohne offene Termine zeigt die Übersicht nur noch morgen */
+	const shownDays = $derived(
+		data.phase === 'nacht' && data.hour >= 12 && split(data.today).coming.length === 0
+			? [tomorrow]
+			: days
+	);
+
 	const todayLong = $derived(
 		new Intl.DateTimeFormat('de-DE', {
 			weekday: 'long',
@@ -43,6 +98,21 @@
 	function memberOf(id: string | null) {
 		return id ? data.members.find((m) => m.id === id) : undefined;
 	}
+
+	const sections: Record<Section, Snippet> = {
+		setup,
+		agenda,
+		chores,
+		turns,
+		shopping,
+		waste,
+		meals,
+		special,
+		push,
+		weather,
+		board,
+		family
+	};
 </script>
 
 {#snippet openEntry(count: number, m: (typeof data.members)[number] | undefined)}
@@ -55,6 +125,12 @@
 			</span>{/if}
 		<span>{m?.displayName ?? 'Wer mag?'}: <strong>{count}</strong> offen</span>
 	</li>
+{/snippet}
+
+{#snippet more(label: string)}
+	<span class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-accent">
+		{label}<ChevronRight class="size-4" aria-hidden="true" />
+	</span>
 {/snippet}
 
 {#snippet turnRow(
@@ -78,6 +154,7 @@
 			<form
 				method="POST"
 				action="?/turn"
+				class="shrink-0"
 				{@attach enhanced(() => async ({ result, update }) => {
 					await update();
 					turnError =
@@ -89,7 +166,10 @@
 			>
 				<input type="hidden" name="id" value={turn.id} />
 				<input type="hidden" name="expect" value={turn.current ?? ''} />
-				<button class="btn-secondary" aria-label="{turn.title}: weiter zu {next.displayName}">
+				<button
+					class="btn-secondary px-3 whitespace-nowrap"
+					aria-label="{turn.title}: weiter zu {next.displayName}"
+				>
 					Weiter →
 				</button>
 			</form>
@@ -97,39 +177,56 @@
 	</li>
 {/snippet}
 
-<header>
-	<p class="text-sm text-muted">{todayLong}</p>
-	<h1 class="text-3xl font-bold">Hallo {data.user.displayName}</h1>
-</header>
-<InstallCard dismissible />
+{#snippet eventList(list: typeof data.events, day: string)}
+	<div class="space-y-2">
+		{#each list as event (event.id)}
+			<EventRow
+				{event}
+				{day}
+				{now}
+				timezone={data.timezone}
+				members={data.members}
+				href="/app/calendar/{event.id}"
+			/>
+		{/each}
+	</div>
+{/snippet}
 
-{#if data.deviceCount === 0 || meWithoutPin || data.members.length < 2}
-	<section class="space-y-3 card">
-		<h2 class="text-lg font-bold">Erste Schritte</h2>
-		<ol class="space-y-2 text-sm">
-			<li class={data.members.length >= 2 ? 'text-subtle line-through' : ''}>
-				1. <a class="font-semibold text-accent in-[.line-through]:text-subtle" href="/app/members">
-					Kinder und weitere Erwachsene hinzufügen
-				</a>
-			</li>
-			<li class={meWithoutPin ? '' : 'text-subtle line-through'}>
-				2. <a
-					class="font-semibold text-accent in-[.line-through]:text-subtle"
-					href="/app/members/{data.member?.id}"
-				>
-					Eigene PIN für das Tablet festlegen
-				</a>
-			</li>
-			<li class={data.deviceCount === 0 ? '' : 'text-subtle line-through'}>
-				3. <a class="font-semibold text-accent in-[.line-through]:text-subtle" href="/app/devices">
-					Tablet koppeln
-				</a>
-			</li>
-		</ol>
-	</section>
-{/if}
+{#snippet setup()}
+	{#if data.deviceCount === 0 || meWithoutPin || data.members.length < 2}
+		<section class="space-y-3 card md:col-span-2" aria-labelledby="setup-heading">
+			<h2 id="setup-heading" class="text-lg font-bold">Erste Schritte</h2>
+			<ol class="space-y-1 text-sm">
+				<li class={data.members.length >= 2 ? 'text-subtle line-through' : ''}>
+					<a
+						class="flex min-h-11 items-center gap-2 font-semibold text-accent in-[.line-through]:text-subtle"
+						href="/app/members"
+					>
+						1. Kinder und weitere Erwachsene hinzufügen
+					</a>
+				</li>
+				<li class={meWithoutPin ? '' : 'text-subtle line-through'}>
+					<a
+						class="flex min-h-11 items-center gap-2 font-semibold text-accent in-[.line-through]:text-subtle"
+						href="/app/members/{data.member?.id}"
+					>
+						2. Eigene PIN für das Tablet festlegen
+					</a>
+				</li>
+				<li class={data.deviceCount === 0 ? '' : 'text-subtle line-through'}>
+					<a
+						class="flex min-h-11 items-center gap-2 font-semibold text-accent in-[.line-through]:text-subtle"
+						href="/app/devices"
+					>
+						3. Tablet koppeln
+					</a>
+				</li>
+			</ol>
+		</section>
+	{/if}
+{/snippet}
 
-<div class="grid gap-4 md:grid-cols-2">
+{#snippet agenda()}
 	<section class="space-y-3 card" aria-labelledby="agenda-heading">
 		<SectionTitle icon={CalendarDays} id="agenda-heading">
 			Termine
@@ -139,214 +236,297 @@
 				</a>
 			{/snippet}
 		</SectionTitle>
-		{#each days as day (day)}
+		{#each shownDays as day (day)}
 			<div aria-label={dayLabel(day, data.today)}>
-				<h3 class="mb-2 eyebrow">{dayLabel(day, data.today)}</h3>
-				{#if (byDay.get(day) ?? []).length === 0}
-					<p class="text-sm text-subtle">Keine Termine</p>
-				{:else}
-					<div class="space-y-2">
-						{#each byDay.get(day) ?? [] as event (event.id)}
-							<EventRow
-								{event}
-								{day}
-								timezone={data.timezone}
-								members={data.members}
-								href="/app/calendar/{event.id}"
-							/>
-						{/each}
-					</div>
-				{/if}
+				<h3 class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
+					{dayLabel(day, data.today)}
+				</h3>
+				{@render agendaDay(day, split(day))}
 			</div>
 		{/each}
-		<a href="/app/calendar" class="inline-flex items-center gap-1 text-sm font-bold text-accent">
+		<a
+			href="/app/calendar"
+			class="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-accent"
+		>
 			Alle Termine <ChevronRight class="size-4" aria-hidden="true" />
 		</a>
 	</section>
+{/snippet}
 
-	<div class="space-y-4">
-		<a
-			href="/app/chores"
-			class="block card transition-colors hover:border-line-strong"
-			data-testid="app-chores"
-		>
-			<div class="mb-3"><SectionTitle icon={ListChecks}>Aufgaben heute</SectionTitle></div>
-			{#if data.chores.total === 0}
-				<p class="text-sm text-muted">Heute nichts zu tun.</p>
-			{:else if data.chores.open.length === 0}
-				<p class="font-bold text-success">Alles erledigt!</p>
-			{:else}
-				<ul class="flex flex-wrap gap-3">
-					{#each data.chores.open as entry (entry.memberId)}
-						{@render openEntry(entry.count, memberOf(entry.memberId))}
-					{/each}
-				</ul>
-			{/if}
-		</a>
-
-		<section class="card" aria-labelledby="turns-heading" data-testid="app-turns">
-			<div class="mb-3 flex items-center justify-between gap-2">
-				<h2 id="turns-heading" class="flex items-center gap-2.5 text-lg font-bold">
-					<span aria-hidden="true">🙋</span>Wer ist dran?
-				</h2>
-				<a href="/app/turns" class="inline-flex items-center gap-1 text-sm font-bold text-accent">
-					{data.turns.length ? 'Alle' : 'Anlegen'}
-					<ChevronRight class="size-4" aria-hidden="true" />
-				</a>
-			</div>
-			{#if data.turns.length === 0}
-				<p class="text-sm text-muted">
-					Noch keine Reihenfolge – etwa fürs Vorne-Sitzen oder Geschichte-Aussuchen.
-				</p>
-			{:else}
-				<ul class="divide-y divide-line">
-					{#each data.turns as turn (turn.id)}
-						{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
-					{/each}
-				</ul>
-				{#if turnError}<p class="mt-2 text-sm text-danger" role="alert">{turnError}</p>{/if}
-			{/if}
-		</section>
-
-		<a
-			href="/app/shopping"
-			class="block card transition-colors hover:border-line-strong"
-			data-testid="app-shopping"
-		>
-			<div class="mb-3"><SectionTitle icon={ShoppingCart}>Einkauf</SectionTitle></div>
-			{#if data.lists.length === 0}
-				<p class="text-sm text-muted">Alle Listen sind leer.</p>
-			{:else}
-				<ul class="space-y-1 text-sm">
-					{#each data.lists as list (list.id)}
-						<li class="flex items-center justify-between gap-2">
-							<span>{list.icon} {list.name}</span>
-							<span class="text-muted">
-								<strong class="text-fg tabular-nums">{list.openCount}</strong> offen
-							</span>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</a>
-
-		{#if data.pickupDays.length}
+{#snippet agendaDay(day: string, parts: ReturnType<typeof split>)}
+	{#if parts.past.length === 0 && parts.coming.length === 0}
+		<p class="flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted">
+			Keine Termine
 			<a
-				href="/app/waste"
-				class="block card transition-colors hover:border-line-strong {data.waste
-					? 'border-warn/60! bg-warn-soft!'
-					: ''}"
-				data-testid="app-waste"
+				href="/app/calendar/new?date={day}"
+				class="inline-flex min-h-11 items-center gap-1 font-bold text-accent"
 			>
-				<WastePanel hint={data.waste} days={data.pickupDays} today={data.today} variant="app" />
+				<Plus class="size-4" aria-hidden="true" />Eintragen
 			</a>
-		{/if}
-
-		<a
-			href="/app/meals"
-			class="block card transition-colors hover:border-line-strong"
-			data-testid="app-meals"
-		>
-			<div class="mb-3"><SectionTitle icon={Utensils}>Heute gibt's</SectionTitle></div>
-			{#if data.meals.length === 0}
-				<p class="text-sm text-muted">Noch nichts geplant.</p>
-			{:else}
-				<ul class="space-y-1 text-sm">
-					{#each data.meals as meal (meal.slot)}
-						<li>
-							<span class="text-muted">{SLOT_LABELS[meal.slot]}:</span>
-							{meal.icon}
-							<strong>{meal.title}</strong>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</a>
-
-		{#if data.special.length > 0}
-			<a
-				href="/app/countdowns"
-				class="block card transition-colors hover:border-line-strong"
-				data-testid="app-special"
-			>
-				<div class="mb-3"><SectionTitle icon={Cake}>Bald</SectionTitle></div>
-				<ul class="space-y-1 text-sm">
-					{#each data.special as day (day.key)}
-						<li>
-							{day.icon}
-							{specialTitle(day)} ·
-							<strong>
-								{day.days === 0 ? 'heute' : day.days === 1 ? 'morgen' : `in ${day.days} Tagen`}
-							</strong>
-						</li>
-					{/each}
-				</ul>
-			</a>
-		{/if}
-
-		{#if !data.pushEnabled}
-			<a
-				href="/app/notifications"
-				class="flex items-center gap-3 card text-sm transition-colors hover:bg-raised"
-			>
-				<Bell class="size-5 shrink-0 text-info" aria-hidden="true" />
-				<span class="grow">
-					<strong>Mitteilungen aktivieren</strong> – Erinnerungen an Termine und neue Nachrichten aufs
-					Handy
-				</span>
-				<ChevronRight class="size-5 shrink-0 text-subtle" aria-hidden="true" />
-			</a>
-		{/if}
-	</div>
-</div>
-
-<section class="card">
-	<h2 class="mb-4 text-lg font-bold">{data.family?.name}</h2>
-	<div class="flex flex-wrap gap-4">
-		{#each data.members as m (m.id)}
-			<a
-				href="/app/members/{m.id}"
-				class="flex w-20 flex-col items-center gap-1 text-center text-sm"
-			>
-				<Avatar member={m} size="lg" />
-				<span class="font-semibold">{m.displayName}</span>
-			</a>
-		{/each}
-	</div>
-	{#if parentsWithoutPin.length > 0}
-		<p class="mt-4 text-sm text-muted">
-			Ohne PIN können sich Eltern nicht am Tablet anmelden: {parentsWithoutPin
-				.map((m) => m.displayName)
-				.join(', ')}
 		</p>
+	{:else}
+		{#if parts.coming.length}
+			{@render eventList(parts.coming, day)}
+		{:else}
+			<p class="text-sm text-muted">Für heute ist alles vorbei.</p>
+		{/if}
+		{#if parts.past.length}
+			<details class="group mt-2">
+				<summary
+					class="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-muted [&::-webkit-details-marker]:hidden"
+				>
+					<ChevronRight
+						class="size-4 transition-transform group-open:rotate-90"
+						aria-hidden="true"
+					/>
+					{parts.past.length === 1 ? '1 Termin' : `${parts.past.length} Termine`} schon vorbei
+				</summary>
+				{@render eventList(parts.past, day)}
+			</details>
+		{/if}
 	{/if}
-</section>
+{/snippet}
 
-<section class="card">
-	<WeatherCard weather={data.weather} locationName={data.family?.locationName ?? null} />
-	{#if !data.family?.locationName && data.member?.role === 'parent'}
-		<a href="/app/settings" class="mt-2 inline-block text-sm font-bold text-accent">
-			Standort festlegen
+{#snippet chores()}
+	<a
+		href="/app/chores"
+		class="block card transition-colors hover:border-line-strong"
+		data-testid="app-chores"
+	>
+		<div class="mb-3"><SectionTitle icon={ListChecks}>Aufgaben heute</SectionTitle></div>
+		{#if data.chores.total === 0}
+			<p class="text-sm text-muted">Heute nichts zu tun.</p>
+			{@render more('Aufgaben anlegen')}
+		{:else if data.chores.open.length === 0}
+			<p class="font-bold text-success">Alles erledigt!</p>
+		{:else}
+			<ul class="flex flex-wrap gap-2">
+				{#each data.chores.open as entry (entry.memberId)}
+					{@render openEntry(entry.count, memberOf(entry.memberId))}
+				{/each}
+			</ul>
+		{/if}
+	</a>
+{/snippet}
+
+{#snippet turns()}
+	<section class="card" aria-labelledby="turns-heading" data-testid="app-turns">
+		<div class="mb-2 flex items-center justify-between gap-2">
+			<h2 id="turns-heading" class="flex items-center gap-2.5 text-lg font-bold">
+				<span aria-hidden="true">🙋</span>Wer ist dran?
+			</h2>
+			<a
+				href="/app/turns"
+				class="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-bold text-accent"
+			>
+				{data.turns.length ? 'Alle' : 'Anlegen'}
+				<ChevronRight class="size-4" aria-hidden="true" />
+			</a>
+		</div>
+		{#if data.turns.length === 0}
+			<p class="text-sm text-muted">
+				Noch keine Reihenfolge – etwa fürs Vorne-Sitzen oder Geschichte-Aussuchen.
+			</p>
+		{:else}
+			<ul class="divide-y divide-line">
+				{#each data.turns as turn (turn.id)}
+					{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
+				{/each}
+			</ul>
+			{#if turnError}<p class="mt-2 text-sm text-danger" role="alert">{turnError}</p>{/if}
+		{/if}
+	</section>
+{/snippet}
+
+{#snippet shopping()}
+	<a
+		href="/app/shopping"
+		class="block card transition-colors hover:border-line-strong"
+		data-testid="app-shopping"
+	>
+		<div class="mb-3"><SectionTitle icon={ShoppingCart}>Einkauf</SectionTitle></div>
+		{#if data.lists.length === 0}
+			<p class="text-sm text-muted">Alle Listen sind leer.</p>
+			{@render more('Etwas aufschreiben')}
+		{:else}
+			<ul class="space-y-1 text-sm">
+				{#each data.lists as list (list.id)}
+					<li class="flex items-center justify-between gap-2">
+						<span class="min-w-0 break-words">{list.icon} {list.name}</span>
+						<span class="shrink-0 text-muted">
+							<strong class="text-fg tabular-nums">{list.openCount}</strong> offen
+						</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</a>
+{/snippet}
+
+{#snippet waste()}
+	{#if data.pickupDays.length}
+		<a
+			href="/app/waste"
+			class="block card transition-colors hover:border-line-strong {data.waste
+				? 'border-warn/60! bg-warn-soft!'
+				: ''}"
+			data-testid="app-waste"
+		>
+			<WastePanel
+				hint={data.waste}
+				days={data.pickupDays}
+				today={data.today}
+				hour={data.hour}
+				variant="app"
+			/>
 		</a>
 	{/if}
-</section>
+{/snippet}
 
-<section class="space-y-3">
-	<SectionTitle icon={StickyNote}>
-		Pinnwand
-		{#snippet action()}
-			<a href="/app/board" class="inline-flex items-center gap-1 text-sm font-bold text-accent">
-				Alle & neue Nachricht <ChevronRight class="size-4" aria-hidden="true" />
+{#snippet meals()}
+	<a
+		href="/app/meals"
+		class="block card transition-colors hover:border-line-strong"
+		data-testid="app-meals"
+	>
+		<div class="mb-3"><SectionTitle icon={Utensils}>Heute gibt's</SectionTitle></div>
+		{#if data.meals.length === 0}
+			<p class="text-sm text-muted">Noch nichts geplant.</p>
+			{@render more('Essen planen')}
+		{:else}
+			<ul class="space-y-1 text-sm">
+				{#each data.meals as meal (meal.slot)}
+					<li>
+						<span class="text-muted">{SLOT_LABELS[meal.slot]}:</span>
+						{meal.icon}
+						<strong>{meal.title}</strong>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</a>
+{/snippet}
+
+{#snippet special()}
+	{#if data.special.length > 0}
+		<a
+			href="/app/countdowns"
+			class="block card transition-colors hover:border-line-strong"
+			data-testid="app-special"
+		>
+			<div class="mb-3"><SectionTitle icon={Cake}>Bald</SectionTitle></div>
+			<ul class="space-y-1 text-sm">
+				{#each data.special as day (day.key)}
+					<li>
+						{day.icon}
+						{specialTitle(day)} ·
+						<strong>
+							{day.days === 0 ? 'heute' : day.days === 1 ? 'morgen' : `in ${day.days} Tagen`}
+						</strong>
+					</li>
+				{/each}
+			</ul>
+		</a>
+	{/if}
+{/snippet}
+
+{#snippet push()}
+	{#if !data.pushEnabled}
+		<a
+			href="/app/notifications"
+			class="flex items-center gap-3 card text-sm transition-colors hover:bg-raised"
+		>
+			<Bell class="size-5 shrink-0 text-info" aria-hidden="true" />
+			<span class="grow">
+				<strong>Mitteilungen aktivieren</strong> – Erinnerungen an Termine und neue Nachrichten aufs Handy
+			</span>
+			<ChevronRight class="size-5 shrink-0 text-subtle" aria-hidden="true" />
+		</a>
+	{/if}
+{/snippet}
+
+{#snippet weather()}
+	<section class="card" aria-label="Wetter">
+		<WeatherCard weather={data.weather} locationName={data.family?.locationName ?? null} />
+		{#if forecast && forecastDay === tomorrow}
+			<p class="mt-3 border-t border-line pt-3 text-sm" data-testid="weather-tomorrow">
+				<span class="font-bold">Morgen:</span>
+				<span aria-hidden="true">{forecast.icon}</span>
+				{forecast.label} · {forecast.tempMax}° / {forecast.tempMin}°{#if forecast.precipitationProbability}
+					· {forecast.precipitationProbability} % Regen{/if}
+			</p>
+		{/if}
+		{#if !data.family?.locationName && data.member?.role === 'parent'}
+			<a
+				href="/app/settings"
+				class="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-accent"
+			>
+				Standort festlegen
 			</a>
-		{/snippet}
-	</SectionTitle>
-	{#if data.posts.length === 0}
-		<p class="text-sm text-muted">Noch keine Nachrichten.</p>
-	{:else}
-		<div class="grid gap-3 sm:grid-cols-3">
-			{#each data.posts as post (post.id)}
-				<Note {post} timezone={data.family?.timezone ?? 'Europe/Berlin'} />
+		{/if}
+	</section>
+{/snippet}
+
+{#snippet board()}
+	<section class="space-y-3 md:col-span-2" aria-labelledby="board-heading">
+		<SectionTitle icon={StickyNote} id="board-heading">
+			Pinnwand
+			{#snippet action()}
+				<a
+					href="/app/board"
+					class="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-accent"
+				>
+					Alle & neue Nachricht <ChevronRight class="size-4" aria-hidden="true" />
+				</a>
+			{/snippet}
+		</SectionTitle>
+		{#if data.posts.length === 0}
+			<p class="card text-sm text-muted">
+				Noch keine Nachrichten.
+				<a href="/app/board" class="font-bold text-accent">Die erste schreiben</a>
+			</p>
+		{:else}
+			<div class="grid gap-3 sm:grid-cols-3">
+				{#each data.posts as post (post.id)}
+					<Note {post} timezone={data.family?.timezone ?? 'Europe/Berlin'} />
+				{/each}
+			</div>
+		{/if}
+	</section>
+{/snippet}
+
+{#snippet family()}
+	<section class="card md:col-span-2" aria-labelledby="family-heading">
+		<h2 id="family-heading" class="mb-3 text-lg font-bold">{data.family?.name}</h2>
+		<div class="flex flex-wrap gap-3">
+			{#each data.members as m (m.id)}
+				<a
+					href="/app/members/{m.id}"
+					class="flex w-18 flex-col items-center gap-1 text-center text-sm"
+				>
+					<Avatar member={m} size="lg" />
+					<span class="w-full truncate font-semibold">{m.displayName}</span>
+				</a>
 			{/each}
 		</div>
-	{/if}
-</section>
+		{#if parentsWithoutPin.length > 0}
+			<p class="mt-4 text-sm text-muted">
+				Ohne PIN können sich Eltern nicht am Tablet anmelden: {parentsWithoutPin
+					.map((m) => m.displayName)
+					.join(', ')}
+			</p>
+		{/if}
+	</section>
+{/snippet}
+
+<header>
+	<p class="text-sm text-muted">{todayLong}</p>
+	<h1 class="text-3xl font-bold">{greetingFor(data.hour)} {data.user.displayName}</h1>
+</header>
+<InstallCard dismissible />
+
+<div class="grid items-start gap-4 md:grid-cols-2">
+	{#each order as key (key)}
+		{@render sections[key]()}
+	{/each}
+</div>
