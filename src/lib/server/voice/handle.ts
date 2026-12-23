@@ -44,6 +44,8 @@ import {
 	type Listener
 } from '#lib/voice/fun.js';
 import { listTurns } from '../turns.js';
+import { addAbsenceDays, endAbsence } from '../escort.js';
+import type { AbsenceReason } from '#lib/escort.js';
 import { openJar } from '../jar.js';
 import { jarSentence } from '#lib/motivation/jar.js';
 import { turnSentence } from '#lib/motivation/turns.js';
@@ -71,7 +73,7 @@ export type VoicePending =
 	| { need: 'speaker'; intent: VoiceIntent }
 	| { need: 'command'; speakerId: string }
 	/** Ja/Nein: Vorschläge eintragen bzw. Zutaten einkaufen (Einzelheiten merkt sich der Server) */
-	| { need: 'confirm'; action: 'mealplan' | 'mealshop' };
+	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' };
 
 export type VoiceReply = {
 	transcript: string;
@@ -189,7 +191,9 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'ask',
 	'joke',
 	'story',
-	'mealplan'
+	'mealplan',
+	'absence',
+	'absence.end'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -607,6 +611,10 @@ async function runIntent(
 					});
 		}
 
+		case 'absence':
+		case 'absence.end':
+			return absenceReply(ctx, intent, speaker, mentionedIds, reply);
+
 		case 'unknown':
 			return reply(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
@@ -632,7 +640,16 @@ type Offer =
 			speakerId: string;
 			picks: { date: string; slot: 'dinner'; title: string }[];
 	  }
-	| { action: 'mealshop'; at: number; speakerId: string; from: string; to: string; listId: string };
+	| { action: 'mealshop'; at: number; speakerId: string; from: string; to: string; listId: string }
+	| {
+			action: 'absence';
+			at: number;
+			speakerId: string;
+			childId: string;
+			reason: AbsenceReason;
+			from: number;
+			to: number;
+	  };
 
 /** Offene Rückfragen je Tablet – was eingetragen wird, entscheidet der Server, nicht das Tablet */
 const offers = new Map<string, Offer>();
@@ -725,6 +742,18 @@ async function confirmReply(
 	if (!offer || !speaker || speaker.role !== 'parent') {
 		return reply('Das ist mir zu lange her. Frag mich bitte noch einmal.', { understood: false });
 	}
+	if (offer.action === 'absence') {
+		const child = nameOf(ctx, offer.childId);
+		try {
+			await addAbsenceDays(ctx.family, speaker, offer.childId, offer.reason, offer.from, offer.to);
+		} catch (e) {
+			if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+			throw e;
+		}
+		return reply(
+			`Eingetragen. ${child?.displayName ?? 'Das Kind'} muss ${spanWords(offer.from, offer.to, ctx.today)} niemand bringen oder abholen.`
+		);
+	}
 	if (offer.action === 'mealplan') {
 		const { added } = await applySuggestions(ctx.family, offer.picks);
 		if (!added) return reply('Die Tage sind inzwischen schon belegt. Ich habe nichts geändert.');
@@ -761,6 +790,88 @@ async function confirmReply(
 		if (e instanceof FormError) return reply('Für diese Gerichte sind keine Zutaten hinterlegt.');
 		throw e;
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Fällt aus: „Ben ist heute krank“ – nur Eltern, mit Rückfrage
+
+/** „heute“, „heute und morgen“, „von heute bis Freitag“ */
+function spanWords(from: number, to: number, today: string): string {
+	if (from === to) return dayWords(from, today);
+	if (to === from + 1 && from <= 1) return `${dayWords(from, today)} und ${dayWords(to, today)}`;
+	return `von ${dayWords(from, today).replace(/^am /, '')} bis ${dayWords(to, today).replace(/^am /, '')}`;
+}
+
+const REASON_WORDS: Record<AbsenceReason, string> = {
+	sick: 'krank',
+	vacation: 'im Urlaub',
+	closed: 'Kita oder Schule zu',
+	off: 'frei'
+};
+
+/** Wer am Tablet für die Eltern spricht: erkannte Stimme, angemeldete Person oder Genannte */
+function parentActing(ctx: Ctx, speaker: Member | null): Member | null {
+	const candidates = [ctx.voiceSpeaker, ctx.activeMember, speaker];
+	return (
+		candidates.find(
+			(m): m is Member =>
+				!!m && m.role === 'parent' && mayActByVoice(m, ctx.activeMember, ctx.voiceSpeaker)
+		) ?? null
+	);
+}
+
+async function absenceReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'absence' | 'absence.end' }>,
+	speaker: Member | null,
+	mentionedIds: string[],
+	reply: Reply
+): Promise<VoiceReply> {
+	const children = ctx.members.filter((m) => m.role === 'child');
+	const named = mentionedIds
+		.map((id) => children.find((c) => c.id === id))
+		.find((c) => c !== undefined);
+	// „Ich bin krank“ vom Kind selbst, sonst das einzige Kind
+	const child =
+		named ??
+		(speaker?.role === 'child' ? speaker : null) ??
+		(children.length === 1 ? children[0] : null);
+	if (!child)
+		return reply('Für welches Kind? Sag es bitte mit Namen, zum Beispiel: Ben ist heute krank.');
+	const parent = parentActing(ctx, speaker);
+	if (!parent) {
+		return reply(
+			intent.kind === 'absence' && intent.reason === 'sick'
+				? `Oh nein, gute Besserung, ${child.displayName}! Eintragen können das Mama oder Papa – am Tablet unter Familie, Fällt aus.`
+				: 'Das tragen Mama oder Papa ein – am Tablet unter Familie, Fällt aus, oder in der App.'
+		);
+	}
+	if (intent.kind === 'absence.end') {
+		const changed = await endAbsence(ctx.family, child.id);
+		return reply(
+			changed
+				? `Schön! Ab heute gilt für ${child.displayName} wieder der Wochenplan fürs Bringen und Abholen.`
+				: `Für ${child.displayName} war nichts eingetragen.`
+		);
+	}
+	saveOffer(ctx.deviceId, {
+		action: 'absence',
+		at: Date.now(),
+		speakerId: parent.id,
+		childId: child.id,
+		reason: intent.reason,
+		from: intent.from,
+		to: intent.to
+	});
+	const span = spanWords(intent.from, intent.to, ctx.today);
+	const wish = intent.reason === 'sick' ? ' Gute Besserung!' : '';
+	const what =
+		intent.reason === 'closed'
+			? `bei ${child.displayName} ist ${span} Kita oder Schule zu`
+			: `${child.displayName} ist ${span} ${REASON_WORDS[intent.reason]}`;
+	return reply(`Soll ich eintragen: ${what}? Dann muss niemand bringen oder abholen.${wish}`, {
+		pending: { need: 'confirm', action: 'absence' }
+	});
 }
 
 /** Wem das Tablet gerade antwortet: wer spricht, sonst wer angemeldet ist */

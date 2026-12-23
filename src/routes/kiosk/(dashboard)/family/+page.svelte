@@ -10,18 +10,21 @@
 	import MessageRecorder from '#lib/components/MessageRecorder.svelte';
 	import VoiceMessageList from '#lib/components/VoiceMessageList.svelte';
 	import { resultText, type OutingSetting } from '#lib/together.js';
+	import { ABSENCE_REASONS, type AbsenceReason } from '#lib/escort.js';
+	import { isoWeekday } from '#lib/chores/schedule.js';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const ctx = kiosk();
 
-	type Tab = 'polls' | 'voice' | 'wishes' | 'outings';
+	type Tab = 'polls' | 'voice' | 'wishes' | 'outings' | 'away';
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'polls', label: '🗳️ Abstimmen' },
 		{ id: 'voice', label: '🎙️ Nachrichten' },
 		{ id: 'wishes', label: '🎁 Wünsche' },
-		{ id: 'outings', label: '🌳 Ausflüge' }
+		{ id: 'outings', label: '🌳 Ausflüge' },
+		{ id: 'away', label: '🤒 Fällt aus' }
 	];
 	const fromUrl = page.url.searchParams.get('tab') as Tab | null;
 	// Nur der Einstieg: danach wählt man selbst
@@ -107,6 +110,40 @@
 
 	// Sprachnachricht: an wen?
 	let to = $state('');
+
+	// Fällt aus: Kind und Grund antippen, dann die Dauer – eintragen dürfen nur Eltern
+	const children = $derived(data.members.filter((m) => m.role === 'child'));
+	const absenceOf = (id: string) => data.absences.find((a) => a.memberId === id) ?? null;
+	const reasonOf = (reason: string) =>
+		ABSENCE_REASONS[reason as AbsenceReason] ?? ABSENCE_REASONS.off;
+	const weekday = $derived(isoWeekday(data.today));
+	/** Dauer: bis zu welchem Tag ab heute */
+	const spans = $derived([
+		{ to: 0, label: 'Nur heute' },
+		{ to: 1, label: 'Heute und morgen' },
+		// „Bis Freitag“ nur Montag bis Mittwoch – donnerstags ist das „heute und morgen“
+		...(weekday <= 3 ? [{ to: 5 - weekday, label: 'Bis Freitag' }] : []),
+		{ to: 12 - weekday, label: 'Bis nächsten Freitag' }
+	]);
+	let awayPick = $state<{ memberId: string; reason: AbsenceReason } | null>(null);
+	let awayForm = $state<HTMLFormElement>();
+	let awayFields = $state({ memberId: '', reason: '', to: 0, action: '?/absence' });
+	function awaySubmit(fields: typeof awayFields, prompt: string) {
+		ctx.withMember(
+			() => {
+				awayFields = fields;
+				void tick().then(() => awayForm?.requestSubmit());
+			},
+			prompt,
+			{ once: true }
+		);
+	}
+	const until = (a: { fromDay: string; toDay: string }) =>
+		a.toDay === data.today
+			? 'heute'
+			: a.fromDay > data.today
+				? `${de(a.fromDay)}–${de(a.toDay)}`
+				: `bis ${de(a.toDay)}`;
 </script>
 
 <svelte:head><title>Familie · FamHub</title></svelte:head>
@@ -132,7 +169,39 @@
 		class="min-h-0 grow overflow-y-auto rounded-card border border-line bg-surface p-5"
 		role="tabpanel"
 	>
-		{#if tab === 'polls'}
+		{#if tab === 'away'}
+			<p class="mb-4 text-lg text-muted">
+				Krank, Urlaub oder Kita zu? Dann muss niemand bringen oder abholen. Eintragen können Mama
+				oder Papa.
+			</p>
+			<ul class="space-y-3" data-testid="kiosk-away">
+				{#each children as child (child.id)}
+					<li
+						class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-raised p-4"
+					>
+						<Avatar member={child} size="md" />
+						<span class="min-w-0 grow text-2xl font-bold">{child.displayName}</span>
+						{#if absenceOf(child.id)}
+							{@render absentRow(child, absenceOf(child.id)!)}
+						{:else}
+							{#each Object.entries(ABSENCE_REASONS) as [reason, r] (reason)}
+								<button
+									type="button"
+									class="btn-secondary min-h-14 px-4 text-lg"
+									onclick={() =>
+										(awayPick = { memberId: child.id, reason: reason as AbsenceReason })}
+								>
+									{r.icon}
+									{r.label}
+								</button>
+							{/each}
+						{/if}
+					</li>
+				{:else}
+					<li><KioskEmpty icon="👶" title="Noch keine Kinder eingetragen" app="Familie" /></li>
+				{/each}
+			</ul>
+		{:else if tab === 'polls'}
 			{#if !open.length}
 				<KioskEmpty
 					icon="🗳️"
@@ -413,6 +482,83 @@
 		{/if}
 	</section>
 </div>
+
+{#snippet absentRow(child: (typeof data.members)[number], a: (typeof data.absences)[number])}
+	<span class="text-xl font-semibold" data-testid="away-status">
+		{reasonOf(a.reason).icon}
+		{reasonOf(a.reason).label} · {until(a)}
+	</span>
+	<button
+		type="button"
+		class="btn-secondary min-h-14 px-4 text-lg"
+		onclick={() =>
+			awaySubmit(
+				{ memberId: child.id, reason: '', to: 0, action: '?/present' },
+				'Mama oder Papa: tippt unten auf euer Bild 👇'
+			)}
+	>
+		Wieder da
+	</button>
+{/snippet}
+
+{#if awayPick}
+	{@render awayDialog(awayPick)}
+{/if}
+
+{#snippet awayDialog(pick: { memberId: string; reason: AbsenceReason })}
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Wie lange?">
+		<div class="w-[34rem] space-y-6 panel p-8 text-center">
+			<p class="text-7xl" aria-hidden="true">{reasonOf(pick.reason).icon}</p>
+			<p class="text-2xl font-semibold">
+				{memberOf(pick.memberId)?.displayName} – {reasonOf(pick.reason).label}. Wie lange?
+			</p>
+			<div class="grid gap-3">
+				{#each spans as span (span.to)}
+					<button
+						type="button"
+						class="btn-primary min-h-14 text-xl"
+						onclick={() => {
+							// Erst merken, dann schließen – `pick` hängt am Dialog
+							const fields = {
+								memberId: pick.memberId,
+								reason: pick.reason,
+								to: span.to,
+								action: '?/absence'
+							};
+							awayPick = null;
+							awaySubmit(fields, 'Mama oder Papa: tippt unten auf euer Bild 👇');
+						}}
+					>
+						{span.label}
+					</button>
+				{/each}
+				<button type="button" class="btn-ghost min-h-14 text-xl" onclick={() => (awayPick = null)}>
+					Abbrechen
+				</button>
+			</div>
+		</div>
+	</div>
+{/snippet}
+
+<form
+	method="POST"
+	action={awayFields.action}
+	class="hidden"
+	bind:this={awayForm}
+	{@attach enhanced(
+		kioskSubmit(ctx, (result) =>
+			ctx.notify(
+				result?.present
+					? 'Schön, wieder da! ✔'
+					: 'Eingetragen – niemand muss bringen oder abholen. ✔'
+			)
+		)
+	)}
+>
+	<input type="hidden" name="memberId" value={awayFields.memberId} />
+	<input type="hidden" name="reason" value={awayFields.reason} />
+	<input type="hidden" name="to" value={awayFields.to} />
+</form>
 
 <form
 	method="POST"

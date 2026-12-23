@@ -6,6 +6,7 @@ import type { MealSlot } from '#lib/meals.js';
 import { classifyWaste, type WasteType } from '#lib/waste.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { HOLIDAYS } from './holidays.js';
+import type { AbsenceReason } from '#lib/escort.js';
 import { fold, numberWord, similarity, titleScore, tokenize, type Token } from './text.js';
 
 export const VOICE_WAKE_WORDS = [
@@ -78,6 +79,10 @@ export type VoiceIntent =
 	| { kind: 'joke' }
 	/** Gute-Nacht-Geschichte, optional mit Thema („über einen Drachen“) */
 	| { kind: 'story'; topic: string | null }
+	/** „Ben ist heute krank“: Ausfall von–bis (Tage ab heute) */
+	| { kind: 'absence'; reason: AbsenceReason; from: number; to: number }
+	/** „Ben ist wieder gesund“ */
+	| { kind: 'absence.end' }
 	| { kind: 'unknown' };
 
 export type VoiceContext = {
@@ -624,6 +629,13 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	const timer = parseTimer(all);
 	if (timer) return result({ kind: 'timer', ...timer });
 
+	// „Ben ist heute krank“, „Lina hat morgen frei“, „Ben ist wieder gesund“ (keine Fragen)
+	// Nur mit Person („Ben“, „ich“, „wir“) oder Kita/Schule – „Noch drei Tage bis zum Urlaub“
+	// ist ein Countdown
+	const absence =
+		mentions.length > 0 || has('ich', 'wir', ...SCHOOL) ? parseAbsence(w, ctx.today) : null;
+	if (absence) return result(absence);
+
 	// „Ich geh gleich einkaufen“: dann will man wissen, was auf der Liste steht
 	const markerIdx = all.findIndex((t) => isListWord(t.norm));
 	if (/\b(geh|gehe|gehen|fahr|fahre|fahren)\b( \w+){0,3} einkaufen$/.test(s)) {
@@ -857,6 +869,50 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 }
 
 /** Tag relativ zu heute in Worten: „heute“, „morgen“, „am Donnerstag“ */
+const SICK = new Set(['krank', 'fieber', 'erkaeltet', 'krankgeschrieben', 'grippe', 'kotzt']);
+const SCHOOL = new Set(['kita', 'kindergarten', 'schule', 'hort', 'krippe', 'tagesmutter']);
+/** Fragen („Ist Ben krank?“) tragen nichts ein */
+const ASKING = new Set([...QUESTION_WORDS, 'ist', 'hat', 'sind', 'haben', 'bin', 'hast', 'bist']);
+
+/** Ausfall aus einem Satz – oder null */
+function parseAbsence(w: string[], today: string): VoiceIntent | null {
+	if (w.length < 2 || ASKING.has(w[0])) return null;
+	const has = (...words: string[]) => words.some((x) => w.includes(x));
+	if (
+		(has('wieder') && has('gesund', 'fit', 'da')) ||
+		(has('wieder') && w.some((x) => SCHOOL.has(x)) && has('geht', 'gehen', 'kann', 'darf'))
+	)
+		return { kind: 'absence.end' };
+	const school = w.some((x) => SCHOOL.has(x));
+	const away = (hasPhrase(w, 'nicht in') || hasPhrase(w, 'nicht zur')) && school;
+	let reason: AbsenceReason | null = null;
+	if (w.some((x) => SICK.has(x))) reason = 'sick';
+	else if (has('urlaub', 'verreist')) reason = 'vacation';
+	else if (school && has('zu', 'geschlossen', 'schliesstag', 'streik', 'ausfall'))
+		reason = 'closed';
+	else if ((has('frei') && has('hat', 'haben')) || away) reason = 'off';
+	if (!reason) return null;
+
+	const at = w.indexOf('bis');
+	const head = at >= 0 ? w.slice(0, at) : w;
+	const from = mentionedDay(head, today) ?? 0;
+	let to = from;
+	if (at >= 0) {
+		const tail = w.slice(at + 1);
+		const ende = tail.includes('ende') && tail.includes('woche');
+		const day = ende ? 4 - (isoWeekday(today) - 1) : (mentionedDay(tail, today) ?? from);
+		to = day < from ? day + 7 : day;
+	} else if (has('woche')) {
+		// „die ganze Woche“, „diese Woche“: bis Freitag (am Wochenende: nächste Woche)
+		const wd = isoWeekday(today);
+		to = wd >= 6 ? 7 - wd + 5 : 5 - wd;
+	} else {
+		const n = w.findIndex((x, i) => (w[i + 1] === 'tage' || w[i + 1] === 'tagen') && numberWord(x));
+		if (n >= 0) to = from + Math.min(60, numberWord(w[n])!) - 1;
+	}
+	return { kind: 'absence', reason, from, to: Math.max(from, to) };
+}
+
 export function dayWords(offset: number, today: string): string {
 	if (offset === 0) return 'heute';
 	if (offset === 1) return 'morgen';

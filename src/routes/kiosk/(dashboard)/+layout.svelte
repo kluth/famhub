@@ -951,8 +951,8 @@
 		--color-line: #2a1f10;
 		--color-line-strong: #8a6526;
 		--color-fg: #c08a3e;
-		--color-muted: #ae7c32;
-		--color-subtle: #ae7c32;
+		--color-muted: #b8843a;
+		--color-subtle: #b8843a;
 		--color-accent: #d98a3a;
 		--color-accent-strong: #e09a50;
 		--color-on-accent: #000;

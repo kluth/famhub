@@ -257,6 +257,8 @@ test('Google verbinden: Kalender werden übernommen, Termine geholt', async () =
 });
 
 test('Weiteren Kalender einschalten und einer Person zuordnen', async () => {
+	// Wochenansicht: im Monat kann ein Feiertag (z. B. am 25.12.) den Platz belegen
+	await gotoReady(tablet, `/kiosk/calendar/week/${TOMORROW}`);
 	await parent.goto('/app/calendar/settings');
 	const fam = parent.getByTestId('calendar-Familie Kalender');
 	await fam.getByLabel('In FamHub anzeigen').check();

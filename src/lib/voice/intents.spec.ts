@@ -341,3 +341,55 @@ describe('Essensvorschläge per Sprache', () => {
 		expect(yesNo('')).toBeNull();
 	});
 });
+
+describe('Fällt aus', () => {
+	// ctx.today ist Montag, 21.12.2026
+	const intent = (text: string) => parse(text).intent;
+	it('krank, frei, Urlaub, Kita zu – mit Tagen', () => {
+		expect(intent('Emma ist heute krank')).toEqual({
+			kind: 'absence',
+			reason: 'sick',
+			from: 0,
+			to: 0
+		});
+		expect(intent('Paul hat morgen frei')).toEqual({
+			kind: 'absence',
+			reason: 'off',
+			from: 1,
+			to: 1
+		});
+		expect(intent('Emma ist bis Mittwoch krank')).toEqual({
+			kind: 'absence',
+			reason: 'sick',
+			from: 0,
+			to: 2
+		});
+		expect(intent('Paul ist ab morgen bis Freitag im Urlaub')).toEqual({
+			kind: 'absence',
+			reason: 'vacation',
+			from: 1,
+			to: 4
+		});
+		expect(intent('Emma hat Fieber, die ganze Woche')).toMatchObject({ reason: 'sick', to: 4 });
+		expect(intent('Emma ist drei Tage krank')).toMatchObject({ from: 0, to: 2 });
+		expect(intent('Die Kita ist morgen zu')).toEqual({
+			kind: 'absence',
+			reason: 'closed',
+			from: 1,
+			to: 1
+		});
+		expect(intent('Paul geht heute nicht in die Schule')).toMatchObject({ reason: 'off' });
+		expect(parse('Ich bin krank').firstPerson).toBe(true);
+		expect(intent('Ich bin krank')).toMatchObject({ kind: 'absence', reason: 'sick' });
+	});
+	it('wieder gesund', () => {
+		expect(intent('Emma ist wieder gesund')).toEqual({ kind: 'absence.end' });
+		expect(intent('Paul geht wieder in die Kita')).toEqual({ kind: 'absence.end' });
+	});
+	it('Fragen und Countdowns bleiben, was sie sind', () => {
+		expect(intent('Ist Emma krank?').kind).not.toBe('absence');
+		expect(intent('Wer hat morgen frei?').kind).not.toBe('absence');
+		expect(intent('Wie lange noch bis zum Urlaub?').kind).toBe('countdown');
+		expect(intent('Emma hat Zähne geputzt').kind).toBe('chores.done');
+	});
+});

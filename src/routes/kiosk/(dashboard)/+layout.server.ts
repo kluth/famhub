@@ -89,6 +89,7 @@ export const load: LayoutServerLoad = async (event) => {
 		voice: {
 			enabled: family.voiceEnabled,
 			wakeWord: family.voiceWakeWord,
+			names: familyMembers.map((m) => m.displayName),
 			server: serverHears(family),
 			/** Liest der Server die Antworten vor (Piper/ElevenLabs), oder das Tablet selbst? */
 			speech: serverSpeaks(family),

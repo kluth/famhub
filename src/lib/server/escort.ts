@@ -33,6 +33,7 @@ import {
 	isEscortKind,
 	takenNotice,
 	type AbsenceLike,
+	type AbsenceReason,
 	type EscortKind
 } from '#lib/escort.js';
 
@@ -263,6 +264,46 @@ export async function addAbsence(
 		createdBy: actor.id
 	});
 	publish(family.id, 'morning');
+}
+
+/** Ausfall ab heute für `days` Tage (Tablet, Sprache) – über dasselbe Formular wie in der App */
+export function addAbsenceDays(
+	family: Pick<Family, 'id' | 'timezone'>,
+	actor: Pick<Member, 'id'>,
+	childId: string,
+	reason: AbsenceReason,
+	from: number,
+	to: number
+) {
+	const today = todayFor(family);
+	const form = new FormData();
+	form.set('memberId', childId);
+	form.set('from', addDays(today, from));
+	form.set('to', addDays(today, to));
+	form.set('reason', reason);
+	return addAbsence(family, actor, form);
+}
+
+/**
+ * Wieder da: Ausfälle des Kindes ab heute enden. Was gestern schon lief, endet gestern
+ * (bleibt als Rückblick und für die Punkte), Späteres fällt weg. Gibt zurück, ob sich etwas
+ * geändert hat.
+ */
+export async function endAbsence(family: Pick<Family, 'id' | 'timezone'>, childId: string) {
+	const today = todayFor(family);
+	const current = (await listAbsences(family.id, today, addDays(today, 400))).filter(
+		(a) => a.memberId === childId
+	);
+	for (const a of current) {
+		if (a.fromDay < today) {
+			await db
+				.update(absences)
+				.set({ toDay: addDays(today, -1) })
+				.where(eq(absences.id, a.id));
+		} else await db.delete(absences).where(eq(absences.id, a.id));
+	}
+	if (current.length) publish(family.id, 'morning');
+	return current.length > 0;
 }
 
 /** Ausfall löschen („wieder da“) */

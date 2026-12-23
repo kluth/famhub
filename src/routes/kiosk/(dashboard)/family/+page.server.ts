@@ -17,22 +17,37 @@ import {
 	weekendTip
 } from '#lib/server/together.js';
 import { liveKey } from '#lib/live-topics.js';
+import { addAbsenceDays, endAbsence, listAbsences } from '#lib/server/escort.js';
+import { isAbsenceReason } from '#lib/escort.js';
+import { addDays } from '#lib/chores/schedule.js';
+
+const PARENTS_ONLY = 'Das tragen Mama oder Papa ein.';
 import { giftIdeasFor, isOver, tally, wishForViewer } from '#lib/together.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, device } = requireDevice(event);
-	event.depends(liveKey('together'), liveKey('members'));
+	event.depends(liveKey('together'), liveKey('members'), liveKey('morning'));
 	const today = todayFor(family);
-	const [viewer, polls, outings, wishes, ideas, messages] = await Promise.all([
+	const [viewer, polls, outings, wishes, ideas, messages, away] = await Promise.all([
 		getKioskMember(device),
 		listPolls(family.id),
 		listOutings(family.id),
 		listWishes(family.id),
 		listGiftIdeas(family.id),
-		voiceForDevice(family.id)
+		voiceForDevice(family.id),
+		listAbsences(family.id, today, addDays(today, 60))
 	]);
 	const tip = await weekendTip(family, today, outings);
 	return {
+		today,
+		/** Wer fällt ab heute aus (je Kind der nächste Eintrag) */
+		absences: away.map(({ id, memberId, fromDay, toDay, reason }) => ({
+			id,
+			memberId,
+			fromDay,
+			toDay,
+			reason
+		})),
 		polls: polls.map((p) => ({
 			id: p.id,
 			question: p.question,
@@ -113,6 +128,33 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+	/** Fällt aus: Kind, Grund, bis zu wie vielen Tagen ab heute (nur Eltern) */
+	absence: async (event) => {
+		const { family, member, error } = await actor(event);
+		if (!member) return fail(401, { error });
+		if (member.role !== 'parent') return fail(403, { error: PARENTS_ONLY });
+		const form = await event.request.formData();
+		const reason = raw(form, 'reason');
+		const to = Number(raw(form, 'to'));
+		if (!isAbsenceReason(reason) || !Number.isInteger(to) || to < 0 || to > 13) {
+			return fail(400, { error: 'Bitte Grund und Dauer wählen.' });
+		}
+		try {
+			await addAbsenceDays(family, member, raw(form, 'memberId'), reason, 0, to);
+			return { absent: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	/** Wieder da */
+	present: async (event) => {
+		const { family, member, error } = await actor(event);
+		if (!member) return fail(401, { error });
+		if (member.role !== 'parent') return fail(403, { error: PARENTS_ONLY });
+		const form = await event.request.formData();
+		await endAbsence(family, raw(form, 'memberId'));
+		return { present: true };
 	},
 	wish: async (event) => {
 		const { family, member, error } = await actor(event);

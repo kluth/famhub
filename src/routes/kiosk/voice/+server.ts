@@ -52,7 +52,10 @@ function parsePending(value: unknown): VoicePending | null {
 		if (!raw || typeof raw !== 'object') return null;
 		const p = raw as Record<string, unknown>;
 		// Ja/Nein-Rückfrage: was eingetragen wird, merkt sich der Server selbst
-		if (p.need === 'confirm' && (p.action === 'mealplan' || p.action === 'mealshop')) {
+		if (
+			p.need === 'confirm' &&
+			(p.action === 'mealplan' || p.action === 'mealshop' || p.action === 'absence')
+		) {
 			return { need: 'confirm', action: p.action };
 		}
 		if (p.need === 'command' && typeof p.speakerId === 'string') {

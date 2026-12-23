@@ -7,7 +7,8 @@
  * falls der Browser das kann – die eingebaute Spracherkennung genutzt.
  */
 import { concat, downsample, encodeWav, Endpointer, NoiseFloor, RingBuffer, rms } from './audio.js';
-import { containsWakeWord, type KioskPage } from './intents.js';
+import { type KioskPage } from './intents.js';
+import { wakeGrammar, wakeHeard } from './wake.js';
 import { VOICE_PHRASES } from './phrases.js';
 import { speechChunks } from './say.js';
 
@@ -16,6 +17,8 @@ export type VoiceStatus =
 
 export type VoiceConfig = {
 	wakeWord: string;
+	/** Namen der Familie – damit „Hallo Lina“ nicht als Aktivierungswort gilt */
+	names?: string[];
 	/** Whisper-Dienst auf dem Server eingerichtet? */
 	server: boolean;
 	/** Liest der Server die Antworten vor (Piper/ElevenLabs)? Sonst spricht das Tablet selbst. */
@@ -44,7 +47,7 @@ type Recognizer = {
 	remove(): void;
 };
 type VoskModel = {
-	KaldiRecognizer: new (sampleRate: number) => Recognizer;
+	KaldiRecognizer: new (sampleRate: number, grammar?: string) => Recognizer;
 	terminate(): void;
 };
 
@@ -61,7 +64,9 @@ type SpeechRecognitionLike = {
 	abort(): void;
 };
 
-const PREROLL_S = 1.2;
+/** So viel vor dem Erkennen kommt mit in die Aufnahme (das Aktivierungswort gilt erst, wenn
+ * danach ein Wort folgt oder eine Pause kommt) */
+const PREROLL_S = 1.8;
 const GATE_HANGOVER_MS = 900;
 const CLOSE_AFTER_MS = 5000;
 /** Nach einer Antwort so lange auf eine Nachfrage warten (ohne Aktivierungswort) */
@@ -199,7 +204,7 @@ export class VoiceAssistant {
 		source.connect(this.node);
 		this.node.connect(sink);
 		sink.connect(this.ctx.destination);
-		this.ring = new RingBuffer(Math.round(this.ctx.sampleRate * 2));
+		this.ring = new RingBuffer(Math.round(this.ctx.sampleRate * 3));
 		// Mikrofon weg (z. B. Headset abgesteckt) → neu verbinden
 		this.stream.getAudioTracks()[0]?.addEventListener('ended', () => {
 			if (!this.stopped) void this.restartMic();
@@ -233,9 +238,12 @@ export class VoiceAssistant {
 	private newRecognizer() {
 		this.rec?.remove();
 		if (!this.model) return;
-		const rec = new this.model.KaldiRecognizer(this.sampleRate);
-		rec.on('partialresult', (m) => this.checkWake(m.result.partial ?? ''));
-		rec.on('result', (m) => this.checkWake(m.result.text ?? ''));
+		const rec = new this.model.KaldiRecognizer(
+			this.sampleRate,
+			wakeGrammar(this.config.wakeWord, this.config.names)
+		);
+		rec.on('partialresult', (m) => this.checkWake(m.result.partial ?? '', false));
+		rec.on('result', (m) => this.checkWake(m.result.text ?? '', true));
 		this.rec = rec;
 	}
 
@@ -273,9 +281,9 @@ export class VoiceAssistant {
 		}
 	}
 
-	private checkWake(text: string) {
+	private checkWake(text: string, final: boolean) {
 		if (this.mode !== 'listening' || this.status !== 'listening') return;
-		if (text && containsWakeWord(text, this.config.wakeWord)) this.wake(true);
+		if (text && wakeHeard(text, this.config.wakeWord, final)) this.wake(true);
 	}
 
 	// --- Aufnahme und Antwort ---------------------------------------------------
