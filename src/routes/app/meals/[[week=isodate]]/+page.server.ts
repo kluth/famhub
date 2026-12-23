@@ -13,11 +13,13 @@ import {
 	setMeal
 } from '#lib/server/meals.js';
 import { listLists } from '#lib/server/shopping.js';
+import { applySuggestions, suggestMeals } from '#lib/server/meal-suggest.js';
+import { aiConfigured } from '#lib/server/ai/access.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { liveKey } from '#lib/live-topics.js';
-import { planWeek } from '#lib/meals.js';
+import { MEAL_SLOTS, planWeek, type MealSlot } from '#lib/meals.js';
 import { isValidDate } from '#lib/special-days.js';
 
 export const load: PageServerLoad = async (event) => {
@@ -38,11 +40,65 @@ export const load: PageServerLoad = async (event) => {
 		meals: mealList,
 		dishes: dishList,
 		lists: lists.map((l) => ({ id: l.id, name: l.name, icon: l.icon })),
-		canPlan: member.role === 'parent'
+		canPlan: member.role === 'parent',
+		ai: aiConfigured(family),
+		offersZip: !!family.offersZip
 	};
 };
 
+const SLOT_CHOICES: Record<string, MealSlot[]> = {
+	dinner: ['dinner'],
+	lunch: ['lunch'],
+	both: ['lunch', 'dinner']
+};
+
 export const actions: Actions = {
+	suggest: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const week = raw(form, 'week');
+			if (!isValidDate(week)) throw new FormError('Ungültige Woche.');
+			const which = raw(form, 'slots');
+			const slots = SLOT_CHOICES[which] ?? SLOT_CHOICES.dinner;
+			const wishes = raw(form, 'wishes').slice(0, 300);
+			const suggestion = await suggestMeals(family, {
+				week,
+				slots,
+				wishes,
+				useAi: raw(form, 'ai') === 'on'
+			});
+			return { suggestion, wishes, slotChoice: which in SLOT_CHOICES ? which : 'dinner' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	applySuggest: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const picks = form
+				.getAll('pick')
+				.slice(0, 14)
+				.flatMap((value) => {
+					if (typeof value !== 'string') return [];
+					const [date, slot, ...title] = value.split('|');
+					return isValidDate(date) && (MEAL_SLOTS as string[]).includes(slot)
+						? [{ date, slot: slot as MealSlot, title: title.join('|') }]
+						: [];
+				});
+			const { added, skipped } = await applySuggestions(family, picks);
+			return {
+				saved:
+					`${added} ${added === 1 ? 'Gericht' : 'Gerichte'} in den Plan übernommen` +
+					(skipped ? ` (${skipped} schon belegt).` : '.')
+			};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
 	set: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();

@@ -104,14 +104,26 @@ export async function writeWithClaude(
  * Fragt Claude nach der Absicht. Gibt das rohe JSON zurück (wird danach streng geprüft)
  * oder null, wenn keine brauchbare Antwort kam – dann gelten die Regeln.
  */
-export async function askClaude(config: AiConfig, prompt: string): Promise<unknown> {
+export function askClaude(config: AiConfig, prompt: string): Promise<unknown> {
+	return askClaudeJson(config, AI_SYSTEM, AI_SCHEMA, prompt);
+}
+
+/** Wie askClaude, aber mit eigener Anweisung und eigenem Schema (z. B. Essensvorschläge) */
+export async function askClaudeJson(
+	config: AiConfig,
+	system: string,
+	schema: Record<string, unknown>,
+	prompt: string,
+	timeout = TIMEOUT_MS,
+	maxTokens = 2000
+): Promise<unknown> {
 	try {
-		const res = await client(config.key).beta.messages.create({
+		const res = await client(config.key, timeout).beta.messages.create({
 			model: config.model,
-			max_tokens: 2000,
+			max_tokens: maxTokens,
 			...withFallback(config.model),
-			system: [{ type: 'text', text: AI_SYSTEM, cache_control: { type: 'ephemeral' } }],
-			output_config: { effort: 'low', format: { type: 'json_schema', schema: AI_SCHEMA } },
+			system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+			output_config: { effort: 'low', format: { type: 'json_schema', schema } },
 			messages: [{ role: 'user', content: prompt }]
 		});
 		// Abgelehnt, abgeschnitten oder Schema verfehlt: verwerfen

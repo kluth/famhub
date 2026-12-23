@@ -168,3 +168,17 @@ export function clearOfferCache() {
 	cache.clear();
 	pending.clear();
 }
+
+/**
+ * Wie offersForItems, wartet aber kurz (höchstens `waitMs`), bis fehlende Angebote geholt sind –
+ * für Essensvorschläge, die einmal auf Knopfdruck entstehen.
+ */
+export async function offersForItemsSoon(family: OffersFamily, names: string[], waitMs = 6000) {
+	const deadline = Date.now() + waitMs;
+	let result = offersForItems(family, names);
+	while (result.loading && Date.now() < deadline) {
+		await new Promise((r) => setTimeout(r, 250));
+		result = offersForItems(family, names);
+	}
+	return result;
+}

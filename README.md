@@ -37,6 +37,15 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Stand
 
+### Meilenstein 32 – Essensvorschläge für die Woche ✅
+
+- **Woche vorschlagen** unter _Mehr → Essensplan_ (Eltern): Ein Tipp füllt die freien Tage der Woche – abends, mittags oder beides – mit Gerichten aus eurem Rezeptbuch. Jedes bekommt eine kurze Begründung:
+  - **Vorrat aufbrauchen**: Läuft etwas im Vorrat in den nächsten Tagen ab, kommt ein Gericht damit vor dem Ablaufdatum dran („Verbraucht Sahne (bis 25.12.)“). Jeder Vorrat wird nur einmal eingeplant.
+  - **Angebote nutzen**: Mit Postleitzahl unter _Einkauf → Angebote_ zählt, was gerade im Prospekt ist („Im Angebot: Hackfleisch (REWE 3,99 €)“), samt der ungefähren Ersparnis für die Woche.
+  - **Abwechslung**: Kein Gericht zweimal in der Woche, nicht zweimal hintereinander Nudeln, nichts, was es erst vor ein paar Tagen gab. Was lange nicht dran war oder oft gegessen wird, kommt eher; unter der Woche lieber Schnelles, am Wochenende darf es länger dauern.
+- **Tauschen und übernehmen**: „Anderes“ wechselt das Gericht eines Tages. Sind alle schon verplant, tauschen zwei Tage. Abhaken, was übernommen werden soll; schon belegte Tage bleiben, wie sie sind. Danach setzt „Zutaten auf die Liste“ alles auf die Einkaufsliste.
+- **Mit KI** (Anthropic-Schlüssel oder KI-Abo): Wünsche wie „zweimal vegetarisch, Freitag Fisch, Mittwoch muss es schnell gehen“ zählen mit. Passt nichts aus dem Rezeptbuch, schlägt die KI auch ein einfaches neues Gericht vor („neue Idee“). Ihre Antwort wird geprüft; antwortet sie nicht, gibt es die Vorschläge nach Regeln.
+
 ### Meilenstein 31 – Familie & Kinder ✅
 
 - **Abstimmungen** (_Mehr → Abstimmen & Ausflüge_, am Tablet unter _Familie_): Frage und Antworten eintippen, optional ein Ende. Alle bekommen eine Mitteilung, die Kinder stimmen am Tablet ab („Wer stimmt ab?“ – unten aufs eigene Bild tippen). Haben alle abgestimmt oder ist das Ende erreicht, kommt das Ergebnis als Mitteilung: „Pizza gewinnt (2 von 3 Stimmen)“. Wer noch fehlt, steht auf der Startseite.

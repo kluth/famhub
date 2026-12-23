@@ -7,7 +7,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { families, type Family } from '../db/schema.js';
 import { decryptToken, encryptToken } from '../google/crypto.js';
-import { aiConfig, askClaude, writeWithClaude, type AiConfig } from '../voice/ai.js';
+import { aiConfig, askClaude, askClaudeJson, writeWithClaude, type AiConfig } from '../voice/ai.js';
 import { askProgram } from './cli.js';
 import {
 	CLI_ERRORS,
@@ -76,6 +76,14 @@ async function subscriptionAccess(family: AccessFamily): Promise<AiAccess | null
 	}
 }
 
+/** Ist überhaupt KI eingerichtet (Schlüssel oder angemeldetes Abo)? Ohne Entschlüsseln. */
+export function aiConfigured(family: AccessFamily): boolean {
+	return (
+		!!family.voiceAiKey ||
+		(isSubscription(family.aiProvider) && hasLogin(family, family.aiProvider))
+	);
+}
+
 /** Abo (falls gewählt und angemeldet), sonst API-Schlüssel, sonst null */
 export async function aiAccess(family: AccessFamily): Promise<AiAccess | null> {
 	const sub = await subscriptionAccess(family);
@@ -123,6 +131,18 @@ export async function askAi(access: AiAccess, prompt: string): Promise<unknown> 
 		{ system: AI_SYSTEM, prompt, schema: AI_SCHEMA },
 		CLI_TIMEOUT.understand
 	);
+	return answer.ok ? structuredFrom(answer) : null;
+}
+
+/** Strukturierte Antwort nach eigenem Schema (rohes JSON, vom Aufrufer zu prüfen) oder null */
+export async function aiJson(
+	access: AiAccess,
+	system: string,
+	schema: Record<string, unknown>,
+	prompt: string
+): Promise<unknown> {
+	if (access.kind === 'api') return askClaudeJson(access, system, schema, prompt, 30_000, 4000);
+	const answer = await fromProgram(access, { system, prompt, schema }, CLI_TIMEOUT.long);
 	return answer.ok ? structuredFrom(answer) : null;
 }
 

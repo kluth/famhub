@@ -5,10 +5,13 @@
 	import ListIcon from '@lucide/svelte/icons/scroll-text';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Search from '@lucide/svelte/icons/search';
+	import Shuffle from '@lucide/svelte/icons/shuffle';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import { dayLabel, rangeLabel } from '#lib/calendar/view.js';
 	import { MEAL_ICONS, MEAL_SLOTS, SLOT_LABELS, mealKey, type MealSlot } from '#lib/meals.js';
+	import { formatCents } from '#lib/shopping/offers.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -34,6 +37,65 @@
 
 	function close() {
 		editing = null;
+	}
+
+	// Wochenvorschlag: Gericht je Tag, mit Ausweich-Gerichten zum Tauschen
+	type Proposal = Extract<NonNullable<typeof form>, { suggestion: unknown }>['suggestion'];
+	type Option = { name: string; icon: string; reasons: string[]; idea: boolean };
+	type Row = { date: string; slot: MealSlot; options: Option[]; at: number; keep: boolean };
+
+	let rows = $state<Row[]>([]);
+	let proposal = $state<Proposal | null>(null);
+	let thinking = $state(false);
+
+	$effect(() => {
+		if (form && 'suggestion' in form && form.suggestion) {
+			proposal = form.suggestion;
+			rows = form.suggestion.suggestions.map((s) => ({
+				date: s.date,
+				slot: s.slot,
+				options: [
+					{ name: s.name, icon: s.icon, reasons: s.reasons, idea: s.idea },
+					...s.alternatives.map((a) => ({
+						name: a.name,
+						icon: a.icon,
+						reasons: a.reasons,
+						idea: false
+					}))
+				],
+				at: 0,
+				keep: true
+			}));
+		} else if (form && 'saved' in form) {
+			proposal = null;
+			rows = [];
+		}
+	});
+
+	function swap(row: Row) {
+		if (row.options.length < 2) return;
+		// Lieber ein Gericht, das an keinem anderen Tag steht
+		const holder = (name: string) => rows.find((r) => r !== row && r.options[r.at].name === name);
+		for (let step = 1; step < row.options.length; step++) {
+			const next = (row.at + step) % row.options.length;
+			if (!holder(row.options[next].name)) {
+				row.at = next;
+				return;
+			}
+		}
+		// Alle anderen schon verplant: mit dem Tag tauschen, an dem das nächste steht
+		const next = (row.at + 1) % row.options.length;
+		const other = holder(row.options[next].name);
+		const mine = row.options[row.at];
+		if (other) {
+			let at = other.options.findIndex((o) => o.name === mine.name);
+			if (at < 0) {
+				other.options.push(mine);
+				at = other.options.length - 1;
+			}
+			other.at = at;
+		}
+		row.at = next;
 	}
 </script>
 
@@ -163,6 +225,175 @@
 		{/if}
 	</div>
 {/snippet}
+
+{#if data.canPlan && !weekOver}
+	<section class="space-y-4 card" aria-labelledby="suggest-title" data-testid="suggest">
+		<div>
+			<h2 class="flex items-center gap-2 text-lg font-bold" id="suggest-title">
+				<Sparkles class="size-5 text-accent" aria-hidden="true" /> Woche vorschlagen
+			</h2>
+			<p class="text-sm text-muted">
+				Füllt die freien Tage mit Gerichten aus eurem Rezeptbuch: was im Vorrat bald abläuft, was
+				{data.offersZip
+					? 'gerade im Angebot ist'
+					: 'im Angebot ist (Postleitzahl unter Einkauf → Angebote)'}, was es lange nicht gab – und
+				nicht zweimal hintereinander dasselbe. Du kannst jeden Tag noch tauschen.
+			</p>
+		</div>
+		<form
+			method="POST"
+			action="?/suggest"
+			class="space-y-3"
+			{@attach enhanced(() => {
+				thinking = true;
+				return async ({ update }) => {
+					await update({ reset: false });
+					thinking = false;
+				};
+			})}
+		>
+			<input type="hidden" name="week" value={data.days[0]} />
+			<div class="grid gap-3 sm:grid-cols-2">
+				<div>
+					<label class="label" for="suggest-slots">Für</label>
+					<select class="input" id="suggest-slots" name="slots">
+						<option
+							value="dinner"
+							selected={form && 'slotChoice' in form ? form.slotChoice === 'dinner' : true}
+						>
+							Abendessen
+						</option>
+						<option
+							value="lunch"
+							selected={!!form && 'slotChoice' in form && form.slotChoice === 'lunch'}
+						>
+							Mittagessen
+						</option>
+						<option
+							value="both"
+							selected={!!form && 'slotChoice' in form && form.slotChoice === 'both'}
+						>
+							Mittag und Abend
+						</option>
+					</select>
+				</div>
+				{#if data.ai}
+					<label class="flex min-h-11 items-center gap-2 self-end text-sm font-semibold">
+						<input type="checkbox" class="size-5" name="ai" checked data-testid="suggest-ai" />
+						Mit KI planen
+					</label>
+				{/if}
+			</div>
+			<div>
+				<label class="label" for="suggest-wishes">Wünsche (optional)</label>
+				<textarea
+					class="input min-h-16"
+					id="suggest-wishes"
+					name="wishes"
+					maxlength="300"
+					placeholder="z. B. zweimal vegetarisch, Freitag Fisch, Mittwoch muss es schnell gehen"
+					value={form && 'wishes' in form ? form.wishes : ''}></textarea>
+				{#if !data.ai}
+					<p class="mt-1 text-xs text-muted">
+						Wünsche berücksichtigt nur die KI (Anthropic-Schlüssel oder KI-Abo in den
+						Einstellungen).
+					</p>
+				{/if}
+			</div>
+			<button class="btn-primary" disabled={thinking} data-testid="suggest-run">
+				{#if thinking}Ich überlege …{:else if proposal}<Shuffle class="size-4" aria-hidden="true" /> Neu
+					vorschlagen{:else}<Sparkles class="size-4" aria-hidden="true" /> Vorschlagen{/if}
+			</button>
+		</form>
+
+		{#if proposal && rows.length}
+			<form
+				method="POST"
+				action="?/applySuggest"
+				class="space-y-3 border-t pt-4"
+				{@attach enhanced()}
+				data-testid="suggest-result"
+			>
+				<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted" role="status">
+					<span>{proposal.by === 'ai' ? 'Geplant mit KI' : 'Nach euren Rezepten geplant'}</span>
+					{#if proposal.savings > 0}
+						<span class="font-semibold text-fg" data-testid="suggest-savings">
+							Spart laut Prospekt ca. {formatCents(proposal.savings)}
+						</span>
+					{/if}
+					{#if proposal.aiNote}<span data-testid="suggest-note">{proposal.aiNote}</span>{/if}
+				</p>
+				<ul class="space-y-2">
+					{#each rows as row (row.date + row.slot)}
+						<li
+							class="flex items-start gap-3 rounded-control border border-line bg-raised p-3 {row.keep
+								? ''
+								: 'opacity-60'}"
+							data-testid="suggest-row"
+						>
+							<input
+								type="checkbox"
+								class="mt-1 size-5 shrink-0"
+								bind:checked={row.keep}
+								aria-label="{row.options[row.at].name} am {dayLabel(
+									row.date,
+									data.today
+								)} übernehmen"
+							/>
+							{#if row.keep}
+								<input
+									type="hidden"
+									name="pick"
+									value="{row.date}|{row.slot}|{row.options[row.at].name}"
+								/>
+							{/if}
+							<span class="text-2xl" aria-hidden="true">{row.options[row.at].icon}</span>
+							<div class="min-w-0 grow">
+								<p class="eyebrow">
+									{dayLabel(row.date, data.today)}{proposal.suggestions.some(
+										(s) => s.slot !== row.slot
+									)
+										? ` · ${SLOT_LABELS[row.slot]}`
+										: ''}
+								</p>
+								<p class="font-semibold break-words hyphens-auto" data-testid="suggest-dish">
+									{row.options[row.at].name}
+									{#if row.options[row.at].idea}
+										<span class="ml-1 text-xs font-normal text-muted">(neue Idee)</span>
+									{/if}
+								</p>
+								<ul class="text-sm text-muted">
+									{#each row.options[row.at].reasons as reason (reason)}
+										<li data-testid="suggest-reason">{reason}</li>
+									{/each}
+								</ul>
+							</div>
+							{#if row.options.length > 1}
+								<button
+									type="button"
+									class="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border border-line px-2 text-sm font-semibold hover:bg-accent-soft sm:px-3"
+									onclick={() => swap(row)}
+									aria-label="Anderes Gericht am {dayLabel(row.date, data.today)}"
+								>
+									<Shuffle class="size-4" aria-hidden="true" /><span class="hidden sm:inline">
+										Anderes
+									</span>
+								</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				<button
+					class="btn-primary"
+					disabled={!rows.some((r) => r.keep)}
+					data-testid="suggest-apply"
+				>
+					{rows.filter((r) => r.keep).length} in den Plan übernehmen
+				</button>
+			</form>
+		{/if}
+	</section>
+{/if}
 
 {#if data.canPlan}
 	<section class="space-y-3 card">
