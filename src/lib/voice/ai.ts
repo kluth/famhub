@@ -31,6 +31,7 @@ const AI_KINDS = [
 	'date',
 	'weather',
 	'meal',
+	'mealplan',
 	'agenda',
 	'waste',
 	'countdown',
@@ -104,6 +105,7 @@ Absichten (intent):
 - time: Uhrzeit. date: Datum/Wochentag.
 - weather: Wetter, Temperatur, was anziehen, Jacke/Schirm nötig (day).
 - meal: was es zu essen gibt (day, meal_slot lunch = mittags, dinner = abends, sonst null).
+- mealplan: Vorschläge, was man kochen könnte („Was sollen wir diese Woche kochen?“, „Hast du eine Idee fürs Abendessen?“); day nur bei einem bestimmten Tag, für die Woche 0.
 - agenda: Termine, was ansteht, was die Familie vorhat (day).
 - waste: wann welcher Müll abgeholt wird bzw. rausgestellt werden muss (waste_type oder null = alle).
 - countdown: wie lange noch bis … / wie oft noch schlafen. countdown: birthday (member = wessen
@@ -230,6 +232,8 @@ export function toUnderstanding(raw: unknown, ctx: VoiceContext): AiUnderstandin
 			const slot = r.meal_slot === 'lunch' || r.meal_slot === 'dinner' ? r.meal_slot : null;
 			return done({ kind: 'meal', day: dayOf(r.day), slot });
 		}
+		case 'mealplan':
+			return done({ kind: 'mealplan', day: dayOf(r.day) > 0 ? dayOf(r.day) : null });
 		case 'waste': {
 			const type = WASTE.find((w) => w === r.waste_type) ?? null;
 			return done({ kind: 'waste', type });

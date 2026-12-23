@@ -68,7 +68,14 @@ export function withContext(
 
 	// „Und zum Mittagessen?“ nach dem Essen von übermorgen: der Tag bleibt
 	const intent = parsed.intent;
-	if (day === null && intent.kind === last.kind && 'day' in intent && 'day' in last)
+	if (
+		day === null &&
+		intent.kind === last.kind &&
+		intent.kind !== 'mealplan' &&
+		last.kind !== 'mealplan' &&
+		'day' in intent &&
+		'day' in last
+	)
 		return use({ ...intent, day: last.day });
 	// Für sich verständlich – außer „Und Paul?“, das sonst als Begrüßung gilt
 	// („Ich bin Emma“ bleibt eine Begrüßung)

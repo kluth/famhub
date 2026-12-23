@@ -5,6 +5,7 @@ import {
 	parsePlan,
 	planPrompt,
 	rateDish,
+	spokenSuggestions,
 	suggestWeek,
 	totalSavings,
 	type SuggestDish,
@@ -268,5 +269,45 @@ describe('Mit KI', () => {
 				ids
 			)
 		).toHaveLength(1);
+	});
+});
+
+describe('Vorlesen am Tablet', () => {
+	const s = (date: string, name: string, over: object = {}) => ({
+		date,
+		name,
+		usesUp: [] as string[],
+		onOffer: [] as string[],
+		reasons: [] as string[],
+		...over
+	});
+	it('mehrere Tage, mit kurzem Grund', () => {
+		expect(
+			spokenSuggestions(
+				[
+					s('2026-12-21', 'Kartoffelsuppe', { usesUp: ['Sahne'] }),
+					s('2026-12-22', 'Milchreis', { onOffer: ['Milch'] }),
+					s('2026-12-23', 'Pfannkuchen', { onOffer: ['Milch', 'Eier', 'Mehl'] }),
+					s('2026-12-25', 'Bolognese', {
+						reasons: ['Lange nicht gegessen (zuletzt vor 7 Wochen)']
+					}),
+					s('2026-12-26', 'Pizza')
+				],
+				'2026-12-21'
+			)
+		).toBe(
+			'Mein Vorschlag: Heute Kartoffelsuppe, das verbraucht Sahne aus dem Vorrat. ' +
+				'Morgen Milchreis, Milch ist gerade im Angebot. ' +
+				'Übermorgen Pfannkuchen, Milch und Eier sind gerade im Angebot. ' +
+				'Am Freitag Bolognese, das gab es lange nicht. Am Samstag Pizza.'
+		);
+	});
+	it('ein Tag als Frage', () => {
+		expect(
+			spokenSuggestions([s('2026-12-22', 'Milchreis', { onOffer: ['Milch'] })], '2026-12-21')
+		).toBe('Wie wäre es morgen mit Milchreis? Milch ist gerade im Angebot.');
+		expect(spokenSuggestions([s('2026-12-21', 'Pizza')], '2026-12-21')).toBe(
+			'Wie wäre es heute mit Pizza?'
+		);
 	});
 });

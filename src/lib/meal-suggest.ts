@@ -10,6 +10,7 @@ import { formatCents } from '#lib/shopping/offers.js';
 import { usesItem } from '#lib/pantry.js';
 import { dayNumber, isoWeekday } from '#lib/chores/schedule.js';
 import type { MealSlot } from '#lib/meals.js';
+import { dayWords } from '#lib/voice/intents.js';
 
 export type SuggestDish = {
 	id: string;
@@ -357,4 +358,38 @@ export function parsePlan(
 		out.push({ date, slot, dishId, title, reason });
 	}
 	return out.length ? out : null;
+}
+
+// ---------------------------------------------------------------------------
+// Am Tablet vorlesen
+
+/** Warum dieses Gericht – kurz und zum Vorlesen */
+function spokenWhy(c: Pick<Choice, 'usesUp' | 'onOffer' | 'reasons'>): string {
+	if (c.usesUp.length) return `, das verbraucht ${list(c.usesUp)} aus dem Vorrat`;
+	if (c.onOffer.length) {
+		const names = c.onOffer.slice(0, 2);
+		return `, ${list(names)} ${names.length > 1 ? 'sind' : 'ist'} gerade im Angebot`;
+	}
+	if (c.reasons.some((r) => r.startsWith('Lange nicht'))) return ', das gab es lange nicht';
+	return '';
+}
+
+const upper = (text: string) => text.charAt(0).toLocaleUpperCase('de-DE') + text.slice(1);
+
+/**
+ * „Mein Vorschlag: Heute Kartoffelsuppe, das verbraucht Sahne aus dem Vorrat. Morgen Milchreis,
+ * Milch ist gerade im Angebot.“ – für einen Tag: „Wie wäre es heute mit Kartoffelsuppe? …“
+ */
+export function spokenSuggestions(
+	suggestions: (Pick<Choice, 'name' | 'usesUp' | 'onOffer' | 'reasons'> & { date: string })[],
+	today: string
+): string {
+	const when = (date: string) => dayWords(dayNumber(date) - dayNumber(today), today);
+	if (suggestions.length === 1) {
+		const [s] = suggestions;
+		const why = spokenWhy(s);
+		return `Wie wäre es ${when(s.date)} mit ${s.name}?${why ? ` ${upper(why.slice(2))}.` : ''}`;
+	}
+	const parts = suggestions.map((s) => `${upper(when(s.date))} ${s.name}${spokenWhy(s)}.`);
+	return `Mein Vorschlag: ${parts.join(' ')}`;
 }

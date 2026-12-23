@@ -293,3 +293,16 @@ describe('Wissensfragen, Witze, Geschichten von der KI', () => {
 		);
 	});
 });
+
+describe('Essensvorschläge von der KI', () => {
+	it('mealplan: ohne Tag für die nächsten Tage', () => {
+		expect(understand({ intent: 'mealplan', day: 0 })?.intent).toEqual({
+			kind: 'mealplan',
+			day: null
+		});
+		expect(understand({ intent: 'mealplan', day: 2 })?.intent).toEqual({
+			kind: 'mealplan',
+			day: 2
+		});
+	});
+});

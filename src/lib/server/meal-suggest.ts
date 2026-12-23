@@ -49,10 +49,25 @@ export type WeekSuggestion = {
 
 export async function suggestMeals(
 	family: SuggestFamily,
-	opts: { week: string; slots: MealSlot[]; wishes: string; useAi: boolean; random?: () => number }
+	opts: {
+		/** Woche (ein Tag daraus) – oder `range` für bestimmte Tage (z. B. die nächsten fünf) */
+		week?: string;
+		range?: { from: string; to: string };
+		slots: MealSlot[];
+		wishes: string;
+		useAi: boolean;
+		random?: () => number;
+	}
 ): Promise<WeekSuggestion> {
 	const today = todayFor(family);
-	const days = planWeek(opts.week).filter((d) => d >= today);
+	const days = (
+		opts.range
+			? Array.from(
+					{ length: Math.min(14, dayNumber(opts.range.to) - dayNumber(opts.range.from) + 1) },
+					(_, i) => addDays(opts.range!.from, i)
+				)
+			: planWeek(opts.week ?? today)
+	).filter((d) => d >= today);
 	if (!days.length) throw new FormError('Diese Woche ist schon vorbei.');
 
 	const [planned, history, dishList, pantry] = await Promise.all([
@@ -80,7 +95,7 @@ export async function suggestMeals(
 	const slots = days.flatMap((date) =>
 		opts.slots.filter((slot) => !taken.has(`${date}|${slot}`)).map((slot) => ({ date, slot }))
 	);
-	if (!slots.length) throw new FormError('In dieser Woche ist schon alles geplant.');
+	if (!slots.length) throw new FormError('Für diese Tage ist schon alles geplant.');
 
 	// Angebote zu allen wichtigen Zutaten (kurz warten, falls noch nicht im Zwischenspeicher)
 	const names = [...new Set(dishList.flatMap(keyIngredients))];
@@ -116,7 +131,7 @@ export async function suggestMeals(
 		random: opts.random
 	});
 	const base = {
-		week: planWeek(opts.week)[0],
+		week: planWeek(days[0])[0],
 		offers: !!family.offersZip
 	};
 	const asRules = (aiNote: string | null): WeekSuggestion => ({

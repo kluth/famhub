@@ -60,6 +60,8 @@ export type VoiceIntent =
 	| { kind: 'date' }
 	| { kind: 'weather'; day: number }
 	| { kind: 'meal'; day: number; slot: MealSlot | null }
+	/** Essensvorschläge: für einen Tag oder (null) die nächsten Tage */
+	| { kind: 'mealplan'; day: number | null }
 	| { kind: 'agenda'; day: number }
 	| { kind: 'waste'; type: WasteType | null }
 	| { kind: 'countdown'; target: CountdownTarget }
@@ -745,6 +747,34 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			return result({ kind: 'countdown', target: { kind: 'special', key: special.key } });
 	}
 
+	// „Was sollen wir diese Woche kochen?“, „Hast du Essensvorschläge?“
+	const food = has(
+		'essen',
+		'abendessen',
+		'mittagessen',
+		'kochen',
+		'koche',
+		'kocht',
+		'gericht',
+		'gerichte'
+	);
+	if (
+		!has('wer') &&
+		(has('essensvorschlag', 'essensvorschlaege', 'essensideen', 'kochideen', 'essensidee') ||
+			(food &&
+				(has('vorschlag', 'vorschlaege', 'vorschlagen', 'idee', 'ideen', 'sollen', 'soll') ||
+					has('schlag', 'schlaegst') ||
+					(has('woche') && has('kochen', 'koche', 'kocht')))))
+	) {
+		const named =
+			has('heute', 'morgen', 'uebermorgen', 'wochenende') ||
+			WEEKDAYS.some((d) => w.includes(d) || w.includes(`${d}s`));
+		return result({
+			kind: 'mealplan',
+			day: named && !has('woche') ? dayOffset(w, ctx.today) : null
+		});
+	}
+
 	if (
 		has(
 			'essen',
@@ -833,4 +863,47 @@ export function dayWords(offset: number, today: string): string {
 	if (offset === 2) return 'übermorgen';
 	const days = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 	return `am ${days[isoWeekday(addDays(today, offset)) - 1]}`;
+}
+
+const YES = new Set([
+	'ja',
+	'jo',
+	'jap',
+	'jep',
+	'jawohl',
+	'gerne',
+	'gern',
+	'klar',
+	'genau',
+	'okay',
+	'ok',
+	'bitte',
+	'mach',
+	'machs',
+	'trag',
+	'eintragen',
+	'super',
+	'gut',
+	'prima'
+]);
+const NO = new Set([
+	'nein',
+	'nee',
+	'ne',
+	'noe',
+	'nicht',
+	'nichts',
+	'lieber',
+	'abbrechen',
+	'stopp',
+	'stop'
+]);
+
+/** Antwort auf eine Ja/Nein-Rückfrage: „Ja, gerne“ → yes, „Nein danke“ → no, sonst null */
+export function yesNo(text: string): 'yes' | 'no' | null {
+	const w = tokenize(text).map((t) => t.norm);
+	if (!w.length || w.length > 8) return null;
+	if (w.some((x) => NO.has(x))) return 'no';
+	if (w.some((x) => YES.has(x))) return 'yes';
+	return null;
 }

@@ -4,6 +4,7 @@ import {
 	dayWords,
 	extractShoppingItems,
 	parseUtterance,
+	yesNo,
 	type VoiceContext
 } from './intents';
 import { easterSunday, HOLIDAYS, nextHoliday } from './holidays';
@@ -308,5 +309,35 @@ describe('Witze, Geschichten, Wissensfragen', () => {
 		expect(kind('Was gibt es heute zu essen?').kind).toBe('meal');
 		expect(kind('Wie spät ist es?').kind).toBe('time');
 		expect(kind('Wie lange noch bis Weihnachten?').kind).toBe('countdown');
+	});
+});
+
+describe('Essensvorschläge per Sprache', () => {
+	const kind = (text: string) => parseUtterance(text, ctx).intent;
+	it('Woche oder ein bestimmter Tag', () => {
+		expect(kind('Was sollen wir diese Woche kochen?')).toEqual({ kind: 'mealplan', day: null });
+		expect(kind('Hast du Essensvorschläge?')).toEqual({ kind: 'mealplan', day: null });
+		expect(kind('Was kochen wir diese Woche')).toEqual({ kind: 'mealplan', day: null });
+		expect(kind('Was soll ich heute kochen?')).toEqual({ kind: 'mealplan', day: 0 });
+		expect(kind('Hast du eine Idee für das Abendessen morgen?')).toEqual({
+			kind: 'mealplan',
+			day: 1
+		});
+		// Montag 21.12.: Freitag ist in vier Tagen
+		expect(kind('Schlag mir ein Gericht für Freitag vor')).toEqual({ kind: 'mealplan', day: 4 });
+	});
+	it('Was es gibt, bleibt die Frage nach dem Plan', () => {
+		expect(kind('Was gibt es heute zu essen?').kind).toBe('meal');
+		expect(kind('Was gibt es morgen Abend?').kind).toBe('meal');
+		expect(kind('Wer soll heute kochen?').kind).not.toBe('mealplan');
+	});
+	it('Ja oder nein auf eine Rückfrage', () => {
+		expect(yesNo('Ja')).toBe('yes');
+		expect(yesNo('Ja, gerne!')).toBe('yes');
+		expect(yesNo('Okay, mach das')).toBe('yes');
+		expect(yesNo('Nein danke')).toBe('no');
+		expect(yesNo('Lieber nicht')).toBe('no');
+		expect(yesNo('Was gibt es heute zu essen?')).toBeNull();
+		expect(yesNo('')).toBeNull();
 	});
 });

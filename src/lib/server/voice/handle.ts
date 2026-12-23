@@ -24,6 +24,10 @@ import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
 import { withContext } from '#lib/voice/context.js';
 import { isoWeekday } from '#lib/chores/schedule.js';
 import { aiAccess, aiText, askAi, type AiAccess } from '../ai/access.js';
+import { applySuggestions, suggestMeals } from '../meal-suggest.js';
+import { addIngredientsToList, listMeals } from '../meals.js';
+import { spokenSuggestions } from '#lib/meal-suggest.js';
+import { yesNo } from '#lib/voice/intents.js';
 import { ageOn } from '#lib/greeting.js';
 import {
 	ASK_SYSTEM,
@@ -64,7 +68,10 @@ import {
 
 /** Was das Tablet nach der nächsten Aufnahme mitschickt, wenn eine Rückfrage offen ist. */
 export type VoicePending =
-	{ need: 'speaker'; intent: VoiceIntent } | { need: 'command'; speakerId: string };
+	| { need: 'speaker'; intent: VoiceIntent }
+	| { need: 'command'; speakerId: string }
+	/** Ja/Nein: Vorschläge eintragen bzw. Zutaten einkaufen (Einzelheiten merkt sich der Server) */
+	| { need: 'confirm'; action: 'mealplan' | 'mealshop' };
 
 export type VoiceReply = {
 	transcript: string;
@@ -181,7 +188,8 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'timer',
 	'ask',
 	'joke',
-	'story'
+	'story',
+	'mealplan'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -227,6 +235,18 @@ export async function handleTranscript(
 		return reply('Ich habe dich leider nicht verstanden. Sag es bitte noch einmal.', {
 			understood: false
 		});
+	}
+
+	// Offene Ja/Nein-Rückfrage („Soll ich das eintragen?“)
+	if (pending?.need === 'confirm') {
+		const answer = yesNo(transcript);
+		const done = await confirmReply(ctx, pending.action, answer, reply);
+		if (done) {
+			remember(ctx.deviceId, { user: transcript, assistant: done.say }, null);
+			return done;
+		}
+		// Etwas ganz anderes gesagt: Rückfrage verfällt, der Satz zählt neu
+		offers.delete(ctx.deviceId);
 	}
 
 	const memory = recall(ctx.deviceId);
@@ -325,12 +345,13 @@ async function runIntent(
 						`was es heute Abend gibt oder wann der Müll kommt. Sag mir, wenn etwas alle ist, ` +
 						`oder: Ich bin ${child} und habe mein Zimmer aufgeräumt. Du kannst mich auch ` +
 						`Sachen fragen wie: Warum ist der Himmel blau? Oder sag: Erzähl mir einen Witz, ` +
-						`oder: Erzähl mir eine Gute-Nacht-Geschichte über einen Drachen.`
+						`oder: Erzähl mir eine Gute-Nacht-Geschichte über einen Drachen. ` +
+						`Und wenn ihr nicht wisst, was ihr kochen sollt: Was sollen wir diese Woche kochen?`
 				);
 			return reply(
 				`Du kannst mich zum Beispiel fragen: Was gibt es heute zu essen? Wann kommt der Müll? ` +
 					`Wie oft muss ich noch schlafen bis Weihnachten? Oder sag: Ich bin ${child}, ich habe Zähne geputzt. ` +
-					`Oder: Schreib Milch auf die Einkaufsliste.`
+					`Oder: Schreib Milch auf die Einkaufsliste. Oder: Was sollen wir diese Woche kochen?`
 			);
 		}
 		case 'cancel':
@@ -372,6 +393,9 @@ async function runIntent(
 
 		case 'meal':
 			return reply(await mealText(ctx, intent.day, intent.slot));
+
+		case 'mealplan':
+			return mealPlanReply(ctx, intent.day, speaker, reply);
 
 		case 'agenda': {
 			const date = addDays(today, intent.day);
@@ -588,6 +612,154 @@ async function runIntent(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
 				{ understood: false }
 			);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Essensvorschläge am Tablet: vorlesen und – nur für Eltern – auf Zuruf eintragen
+
+type Reply = (say: string, extra?: Partial<VoiceReply>) => VoiceReply;
+
+/** So viele Tage schlägt das Tablet ohne bestimmten Tag vor */
+const SPOKEN_DAYS = 5;
+/** So lange gilt ein „Ja“ auf die Rückfrage */
+const OFFER_MS = 3 * 60 * 1000;
+
+type Offer =
+	| {
+			action: 'mealplan';
+			at: number;
+			speakerId: string;
+			picks: { date: string; slot: 'dinner'; title: string }[];
+	  }
+	| { action: 'mealshop'; at: number; speakerId: string; from: string; to: string; listId: string };
+
+/** Offene Rückfragen je Tablet – was eingetragen wird, entscheidet der Server, nicht das Tablet */
+const offers = new Map<string, Offer>();
+
+function offerFor(deviceId: string, action: Offer['action']): Offer | null {
+	const offer = offers.get(deviceId);
+	if (!offer || offer.action !== action || Date.now() - offer.at > OFFER_MS) return null;
+	return offer;
+}
+
+function saveOffer(deviceId: string, offer: Offer) {
+	offers.set(deviceId, offer);
+	if (offers.size > 500) offers.delete(offers.keys().next().value as string);
+}
+
+/** Eltern, die sich am Tablet ausgewiesen haben, dürfen den Plan per Sprache füllen */
+function mayPlan(ctx: Ctx, speaker: Member | null): speaker is Member {
+	return (
+		!!speaker &&
+		speaker.role === 'parent' &&
+		mayActByVoice(speaker, ctx.activeMember, ctx.voiceSpeaker)
+	);
+}
+
+async function mealPlanReply(
+	ctx: Ctx,
+	day: number | null,
+	speaker: Member | null,
+	reply: Reply
+): Promise<VoiceReply> {
+	const from = addDays(ctx.today, day ?? 0);
+	const to = day === null ? addDays(ctx.today, SPOKEN_DAYS - 1) : from;
+	if (day !== null) {
+		const [planned] = (await listMeals(ctx.family.id, from, from)).filter(
+			(m) => m.slot === 'dinner'
+		);
+		if (planned) {
+			const When = dayWords(day, ctx.today);
+			return reply(
+				`${When.charAt(0).toUpperCase()}${When.slice(1)} gibt es schon ${planned.title}.`
+			);
+		}
+	}
+	let suggestion;
+	try {
+		suggestion = await suggestMeals(ctx.family, {
+			range: { from, to },
+			slots: ['dinner'],
+			wishes: '',
+			useAi: false
+		});
+	} catch (e) {
+		if (!(e instanceof FormError)) throw e;
+		if (e.message.startsWith('Im Rezeptbuch')) {
+			return reply(
+				'In eurem Rezeptbuch steht noch nichts. Legt in der App ein paar Lieblingsgerichte an, dann mache ich Vorschläge.'
+			);
+		}
+		return reply('Für die nächsten Tage ist das Abendessen schon geplant.');
+	}
+	const list = suggestion.suggestions;
+	const said = spokenSuggestions(list, ctx.today);
+	if (!mayPlan(ctx, speaker)) {
+		return reply(`${said} Eintragen können eure Eltern in der App unter Essensplan.`);
+	}
+	saveOffer(ctx.deviceId, {
+		action: 'mealplan',
+		at: Date.now(),
+		speakerId: speaker.id,
+		picks: list.map((s) => ({ date: s.date, slot: 'dinner', title: s.name }))
+	});
+	return reply(
+		`${said} Soll ich ${list.length === 1 ? 'das' : 'die'} in den Essensplan eintragen?`,
+		{ pending: { need: 'confirm', action: 'mealplan' } }
+	);
+}
+
+/** Antwort auf „Soll ich …?“ – null, wenn der Satz keine Antwort darauf war */
+async function confirmReply(
+	ctx: Ctx,
+	action: Offer['action'],
+	answer: 'yes' | 'no' | null,
+	reply: Reply
+): Promise<VoiceReply | null> {
+	const offer = offerFor(ctx.deviceId, action);
+	if (!answer) return null;
+	offers.delete(ctx.deviceId);
+	if (answer === 'no') return reply('Okay, dann trage ich nichts ein.');
+	const speaker = offer ? nameOf(ctx, offer.speakerId) : null;
+	if (!offer || !speaker || speaker.role !== 'parent') {
+		return reply('Das ist mir zu lange her. Frag mich bitte noch einmal.', { understood: false });
+	}
+	if (offer.action === 'mealplan') {
+		const { added } = await applySuggestions(ctx.family, offer.picks);
+		if (!added) return reply('Die Tage sind inzwischen schon belegt. Ich habe nichts geändert.');
+		const done = `Erledigt, ${added === 1 ? 'das Gericht steht' : `${added} Gerichte stehen`} jetzt im Essensplan.`;
+		const list = ctx.lists[0];
+		if (!list) return reply(done);
+		const dates = offer.picks.map((p) => p.date).sort();
+		saveOffer(ctx.deviceId, {
+			action: 'mealshop',
+			at: Date.now(),
+			speakerId: speaker.id,
+			from: dates[0],
+			to: dates.at(-1)!,
+			listId: list.id
+		});
+		return reply(`${done} Soll ich die Zutaten auf die Liste ${list.name} setzen?`, {
+			pending: { need: 'confirm', action: 'mealshop' }
+		});
+	}
+	try {
+		const { added } = await addIngredientsToList({
+			familyId: ctx.family.id,
+			listId: offer.listId,
+			from: offer.from,
+			to: offer.to,
+			memberId: speaker.id
+		});
+		return reply(
+			added
+				? `${added === 1 ? 'Eine Zutat steht' : `${added} Zutaten stehen`} jetzt auf der Einkaufsliste.`
+				: 'Alle Zutaten stehen schon auf der Einkaufsliste.'
+		);
+	} catch (e) {
+		if (e instanceof FormError) return reply('Für diese Gerichte sind keine Zutaten hinterlegt.');
+		throw e;
 	}
 }
 
