@@ -45,12 +45,27 @@ import { schoolDay } from '#lib/school.js';
 import { inShowWindow } from '#lib/departures.js';
 import { parcelsToday } from '#lib/parcels.js';
 import { localTime } from '#lib/time.js';
+import {
+	dosesToday,
+	listCheckups,
+	listContacts,
+	listVaccinations,
+	pollenForecast
+} from '#lib/server/health.js';
+import {
+	EMERGENCY_NUMBERS,
+	babysitterActive,
+	checkupPlan,
+	nextCheckup,
+	poisonCentreFor,
+	pollenDays
+} from '#lib/health.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
 	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'), liveKey('shopping'));
-	event.depends(liveKey('travel'));
+	event.depends(liveKey('travel'), liveKey('health'));
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -79,6 +94,15 @@ export const load: PageServerLoad = async (event) => {
 		listStops(family.id),
 		listParcels(family.id)
 	]);
+	const sitter = babysitterActive(family.babysitterUntil);
+	const [meds, forecast, done, vacc, contacts] = await Promise.all([
+		dosesToday(family),
+		pollenForecast(family.pollenRegion),
+		listCheckups(family.id),
+		listVaccinations(family.id),
+		sitter ? listContacts(family.id) : Promise.resolve([])
+	]);
+	const pollen = forecast ? pollenDays(forecast, today) : null;
 	// Abfahrten nur im Zeitfenster (und kurz davor) abfragen – Transitous schonen
 	const nowHm = localTime(new Date(), family.timezone);
 	const soon = localTime(new Date(Date.now() + 15 * 60_000), family.timezone);
@@ -151,6 +175,66 @@ export const load: PageServerLoad = async (event) => {
 		}),
 		departures,
 		parcels: parcelList.length ? parcelsToday(parcelList, family.timezone, today) : null,
+		doses: meds.slots,
+		doseLog: meds.doses.map((d) => ({ id: d.id, medicationId: d.medicationId, time: d.time })),
+		asNeeded: meds.medications
+			.filter((m) => m.asNeeded)
+			.map((m) => ({
+				id: m.id,
+				memberId: m.memberId,
+				name: m.name,
+				dose: m.dose,
+				given: meds.doses.filter((d) => d.medicationId === m.id).map((d) => d.time)
+			})),
+		uv: weather?.days[0]?.uvIndex ?? null,
+		pollen: pollen && {
+			people: people
+				.filter((p) => p.pollenAllergies.length)
+				.map((p) => ({ id: p.id, allergies: p.pollenAllergies })),
+			today: pollen.today,
+			tomorrow: pollen.tomorrow
+		},
+		checkups: people
+			.filter((p) => p.role === 'child' && p.birthday)
+			.flatMap((p) => {
+				const mine = Object.fromEntries(
+					done.filter((c) => c.memberId === p.id).map((c) => [c.code, c.doneOn])
+				);
+				const next = nextCheckup(checkupPlan(p.birthday!, mine, today), today);
+				return next
+					? [
+							{
+								memberId: p.id,
+								code: next.code,
+								state: next.state,
+								tolTo: next.tolTo,
+								tolFrom: next.tolFrom
+							}
+						]
+					: [];
+			}),
+		vaccines: vacc.flatMap((v) =>
+			v.dueOn ? [{ id: v.id, memberId: v.memberId, name: v.name, dueOn: v.dueOn }] : []
+		),
+		/** Babysitter-Modus: alles Wichtige statt der normalen Startseite */
+		babysitter: sitter
+			? {
+					until: localTime(family.babysitterUntil!, family.timezone),
+					emergency: EMERGENCY_NUMBERS,
+					poison: poisonCentreFor(family.poisonCentre, family.state),
+					contacts: contacts.map((c) => ({
+						id: c.id,
+						kind: c.kind,
+						name: c.name,
+						phone: c.phone,
+						note: c.note
+					})),
+					children: people
+						.filter((p) => p.role === 'child')
+						.map((p) => ({ id: p.id, notes: p.healthNotes, bedtime: p.bedtime })),
+					note: family.babysitterNote
+				}
+			: null,
 		chores: {
 			total,
 			open: [...open].map(([memberId, count]) => ({ memberId, count }))

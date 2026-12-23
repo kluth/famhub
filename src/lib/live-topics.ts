@@ -17,6 +17,7 @@ export const LIVE_TOPICS = [
 	'turns',
 	/** Stundenplan, Abfahrten, Pakete */
 	'travel',
+	'health',
 	/** Einlernen von Gesicht/Stimme am Tablet */
 	'enroll'
 ] as const;

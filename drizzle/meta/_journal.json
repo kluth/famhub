@@ -169,6 +169,13 @@
       "when": 1798006048103,
       "tag": "0023_start_topics",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798008516369,
+      "tag": "0024_health",
+      "breakpoints": true
     }
   ]
 }

@@ -469,3 +469,102 @@ describe('Schule & Unterwegs', () => {
 		expect(keys(input('10:00', { parcels: null }))).toEqual([]);
 	});
 });
+
+describe('Fokus: Gesundheit', () => {
+	const slot = (time: string, inMinutes: number, given = false) => ({
+		medicationId: 'm1',
+		memberId: 'lina',
+		name: 'Amoxicillin',
+		dose: '5 ml',
+		time,
+		given,
+		inMinutes
+	});
+
+	it('meldet Medizin vorher, jetzt und vergessen', () => {
+		const at = (inMinutes: number) =>
+			focusItems(input('12:00', { doses: [slot('12:00', inMinutes)] })).find((i) =>
+				i.key.startsWith('dose:')
+			);
+		expect(at(25)).toMatchObject({ score: 56, eyebrow: 'Gleich Medizin' });
+		expect(at(0)).toMatchObject({ score: 78, tone: 'warn', title: 'Amoxicillin · 5 ml' });
+		expect(at(-30)).toMatchObject({ score: 86, tone: 'alert', detail: 'für Lina um 12:00' });
+		expect(at(45)).toBeUndefined();
+		expect(at(-150)).toBeUndefined();
+		const given = focusItems(input('12:00', { doses: [slot('12:00', 0, true)] }));
+		expect(given.some((i) => i.key.startsWith('dose:'))).toBe(false);
+		// Angemeldet: „für dich“
+		const mine = focusItems(input('12:00', { doses: [slot('12:00', 0)], viewerId: 'lina' }));
+		expect(mine.find((i) => i.key.startsWith('dose:'))?.detail).toBe('für dich um 12:00');
+	});
+
+	it('zeigt Pollen nur, wenn es für jemanden mindestens mittel wird', () => {
+		const pollen = {
+			people: [{ id: 'lina', allergies: ['Birke', 'Erle'] }],
+			today: { Birke: 3, Erle: 2, Graeser: 3 },
+			tomorrow: { Birke: 1 }
+		};
+		const item = focusItems(input('09:00', { pollen })).find((i) => i.key === 'pollen');
+		expect(item).toMatchObject({
+			score: 58,
+			tone: 'warn',
+			title: 'Birke stark, Erle mittel',
+			detail: 'betrifft Lina',
+			memberIds: ['lina']
+		});
+		// Abends zählt morgen – da ist es schwach
+		expect(focusItems(input('18:00', { pollen })).some((i) => i.key === 'pollen')).toBe(false);
+		const none = { ...pollen, people: [{ id: 'mama', allergies: ['Hasel'] }] };
+		expect(focusItems(input('09:00', { pollen: none })).some((i) => i.key === 'pollen')).toBe(
+			false
+		);
+	});
+
+	it('erinnert tagsüber an Sonnencreme bei hohem UV-Index', () => {
+		const uv = (hhmm: string, value: number) =>
+			focusItems(input(hhmm, { uv: value })).find((i) => i.key === 'uv');
+		expect(uv('11:00', 7)).toMatchObject({ score: 42, eyebrow: 'UV-Index 7 – hoch' });
+		expect(uv('11:00', 9)?.tone).toBe('warn');
+		expect(uv('11:00', 5)).toBeUndefined();
+		expect(uv('17:00', 9)).toBeUndefined();
+	});
+
+	it('meldet Vorsorge und Impfungen', () => {
+		const items = focusItems(
+			input('10:00', {
+				checkups: [
+					{
+						memberId: 'lina',
+						code: 'U7',
+						state: 'due',
+						tolFrom: '2026-01-01',
+						tolTo: '2026-06-01'
+					},
+					{
+						memberId: 'mama',
+						code: 'J1',
+						state: 'grace',
+						tolFrom: '2026-01-01',
+						tolTo: '2026-03-20'
+					}
+				],
+				vaccines: [
+					{ id: 'v1', memberId: 'lina', name: 'Masern', dueOn: '2026-03-15' },
+					{ id: 'v2', memberId: 'lina', name: 'HPV', dueOn: '2026-05-01' }
+				]
+			})
+		);
+		expect(items.find((i) => i.key === 'checkup:lina')).toMatchObject({
+			score: 36,
+			eyebrow: 'U7 ist dran',
+			title: 'Vorsorge für Lina'
+		});
+		expect(items.find((i) => i.key === 'checkup:mama')).toMatchObject({
+			score: 62,
+			eyebrow: 'J1 bald zu spät',
+			detail: 'spätestens bis 20.03.'
+		});
+		expect(items.find((i) => i.key === 'vacc:v1')).toMatchObject({ eyebrow: 'Impfung am 15.03.' });
+		expect(items.some((i) => i.key === 'vacc:v2')).toBe(false);
+	});
+});

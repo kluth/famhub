@@ -23,7 +23,8 @@ export const load: PageServerLoad = async (event) => {
 			board: member.notifyBoard,
 			waste: member.notifyWaste,
 			orga: member.notifyOrga,
-			travel: member.notifyTravel
+			travel: member.notifyTravel,
+			health: member.notifyHealth
 		}
 	};
 };
@@ -40,7 +41,8 @@ export const actions: Actions = {
 				notifyBoard: form.has('board'),
 				notifyWaste: form.has('waste'),
 				notifyOrga: form.has('orga'),
-				notifyTravel: form.has('travel')
+				notifyTravel: form.has('travel'),
+				notifyHealth: form.has('health')
 			})
 			.where(eq(members.id, member.id));
 		return { saved: 'Gespeichert.' };

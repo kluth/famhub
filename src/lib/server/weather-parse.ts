@@ -16,6 +16,8 @@ export type Weather = {
 		tempMax: number;
 		tempMin: number;
 		precipitationProbability: number | null;
+		/** Höchster UV-Index des Tages (gerundet), wenn bekannt */
+		uvIndex: number | null;
 		label: string;
 		icon: string;
 	}[];
@@ -37,6 +39,7 @@ export type ForecastResponse = {
 		temperature_2m_max: number[];
 		temperature_2m_min: number[];
 		precipitation_probability_max?: (number | null)[];
+		uv_index_max?: (number | null)[];
 	};
 };
 
@@ -59,6 +62,7 @@ export function parseForecast(json: ForecastResponse, now = new Date()): Weather
 			tempMax: round(d.temperature_2m_max[i]),
 			tempMin: round(d.temperature_2m_min[i]),
 			precipitationProbability: d.precipitation_probability_max?.[i] ?? null,
+			uvIndex: typeof d.uv_index_max?.[i] === 'number' ? Math.round(d.uv_index_max[i]) : null,
 			label,
 			icon
 		};

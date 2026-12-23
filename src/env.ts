@@ -42,6 +42,11 @@ export const variables = defineEnvVars({
 		description: 'Google-Calendar-API',
 		schema: (value) => value || 'https://www.googleapis.com/calendar/v3'
 	},
+	DWD_POLLEN_URL: {
+		description: 'Pollenflug-Gefahrenindex des Deutschen Wetterdienstes (Nur für Tests)',
+		schema: (value) =>
+			value || 'https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json'
+	},
 	SCHOOL_HOLIDAYS_API_URL: {
 		description: 'OpenHolidays-API für Schulferien (nur für Tests überschreiben)',
 		schema: (value) => value || 'https://openholidaysapi.org'

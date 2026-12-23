@@ -61,7 +61,8 @@ export default defineConfig({
 				UNTIS_API_URL: `http://localhost:${MOCK_PORT}/untis`,
 				UNTIS_SCHOOLSEARCH_URL: `http://localhost:${MOCK_PORT}/untis-search`,
 				TRANSITOUS_API_URL: `http://localhost:${MOCK_PORT}/transitous`,
-				DHL_API_URL: `http://localhost:${MOCK_PORT}/dhl`
+				DHL_API_URL: `http://localhost:${MOCK_PORT}/dhl`,
+				DWD_POLLEN_URL: `http://localhost:${MOCK_PORT}/dwd/s31fg.json`
 			}
 		}
 	]

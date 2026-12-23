@@ -162,6 +162,49 @@ describe('Startseite je Person', () => {
 		expect(visibleTurns(turns, startView({ ...ben, startTopics: ['meal'] }, TODAY))).toEqual([]);
 	});
 
+	it('zeigt Medizin, Pollen und Vorsorge nur der Person selbst', () => {
+		const slot = (memberId: string) => ({
+			medicationId: memberId,
+			memberId,
+			name: 'Saft',
+			dose: null,
+			time: '18:00',
+			given: false,
+			inMinutes: 0
+		});
+		const health: FocusInput = {
+			...input(),
+			doses: [slot('ben'), slot('lina')],
+			uv: 7,
+			pollen: {
+				people: [
+					{ id: 'ben', allergies: ['Birke'] },
+					{ id: 'mama', allergies: ['Birke'] }
+				],
+				today: { Birke: 3 },
+				tomorrow: {}
+			},
+			checkups: [
+				{ memberId: 'ben', code: 'U8', state: 'due', tolFrom: TODAY, tolTo: '2026-08-01' }
+			],
+			vaccines: [{ id: 'v', memberId: 'lina', name: 'Masern', dueOn: TODAY }]
+		};
+		const small = personalize(health, startView(ben, TODAY));
+		expect(small.doses?.map((d) => d.memberId)).toEqual(['ben']);
+		expect(small.pollen?.people.map((p) => p.id)).toEqual(['ben']);
+		expect(small.uv).toBe(7);
+		// Vorsorge gehört nicht zu den Themen für Kleine
+		expect(small.checkups).toEqual([]);
+		expect(small.vaccines).toEqual([]);
+		const parent = personalize(health, startView(mama, TODAY));
+		expect(parent.doses).toHaveLength(2);
+		expect(parent.vaccines).toHaveLength(1);
+		const none = personalize(health, startView({ ...ben, startTopics: ['chores'] }, TODAY));
+		expect(none.doses).toEqual([]);
+		expect(none.pollen).toBeNull();
+		expect(none.uv).toBeNull();
+	});
+
 	it('erkennt Vorlagen in einer Auswahl und filtert Formularwerte', () => {
 		expect(presetOf([...START_PRESETS.small.topics].reverse())).toBe('small');
 		expect(presetOf(['meal'])).toBeNull();

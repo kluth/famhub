@@ -27,8 +27,12 @@ export type WeatherDay = {
 	tempMax: number;
 	tempMin: number;
 	precipitationProbability: number | null;
+	/** Höchster UV-Index (Open-Meteo), wenn bekannt */
+	uvIndex?: number | null;
 };
 
+/** Ab diesem UV-Index gehört Sonnenschutz auf die Mitbringliste */
+export const UV_SUNSCREEN = 6;
 export const MAX_STEPS = 10;
 export const MAX_PACK_RULES = 60;
 export const STEP_LABEL_MAX = 30;
@@ -215,12 +219,14 @@ export function weatherItems(day: WeatherDay | null | undefined): PackItem[] {
 			why: snow ? 'Es schneit' : `Nur ${Math.round(day.tempMin)} Grad`
 		});
 	}
-	if (day.tempMax >= 25 && !rainy) {
+	// Sonnenschutz bei Hitze oder hohem UV-Index (ab 6, auch an kühleren Tagen)
+	const uv = day.uvIndex ?? 0;
+	if ((day.tempMax >= 25 && !rainy) || uv >= UV_SUNSCREEN) {
 		items.push({
 			key: 'weather:sun',
 			icon: '🧢',
 			item: 'Sonnencreme und Kappe',
-			why: `Bis ${Math.round(day.tempMax)} Grad`
+			why: uv >= UV_SUNSCREEN ? `UV-Index ${uv}` : `Bis ${Math.round(day.tempMax)} Grad`
 		});
 	}
 	return items;

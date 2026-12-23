@@ -4,6 +4,7 @@
 	import Bus from '@lucide/svelte/icons/bus';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 	import Package from '@lucide/svelte/icons/package';
+	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 	import Cake from '@lucide/svelte/icons/cake';
 	import Car from '@lucide/svelte/icons/car';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
@@ -50,6 +51,12 @@
 			label: 'Pakete',
 			icon: Package,
 			hint: 'Sendungen verfolgen, Bescheid bei Zustellung'
+		},
+		{
+			href: '/app/health',
+			label: 'Gesundheit',
+			icon: HeartPulse,
+			hint: 'Medikamente, Pollen, Vorsorge, Babysitter'
 		},
 		{
 			href: '/app/turns',

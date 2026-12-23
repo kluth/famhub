@@ -22,6 +22,7 @@
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
 	import FocusBoard from '#lib/components/FocusBoard.svelte';
 	import MorningBoard from '#lib/components/MorningBoard.svelte';
+	import BabysitterBoard from '#lib/components/BabysitterBoard.svelte';
 	import { invalidate } from '$app/navigation';
 	import { inWindow } from '#lib/morning.js';
 	import { localTime } from '#lib/time.js';
@@ -108,7 +109,12 @@
 					pantry: data.pantry,
 					school: data.school,
 					departures: data.departures,
-					parcels: data.parcels
+					parcels: data.parcels,
+					doses: data.doses,
+					uv: data.uv,
+					pollen: data.pollen,
+					checkups: data.checkups,
+					vaccines: data.vaccines
 				},
 				view
 			)
@@ -151,7 +157,15 @@
 	}
 </script>
 
-{#if showMorning}
+{#if data.babysitter}
+	<BabysitterBoard
+		info={data.babysitter}
+		members={data.members}
+		slots={data.doses}
+		doses={data.doseLog}
+		asNeeded={data.asNeeded}
+	/>
+{:else if showMorning}
 	<MorningBoard
 		morning={data.morning}
 		members={data.members}

@@ -13,6 +13,7 @@ import { handlePicnic } from './mock-picnic.mjs';
 import { handleOpenFoodFacts } from './mock-openfoodfacts.mjs';
 import { handleUntis } from './mock-untis.mjs';
 import { handleTransit } from './mock-transit.mjs';
+import { handleDwd } from './mock-dwd.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
 /** @type {Record<string, number>} */
@@ -33,7 +34,8 @@ const forecast = {
 		weather_code: [61, 3, 71],
 		temperature_2m_max: [4.4, 3.1, 0.6],
 		temperature_2m_min: [0.4, -1.2, -3.5],
-		precipitation_probability_max: [80, 10, 60]
+		precipitation_probability_max: [80, 10, 60],
+		uv_index_max: [2.2, 3.1, 1]
 	}
 };
 
@@ -55,6 +57,7 @@ async function handle(req, res) {
 	if (handleOpenFoodFacts(url, send)) return;
 	if (await handleUntis(url, req, send, res)) return;
 	if (handleTransit(url, req, send)) return;
+	if (handleDwd(url, send)) return;
 	if (handleWaste(url, res)) return;
 	const readBody = async () => {
 		const chunks = [];

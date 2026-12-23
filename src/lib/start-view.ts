@@ -23,6 +23,13 @@ export const START_TOPICS = [
 	{ key: 'turns', label: 'Wer ist dran?', icon: '🙋' },
 	{ key: 'school', label: 'Stundenplan', icon: '🎒' },
 	{ key: 'departures', label: 'Abfahrten', icon: '🚌' },
+	{
+		key: 'health',
+		label: 'Medizin, Pollen & UV',
+		icon: '💊',
+		hint: 'eigene Medikamente, eigene Pollen, Sonnencreme'
+	},
+	{ key: 'checkups', label: 'Vorsorge & Impfungen', icon: '🩺' },
 	{ key: 'waste', label: 'Müllabfuhr', icon: '🗑️' },
 	{
 		key: 'household',
@@ -47,7 +54,18 @@ export const START_PRESETS = {
 	small: {
 		label: 'Kleines Kind',
 		hint: 'Eigene Aufgaben, wer abholt, Essen, Geburtstage – in Bildern',
-		topics: ['weather', 'events', 'chores', 'pickup', 'meal', 'special', 'jar', 'turns', 'board']
+		topics: [
+			'weather',
+			'events',
+			'chores',
+			'pickup',
+			'meal',
+			'special',
+			'jar',
+			'turns',
+			'health',
+			'board'
+		]
 	},
 	school: {
 		label: 'Schulkind',
@@ -63,6 +81,7 @@ export const START_PRESETS = {
 			'turns',
 			'school',
 			'departures',
+			'health',
 			'board',
 			'details'
 		]
@@ -177,6 +196,21 @@ export function personalize(input: FocusInput, view: StartView): FocusInput {
 			? (input.departures ?? []).filter(
 					(d) => !mine || !d.memberIds.length || d.memberIds.includes(me)
 				)
+			: [],
+		doses: t.has('health') ? (input.doses ?? []).filter((d) => !mine || d.memberId === me) : [],
+		uv: t.has('health') ? input.uv : null,
+		pollen:
+			t.has('health') && input.pollen
+				? {
+						...input.pollen,
+						people: input.pollen.people.filter((p) => !mine || p.id === me)
+					}
+				: null,
+		checkups: t.has('checkups')
+			? (input.checkups ?? []).filter((c) => !mine || c.memberId === me)
+			: [],
+		vaccines: t.has('checkups')
+			? (input.vaccines ?? []).filter((v) => !mine || v.memberId === me)
 			: []
 	};
 }

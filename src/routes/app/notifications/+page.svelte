@@ -35,6 +35,11 @@
 			key: 'travel',
 			label: 'Schule & Pakete',
 			hint: 'Ausfälle und Vertretungen im Stundenplan, Paket in Zustellung oder angekommen'
+		},
+		{
+			key: 'health',
+			label: 'Gesundheit',
+			hint: 'Medikament noch nicht gegeben, Vorsorge-Untersuchung und Impfung fällig'
 		}
 	] as const;
 

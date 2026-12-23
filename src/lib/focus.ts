@@ -6,6 +6,7 @@
 import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
+import { pollenFor, pollenText, uvWord, type DoseSlot, type PollenDay } from './health.js';
 
 export type FocusTone = 'alert' | 'warn' | 'happy' | 'info' | 'calm';
 
@@ -70,6 +71,20 @@ export type FocusInput = {
 		showUntil: string;
 		departures: Departure[] | null;
 	}[];
+	/** Pollen: wer reagiert worauf, Vorhersage heute und morgen (DWD) */
+	pollen?: {
+		people: { id: string; allergies: string[] }[];
+		today: PollenDay | null;
+		tomorrow: PollenDay | null;
+	} | null;
+	/** Höchster UV-Index heute */
+	uv?: number | null;
+	/** Medikamente: feste Einnahmezeiten heute */
+	doses?: DoseSlot[];
+	/** Vorsorge: nächste U-Untersuchung je Kind (fällig, Toleranz, bald) */
+	checkups?: { memberId: string; code: string; state: string; tolTo: string; tolFrom: string }[];
+	/** Impfungen mit Fälligkeit */
+	vaccines?: { id: string; memberId: string; name: string; dueOn: string }[];
 	/** Pakete: in Zustellung, heute erwartet, heute angekommen */
 	parcels?: {
 		out: string[];
@@ -390,7 +405,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 	items.push(
 		...schoolItems(input, nowMin),
 		...departureItems(input),
-		...parcelItems(input, nowMin)
+		...parcelItems(input, nowMin),
+		...healthItems(input, nowMin)
 	);
 
 	return items
@@ -549,6 +565,127 @@ export const FOCUS_EVENT_MIN = 60;
  * Das Wichtigste groß, dahinter bis zu drei weitere. Klein daneben nur Termine, die bald
  * anfangen oder gerade laufen – die übrigen stehen schon in der Tagesliste.
  */
+const short = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.`;
+
+/** Gesundheit: Medizin jetzt, Pollen und UV, Vorsorge und Impfungen */
+function healthItems(input: FocusInput, nowMin: number): FocusItem[] {
+	const out: FocusItem[] = [];
+	const me = input.viewerId ?? null;
+	const name = (id: string) =>
+		me && id === me ? 'dich' : (input.members.find((m) => m.id === id)?.displayName ?? 'Jemand');
+	const names = (ids: string[]) =>
+		ids.map((id) => (me && id === me ? 'dich' : name(id))).join(', ');
+
+	for (const d of input.doses ?? []) {
+		if (d.given || d.inMinutes > 30 || d.inMinutes < -120) continue;
+		const late = d.inMinutes < -15;
+		const now = d.inMinutes <= 15;
+		out.push({
+			key: `dose:${d.medicationId}:${d.time}`,
+			score: late ? 86 : now ? 78 : 56,
+			tone: late ? 'alert' : now ? 'warn' : 'info',
+			icon: '💊',
+			eyebrow: late ? 'Medizin noch nicht gegeben' : now ? 'Jetzt Medizin' : 'Gleich Medizin',
+			title: d.dose ? `${d.name} · ${d.dose}` : d.name,
+			detail: `für ${name(d.memberId)} um ${d.time}`,
+			memberIds: [d.memberId],
+			href: '/kiosk/health'
+		});
+	}
+
+	const p = input.pollen;
+	if (p?.people.length) {
+		const evening = nowMin >= 17 * 60;
+		const day = evening ? p.tomorrow : p.today;
+		if (day) {
+			const affected = p.people
+				.map((x) => ({ id: x.id, ...pollenFor(day, x.allergies) }))
+				.filter((x) => x.max >= 2);
+			if (affected.length) {
+				const max = Math.max(...affected.map((a) => a.max));
+				const hits = new Map<string, number>();
+				for (const a of affected)
+					for (const h of a.hits) hits.set(h.key, Math.max(h.level, hits.get(h.key) ?? 0));
+				const list = [...hits]
+					.map(([key, level]) => ({ key, level }))
+					.sort((a, b) => b.level - a.level)
+					.slice(0, 3);
+				out.push({
+					key: 'pollen',
+					score: evening ? 30 : max >= 3 ? 58 : max >= 2.5 ? 50 : 40,
+					tone: max >= 2.5 && !evening ? 'warn' : 'info',
+					icon: '🤧',
+					eyebrow: evening ? 'Pollen morgen' : 'Pollen heute',
+					title: pollenText(list),
+					detail: `betrifft ${names(affected.map((a) => a.id))}`,
+					memberIds: affected.map((a) => a.id),
+					href: '/kiosk/health'
+				});
+			}
+		}
+	}
+
+	const uv = input.uv ?? 0;
+	if (uv >= 6 && nowMin >= 8 * 60 && nowMin < 16 * 60) {
+		out.push({
+			key: 'uv',
+			score: uv >= 8 ? 54 : 42,
+			tone: uv >= 8 ? 'warn' : 'info',
+			icon: '🧴',
+			eyebrow: `UV-Index ${uv} – ${uvWord(uv)}`,
+			title: 'Sonnencreme nicht vergessen',
+			detail: 'Mittags lieber in den Schatten',
+			memberIds: [],
+			href: null
+		});
+	}
+
+	for (const c of input.checkups ?? []) {
+		const last =
+			c.state === 'grace' || (c.state === 'due' && c.tolTo <= addDaysIso(input.today, 14));
+		if (c.state !== 'due' && c.state !== 'grace' && c.state !== 'upcoming') continue;
+		out.push({
+			key: `checkup:${c.memberId}`,
+			score: last ? 62 : c.state === 'due' ? 36 : 18,
+			tone: last ? 'warn' : 'info',
+			icon: '🩺',
+			eyebrow: last
+				? `${c.code} bald zu spät`
+				: c.state === 'due'
+					? `${c.code} ist dran`
+					: `Bald: ${c.code}`,
+			title: `Vorsorge für ${name(c.memberId)}`,
+			detail:
+				c.state === 'upcoming' ? `ab ${short(c.tolFrom)}` : `spätestens bis ${short(c.tolTo)}`,
+			memberIds: [c.memberId],
+			href: null
+		});
+	}
+
+	for (const v of input.vaccines ?? []) {
+		const overdue = v.dueOn <= input.today;
+		if (v.dueOn > addDaysIso(input.today, 14) || v.dueOn < addDaysIso(input.today, -30)) continue;
+		out.push({
+			key: `vacc:${v.id}`,
+			score: overdue ? 50 : 34,
+			tone: overdue ? 'warn' : 'info',
+			icon: '💉',
+			eyebrow: overdue ? 'Impfung fällig' : `Impfung am ${short(v.dueOn)}`,
+			title: `${v.name} für ${name(v.memberId)}`,
+			detail: null,
+			memberIds: [v.memberId],
+			href: null
+		});
+	}
+	return out;
+}
+
+function addDaysIso(day: string, n: number): string {
+	const d = new Date(`${day}T12:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + n);
+	return d.toISOString().slice(0, 10);
+}
+
 export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] } {
 	const [hero, ...rest] = focusItems(input);
 	const more = rest

@@ -156,7 +156,8 @@ const PREF_COLUMN = {
 	board: members.notifyBoard,
 	waste: members.notifyWaste,
 	orga: members.notifyOrga,
-	travel: members.notifyTravel
+	travel: members.notifyTravel,
+	health: members.notifyHealth
 } as const;
 
 /** Welche Konten bekommen eine Benachrichtigung? Berücksichtigt die Einstellungen pro Mitglied. */

@@ -108,6 +108,12 @@ export const families = pgTable('families', {
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
+	/** Pollenflug: Vorhersagegebiet des DWD (Teilregion, sonst Region) */
+	pollenRegion: integer('pollen_region'),
+	/** Babysitter: gewählter Giftnotruf (sonst nach Bundesland), allgemeine Hinweise, Modus bis */
+	poisonCentre: text('poison_centre'),
+	babysitterNote: text('babysitter_note'),
+	babysitterUntil: tstz('babysitter_until'),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -156,6 +162,16 @@ export const members = pgTable(
 		notifyOrga: boolean('notify_orga').notNull().default(true),
 		/** Stundenplan-Änderungen und Pakete */
 		notifyTravel: boolean('notify_travel').notNull().default(true),
+		/** Medikamente, Vorsorge und Impfungen */
+		notifyHealth: boolean('notify_health').notNull().default(true),
+		/** Pollen, auf die die Person reagiert (DWD-Namen wie „Birke“) */
+		pollenAllergies: text('pollen_allergies')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		/** Für den Babysitter: Allergien, Unverträglichkeiten, Hinweise; Schlafenszeit HH:MM */
+		healthNotes: text('health_notes'),
+		bedtime: text('bedtime'),
 		/** Startseite am Tablet, wenn diese Person angemeldet ist (null: Vorlage nach Rolle/Alter) */
 		startTopics: text('start_topics').array(),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
@@ -566,6 +582,110 @@ export const parcels = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [uniqueIndex('parcels_family_number_idx').on(t.familyId, t.carrier, t.number)]
+);
+
+/** Wichtige Nummern für den Babysitter (Eltern, Kinderarzt, Oma, Nachbarn) */
+export const healthContacts = pgTable(
+	'health_contacts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** parent, doctor, family, other */
+		kind: text('kind').notNull(),
+		name: text('name').notNull(),
+		phone: text('phone').notNull(),
+		note: text('note'),
+		position: integer('position').notNull().default(0),
+		createdAt: createdAt()
+	},
+	(t) => [index('health_contacts_family_idx').on(t.familyId)]
+);
+
+/** Erledigte Vorsorge-Untersuchungen (U1 … J1) je Kind */
+export const checkups = pgTable(
+	'checkups',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		code: text('code').notNull(),
+		/** Datum der Untersuchung (YYYY-MM-DD), wenn bekannt */
+		doneOn: text('done_on'),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.memberId, t.code] })]
+);
+
+/** Impfungen: gegeben am und/oder fällig am (dann erinnert FamHub) */
+export const vaccinations = pgTable(
+	'vaccinations',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		givenOn: text('given_on'),
+		dueOn: text('due_on'),
+		note: text('note'),
+		createdAt: createdAt()
+	},
+	(t) => [index('vaccinations_member_idx').on(t.memberId)]
+);
+
+/** Medikamente mit festen Uhrzeiten oder bei Bedarf, für einen Zeitraum */
+export const medications = pgTable(
+	'medications',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		dose: text('dose'),
+		/** Uhrzeiten HH:MM (leer bei „bei Bedarf“) */
+		times: text('times')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		startOn: text('start_on').notNull(),
+		endOn: text('end_on'),
+		asNeeded: boolean('as_needed').notNull().default(false),
+		note: text('note'),
+		createdAt: createdAt()
+	},
+	(t) => [index('medications_family_idx').on(t.familyId)]
+);
+
+/** Gegebene Dosen: je Medikament, Tag und Uhrzeit einmal (bei Bedarf: tatsächliche Uhrzeit) */
+export const medicationDoses = pgTable(
+	'medication_doses',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		medicationId: uuid('medication_id')
+			.notNull()
+			.references(() => medications.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		time: text('time').notNull(),
+		givenAt: tstz('given_at').notNull().defaultNow(),
+		/** Wer hat es gegeben/abgehakt? (null: am Tablet ohne Anmeldung, z. B. Babysitter) */
+		givenBy: uuid('given_by').references(() => members.id, { onDelete: 'set null' })
+	},
+	(t) => [uniqueIndex('medication_doses_slot_idx').on(t.medicationId, t.day, t.time)]
 );
 
 /** Aufgabe/Ämtli. Wochentage: 1 = Montag … 7 = Sonntag. */
@@ -1284,3 +1404,7 @@ export type UntisAccount = typeof untisAccounts.$inferSelect;
 export type SchoolLesson = typeof schoolLessons.$inferSelect;
 export type TransitStop = typeof transitStops.$inferSelect;
 export type Parcel = typeof parcels.$inferSelect;
+export type HealthContact = typeof healthContacts.$inferSelect;
+export type Vaccination = typeof vaccinations.$inferSelect;
+export type Medication = typeof medications.$inferSelect;
+export type MedicationDose = typeof medicationDoses.$inferSelect;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Bus from '@lucide/svelte/icons/bus';
+	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 	import Gift from '@lucide/svelte/icons/gift';
@@ -67,7 +68,8 @@
 		...(data.travel.school
 			? [{ href: '/kiosk/school', label: 'Schule', icon: GraduationCap }]
 			: []),
-		...(data.travel.unterwegs ? [{ href: '/kiosk/unterwegs', label: 'Unterwegs', icon: Bus }] : [])
+		...(data.travel.unterwegs ? [{ href: '/kiosk/unterwegs', label: 'Unterwegs', icon: Bus }] : []),
+		...(data.health ? [{ href: '/kiosk/health', label: 'Gesundheit', icon: HeartPulse }] : [])
 	]);
 	/** Ab neun Einträgen wird die Leiste enger, damit alles auf 800 px Höhe passt */
 	const compactNav = $derived(NAV.length > 8);

@@ -17,7 +17,8 @@ const sample = {
 		weather_code: [61, 3, 71],
 		temperature_2m_max: [4.4, 3.1, 0.6],
 		temperature_2m_min: [0.4, -1.2, -3.5],
-		precipitation_probability_max: [80, 10, 60]
+		precipitation_probability_max: [80, 10, 60],
+		uv_index_max: [1.45, 2.6, null]
 	}
 };
 
@@ -36,8 +37,10 @@ describe('parseForecast', () => {
 			date: '2026-12-22',
 			tempMax: 1,
 			tempMin: -4,
-			label: 'Leichter Schneefall'
+			label: 'Leichter Schneefall',
+			uvIndex: null
 		});
+		expect(w.days.map((d) => d.uvIndex)).toEqual([1, 3, null]);
 		expect(w.hint).toBe('Regenjacke oder Schirm mitnehmen ☔');
 	});
 

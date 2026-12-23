@@ -36,7 +36,7 @@ async function fetchForecast(lat: number, lon: number, timezone: string): Promis
 	);
 	url.searchParams.set(
 		'daily',
-		'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
+		'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
 	);
 	url.searchParams.set('timezone', timezone);
 	url.searchParams.set('forecast_days', '3');

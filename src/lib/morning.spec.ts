@@ -155,6 +155,11 @@ describe('Wetter-Tipps', () => {
 			{ key: 'weather:sun', icon: '🧢', item: 'Sonnencreme und Kappe', why: 'Bis 25 Grad' }
 		]);
 		expect(weatherItems({ ...day, tempMax: 24.9 })).toEqual([]);
+		// Kühl, aber hoher UV-Index: trotzdem Sonnencreme
+		expect(weatherItems({ ...day, uvIndex: 6 })).toEqual([
+			{ key: 'weather:sun', icon: '🧢', item: 'Sonnencreme und Kappe', why: 'UV-Index 6' }
+		]);
+		expect(weatherItems({ ...day, uvIndex: 5 })).toEqual([]);
 		// Heiß, aber Gewitter: keine Sonnencreme
 		expect(weatherItems({ ...day, code: 95, tempMax: 30 }).map((i) => i.key)).toEqual([
 			'weather:rain'

@@ -13,6 +13,8 @@ import { readyMembers } from '#lib/server/biometrics.js';
 import { pendingEnroll } from '#lib/server/enroll.js';
 import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { travelFlags } from '#lib/server/travel.js';
+import { healthFlags } from '#lib/server/health.js';
+import { babysitterActive } from '#lib/health.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -25,7 +27,8 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('calendar'),
 		liveKey('photos'),
 		liveKey('enroll'),
-		liveKey('travel')
+		liveKey('travel'),
+		liveKey('health')
 	);
 	const [
 		familyMembers,
@@ -37,7 +40,8 @@ export const load: LayoutServerLoad = async (event) => {
 		photos,
 		faceMembers,
 		voiceMembers,
-		travel
+		travel,
+		health
 	] = await Promise.all([
 		listFamilyMembers(family.id),
 		getKioskMember(device),
@@ -48,7 +52,8 @@ export const load: LayoutServerLoad = async (event) => {
 		photoCount(family.id),
 		readyMembers(family, 'face'),
 		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([]),
-		travelFlags(family.id)
+		travelFlags(family.id),
+		healthFlags(family.id, todayFor(family))
 	]);
 	const enroll = pendingEnroll(device.id);
 	// Aktivität verlängert die PIN-Anmeldung
@@ -90,6 +95,15 @@ export const load: LayoutServerLoad = async (event) => {
 		},
 		/** Schule & Unterwegs: nur eingerichtete Bereiche erscheinen in der Leiste */
 		travel,
+		/** Gesundheit in der Leiste: laufende Medikamente oder Pollen für jemanden */
+		health:
+			health.medications ||
+			(family.pollenRegion !== null && familyMembers.some((m) => m.pollenAllergies.length > 0)),
+		/** Babysitter-Modus: bis wann (ISO), sonst null */
+		babysitterUntil:
+			babysitterActive(family.babysitterUntil) && family.babysitterUntil
+				? family.babysitterUntil.toISOString()
+				: null,
 		badges: {
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),
 			chores: board.reduce((sum, c) => sum + c.slots.filter((s) => !s.done).length, 0)
