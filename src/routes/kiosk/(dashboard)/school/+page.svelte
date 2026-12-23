@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Avatar from '#lib/components/Avatar.svelte';
+	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
 	import Timetable from '#lib/components/Timetable.svelte';
 	import { isUnusual, schoolDay, schoolDayText } from '#lib/school.js';
 	import type { PageProps } from './$types';
@@ -26,37 +28,52 @@
 
 <div class="flex min-h-0 grow flex-col gap-4">
 	<div class="flex flex-wrap items-center gap-3">
-		<h1 class="text-3xl font-bold">Stundenplan</h1>
-		<div class="flex flex-wrap gap-2" role="group" aria-label="Kind">
-			{#each linked as l (l.memberId)}
-				<button
-					type="button"
-					class="rounded-card px-4 py-2 text-lg font-bold {current?.memberId === l.memberId
-						? 'bg-accent text-on-accent'
-						: 'bg-raised text-fg'}"
-					aria-pressed={current?.memberId === l.memberId}
-					onclick={() => (chosen = l.memberId)}
-				>
-					{l.person?.avatar}
-					{l.person?.displayName}
-				</button>
-			{/each}
-		</div>
-	</div>
-	{#if todayNote}
-		<p class="rounded-card bg-warn-soft p-3 text-xl font-semibold" data-testid="school-today">
-			🎒 Heute: {todayNote}
-		</p>
-	{/if}
-	<!-- Scrollbereich ohne Bedienelemente: per Tastatur erreichbar (axe scrollable-region-focusable) -->
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div class="min-h-0 grow overflow-y-auto" tabindex="0" role="region" aria-label="Wochenplan">
-		{#if current}
-			<Timetable {lessons} days={data.days} today={data.today} large />
-		{:else}
-			<p class="text-xl text-muted">
-				Noch kein Stundenplan verbunden – das geht in der App unter „Stundenplan“.
-			</p>
+		<h2 class="flex items-center gap-3 text-2xl font-bold">
+			<span aria-hidden="true">🎒</span>Stundenplan
+		</h2>
+		{#if linked.length > 1}
+			<div class="flex flex-wrap gap-2" role="group" aria-label="Kind">
+				{#each linked as l (l.memberId)}
+					<button
+						type="button"
+						class="flex min-h-14 items-center gap-2 rounded-full border px-3 pr-5 text-xl font-bold {current?.memberId ===
+						l.memberId
+							? 'border-accent bg-accent-soft text-fg'
+							: 'border-line text-muted'}"
+						aria-pressed={current?.memberId === l.memberId}
+						onclick={() => (chosen = l.memberId)}
+					>
+						{#if l.person}<Avatar member={l.person} size="sm" />{/if}
+						{l.person?.displayName}
+					</button>
+				{/each}
+			</div>
+		{:else if current?.person}
+			<span class="flex items-center gap-2 text-xl font-bold text-muted">
+				<Avatar member={current.person} size="sm" />{current.person.displayName}
+			</span>
 		{/if}
 	</div>
+	{#if todayNote}
+		<p
+			class="flex items-center gap-3 rounded-card border border-warn/40 bg-warn-soft px-4 py-3 text-xl font-semibold"
+			data-testid="school-today"
+		>
+			<span class="text-3xl" aria-hidden="true">⚠️</span>Heute: {todayNote}
+		</p>
+	{/if}
+	{#if current}
+		<!-- Scrollbereich ohne Bedienelemente: per Tastatur erreichbar (axe scrollable-region-focusable) -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="min-h-0 grow overflow-y-auto" tabindex="0" role="region" aria-label="Wochenplan">
+			<Timetable {lessons} days={data.days} today={data.today} large />
+		</div>
+	{:else}
+		<KioskEmpty
+			icon="🎒"
+			title="Noch kein Stundenplan verbunden."
+			text="Mit WebUntis stehen hier die Stunden der Woche – Ausfälle sind gleich markiert."
+			app="Stundenplan"
+		/>
+	{/if}
 </div>

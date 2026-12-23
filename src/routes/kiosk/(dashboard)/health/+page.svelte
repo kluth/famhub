@@ -42,9 +42,11 @@
 			</p>
 		{/if}
 		{#if !data.pollen.configured}
-			<p class="text-muted">Pollenflug ist in der App unter Gesundheit einstellbar.</p>
+			<p class="text-lg text-muted">
+				<span aria-hidden="true">📱</span> Pollenflug lässt sich in der App unter „Gesundheit“ einstellen.
+			</p>
 		{:else if !data.pollen.days}
-			<p class="text-muted">Gerade keine Pollenvorhersage.</p>
+			<p class="text-lg text-muted">Gerade keine Pollenvorhersage.</p>
 		{:else}
 			<ul class="space-y-3">
 				{#each data.pollen.people as p (p.id)}
@@ -53,7 +55,7 @@
 						<div class="min-w-0">
 							<p class="text-xl font-bold">{memberOf(p.id)?.displayName}</p>
 							{#each [{ label: 'Heute', day: data.pollen.days.today }, { label: 'Morgen', day: data.pollen.days.tomorrow }] as d (d.label)}
-								<p class="text-lg">
+								<p class="text-xl">
 									<span class="text-muted">{d.label}:</span>
 									{#if pollenFor(d.day, p.allergies).hits.length}
 										{#each pollenFor(d.day, p.allergies).hits as h, i (h.key)}
@@ -73,7 +75,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="mt-auto text-xs text-muted">Pollenflug-Gefahrenindex: Deutscher Wetterdienst</p>
+			<p class="mt-auto text-sm text-muted">Pollenflug-Gefahrenindex: Deutscher Wetterdienst</p>
 		{/if}
 	</section>
 </div>

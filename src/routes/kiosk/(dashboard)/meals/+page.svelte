@@ -7,6 +7,7 @@
 	import { dayLabel, dayOfMonth, weekdayShort } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
 	import { MEAL_SLOTS, SLOT_LABELS, mealKey, type MealSlot } from '#lib/meals.js';
+	import { hourIn } from '#lib/time.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -32,6 +33,23 @@
 		}, 'Wer plant das Essen? Tippe unten auf dein Bild 👇');
 	}
 
+	/** Stunde in der Familie – das heutige Mittagessen ist nachmittags vorbei */
+	// svelte-ignore state_referenced_locally
+	let hour = $state(hourIn(new Date(), data.family.timezone));
+	$effect(() => {
+		const timer = setInterval(() => (hour = hourIn(new Date(), data.family.timezone)), 60_000);
+		return () => clearInterval(timer);
+	});
+	const LAST_HOUR: Record<MealSlot, number> = { lunch: 15, dinner: 21 };
+	function over(day: string, slot: MealSlot) {
+		return day === data.today && hour >= (LAST_HOUR[slot] ?? 24);
+	}
+
+	/** Lange Wörter („Ofenkartoffeln“) passen kleiner ohne Silbentrennung in die Spalte */
+	function longWord(title: string) {
+		return title.split(/\s+/).some((w) => w.length > 10);
+	}
+
 	function heading(day: string) {
 		if (day === data.today) return 'Heute';
 		if (day === addDays(data.today, 1)) return 'Morgen';
@@ -47,7 +65,11 @@
 		<h2 class="flex items-center gap-3 text-2xl font-bold">
 			<Utensils class="size-7 text-accent" aria-hidden="true" />Essensplan
 		</h2>
-		{#if !me || me.role !== 'parent'}
+		{#if data.meals.length === 0}
+			<p class="text-lg text-muted" data-testid="meals-empty">
+				Noch nichts geplant – Mama oder Papa tippen auf ein ＋.
+			</p>
+		{:else if !me || me.role !== 'parent'}
 			<p class="text-lg text-muted">Mama oder Papa tippen auf einen Tag zum Planen.</p>
 		{/if}
 	</div>
@@ -81,9 +103,11 @@
 			type="button"
 			class="flex min-h-0 grow flex-col items-center justify-center gap-2 rounded-card p-3 text-center transition-transform active:scale-95 {meal
 				? 'border border-line bg-raised'
-				: 'border-2 border-dashed border-line text-subtle'} {day === data.today
+				: 'border-2 border-dashed border-line text-subtle'} {day === data.today && !over(day, slot)
 				? 'ring-1 ring-accent/60'
-				: ''} {meal?.dishId && withRecipe.has(meal.dishId) ? 'pb-14' : ''}"
+				: ''} {over(day, slot) ? 'text-muted' : ''} {meal?.dishId && withRecipe.has(meal.dishId)
+				? 'pb-14'
+				: ''}"
 			onclick={() => tap(day, slot)}
 			aria-label="{SLOT_LABELS[slot]} {dayLabel(day, data.today)}: {meal
 				? meal.title
@@ -91,8 +115,14 @@
 			data-testid="kiosk-meal"
 		>
 			{#if meal}
-				<span class="text-5xl" aria-hidden="true">{meal.icon}</span>
-				<span class="text-lg leading-tight font-semibold break-words hyphens-auto">
+				<span class="text-5xl {over(day, slot) ? 'opacity-50' : ''}" aria-hidden="true">
+					{meal.icon}
+				</span>
+				<span
+					class="leading-tight font-semibold break-words hyphens-auto {longWord(meal.title)
+						? 'text-base'
+						: 'text-lg'}"
+				>
 					{meal.title}
 				</span>
 			{:else}

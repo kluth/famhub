@@ -8,7 +8,10 @@
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Celebration from '#lib/components/Celebration.svelte';
+	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
+	import ScrollMore from '#lib/components/ScrollMore.svelte';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
+	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -26,6 +29,8 @@
 	let pending = $state({ choreId: '', forMemberId: '' });
 	let undoTarget = $state<{ tile: Tile; done: Done } | null>(null);
 	let celebration = $state<{ icon: string; text: string } | null>(null);
+	/** Gerade angetippte Kachel: sofort sichtbar, bis der Server antwortet */
+	let busy = $state<string | null>(null);
 
 	const memberById = $derived(new Map(data.members.map((m) => [m.id, m])));
 
@@ -41,11 +46,43 @@
 				} else shared.push(tile);
 			}
 		}
+		const me = ctx.activeMember?.id;
 		const cols = data.members
 			.filter((m) => perMember[m.id])
-			.map((m) => ({ key: m.id, member: m, tiles: perMember[m.id] }));
+			.map((m) => ({
+				key: m.id,
+				member: m,
+				tiles: perMember[m.id],
+				allDone: perMember[m.id].every((t) => t.done)
+			}))
+			// Wer angemeldet ist, sieht die eigene Spalte zuerst
+			.sort((a, b) => Number(b.key === me) - Number(a.key === me));
 		return { cols, shared };
 	});
+
+	/** Was noch offen ist, steht oben – Erledigtes rutscht nach unten */
+	function openFirst(tiles: Tile[]) {
+		return [...tiles].sort((a, b) => Number(!!a.done) - Number(!!b.done));
+	}
+
+	function keyOf(tile: Tile) {
+		return `${tile.chore.id}:${tile.memberId ?? ''}`;
+	}
+
+	/** Wie `kioskSubmit`, hebt danach aber die Markierung der angetippten Kachel auf */
+	function completeSubmit(): SubmitFunction {
+		const inner = kioskSubmit(ctx, celebrate);
+		return (input) => {
+			const after = inner(input);
+			return async (opts) => {
+				try {
+					if (typeof after === 'function') await after(opts);
+				} finally {
+					busy = null;
+				}
+			};
+		};
+	}
 
 	function nameOf(id: string | null) {
 		return (id && memberById.get(id)?.displayName) || 'jemand';
@@ -71,6 +108,7 @@
 				return;
 			}
 			pending = { choreId: tile.chore.id, forMemberId: tile.memberId ?? '' };
+			busy = keyOf(tile);
 			void tick().then(() => completeForm?.requestSubmit());
 		}, prompt);
 	}
@@ -106,47 +144,67 @@
 	</div>
 
 	{#if data.board.length === 0}
-		<p class="m-auto text-2xl text-muted">Heute stehen keine Aufgaben an.</p>
+		<KioskEmpty
+			icon="✅"
+			title="Heute stehen keine Aufgaben an."
+			text="Aufgaben für die Kinder legen Mama oder Papa an."
+			app="Aufgaben"
+		/>
 	{:else}
 		<div class="flex min-h-0 grow gap-4 overflow-x-auto pb-1">
 			{#each columns.cols as col (col.key)}
 				<section
-					class="flex w-64 shrink-0 flex-col gap-3 rounded-card border border-line bg-surface p-4"
+					class="flex max-w-md min-w-64 flex-1 flex-col gap-3 rounded-card border p-4 {col.key ===
+					ctx.activeMember?.id
+						? 'border-accent/60 bg-accent-soft/40'
+						: 'border-line bg-surface'}"
 					aria-label="Aufgaben von {col.member.displayName}"
 				>
 					<header class="flex items-center gap-3">
-						<Avatar member={col.member} size="md" />
-						<div class="min-w-0">
-							<p class="text-xl font-bold break-words hyphens-auto">{col.member.displayName}</p>
-							<p class="font-bold text-star tabular-nums">⭐ {data.points[col.member.id] ?? 0}</p>
+						<Avatar member={col.member} size="lg" />
+						<div class="min-w-0 grow">
+							<p class="text-2xl leading-tight font-bold break-words hyphens-auto">
+								{col.member.displayName}
+							</p>
+							<p class="text-xl font-bold text-star tabular-nums">
+								⭐ {data.points[col.member.id] ?? 0}
+							</p>
 						</div>
+						{#if col.allDone}
+							<span
+								class="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-lg font-bold text-on-accent"
+								data-testid="chores-all-done"
+							>
+								<span aria-hidden="true">🎉</span>Fertig
+							</span>
+						{/if}
 					</header>
-					<div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
-						{#each col.tiles as tile (tile.chore.id)}
+					<ScrollMore class="flex flex-col gap-3">
+						{#each openFirst(col.tiles) as tile (tile.chore.id)}
 							{@render tileButton(tile)}
 						{/each}
-					</div>
+					</ScrollMore>
 				</section>
 			{/each}
 			{#if columns.shared.length > 0}
 				<section
-					class="flex w-64 shrink-0 flex-col gap-3 rounded-card border border-dashed border-line-strong/60 bg-surface p-4"
+					class="flex max-w-md min-w-64 flex-1 flex-col gap-3 rounded-card border border-dashed border-line-strong/60 bg-surface p-4"
 					aria-label="Aufgaben für alle"
 				>
-					<header class="flex h-12 items-center gap-3">
+					<header class="flex h-16 items-center gap-3">
 						<span
-							class="flex size-12 items-center justify-center rounded-full bg-raised text-muted"
+							class="flex size-16 items-center justify-center rounded-full bg-raised text-muted"
 							aria-hidden="true"
 						>
-							<Users class="size-6" />
+							<Users class="size-8" />
 						</span>
-						<p class="text-xl font-bold">Wer mag?</p>
+						<p class="text-2xl font-bold">Wer mag?</p>
 					</header>
-					<div class="flex min-h-0 flex-col gap-3 overflow-y-auto">
-						{#each columns.shared as tile (tile.chore.id)}
+					<ScrollMore class="flex flex-col gap-3">
+						{#each openFirst(columns.shared) as tile (tile.chore.id)}
 							{@render tileButton(tile)}
 						{/each}
-					</div>
+					</ScrollMore>
 				</section>
 			{/if}
 		</div>
@@ -156,10 +214,11 @@
 {#snippet tileButton(tile: Tile)}
 	<button
 		type="button"
-		class="relative flex items-center gap-3 rounded-control border p-3 text-left transition-transform active:scale-95 {tile.done
+		class="relative flex min-h-28 shrink-0 items-center gap-4 rounded-control border-2 px-4 py-3 text-left transition active:scale-95 {tile.done
 			? 'border-accent/60 bg-accent-soft'
-			: 'border-line bg-raised'}"
+			: 'border-line bg-raised'} {busy === keyOf(tile) ? 'animate-pulse border-accent' : ''}"
 		onclick={() => tap(tile)}
+		aria-busy={busy === keyOf(tile) || undefined}
 		aria-label="{tile.chore.title}{tile.bloom
 			? ', Gewohnheit'
 			: tile.chore.points
@@ -167,27 +226,31 @@
 				: ''}{tile.done ? `, erledigt von ${nameOf(tile.done.memberId)}` : ''}"
 		data-testid="chore-tile"
 	>
-		<span class="text-4xl {tile.done ? 'opacity-60' : ''}" aria-hidden="true">
+		<span class="text-5xl leading-none {tile.done ? 'opacity-50' : ''}" aria-hidden="true">
 			{tile.chore.icon}
 		</span>
 		<span class="min-w-0 grow">
-			<span class="block text-lg leading-tight font-semibold {tile.done ? 'text-muted' : ''}">
+			<span
+				class="block text-xl leading-tight font-semibold break-words hyphens-auto {tile.done
+					? 'text-muted line-through decoration-2'
+					: ''}"
+			>
 				{tile.chore.title}
 			</span>
 			{#if tile.bloom}
-				<span class="text-sm font-semibold text-accent">{tile.bloom} Gewohnheit</span>
+				<span class="text-lg font-semibold text-accent">{tile.bloom} Gewohnheit</span>
 			{:else if tile.chore.points}
-				<span class="text-sm font-bold text-star tabular-nums">⭐ {tile.chore.points}</span>
+				<span class="text-lg font-bold text-star tabular-nums">⭐ {tile.chore.points}</span>
 			{/if}
 		</span>
-		{#if tile.done}
-			<span
-				class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
-				aria-hidden="true"
-			>
-				<Check class="size-5" strokeWidth={3} />
-			</span>
-		{/if}
+		<span
+			class="flex size-12 shrink-0 items-center justify-center rounded-full border-2 {tile.done
+				? 'border-accent bg-accent text-on-accent'
+				: 'border-line-strong text-transparent'}"
+			aria-hidden="true"
+		>
+			<Check class="size-7" strokeWidth={3} />
+		</span>
 	</button>
 {/snippet}
 
@@ -196,7 +259,7 @@
 	method="POST"
 	action="?/complete"
 	class="hidden"
-	{@attach enhanced(kioskSubmit(ctx, celebrate))}
+	{@attach enhanced(completeSubmit())}
 >
 	<input type="hidden" name="choreId" value={pending.choreId} />
 	<input type="hidden" name="forMemberId" value={pending.forMemberId} />
