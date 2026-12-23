@@ -25,6 +25,7 @@
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
 	import Screensaver from '#lib/components/Screensaver.svelte';
 	import { saverDue, type SaverData } from '#lib/screensaver.js';
+	import { brightnessFor, dayPhase } from '#lib/daypart.js';
 	import { inWindow, type MorningView } from '#lib/morning.js';
 	import { localTime } from '#lib/time.js';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
@@ -37,7 +38,7 @@
 		type SessionResult
 	} from '#lib/kiosk.js';
 	import { LiveConnection } from '#lib/live.svelte.js';
-	import { greetingFor, hourIn, isNightHour, localDate } from '#lib/time.js';
+	import { greetingFor, hourIn, localDate } from '#lib/time.js';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -53,6 +54,8 @@
 	const SAVER_REFRESH_MS = 10 * 60_000;
 	/** Sicherheitsnetz, falls Live-Updates ausfallen */
 	const REFRESH_EVERY_MS = 5 * 60_000;
+	/** Erst so lange ohne Live-Verbindung melden – kurzes Neuverbinden ist kein Ausfall */
+	const OFFLINE_AFTER_MS = 15_000;
 
 	type NavItem = {
 		href: string;
@@ -94,6 +97,13 @@
 	);
 
 	let now = $state(new Date());
+	/** Uhrzeit der Familie („HH:MM“) */
+	const clock = $derived(localTime(now, data.family.timezone));
+	/** Seit wann keine Live-Verbindung (null: verbunden) und wann zuletzt aktuell */
+	let offlineSince = $state<number | null>(null);
+	let freshAt = $state(Date.now());
+	/** Das Gerät selbst hat kein Netz (WLAN) – dann liegt es nicht am Server */
+	let deviceOffline = $state(false);
 	let pinFor = $state<string | null>(null);
 	/** Gesicht zeigen: offen; mit memberId nur für diese Person prüfen */
 	/** Anmelden per Gesicht oder Stimme (mit memberId: nur diese Person prüfen) */
@@ -131,6 +141,22 @@
 			inWindow(morning.window, localTime(now, data.family.timezone))
 		);
 	});
+	/** Tag, Abend (warm, gedimmt) oder Nacht (nur Ampel und Uhr) */
+	const daypart = $derived(
+		dayPhase({
+			now: clock,
+			nightStart: data.screensaver.nightStart,
+			nightEnd: data.screensaver.nightEnd,
+			bedtimes: data.bedtimes,
+			ampelWaiting: ampel.some((a) => a.state !== 'green')
+		})
+	);
+	const night = $derived(daypart.phase === 'night' && !morningShown);
+	/** Farbpalette des ganzen Kiosk: morgens mit Aufbruch immer die Tagespalette */
+	const palette = $derived(night ? 'night' : morningShown ? 'day' : daypart.phase);
+	const offlineShown = $derived(
+		deviceOffline || (offlineSince !== null && now.getTime() - offlineSince > OFFLINE_AFTER_MS)
+	);
 	const pinMember = $derived(data.members.find((m) => m.id === pinFor) ?? null);
 	const faceMember = $derived(data.members.find((m) => m.id === scanFor?.memberId) ?? null);
 	$effect(() => {
@@ -172,6 +198,48 @@
 	$effect(() => live.start());
 
 	$effect(() => {
+		const update = () => (deviceOffline = !navigator.onLine);
+		update();
+		window.addEventListener('online', update);
+		window.addEventListener('offline', update);
+		return () => {
+			window.removeEventListener('online', update);
+			window.removeEventListener('offline', update);
+		};
+	});
+
+	/**
+	 * Gerätehelligkeit über Fully Kiosk: abends dunkler, nachts fast aus (ein schwarzer
+	 * Hintergrund allein reicht beim TFT-Display nicht). Tagsüber gilt wieder die eigene
+	 * Einstellung des Geräts.
+	 */
+	let dayBrightness: number | null = null;
+	let setBrightness: number | null = null;
+	$effect(() => {
+		const phase = palette;
+		const { late } = daypart;
+		const off = dimmed;
+		const f = fully();
+		if (!f?.setScreenBrightness || !f.getScreenBrightness) return;
+		try {
+			const current = Number(f.getScreenBrightness());
+			// Selbst verstellt (oder noch nie von uns gesetzt): das ist die Helligkeit am Tag
+			if (setBrightness === null || current !== setBrightness) dayBrightness = current;
+			const day = dayBrightness ?? current;
+			if (phase === 'day') {
+				if (setBrightness !== null && current !== day) f.setScreenBrightness(day);
+				setBrightness = null;
+			} else {
+				const target = brightnessFor(phase, late, day, off);
+				if (target !== current) f.setScreenBrightness(target);
+				setBrightness = target;
+			}
+		} catch {
+			// Ohne Fully-Schnittstelle bleibt die Helligkeit, wie sie ist
+		}
+	});
+
+	$effect(() => {
 		const tick = setInterval(() => {
 			now = new Date();
 			const t = now.getTime();
@@ -183,12 +251,11 @@
 					void kioskSession('PUT');
 				}
 			}
-			const night = isNightHour(
-				hourIn(now, data.family.timezone),
-				data.screensaver.nightStart,
-				data.screensaver.nightEnd
-			);
-			dimmed = idle > NIGHT_DIM_AFTER_MS && night && !morningShown;
+			if (live.connected) {
+				offlineSince = null;
+				freshAt = t;
+			} else offlineSince ??= t;
+			dimmed = idle > NIGHT_DIM_AFTER_MS && night;
 			if (saver && (night || data.screensaver.minutes === 0 || data.screensaver.photos === 0)) {
 				saver = null;
 			} else if (saver && t - saverLoadedAt > SAVER_REFRESH_MS) {
@@ -238,7 +305,11 @@
 		if (!fully()?.bind) void morningHello();
 	}
 
-	type Fully = { bind?: (event: string, code: string) => void };
+	type Fully = {
+		bind?: (event: string, code: string) => void;
+		getScreenBrightness?: () => number | string;
+		setScreenBrightness?: (value: number) => void;
+	};
 	function fully() {
 		return (window as unknown as { fully?: Fully }).fully;
 	}
@@ -419,291 +490,400 @@
 
 <svelte:window onpointerdown={onActivity} onkeydown={wake} />
 
-<div
-	class="flex h-screen overflow-hidden bg-canvas text-fg select-none"
-	style="touch-action: manipulation;"
-	oncontextmenu={(e) => e.preventDefault()}
-	role="presentation"
->
-	<nav
-		class="flex w-28 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 {denseNav
-			? 'gap-0.5 py-2'
-			: compactNav
-				? 'gap-1 py-3'
-				: 'gap-2 py-5'}"
-		aria-label="Bereiche"
+<!-- Farbpalette je Tageszeit für alles darunter (auch Dialoge und Bildschirmschoner) -->
+<div class="kiosk contents" data-phase={palette} data-late={daypart.late}>
+	<div
+		class="frame flex h-screen overflow-hidden bg-canvas text-fg select-none"
+		style="touch-action: manipulation;"
+		oncontextmenu={(e) => e.preventDefault()}
+		role="presentation"
 	>
-		{#each NAV as item (item.href)}
-			<a
-				href={item.href}
-				class="relative flex flex-col items-center rounded-card font-bold transition-colors active:scale-95 {denseNav
-					? 'gap-0.5 py-1.5 text-xs'
-					: compactNav
-						? 'gap-1 py-2 text-sm'
-						: 'gap-1.5 py-3 text-sm'} {isCurrent(item.href)
-					? 'bg-accent-soft text-accent'
-					: 'text-muted active:bg-raised'}"
-				aria-current={isCurrent(item.href) ? 'page' : undefined}
-			>
-				{#if isCurrent(item.href)}<span
-						class="absolute top-3 bottom-3 -left-3 w-1 rounded-r-full bg-accent"
-						aria-hidden="true"
-					></span>{/if}
-				<item.icon
-					class={denseNav ? 'size-6' : compactNav ? 'size-7' : 'size-8'}
-					strokeWidth={isCurrent(item.href) ? 2.25 : 1.75}
-					aria-hidden="true"
-				/>
-				{item.label}
-				{#if item.badge && data.badges[item.badge] > 0}
-					<span
-						class="absolute top-1.5 right-2 min-w-6 rounded-full bg-danger px-1.5 text-center text-xs leading-6 font-bold text-on-accent tabular-nums"
-						data-testid="badge-{item.badge}"
-					>
-						{data.badges[item.badge]}
-					</span>
-				{/if}
-			</a>
-		{/each}
-	</nav>
-
-	<div class="flex min-w-0 grow flex-col gap-5 p-6 pb-4">
-		<header class="flex items-start justify-between gap-4">
-			<div class="shrink-0">
-				<p class="flex items-center gap-2 text-lg font-semibold text-muted">
-					{data.family.name}
-					{#if !live.connected}
-						<span
-							class="inline-flex items-center gap-1 rounded-full border border-warn/40 bg-warn-soft px-2.5 py-0.5 text-sm text-warn"
-							title="Keine Live-Verbindung"
-						>
-							<WifiOff class="size-3.5" aria-hidden="true" />offline
-						</span>
-					{/if}
-				</p>
-				<h1
-					class="mt-1 font-bold whitespace-nowrap {page.url.pathname === '/kiosk'
-						? 'text-5xl'
-						: 'text-3xl'}"
+		<nav
+			class="flex w-28 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 {denseNav
+				? 'gap-0.5 py-2'
+				: compactNav
+					? 'gap-1 py-3'
+					: 'gap-2 py-5'}"
+			aria-label="Bereiche"
+		>
+			{#each NAV as item (item.href)}
+				<a
+					href={item.href}
+					class="relative flex flex-col items-center rounded-card font-bold transition-colors active:scale-95 {denseNav
+						? 'gap-0.5 py-1.5 text-xs'
+						: compactNav
+							? 'gap-1 py-2 text-sm'
+							: 'gap-1.5 py-3 text-sm'} {isCurrent(item.href)
+						? 'bg-accent-soft text-accent'
+						: 'text-muted active:bg-raised'}"
+					aria-current={isCurrent(item.href) ? 'page' : undefined}
 				>
-					{#if birthdayToday && activeMember}
-						Alles Gute, {activeMember.displayName}! <span aria-hidden="true">🎂</span>
-					{:else}
-						{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
-					{/if}
-				</h1>
-			</div>
-			<div class="flex shrink-0 items-start gap-4">
-				{#if data.voice.enabled}
-					<VoiceControl
-						bind:this={voiceControl}
-						ontimer={(seconds: number, label: string) =>
-							(timer = { total: seconds, endsAt: Date.now() + seconds * 1000, label, rang: false })}
-						config={data.voice}
-						onnavigate={(target: string) => void goto(target)}
-						onactivity={wake}
-						onchanged={() => void invalidateAll()}
+					{#if isCurrent(item.href)}<span
+							class="absolute top-3 bottom-3 -left-3 w-1 rounded-r-full bg-accent"
+							aria-hidden="true"
+						></span>{/if}
+					<item.icon
+						class={denseNav ? 'size-6' : compactNav ? 'size-7' : 'size-8'}
+						strokeWidth={isCurrent(item.href) ? 2.25 : 1.75}
+						aria-hidden="true"
 					/>
-				{/if}
-				<Clock timezone={data.family.timezone} {now} />
-			</div>
-		</header>
-
-		<main class="flex min-h-0 grow flex-col">
-			{@render children()}
-		</main>
-
-		<footer class="flex items-center gap-4 rounded-card border border-line bg-surface px-5 py-2.5">
-			<p class="w-28 shrink-0 text-lg font-semibold text-muted">
-				{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
-			</p>
-			<div class="flex grow gap-4 overflow-x-auto">
-				{#if !activeMember && data.face.members.length}
-					<button
-						type="button"
-						class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
-						onclick={() => (scanFor = { kind: 'face', memberId: null })}
-						data-testid="face-login"
-					>
+					{item.label}
+					{#if item.badge && data.badges[item.badge] > 0}
 						<span
-							class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+							class="absolute top-1.5 right-2 min-w-6 rounded-full bg-danger px-1.5 text-center text-xs leading-6 font-bold text-on-accent tabular-nums"
+							data-testid="badge-{item.badge}"
 						>
-							<ScanFace class="size-7" aria-hidden="true" />
+							{data.badges[item.badge]}
 						</span>
-						<span class="text-base leading-tight font-semibold">Gesicht</span>
-					</button>
-				{/if}
-				{#if !activeMember && data.voiceId.members.length}
-					<button
-						type="button"
-						class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
-						onclick={() => (scanFor = { kind: 'voice', memberId: null })}
-						data-testid="voice-login"
-					>
-						<span
-							class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
-						>
-							<AudioLines class="size-7" aria-hidden="true" />
-						</span>
-						<span class="text-base leading-tight font-semibold">Stimme</span>
-					</button>
-				{/if}
-				{#each data.members as member (member.id)}
-					<button
-						type="button"
-						class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95 {member.id ===
-						activeMember?.id
-							? 'bg-accent-soft ring-1 ring-accent/50'
-							: ''}"
-						aria-pressed={member.id === activeMember?.id}
-						onclick={() => void selectMember(member)}
-						data-testid="member-{member.displayName}"
-					>
-						<span class="relative">
-							<Avatar {member} size="md" />
-							{#if data.points[member.id] !== undefined}
+					{/if}
+				</a>
+			{/each}
+		</nav>
+
+		<div class="flex min-w-0 grow flex-col gap-5 p-6 pb-4">
+			<header class="flex items-start justify-between gap-4">
+				<div class="shrink-0">
+					<p class="flex items-center gap-2 text-lg font-semibold text-muted">
+						{data.family.name}
+						<span role="status" class="contents">
+							{#if offlineShown}
 								<span
-									class="absolute -right-4 -bottom-1 rounded-full border border-line bg-canvas px-1.5 text-sm font-bold text-star tabular-nums"
-									data-testid="footer-points-{member.displayName}"
+									class="inline-flex items-center gap-1.5 rounded-full border border-warn/60 bg-warn-soft px-3 py-0.5 text-base text-warn"
+									title={deviceOffline
+										? 'Das Tablet ist nicht im WLAN. Es zeigt den letzten Stand und lädt neu, sobald das Netz zurück ist.'
+										: 'Der Server antwortet gerade nicht. Das Tablet zeigt den letzten Stand und verbindet sich von selbst neu.'}
+									data-testid="kiosk-offline"
 								>
-									⭐ {data.points[member.id]}
+									<WifiOff class="size-4" aria-hidden="true" />
+									{deviceOffline ? 'Kein WLAN' : 'Verbinde neu …'}
+									<span class="font-normal">
+										· Stand: {localTime(new Date(freshAt), data.family.timezone)}
+									</span>
 								</span>
 							{/if}
 						</span>
-						<span class="w-full text-base leading-tight font-semibold break-words hyphens-auto">
-							{member.displayName}
-						</span>
+					</p>
+					<h1
+						class="mt-1 font-bold whitespace-nowrap {page.url.pathname === '/kiosk'
+							? 'text-5xl'
+							: 'text-3xl'}"
+					>
+						{#if birthdayToday && activeMember}
+							Alles Gute, {activeMember.displayName}! <span aria-hidden="true">🎂</span>
+						{:else}
+							{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
+						{/if}
+					</h1>
+				</div>
+				<div class="flex shrink-0 items-start gap-4">
+					{#if data.voice.enabled}
+						<VoiceControl
+							bind:this={voiceControl}
+							ontimer={(seconds: number, label: string) =>
+								(timer = {
+									total: seconds,
+									endsAt: Date.now() + seconds * 1000,
+									label,
+									rang: false
+								})}
+							config={data.voice}
+							onnavigate={(target: string) => void goto(target)}
+							onactivity={wake}
+							onchanged={() => void invalidateAll()}
+						/>
+					{/if}
+					<Clock timezone={data.family.timezone} {now} />
+				</div>
+			</header>
+
+			<main class="flex min-h-0 grow flex-col">
+				{@render children()}
+			</main>
+
+			<footer
+				class="flex items-center gap-4 rounded-card border border-line bg-surface px-5 py-2.5"
+			>
+				<p class="w-28 shrink-0 text-lg font-semibold text-muted">
+					{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
+				</p>
+				<div class="flex grow gap-4 overflow-x-auto">
+					{#if !activeMember && data.face.members.length}
+						<button
+							type="button"
+							class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
+							onclick={() => (scanFor = { kind: 'face', memberId: null })}
+							data-testid="face-login"
+						>
+							<span
+								class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+							>
+								<ScanFace class="size-7" aria-hidden="true" />
+							</span>
+							<span class="text-base leading-tight font-semibold">Gesicht</span>
+						</button>
+					{/if}
+					{#if !activeMember && data.voiceId.members.length}
+						<button
+							type="button"
+							class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
+							onclick={() => (scanFor = { kind: 'voice', memberId: null })}
+							data-testid="voice-login"
+						>
+							<span
+								class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+							>
+								<AudioLines class="size-7" aria-hidden="true" />
+							</span>
+							<span class="text-base leading-tight font-semibold">Stimme</span>
+						</button>
+					{/if}
+					{#each data.members as member (member.id)}
+						<button
+							type="button"
+							class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95 {member.id ===
+							activeMember?.id
+								? 'bg-accent-soft ring-1 ring-accent/50'
+								: ''}"
+							aria-pressed={member.id === activeMember?.id}
+							onclick={() => void selectMember(member)}
+							data-testid="member-{member.displayName}"
+						>
+							<span class="relative">
+								<Avatar {member} size="md" />
+								{#if data.points[member.id] !== undefined}
+									<span
+										class="absolute -right-4 -bottom-1 rounded-full border border-line bg-canvas px-1.5 text-sm font-bold text-star tabular-nums"
+										data-testid="footer-points-{member.displayName}"
+									>
+										⭐ {data.points[member.id]}
+									</span>
+								{/if}
+							</span>
+							<span class="w-full text-base leading-tight font-semibold break-words hyphens-auto">
+								{member.displayName}
+							</span>
+						</button>
+					{/each}
+				</div>
+				{#if activeMember}
+					<button
+						type="button"
+						class="btn-secondary min-h-14 shrink-0 px-5 text-lg"
+						onclick={() => void signOut()}
+					>
+						<LogOut class="size-5" aria-hidden="true" />Abmelden
 					</button>
-				{/each}
-			</div>
-			{#if activeMember}
-				<button
-					type="button"
-					class="btn-secondary min-h-14 shrink-0 px-5 text-lg"
-					onclick={() => void signOut()}
-				>
-					<LogOut class="size-5" aria-hidden="true" />Abmelden
-				</button>
-			{/if}
-		</footer>
+				{/if}
+			</footer>
+		</div>
 	</div>
+
+	{#if saver}
+		<Screensaver
+			data={saver}
+			seconds={data.screensaver.seconds}
+			{now}
+			timezone={data.family.timezone}
+			dim={palette === 'evening'}
+			onwake={wake}
+		/>
+	{/if}
+
+	{#if timer}
+		<TimerDisc
+			total={timer.total}
+			endsAt={timer.endsAt}
+			label={timer.label}
+			{now}
+			onclose={() => (timer = null)}
+		/>
+	{/if}
+
+	{#if dimmed}
+		<!--
+		Nachtansicht: nur Ampel und Uhr, gedimmtes Amber auf Schwarz, keine Animation.
+		Das erste Antippen weckt nur auf (in der Nachtpalette), öffnet aber nichts.
+	-->
+		<div
+			class="fixed inset-0 z-[80] flex flex-col items-center justify-center gap-10 bg-black"
+			style="color: #b07a1e;"
+			data-testid="night-dim"
+			onpointerdown={(e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				onActivity();
+			}}
+			role="presentation"
+		>
+			{#if ampel.length}
+				<AmpelLights entries={ampel} />
+			{/if}
+			<p
+				class="leading-none font-semibold tabular-nums {ampel.length
+					? 'text-[8rem]'
+					: 'text-[11rem]'}"
+				data-testid="night-clock"
+			>
+				{clock}
+			</p>
+		</div>
+	{/if}
+
+	{#if notice}
+		<div
+			class="pointer-events-none fixed top-36 left-1/2 z-[60] -translate-x-1/2 rounded-card border border-line-strong bg-overlay px-6 py-4 text-lg text-fg shadow-2xl shadow-black/60"
+			role="status"
+		>
+			{notice}
+		</div>
+	{/if}
+
+	{#if scanFor}
+		{#key scanFor}
+			{#if scanFor.kind === 'face'}
+				<FaceScan
+					mode="recognize"
+					large
+					title={scanTitle}
+					onshots={scanShots}
+					onclose={closeScan}
+					fallback={pinFallback}
+				/>
+			{:else}
+				<VoiceScan
+					mode="recognize"
+					large
+					title={scanTitle}
+					embedUrl="/kiosk/voice/embed"
+					onshots={scanShots}
+					onclose={closeScan}
+					fallback={pinFallback}
+				/>
+			{/if}
+		{/key}
+	{/if}
+
+	{#if faceEnroll}
+		{#key faceEnroll.token}
+			{#if faceEnroll.kind === 'face'}
+				<FaceScan
+					mode="enroll"
+					large
+					title="{faceEnroll.name}: Gesicht einlernen"
+					onshots={enrollShots}
+					onclose={closeEnroll}
+				/>
+			{:else}
+				<VoiceScan
+					mode="enroll"
+					large
+					name={faceEnroll.name}
+					title="{faceEnroll.name}: Stimme einlernen"
+					embedUrl="/kiosk/voice/embed"
+					onshots={enrollShots}
+					onclose={closeEnroll}
+				/>
+			{/if}
+		{/key}
+	{/if}
+
+	{#if pinMember}
+		{#key pinAttempt}
+			<PinPad
+				member={pinMember}
+				error={pinError}
+				shake={pinAttempt > 0}
+				onclose={() => {
+					pinFor = null;
+					afterSignIn = null;
+				}}
+				onresult={(result: SessionResult) => {
+					if (result.ok) void signedIn();
+					else {
+						pinError = result.error ?? 'Anmeldung fehlgeschlagen.';
+						pinAttempt++;
+					}
+				}}
+			/>
+		{/key}
+	{/if}
 </div>
 
-{#if saver}
-	<Screensaver
-		data={saver}
-		seconds={data.screensaver.seconds}
-		{now}
-		timezone={data.family.timezone}
-		onwake={wake}
-	/>
-{/if}
+<style>
+	/*
+	 * Abend (ab 3 Stunden vor der frühesten Schlafenszeit, Richtlinien D5/TZ11): wärmere,
+	 * ruhigere Flächen; Akzente und Hinweise Sand/Pfirsich statt Salbei, Blau und Cyan.
+	 * Kontraste geprüft: Text ≥ 4,5:1 auf allen Flächen.
+	 */
+	.kiosk[data-phase='evening'] {
+		--color-canvas: #15130f;
+		--color-surface: #1c1915;
+		--color-raised: #26221c;
+		--color-overlay: #2e2922;
+		--color-line: #332d25;
+		--color-line-strong: #81786a;
+		--color-fg: #e6dfd1;
+		--color-muted: #bcb09d;
+		--color-subtle: #a09482;
+		--color-accent: #e2bb86;
+		--color-accent-strong: #ecd0a8;
+		--color-on-accent: #1a140c;
+		--color-accent-soft: #2e2519;
+		--color-info: #eaa98a;
+		--color-info-soft: #30221b;
+		--color-note-blue: #d9a9c9;
+		--color-note-blue-soft: #2b1f26;
+		--color-bin-paper: #d9a9c9;
+		--color-bin-paper-soft: #2b1f26;
+	}
 
-{#if timer}
-	<TimerDisc
-		total={timer.total}
-		endsAt={timer.endsAt}
-		label={timer.label}
-		{now}
-		onclose={() => (timer = null)}
-	/>
-{/if}
-
-{#if dimmed}
-	<!-- Nachtmodus: Uhr bleibt lesbar, das erste Antippen weckt nur auf -->
-	<div
-		class="fixed inset-0 z-[80] bg-black/75 transition-opacity duration-1000"
-		data-testid="night-dim"
-		onpointerdown={(e) => {
-			e.preventDefault();
-			e.stopPropagation();
-			onActivity();
-		}}
-		role="presentation"
-	>
-		{#if ampel.length}
-			<div class="absolute inset-x-0 bottom-10 flex justify-center opacity-90">
-				<AmpelLights entries={ampel} />
-			</div>
-		{/if}
-	</div>
-{/if}
-
-{#if notice}
-	<div
-		class="pointer-events-none fixed top-36 left-1/2 z-[60] -translate-x-1/2 rounded-card border border-line-strong bg-overlay px-6 py-4 text-lg text-fg shadow-2xl shadow-black/60"
-		role="status"
-	>
-		{notice}
-	</div>
-{/if}
-
-{#if scanFor}
-	{#key scanFor}
-		{#if scanFor.kind === 'face'}
-			<FaceScan
-				mode="recognize"
-				large
-				title={scanTitle}
-				onshots={scanShots}
-				onclose={closeScan}
-				fallback={pinFallback}
-			/>
-		{:else}
-			<VoiceScan
-				mode="recognize"
-				large
-				title={scanTitle}
-				embedUrl="/kiosk/voice/embed"
-				onshots={scanShots}
-				onclose={closeScan}
-				fallback={pinFallback}
-			/>
-		{/if}
-	{/key}
-{/if}
-
-{#if faceEnroll}
-	{#key faceEnroll.token}
-		{#if faceEnroll.kind === 'face'}
-			<FaceScan
-				mode="enroll"
-				large
-				title="{faceEnroll.name}: Gesicht einlernen"
-				onshots={enrollShots}
-				onclose={closeEnroll}
-			/>
-		{:else}
-			<VoiceScan
-				mode="enroll"
-				large
-				name={faceEnroll.name}
-				title="{faceEnroll.name}: Stimme einlernen"
-				embedUrl="/kiosk/voice/embed"
-				onshots={enrollShots}
-				onclose={closeEnroll}
-			/>
-		{/if}
-	{/key}
-{/if}
-
-{#if pinMember}
-	{#key pinAttempt}
-		<PinPad
-			member={pinMember}
-			error={pinError}
-			shake={pinAttempt > 0}
-			onclose={() => {
-				pinFor = null;
-				afterSignIn = null;
-			}}
-			onresult={(result: SessionResult) => {
-				if (result.ok) void signedIn();
-				else {
-					pinError = result.error ?? 'Anmeldung fehlgeschlagen.';
-					pinAttempt++;
-				}
-			}}
-		/>
-	{/key}
-{/if}
+	/*
+	 * Nacht nach dem Antippen (Richtlinien N7, N13): Schwarz und Amber, kein Weiß, kein Blau,
+	 * kein Grün. Nach kurzer Ruhe übernimmt wieder die Nachtansicht mit Ampel und Uhr.
+	 */
+	.kiosk[data-phase='night'] {
+		--color-canvas: #000;
+		--color-surface: #0c0906;
+		--color-raised: #16110a;
+		--color-overlay: #1e170e;
+		--color-line: #2a1f10;
+		--color-line-strong: #8a6526;
+		--color-fg: #c08a3e;
+		--color-muted: #ae7c32;
+		--color-subtle: #ae7c32;
+		--color-accent: #d98a3a;
+		--color-accent-strong: #e09a50;
+		--color-on-accent: #000;
+		--color-accent-soft: #20150a;
+		--color-danger: #ff6b5b;
+		--color-danger-soft: #2a0e0a;
+		--color-warn: #d49a45;
+		--color-warn-soft: #221808;
+		--color-success: #d49a45;
+		--color-success-soft: #1a1208;
+		--color-info: #d49a45;
+		--color-info-soft: #1a1208;
+		--color-star: #d49a45;
+		--color-note-yellow: #ae7c32;
+		--color-note-yellow-soft: #16110a;
+		--color-note-pink: #ae7c32;
+		--color-note-pink-soft: #16110a;
+		--color-note-blue: #ae7c32;
+		--color-note-blue-soft: #16110a;
+		--color-note-green: #ae7c32;
+		--color-note-green-soft: #16110a;
+		--color-bin-rest: #ae7c32;
+		--color-bin-bio: #ae7c32;
+		--color-bin-paper: #ae7c32;
+		--color-bin-plastic: #ae7c32;
+		--color-bin-glass: #ae7c32;
+		--color-bin-bulky: #ae7c32;
+		--color-bin-other: #ae7c32;
+	}
+	/* Bunte Bilder und Emojis nachts warm und gedämpft statt hell und blau */
+	.kiosk[data-phase='night'] .frame :global(img),
+	.kiosk[data-phase='night'] .frame :global([role='img']:not(svg)),
+	.kiosk[data-phase='night'] .frame :global([aria-hidden='true']:not(svg)) {
+		filter: sepia(1) saturate(0.6) brightness(0.6);
+	}
+</style>

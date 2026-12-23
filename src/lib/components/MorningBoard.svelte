@@ -11,12 +11,15 @@
 		morning,
 		members,
 		now,
+		only = null,
 		ontoggle,
 		onclose
 	}: {
 		morning: MorningView;
 		members: Member[];
 		now: Date;
+		/** Angemeldetes Kind: nur die eigene Karte (groß), die anderen nur als Zeile */
+		only?: string | null;
 		ontoggle: (memberId: string, kind: 'steps' | 'packed', key: string) => Promise<void>;
 		onclose: () => void;
 	} = $props();
@@ -37,8 +40,21 @@
 		})
 	);
 	type Child = (typeof children)[number];
-	const going = $derived(children.filter((c) => c.leaveAt));
-	const free = $derived(children.filter((c) => !c.leaveAt));
+	const goingAll = $derived(children.filter((c) => c.leaveAt));
+	/** Wer angemeldet ist und heute losmuss, sieht nur sich – sonst alle */
+	const going = $derived(
+		goingAll.some((c) => c.memberId === only)
+			? goingAll.filter((c) => c.memberId === only)
+			: goingAll
+	);
+	const free = $derived(children.filter((c) => !c.leaveAt && (!only || c.memberId === only)));
+
+	/** „noch“ klein, die Zeit groß – aus 2 m lesbar */
+	function split(label: string) {
+		return label.startsWith('noch ')
+			? { pre: 'noch', main: label.slice(5) }
+			: { pre: null, main: label };
+	}
 
 	function isDone(memberId: string, kind: string, key: string, done: boolean) {
 		return pending[`${memberId}|${kind}|${key}`]?.done ?? done;
@@ -82,8 +98,8 @@
 	const C = 2 * Math.PI * 25;
 </script>
 
-<section class="flex min-h-0 grow flex-col gap-4" aria-labelledby="morning-heading">
-	<div class="flex items-center justify-between">
+<section class="flex min-h-0 grow flex-col gap-3" aria-labelledby="morning-heading">
+	<div class="flex items-center justify-between gap-4">
 		<h2 id="morning-heading" class="text-3xl font-bold">
 			Bis zum Losgehen <span aria-hidden="true">🎒</span>
 		</h2>
@@ -131,7 +147,9 @@
 		<header class="flex items-center gap-3">
 			<Avatar member={child.member} size="lg" />
 			<div class="min-w-0 grow">
-				<p class="text-2xl font-bold break-words hyphens-auto">{child.member.displayName}</p>
+				<p class="text-2xl font-bold break-words hyphens-auto @2xl:text-3xl">
+					{child.member.displayName}
+				</p>
 				<p class="text-lg text-muted" data-testid="morning-leave">
 					Los um <span class="font-bold text-fg tabular-nums">{child.leaveAt}</span>
 					{#if child.eventTitle}<span class="block text-base">wegen {child.eventTitle}</span>{/if}
@@ -143,14 +161,16 @@
 							: 'text-muted'}"
 						data-testid="morning-bring"
 					>
-						🚸 {child.bring.status === 'open'
+						<span aria-hidden="true">🚸</span>
+						{child.bring.status === 'open'
 							? 'Wer bringt dich? Noch offen!'
 							: `${members.find((m) => m.id === child.bring?.escortId)?.displayName ?? 'Jemand'} bringt dich`}
 					</p>
 				{/if}
 			</div>
+			<!-- Das Wichtigste am Morgen: wie lange noch – Scheibe für Kinder, Zahl für alle -->
 			<div
-				class="flex shrink-0 flex-col items-center {disc.tone === 'now'
+				class="flex shrink-0 items-center gap-3 {disc.tone === 'now'
 					? 'text-danger'
 					: disc.tone === 'soon'
 						? 'text-warn'
@@ -158,7 +178,7 @@
 			>
 				<svg
 					viewBox="0 0 100 100"
-					class="size-20"
+					class="size-16 shrink-0 @2xl:size-24"
 					role="img"
 					aria-label="{remainingLabel(disc.minutes)} bis zum Losgehen"
 				>
@@ -174,59 +194,80 @@
 						transform="rotate(-90 50 50)"
 					/>
 				</svg>
-				<span class="text-base font-bold whitespace-nowrap" data-testid="morning-remaining">
-					{remainingLabel(disc.minutes)}
-				</span>
+				<p class="leading-none whitespace-nowrap" data-testid="morning-remaining">
+					{#if split(remainingLabel(disc.minutes)).pre}
+						<span class="block text-lg font-semibold">noch</span>
+					{/if}
+					<span
+						class="block font-bold tabular-nums {disc.minutes >= 60
+							? 'text-3xl @2xl:text-5xl'
+							: 'text-4xl @2xl:text-6xl'}"
+					>
+						{split(remainingLabel(disc.minutes)).main}
+					</span>
+				</p>
 			</div>
 		</header>
 
-		<!-- Breit (ein Kind): Fahrplan links, Mitnehmen rechts -->
-		<div class="grid gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] @2xl:items-start">
-			{#if child.steps.length}
-				<div>
-					<p class="mb-1.5 eyebrow">
-						Fahrplan · {doneCount} von {child.steps.length}
-					</p>
-					<ol class="space-y-2">
-						{#each child.steps as step (step.id)}
-							{@render stepRow(child, step, isDone(child.memberId, 'steps', step.id, step.done))}
-						{/each}
-					</ol>
-				</div>
-			{/if}
+		{#if child.steps.length}
+			<div>
+				<p class="mb-1.5 eyebrow">
+					Fahrplan · {doneCount} von {child.steps.length}
+				</p>
+				<!-- Kacheln: großes Bild, Wort darunter – auch für Kinder, die noch nicht lesen -->
+				<ol class="grid grid-cols-[repeat(auto-fit,minmax(7.25rem,1fr))] gap-2.5 @2xl:gap-4">
+					{#each child.steps as step (step.id)}
+						{@render stepTile(child, step, isDone(child.memberId, 'steps', step.id, step.done))}
+					{/each}
+				</ol>
+			</div>
+		{/if}
 
-			{#if child.pack.length}
-				<div>
-					<p class="mb-1.5 eyebrow">Mitnehmen</p>
-					<ul class="space-y-2">
-						{#each child.pack as item (item.key)}
-							{@render packRow(child, item, isDone(child.memberId, 'packed', item.key, item.done))}
-						{/each}
-					</ul>
-				</div>
-			{/if}
-		</div>
+		{#if child.pack.length}
+			<div>
+				<p class="mb-1.5 eyebrow">Mitnehmen</p>
+				<ul class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2.5">
+					{#each child.pack as item (item.key)}
+						{@render packRow(child, item, isDone(child.memberId, 'packed', item.key, item.done))}
+					{/each}
+				</ul>
+			</div>
+		{/if}
 	</article>
 {/snippet}
 
-{#snippet stepRow(child: Child, step: Child['steps'][number], done: boolean)}
+{#snippet stepTile(child: Child, step: Child['steps'][number], done: boolean)}
 	<li>
 		<button
 			type="button"
-			class="flex min-h-14 w-full items-center gap-3 rounded-control border px-3 py-1.5 text-left transition-colors active:scale-[0.98] {done
-				? 'border-success/40 bg-success/10 text-muted'
+			class="relative flex h-full min-h-28 w-full flex-col items-center justify-center gap-1 rounded-control border-2 px-2 py-2 text-center transition-colors active:scale-[0.97] @2xl:min-h-44 {done
+				? 'border-success/60 bg-success-soft text-muted'
 				: 'border-line bg-raised'}"
 			aria-pressed={done}
 			onclick={() => void toggle(child, 'steps', step.id, step.done)}
 			data-testid="morning-step"
 		>
-			<span class="text-4xl" aria-hidden="true">{step.icon}</span>
 			<span
-				class="grow text-xl font-semibold break-words hyphens-auto {done ? 'line-through' : ''}"
+				class="text-5xl leading-none @2xl:text-7xl {done ? 'opacity-50' : ''}"
+				aria-hidden="true"
+			>
+				{step.icon}
+			</span>
+			<span
+				class="text-lg leading-tight font-semibold break-words hyphens-auto @2xl:text-2xl {done
+					? 'line-through'
+					: ''}"
 			>
 				{step.label}
 			</span>
-			{#if done}<Check class="size-8 shrink-0 text-success" aria-hidden="true" />{/if}
+			{#if done}
+				<span
+					class="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-success text-on-accent"
+					aria-hidden="true"
+				>
+					<Check class="size-5" strokeWidth={3} />
+				</span>
+			{/if}
 		</button>
 	</li>
 {/snippet}
@@ -235,21 +276,21 @@
 	<li>
 		<button
 			type="button"
-			class="flex min-h-14 w-full items-center gap-3 rounded-control border-2 px-3 py-1.5 text-left active:scale-[0.98] {packed
-				? 'border-success/40 bg-success/10 text-muted'
+			class="flex min-h-16 w-full items-center gap-3 rounded-control border-2 px-3 py-1.5 text-left active:scale-[0.98] {packed
+				? 'border-success/40 bg-success-soft text-muted'
 				: 'border-warn/60 bg-warn-soft'}"
 			aria-pressed={packed}
 			onclick={() => void toggle(child, 'packed', item.key, item.done)}
 			data-testid="morning-pack"
 		>
-			<span class="text-3xl" aria-hidden="true">{item.icon}</span>
+			<span class="text-4xl" aria-hidden="true">{item.icon}</span>
 			<span class="min-w-0 grow">
 				<span
-					class="block text-lg font-bold break-words hyphens-auto {packed ? 'line-through' : ''}"
+					class="block text-xl font-bold break-words hyphens-auto {packed ? 'line-through' : ''}"
 				>
 					{item.item}
 				</span>
-				<span class="block text-sm text-muted">{item.why}</span>
+				<span class="block text-base text-muted">{item.why}</span>
 			</span>
 			{#if packed}<Check class="size-7 shrink-0 text-success" aria-hidden="true" />{/if}
 		</button>

@@ -3,18 +3,23 @@
 	import { shuffled } from '#lib/photos.js';
 	import type { SaverData } from '#lib/screensaver.js';
 
-	/** Diashow am Tablet. Antippen (oder Sprache) weckt auf. */
+	/**
+	 * Diashow am Tablet. Antippen (oder Sprache) weckt auf.
+	 * `dim`: abends gedimmt und wärmer – keine hellen, blauen Flächen vor dem Schlafengehen.
+	 */
 	let {
 		data,
 		seconds,
 		now,
 		timezone,
+		dim = false,
 		onwake
 	}: {
 		data: SaverData;
 		seconds: number;
 		now: Date;
 		timezone: string;
+		dim?: boolean;
 		onwake: () => void;
 	} = $props();
 
@@ -61,13 +66,18 @@
 
 <button
 	type="button"
-	class="fixed inset-0 z-[75] block cursor-default overflow-hidden bg-black text-left text-white"
+	class="fixed inset-0 z-[75] block cursor-default overflow-hidden bg-black text-left text-fg"
 	aria-label="Bildschirmschoner – antippen zum Aufwecken"
 	data-testid="screensaver"
+	data-dim={dim}
 	onclick={onwake}
 >
 	{#key current}
-		<span class="absolute inset-0" transition:fade={{ duration: 1500 }}>
+		<span
+			class="absolute inset-0"
+			style={dim ? 'filter: brightness(0.5) sepia(0.45) saturate(0.8);' : undefined}
+			transition:fade={{ duration: 1500 }}
+		>
 			<!-- Unscharfer Hintergrund füllt die Ränder bei Hochkant-Fotos -->
 			<img
 				src={src(current)}
@@ -77,7 +87,7 @@
 			<img
 				src={src(current)}
 				alt=""
-				class="absolute inset-0 size-full animate-saver-zoom object-contain"
+				class="absolute inset-0 size-full object-contain motion-safe:animate-saver-zoom"
 				style="animation-duration: {seconds + 2}s"
 				data-testid="saver-photo"
 			/>
@@ -98,7 +108,7 @@
 	>
 		<span class="block">
 			<span
-				class="block text-8xl leading-none font-light tracking-tight tabular-nums drop-shadow-lg"
+				class="block text-[9.5rem] leading-none font-light tracking-tight tabular-nums drop-shadow-lg"
 			>
 				{timeFmt.format(now)}
 			</span>

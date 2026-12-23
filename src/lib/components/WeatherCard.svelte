@@ -4,11 +4,14 @@
 	let {
 		weather,
 		locationName,
-		variant = 'card'
+		variant = 'card',
+		simple = false
 	}: {
 		weather: Weather | null;
 		locationName: string | null;
 		variant?: 'card' | 'kiosk';
+		/** Für Kinder, die noch nicht lesen: Bild, Temperatur und Kleidungs-Tipp, keine Zahlenreihe */
+		simple?: boolean;
 	} = $props();
 
 	const weekday = (date: string) =>
@@ -21,6 +24,11 @@
 {#if !locationName}
 	<p class="text-muted {variant === 'kiosk' ? 'text-lg' : 'text-sm'}">
 		Kein Standort für das Wetter gesetzt.
+		{#if variant === 'kiosk'}
+			<span class="mt-1 block text-base">
+				In der App unter Mehr → Einstellungen den Ort eintragen.
+			</span>
+		{/if}
 	</p>
 {:else if !weather}
 	<p class="text-muted {variant === 'kiosk' ? 'text-lg' : 'text-sm'}">
@@ -37,7 +45,7 @@
 				<p class="mt-1 text-lg break-words hyphens-auto text-muted">{weather.current.label}</p>
 			</div>
 		</div>
-		{#if weather.days[0]}
+		{#if weather.days[0] && !simple}
 			<p class="flex flex-wrap gap-x-3 text-lg text-fg">
 				<span>
 					<span aria-hidden="true">↑</span><span class="sr-only">Höchstens</span>
@@ -61,7 +69,7 @@
 			</p>
 		{/if}
 		{#if weather.hint}
-			<p class="text-lg font-semibold text-info">{weather.hint}</p>
+			<p class="font-semibold text-info {simple ? 'text-xl' : 'text-lg'}">{weather.hint}</p>
 		{/if}
 	</div>
 {:else}

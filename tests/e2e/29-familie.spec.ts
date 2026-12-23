@@ -321,9 +321,13 @@ test('Sprachnachrichten in beide Richtungen', async ({ browser }) => {
 	const audio = await tablet.request.get(`/media/voice/${id}`);
 	expect(audio.headers()['content-type']).toBe('audio/webm');
 	const stranger = await browser.newContext();
-	expect((await stranger.request.get(`http://localhost:4174/media/voice/${id}`)).status()).toBe(
-		401
-	);
+	expect(
+		(
+			await stranger.request.get(
+				`http://localhost:${process.env.E2E_PORT ?? 4174}/media/voice/${id}`
+			)
+		).status()
+	).toBe(401);
 	await stranger.close();
 
 	// Vom Tablet an Mama: Lina nimmt auf
