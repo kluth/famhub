@@ -4,6 +4,7 @@ import {
 	TABLET,
 	addChild,
 	createFamily,
+	gotoReady,
 	loginAdmin,
 	newPage,
 	pairTablet
@@ -93,6 +94,23 @@ test('Termin in der App anlegen – erscheint live auf dem Tablet', async () => 
 	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
 	await expect(tablet.getByTestId('event').filter({ hasText: 'Turnen' })).toBeVisible();
 	await tablet.goto(`/kiosk/calendar/week/${TODAY}`);
+});
+
+test('Leeres Formular: Der Fehler steht am Feld, die Eingaben bleiben', async () => {
+	await gotoReady(parent, '/app/calendar/new');
+	const title = parent.getByLabel('Was?');
+	await parent.getByRole('button', { name: 'Termin speichern' }).click();
+	await expect(title).toHaveAttribute('aria-invalid', 'true');
+	await expect(title).toBeFocused();
+	await expect(title).toHaveAccessibleDescription(/Bitte eintragen, worum es geht/);
+	await expect(parent).toHaveURL(/\/app\/calendar\/new$/);
+
+	// Beim Korrigieren verschwindet der Hinweis sofort
+	await title.fill('Elternabend');
+	await expect(title).not.toHaveAttribute('aria-invalid', 'true');
+	await expect(parent.getByTestId('field-error')).toHaveCount(0);
+	await parent.getByLabel('Ort (optional)').fill('Aula');
+	await expect(parent.getByLabel('Ort (optional)')).toHaveValue('Aula');
 });
 
 test('Kind trägt am Tablet ein, nur Eltern ändern', async () => {

@@ -39,13 +39,26 @@
 
 <svelte:head><title>Essensplan · FamHub</title></svelte:head>
 
-<div class="flex flex-wrap items-center justify-between gap-3">
-	<h1 class="text-2xl font-bold">Essensplan</h1>
+<div class="space-y-3">
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<h1 class="text-2xl font-bold">Essensplan</h1>
+		<div class="flex flex-wrap gap-2">
+			<a class="btn-secondary px-3" href="/app/meals/rezeptbuch" data-testid="cookbook-link">
+				<BookOpen class="size-4" aria-hidden="true" /> Rezeptbuch
+			</a>
+			{#if data.canPlan}
+				<a class="btn-secondary px-3" href="/app/meals/rezepte" data-testid="recipes-link">
+					<Search class="size-4" aria-hidden="true" /> Rezepte suchen
+				</a>
+			{/if}
+		</div>
+	</div>
+	<!-- Wochenwechsel als eigene Zeile: passt auch auf schmale Handys, ohne seitlich zu scrollen -->
 	<nav class="flex items-center gap-2" aria-label="Woche">
 		<a class="btn-secondary px-3" href="/app/meals/{data.prevWeek}" aria-label="Vorige Woche">
 			<ChevronLeft class="size-5" aria-hidden="true" />
 		</a>
-		<span class="min-w-36 text-center font-semibold" data-testid="meal-week">
+		<span class="min-w-0 grow text-center font-semibold sm:grow-0 sm:px-2" data-testid="meal-week">
 			{rangeLabel(data.days[0], data.days[6])}
 		</span>
 		<a class="btn-secondary px-3" href="/app/meals/{data.nextWeek}" aria-label="Nächste Woche">
@@ -53,14 +66,6 @@
 		</a>
 		{#if !hasCurrentWeek}
 			<a class="btn-secondary" href="/app/meals">Heute</a>
-		{/if}
-		<a class="btn-secondary" href="/app/meals/rezeptbuch" data-testid="cookbook-link">
-			<BookOpen class="size-4" aria-hidden="true" /> Rezeptbuch
-		</a>
-		{#if data.canPlan}
-			<a class="btn-secondary" href="/app/meals/rezepte" data-testid="recipes-link">
-				<Search class="size-4" aria-hidden="true" /> Rezepte suchen
-			</a>
 		{/if}
 	</nav>
 </div>
@@ -81,24 +86,38 @@
 				data-testid="meal-day"
 				data-past={day < data.today ? '' : undefined}
 			>
-				<p
-					class="mb-2 eyebrow {day === data.today
-						? 'text-accent'
-						: day < data.today
-							? 'text-subtle line-through'
-							: ''}"
-				>
-					{dayLabel(day, data.today)}
-				</p>
-				<div class="grid gap-2 sm:grid-cols-2">
-					{#each MEAL_SLOTS as slot (slot)}
-						{@render slotRow(day, slot, mealMap.get(mealKey(day, slot)))}
-					{/each}
-				</div>
+				{#if day < data.today}
+					<!-- Vergangene Tage eingeklappt: oben steht, was heute und demnächst ansteht -->
+					<details class="group">
+						<summary
+							class="-my-2 flex min-h-11 cursor-pointer list-none items-center gap-1.5 eyebrow text-subtle [&::-webkit-details-marker]:hidden"
+						>
+							<ChevronRight
+								class="size-4 shrink-0 transition-transform group-open:rotate-90"
+								aria-hidden="true"
+							/>
+							{dayLabel(day, data.today)} · vorbei
+						</summary>
+						<div class="mt-3">{@render slots(day)}</div>
+					</details>
+				{:else}
+					<p class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
+						{dayLabel(day, data.today)}
+					</p>
+					{@render slots(day)}
+				{/if}
 			</li>
 		{/each}
 	</ul>
 </section>
+
+{#snippet slots(day: string)}
+	<div class="grid gap-2 sm:grid-cols-2">
+		{#each MEAL_SLOTS as slot (slot)}
+			{@render slotRow(day, slot, mealMap.get(mealKey(day, slot)))}
+		{/each}
+	</div>
+{/snippet}
 
 {#snippet slotRow(day: string, slot: MealSlot, meal: Meal | undefined)}
 	<div
@@ -133,7 +152,7 @@
 		{#if data.canPlan}
 			<button
 				type="button"
-				class="flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-accent/60 px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+				class="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-accent/60 px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
 				onclick={() => open(day, slot, meal)}
 				aria-label="{SLOT_LABELS[slot]} am {dayLabel(day, data.today)} {meal
 					? 'ändern'
@@ -192,7 +211,7 @@
 			{#each data.dishes as dish (dish.id)}
 				<li class="py-2" data-testid="dish">
 					<details>
-						<summary class="flex cursor-pointer items-center gap-3">
+						<summary class="flex min-h-11 cursor-pointer items-center gap-3">
 							<span class="text-2xl" aria-hidden="true">{dish.icon}</span>
 							<span class="grow font-semibold">{dish.name}</span>
 							<span class="text-sm text-muted">
@@ -220,7 +239,17 @@
 								</div>
 								<div class="flex gap-2">
 									<button class="btn-primary">Speichern</button>
-									<button class="btn-danger" formaction="?/deleteDish" name="id" value={dish.id}>
+									<button
+										class="btn-danger"
+										formaction="?/deleteDish"
+										formnovalidate
+										name="id"
+										value={dish.id}
+										onclick={(e) => {
+											if (!confirm(`„${dish.name}“ aus den Lieblingsgerichten löschen?`))
+												e.preventDefault();
+										}}
+									>
 										Löschen
 									</button>
 								</div>
@@ -245,6 +274,9 @@
 					name="name"
 					required
 					maxlength="60"
+					autocomplete="off"
+					autocapitalize="sentences"
+					enterkeyhint="next"
 					placeholder="z. B. Spaghetti Bolognese"
 				/>
 			</div>
@@ -267,7 +299,7 @@
 		<legend class="label">Bild</legend>
 		<div class="flex flex-wrap gap-1.5" {id}>
 			<label
-				class="flex h-10 cursor-pointer items-center rounded-control border border-line px-3 text-sm focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
+				class="flex h-11 cursor-pointer items-center rounded-control border border-line px-3 text-sm focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 			>
 				{#if which === 'icon'}
 					<input type="radio" class="sr-only" name="icon" value="" bind:group={icon} />
@@ -278,7 +310,7 @@
 			</label>
 			{#each MEAL_ICONS as option (option)}
 				<label
-					class="flex size-10 cursor-pointer items-center justify-center rounded-control border border-line text-xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
+					class="flex size-11 cursor-pointer items-center justify-center rounded-control border border-line text-xl focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
 				>
 					{#if which === 'icon'}
 						<input
@@ -332,7 +364,7 @@
 					{#each data.dishes as dish (dish.id)}
 						<button
 							type="button"
-							class="min-h-10 rounded-full border px-3 text-sm font-semibold {title === dish.name
+							class="min-h-11 rounded-full border px-3 text-sm font-semibold {title === dish.name
 								? 'border-accent bg-accent text-on-accent'
 								: 'border-line bg-raised'}"
 							onclick={() => {
@@ -355,6 +387,9 @@
 					required
 					maxlength="60"
 					bind:value={title}
+					autocomplete="off"
+					autocapitalize="sentences"
+					enterkeyhint="done"
 					placeholder="z. B. Pfannkuchen"
 				/>
 			</div>

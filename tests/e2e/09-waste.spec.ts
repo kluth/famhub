@@ -136,6 +136,11 @@ test('Tablet zeigt, welche Tonne raus muss – auch im Kalender', async ({ brows
 
 test('Rhythmus löschen und Kalender trennen – live am Tablet', async () => {
 	await parent.goto('/app/waste');
+	// Löschen fragt nach
+	parent.once('dialog', (d) => {
+		expect(d.message()).toContain('Biotonne');
+		void d.accept();
+	});
 	await parent.getByRole('button', { name: 'Biotonne löschen' }).click();
 	await expect(parent.getByText('Rhythmus gelöscht.')).toBeVisible();
 	await expect(focusItem(tablet, 'waste').getByText('Gelber Sack', { exact: true })).toBeVisible();

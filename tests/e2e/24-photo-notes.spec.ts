@@ -235,6 +235,8 @@ test('Server prüft Fotos selbst', async () => {
 test('Mit der Nachricht verschwindet auch das Foto', async () => {
 	const note = mama.getByTestId('note').filter({ hasText: 'Schaut mal, der Strand' });
 	const postId = await note.getAttribute('data-post-id');
+	// Löschen fragt nach
+	mama.once('dialog', (d) => void d.accept());
 	await note.getByRole('button', { name: 'Löschen' }).click();
 	await expect(note).toBeHidden();
 	expect((await mama.request.get(`/media/post/${postId}`)).status()).toBe(404);

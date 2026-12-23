@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import WasteChip from '#lib/components/WasteChip.svelte';
@@ -9,6 +10,8 @@
 	let { data, form }: PageProps = $props();
 
 	const byDay = $derived([...pickupsByDay(data.pickups)]);
+	/** So viele Abholtage stehen offen da, der Rest ist eingeklappt */
+	const SHOWN = 6;
 
 	const shortDate = new Intl.DateTimeFormat('de-DE', {
 		weekday: 'short',
@@ -45,27 +48,63 @@
 	<p class="alert-success" role="status">{form.saved}</p>
 {/if}
 
+{#snippet pickupDay(date: string, list: (typeof byDay)[number][1])}
+	<li class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3" data-testid="pickup-day">
+		<span
+			class="w-40 shrink-0 text-sm font-semibold {date === data.today ? 'text-warn' : 'text-muted'}"
+		>
+			{when(date)}
+		</span>
+		{#each list as p, i (p.type)}
+			{#if i > 0}<span class="sr-only">, </span>{/if}
+			<WasteChip pickup={p} size="sm" />
+		{/each}
+	</li>
+{/snippet}
+
 <section class="card p-0" aria-label="Nächste Abholungen">
 	{#if byDay.length === 0}
-		<p class="p-4 text-sm text-muted">
-			Noch keine Abholtermine. {data.isParent
-				? 'Verbinde unten den Abfuhrkalender deiner Stadt oder trag einen Rhythmus ein.'
-				: ''}
-		</p>
+		<div class="space-y-1 p-4">
+			<p class="font-semibold">Noch keine Abholtermine.</p>
+			{#if data.isParent}
+				<p class="text-sm text-muted">
+					Verbinde den Abfuhrkalender deiner Stadt oder trag einen festen Rhythmus ein.
+				</p>
+				<div class="flex flex-wrap gap-x-4">
+					<a href="#url" class="inline-flex min-h-11 items-center font-bold text-accent">
+						Kalender-Link eintragen
+					</a>
+					<a href="#type" class="inline-flex min-h-11 items-center font-bold text-accent">
+						Rhythmus festlegen
+					</a>
+				</div>
+			{/if}
+		</div>
 	{:else}
+		<!-- Lange Listen: die nächsten Abholungen offen, der Rest zum Aufklappen -->
 		<ul class="divide-y divide-line">
-			{#each byDay as [date, list] (date)}
-				<li class="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="pickup-day">
-					<span class="w-44 shrink-0 text-sm font-semibold text-muted">
-						{when(date)}
-					</span>
-					{#each list as p, i (p.type)}
-						{#if i > 0}<span class="sr-only">, </span>{/if}
-						<WasteChip pickup={p} size="sm" />
-					{/each}
-				</li>
+			{#each byDay.slice(0, SHOWN) as [date, list] (date)}
+				{@render pickupDay(date, list)}
 			{/each}
 		</ul>
+		{#if byDay.length > SHOWN}
+			<details class="group border-t border-line">
+				<summary
+					class="flex min-h-12 cursor-pointer list-none items-center gap-1.5 px-4 text-sm font-bold text-accent [&::-webkit-details-marker]:hidden"
+				>
+					<ChevronRight
+						class="size-4 transition-transform group-open:rotate-90"
+						aria-hidden="true"
+					/>
+					{byDay.length - SHOWN} weitere Abholtage
+				</summary>
+				<ul class="divide-y divide-line border-t border-line">
+					{#each byDay.slice(SHOWN) as [date, list] (date)}
+						{@render pickupDay(date, list)}
+					{/each}
+				</ul>
+			</details>
+		{/if}
 	{/if}
 </section>
 
@@ -88,6 +127,8 @@
 					name="url"
 					type="url"
 					inputmode="url"
+					autocomplete="url"
+					enterkeyhint="done"
 					placeholder="https://… oder webcal://…"
 					value={data.feed.url ?? undefined}
 				/>
@@ -123,7 +164,7 @@
 							class="size-4 shrink-0 rounded-full {WASTE_TYPES[rule.type].dot}"
 							aria-hidden="true"
 						></span>
-						<span class="grow">
+						<span class="min-w-0 grow">
 							<span class="font-semibold">{WASTE_TYPES[rule.type].label}</span>
 							<span class="text-sm text-muted">
 								· {interval(rule.intervalWeeks)} ab {shortDate.format(
@@ -131,7 +172,19 @@
 								)}
 							</span>
 						</span>
-						<form method="POST" action="?/deleteRule" {@attach enhanced()}>
+						<form
+							method="POST"
+							action="?/deleteRule"
+							class="shrink-0"
+							{@attach enhanced(({ cancel }) => {
+								if (
+									!confirm(
+										`${WASTE_TYPES[rule.type].label} (${interval(rule.intervalWeeks)}) löschen?`
+									)
+								)
+									cancel();
+							})}
+						>
 							<input type="hidden" name="id" value={rule.id} />
 							<button class="btn-secondary" aria-label="{WASTE_TYPES[rule.type].label} löschen">
 								Löschen
@@ -167,7 +220,7 @@
 					{/each}
 				</select>
 			</div>
-			<button class="btn-primary">Hinzufügen</button>
+			<button class="btn-primary w-full sm:w-auto">Hinzufügen</button>
 		</form>
 	</section>
 {/if}

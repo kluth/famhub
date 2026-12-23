@@ -31,12 +31,17 @@
 		})}
 	>
 		<NoteComposer bind:this={composer} bind:busy={photoBusy} />
-		<button class="btn-primary" disabled={photoBusy}>An die Pinnwand</button>
+		<button class="btn-primary w-full sm:w-auto" disabled={photoBusy}>An die Pinnwand</button>
 	</form>
 </section>
 
 {#if data.posts.length === 0}
-	<p class="text-center text-muted">Noch keine Nachrichten.</p>
+	<div class="space-y-1 text-center">
+		<p class="font-semibold">Noch keine Nachrichten.</p>
+		<p class="text-sm text-muted">
+			Was du oben schreibst, hängt sofort am Tablet – etwa „Schlüssel liegt beim Nachbarn“.
+		</p>
+	</div>
 {:else}
 	<div class="grid items-start gap-4 sm:grid-cols-2">
 		{#each data.posts as post (post.id)}
@@ -50,7 +55,13 @@
 						</form>
 					{/if}
 					{#if isParent || post.author?.id === data.member?.id}
-						<form method="POST" action="?/delete" {@attach enhanced()}>
+						<form
+							method="POST"
+							action="?/delete"
+							{@attach enhanced(({ cancel }) => {
+								if (!confirm('Diese Nachricht löschen?')) cancel();
+							})}
+						>
 							<input type="hidden" name="id" value={post.id} />
 							<button class="btn-danger">Löschen</button>
 						</form>

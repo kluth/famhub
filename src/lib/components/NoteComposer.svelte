@@ -10,6 +10,7 @@
 	import { preparePhoto, type PreparedPhoto } from '#lib/photos-client.js';
 	import PhotoCapture from './PhotoCapture.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 
 	/**
@@ -103,14 +104,15 @@
 			bind:value={text}
 			id="note-text"
 			name="text"
-			rows={large ? (photo ? 2 : 3) : 4}
+			rows={large ? (photo ? 2 : 3) : 3}
+			autocapitalize="sentences"
 			maxlength={POST_MAX_LENGTH}
 			required={!photo}
 			class="input {large ? 'text-xl' : ''}"
 			placeholder={photo
 				? 'Schreib etwas dazu (geht auch ohne)'
 				: 'Was möchtest du der Familie sagen?'}></textarea>
-		<p class="mt-1 text-right text-xs text-muted">{text.length}/{POST_MAX_LENGTH}</p>
+		<p class="mt-1 text-right text-xs text-muted tabular-nums">{text.length}/{POST_MAX_LENGTH}</p>
 	</div>
 
 	<div class="flex flex-wrap items-center gap-3">
@@ -172,13 +174,38 @@
 		{/each}
 	</div>
 
+	{#if large}
+		{@render colorAndExpiry()}
+	{:else}
+		<!-- Am Handy eingeklappt: die Zusammenfassung zeigt, was gerade gilt -->
+		<details class="group rounded-control border border-line">
+			<summary
+				class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm [&::-webkit-details-marker]:hidden"
+			>
+				<span class="size-4 shrink-0 rounded-full {NOTE_STYLES[color].dot}" aria-hidden="true"
+				></span>
+				<span class="grow">
+					<span class="font-semibold">Farbe &amp; Dauer:</span>
+					{NOTE_STYLES[color].label} · {EXPIRY_OPTIONS.find((o) => o.value === expiry)?.label}
+				</span>
+				<ChevronDown
+					class="size-4 shrink-0 text-muted transition-transform group-open:rotate-180"
+					aria-hidden="true"
+				/>
+			</summary>
+			<div class="space-y-4 border-t border-line p-3">{@render colorAndExpiry()}</div>
+		</details>
+	{/if}
+</div>
+
+{#snippet colorAndExpiry()}
 	<fieldset class="flex flex-wrap items-center gap-3">
 		<legend class="label {large ? 'text-lg' : ''}">Farbe</legend>
 		{#each NOTE_COLORS as c (c)}
 			<label
 				class="cursor-pointer rounded-full ring-2 ring-offset-4 ring-offset-surface focus-within-ring {NOTE_STYLES[
 					c
-				].dot} {large ? 'size-12' : 'size-9'} {color === c ? 'ring-fg' : 'ring-transparent'}"
+				].dot} {large ? 'size-12' : 'size-11'} {color === c ? 'ring-fg' : 'ring-transparent'}"
 			>
 				<input type="radio" name="color" value={c} bind:group={color} class="sr-only" />
 				<span class="sr-only">{NOTE_STYLES[c].label}</span>
@@ -202,7 +229,7 @@
 			{/each}
 		</div>
 	</fieldset>
-</div>
+{/snippet}
 
 {#if capturing}
 	<PhotoCapture onpick={(blob: Blob) => void usePhoto(blob)} onclose={() => (capturing = false)} />

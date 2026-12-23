@@ -141,6 +141,13 @@
 					inputmode="numeric"
 					autocomplete="off"
 					maxlength="16"
+					enterkeyhint="search"
+					onkeydown={(e) => {
+						// Enter schlägt nach, statt das halbe Formular abzuschicken
+						if (e.key !== 'Enter') return;
+						e.preventDefault();
+						if (barcode.trim() && !looking) void lookup(barcode);
+					}}
 					bind:value={barcode}
 					data-testid="pantry-barcode"
 				/>
@@ -164,6 +171,8 @@
 					maxlength="80"
 					required
 					autocomplete="off"
+					autocapitalize="sentences"
+					enterkeyhint="next"
 					placeholder="z. B. Joghurt"
 					bind:value={name}
 				/>
@@ -175,6 +184,7 @@
 					name="quantity"
 					maxlength="30"
 					autocomplete="off"
+					enterkeyhint="next"
 					placeholder="500 g"
 					bind:value={quantity}
 				/>
