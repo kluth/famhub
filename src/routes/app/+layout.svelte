@@ -65,9 +65,10 @@
 		if (href === '/app') return page.url.pathname === '/app';
 		// „Mehr“ steht für alle Bereiche, die nicht in der Hauptleiste sind
 		if (href === '/app/more') {
-			return (
-				nav.some((item) => !item.primary && page.url.pathname.startsWith(item.href)) ||
-				page.url.pathname.startsWith(href)
+			const path = page.url.pathname;
+			if (path === '/app') return false;
+			return !nav.some(
+				(item) => item.primary && item.href !== '/app' && path.startsWith(item.href)
 			);
 		}
 		return page.url.pathname.startsWith(href);

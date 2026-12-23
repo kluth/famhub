@@ -280,3 +280,13 @@
 @utility bottom-safe {
 	bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
+
+/*
+ * Der Kopf der App klebt am Desktop oben. Beim Springen und Scrollen zu einem Feld bleibt
+ * es darunter sichtbar (WCAG 2.4.11: Fokus nicht verdeckt).
+ */
+@media (min-width: 48rem) {
+	html:has(#inhalt) {
+		scroll-padding-top: 8rem;
+	}
+}
