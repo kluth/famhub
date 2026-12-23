@@ -5,6 +5,8 @@
 	let { data }: PageProps = $props();
 </script>
 
+<svelte:head><title>Noch keine Familie · FamHub</title></svelte:head>
+
 <div class="card text-center">
 	<span
 		class="mx-auto flex size-14 items-center justify-center rounded-full bg-raised text-muted"

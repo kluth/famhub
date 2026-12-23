@@ -55,6 +55,8 @@
 	}
 </script>
 
+<svelte:head><title>{data.target.displayName} · FamHub</title></svelte:head>
+
 <BackLink href="/app/members" label="Mitglieder" />
 
 <div class="flex items-center gap-4">
@@ -67,7 +69,7 @@
 
 <FormError {form} />
 {#if form && 'saved' in form}
-	<p class="alert-success">{form.saved}</p>
+	<p class="alert-success" role="status">{form.saved}</p>
 {/if}
 
 {#if data.can.edit}
@@ -143,6 +145,7 @@
 					maxlength="6"
 					required
 					autocomplete="off"
+					enterkeyhint="next"
 				/>
 			</div>
 			<div>
@@ -157,6 +160,7 @@
 					maxlength="6"
 					required
 					autocomplete="off"
+					enterkeyhint="done"
 				/>
 			</div>
 			<button class="btn-primary">PIN speichern</button>
@@ -350,7 +354,7 @@
 			{/if}
 			{t.heading}
 		</h2>
-		{#if bioSaved?.kind === kind}<p class="alert-success">{bioSaved.text}</p>{/if}
+		{#if bioSaved?.kind === kind}<p class="alert-success" role="status">{bioSaved.text}</p>{/if}
 		{#if t.level === 'off'}
 			<p class="text-sm text-muted">
 				Ausgeschaltet. Unter <a class="text-accent underline" href="/app/settings#anmeldung">
@@ -375,26 +379,21 @@
 			{#if data.target.role === 'parent'}
 				<p class="text-sm text-warn">{t.parent}</p>
 			{/if}
-			<div class="flex flex-wrap items-end gap-3">
-				{#if data.biometrics.tablets.length}
-					<form
-						method="POST"
-						action="?/bioRemote"
-						{@attach enhanced()}
-						class="flex items-end gap-2"
-					>
-						<input type="hidden" name="kind" value={kind} />
-						<div>
-							<label class="label" for="{kind}-tablet">Am Tablet einlernen</label>
-							<select class="input" id="{kind}-tablet" name="deviceId">
-								{#each data.biometrics.tablets as tablet (tablet.id)}
-									<option value={tablet.id}>{tablet.name}</option>
-								{/each}
-							</select>
-						</div>
-						<button class="btn-primary">{t.remote}</button>
-					</form>
-				{/if}
+			{#if data.biometrics.tablets.length}
+				<form method="POST" action="?/bioRemote" {@attach enhanced()}>
+					<input type="hidden" name="kind" value={kind} />
+					<label class="label" for="{kind}-tablet">Am Tablet einlernen</label>
+					<div class="flex flex-wrap gap-2">
+						<select class="input w-auto min-w-36 grow" id="{kind}-tablet" name="deviceId">
+							{#each data.biometrics.tablets as tablet (tablet.id)}
+								<option value={tablet.id}>{tablet.name}</option>
+							{/each}
+						</select>
+						<button class="btn-primary grow sm:grow-0">{t.remote}</button>
+					</div>
+				</form>
+			{/if}
+			<div class="flex flex-wrap items-center gap-3">
 				<button type="button" class="btn-secondary" onclick={() => (enrolling = kind)}>
 					{t.local}
 				</button>

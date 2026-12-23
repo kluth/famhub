@@ -24,7 +24,9 @@
 	</a>
 {/snippet}
 
-<main class="mx-auto max-w-4xl space-y-6 p-6">
+<svelte:head><title>Server-Administration · FamHub</title></svelte:head>
+
+<main class="mx-auto max-w-4xl space-y-6 px-4 pt-safe pb-safe sm:px-6">
 	<header class="flex flex-wrap items-end justify-between gap-4">
 		<div>
 			<p class="eyebrow">FamHub</p>
@@ -34,7 +36,7 @@
 			<a href="/app" class="btn-secondary">Familien-App</a>
 			<form method="POST" action="/logout">
 				<button class="btn-ghost" aria-label="Abmelden">
-					<LogOut class="size-5" aria-hidden="true" />
+					<LogOut class="size-5" aria-hidden="true" /><span class="hidden sm:inline">Abmelden</span>
 				</button>
 			</form>
 		</div>
@@ -79,6 +81,37 @@
 		{/if}
 	</section>
 
+	<section class="card">
+		<h2 class="mb-2 text-lg font-bold">Familien ({data.families.length})</h2>
+		{#if data.families.length === 0}
+			<p class="text-sm text-muted">
+				Noch keine Familie angelegt. Erstelle oben einen Einladungslink und öffne ihn selbst oder
+				schicke ihn weiter – damit entsteht die erste Familie.
+			</p>
+		{:else}
+			<ul class="divide-y divide-line">
+				{#each data.families as family (family.id)}
+					<li class="flex flex-wrap items-center justify-between gap-3 py-3">
+						<div class={['min-w-0', family.disabledAt && 'text-subtle']}>
+							<p class="font-semibold">
+								{family.name}{family.disabledAt ? ' (gesperrt)' : ''}
+							</p>
+							<p class="tabular text-sm text-muted">
+								{family.memberCount} Mitglieder · {family.deviceCount} Geräte · seit
+								{fmt.format(family.createdAt)}
+							</p>
+						</div>
+						<form method="POST" action="?/toggleFamily" {@attach enhanced()}>
+							<input type="hidden" name="id" value={family.id} />
+							<button class={family.disabledAt ? 'btn-secondary' : 'btn-danger'}>
+								{family.disabledAt ? 'Entsperren' : 'Sperren'}
+							</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
 	<section id="google" class="scroll-mt-6 space-y-5 card" aria-labelledby="google-titel">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 id="google-titel" class="text-lg font-bold">Google Kalender</h2>
@@ -365,35 +398,6 @@
 				</p>
 				<button class="btn-danger">Google-Zugang entfernen</button>
 			</form>
-		{/if}
-	</section>
-
-	<section class="card">
-		<h2 class="mb-2 text-lg font-bold">Familien ({data.families.length})</h2>
-		{#if data.families.length === 0}
-			<p class="text-sm text-muted">Noch keine Familie angelegt.</p>
-		{:else}
-			<ul class="divide-y divide-line">
-				{#each data.families as family (family.id)}
-					<li class="flex flex-wrap items-center justify-between gap-3 py-3">
-						<div class={['min-w-0', family.disabledAt && 'text-subtle']}>
-							<p class="font-semibold">
-								{family.name}{family.disabledAt ? ' (gesperrt)' : ''}
-							</p>
-							<p class="tabular text-sm text-muted">
-								{family.memberCount} Mitglieder · {family.deviceCount} Geräte · seit
-								{fmt.format(family.createdAt)}
-							</p>
-						</div>
-						<form method="POST" action="?/toggleFamily" {@attach enhanced()}>
-							<input type="hidden" name="id" value={family.id} />
-							<button class={family.disabledAt ? 'btn-secondary' : 'btn-danger'}>
-								{family.disabledAt ? 'Entsperren' : 'Sperren'}
-							</button>
-						</form>
-					</li>
-				{/each}
-			</ul>
 		{/if}
 	</section>
 </main>

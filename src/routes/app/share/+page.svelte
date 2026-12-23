@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Share2 from '@lucide/svelte/icons/share-2';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { PageProps } from './$types';
 
@@ -11,10 +12,23 @@
 <FormError {form} />
 
 {#if !data.note}
-	<p class="card text-muted">
-		Hier landet, was du in einer anderen App über <strong>Teilen → FamHub</strong> schickst, zum Beispiel
-		eine Einkaufsliste aus dem Messenger oder ein Link für die Pinnwand.
-	</p>
+	<section class="card text-center">
+		<span
+			class="mx-auto flex size-14 items-center justify-center rounded-full bg-raised text-muted"
+			aria-hidden="true"
+		>
+			<Share2 class="size-7" />
+		</span>
+		<h2 class="mt-4 text-lg font-bold">Noch nichts geteilt</h2>
+		<p class="mt-2 text-muted">
+			Hier landet, was du in einer anderen App über <strong class="text-fg">Teilen → FamHub</strong>
+			schickst, zum Beispiel eine Einkaufsliste aus dem Messenger oder ein Link für die Pinnwand.
+		</p>
+		<div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+			<a href="/app/shopping" class="btn-primary">Zur Einkaufsliste</a>
+			<a href="/app/board" class="btn-secondary">Zur Pinnwand</a>
+		</div>
+	</section>
 {:else}
 	{#if data.items.length > 0}
 		<form method="POST" action="?/shopping" class="space-y-4 card">
@@ -22,24 +36,34 @@
 			<ul class="space-y-1" aria-label="Artikel">
 				{#each data.items as item, i (i)}
 					<li>
-						<label class="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-raised">
+						<label
+							class="-mx-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 py-1.5 hover:bg-raised"
+						>
 							<input type="checkbox" name="item" value={item} checked class="size-5 rounded" />
 							{item}
 						</label>
 					</li>
 				{/each}
 			</ul>
-			<div class="flex flex-wrap items-end gap-3">
-				<label class="block grow">
-					<span class="label">Liste</span>
-					<select name="listId" class="input">
-						{#each data.lists as l (l.id)}
-							<option value={l.id}>{l.icon} {l.name}</option>
-						{/each}
-					</select>
-				</label>
-				<button class="btn-primary">Hinzufügen</button>
-			</div>
+			{#if data.lists.length > 0}
+				<div class="flex flex-wrap items-end gap-3">
+					<label class="block min-w-48 grow">
+						<span class="label">Liste</span>
+						<select name="listId" class="input">
+							{#each data.lists as l (l.id)}
+								<option value={l.id}>{l.icon} {l.name}</option>
+							{/each}
+						</select>
+					</label>
+					<button class="btn-primary">Hinzufügen</button>
+				</div>
+			{:else}
+				<p class="text-sm text-muted">
+					Es gibt noch keine Einkaufsliste.
+					<a class="font-semibold text-accent underline" href="/app/shopping">Liste anlegen</a>
+					und dann noch einmal teilen.
+				</p>
+			{/if}
 		</form>
 	{/if}
 

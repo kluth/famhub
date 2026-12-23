@@ -4,6 +4,16 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<meta name="color-scheme" content="dark" />
+		<!-- Dunkel ab dem ersten Bild: kein weißes Aufblitzen, bevor das Stylesheet geladen ist
+		     (nachts am Wandtablet und beim Öffnen der Handy-App) -->
+		<style>
+			html {
+				background: #121312;
+				color: #e8e7e0;
+				color-scheme: dark;
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

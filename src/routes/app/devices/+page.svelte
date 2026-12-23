@@ -8,13 +8,18 @@
 	let { data, form }: PageProps = $props();
 	const isParent = $derived(data.member?.role === 'parent');
 	const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+	/** Das Tablet meldet sich laufend; wer sich seit 10 Minuten nicht meldet, ist wohl aus */
+	const ONLINE_MS = 10 * 60_000;
+	const online = (seen: Date | null) => !!seen && Date.now() - new Date(seen).getTime() < ONLINE_MS;
 </script>
+
+<svelte:head><title>Tablets · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">Tablets</h1>
 
 <FormError {form} />
 {#if form && 'paired' in form}
-	<p class="alert-success">
+	<p class="alert-success" role="status">
 		„{form.paired}“ wurde gekoppelt. Das Tablet wechselt in wenigen Sekunden zum Dashboard.
 	</p>
 {/if}
@@ -32,7 +37,7 @@
 			<div>
 				<label class="label" for="code">Code vom Tablet</label>
 				<input
-					class="input w-40 font-mono text-lg tracking-widest uppercase"
+					class="input w-44 font-mono text-xl tracking-widest uppercase"
 					id="code"
 					name="code"
 					defaultValue={form?.values?.code ?? ''}
@@ -40,9 +45,12 @@
 					maxlength="12"
 					autocomplete="off"
 					autocapitalize="characters"
+					spellcheck="false"
+					enterkeyhint="next"
+					aria-invalid={form?.error ? true : undefined}
 				/>
 			</div>
-			<div class="grow">
+			<div class="min-w-48 grow">
 				<label class="label" for="name">Name (optional)</label>
 				<input
 					class="input"
@@ -51,6 +59,8 @@
 					placeholder="z. B. Küche"
 					defaultValue={form?.values?.name ?? ''}
 					maxlength="40"
+					autocomplete="off"
+					enterkeyhint="go"
 				/>
 			</div>
 			<button class="btn-primary">Koppeln</button>
@@ -61,7 +71,22 @@
 <section class="card">
 	<h2 class="mb-2 text-lg font-semibold">Gekoppelte Geräte</h2>
 	{#if data.devices.length === 0}
-		<p class="text-sm text-muted">Noch kein Tablet gekoppelt.</p>
+		<div class="flex items-start gap-3">
+			<span
+				class="flex size-10 shrink-0 items-center justify-center rounded-full bg-raised text-muted"
+				aria-hidden="true"
+			>
+				<Tablet class="size-5" />
+			</span>
+			<div>
+				<p class="font-semibold">Noch kein Tablet gekoppelt.</p>
+				<p class="text-sm text-muted">
+					{isParent
+						? 'Öffne FamHub am Tablet und gib oben den angezeigten Code ein.'
+						: 'Ein Elternteil kann hier ein Tablet koppeln.'}
+				</p>
+			</div>
+		</div>
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each data.devices as device (device.id)}
@@ -71,9 +96,15 @@
 							<Tablet class="size-4 text-muted" aria-hidden="true" />{device.name}
 						</p>
 						<p class="text-sm text-muted">
-							Gekoppelt {fmt.format(device.createdAt)} · zuletzt aktiv {device.lastSeenAt
-								? fmt.format(device.lastSeenAt)
-								: '–'}
+							{#if online(device.lastSeenAt)}
+								<span class="inline-flex items-center gap-1.5 font-semibold text-success">
+									<span class="size-2 rounded-full bg-success" aria-hidden="true"></span>Gerade
+									aktiv
+								</span>
+							{:else}
+								Zuletzt aktiv {device.lastSeenAt ? fmt.format(device.lastSeenAt) : '–'}
+							{/if}
+							<span class="block">Gekoppelt {fmt.format(device.createdAt)}</span>
 						</p>
 					</div>
 					{#if isParent}

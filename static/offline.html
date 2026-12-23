@@ -5,61 +5,197 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="color-scheme" content="dark" />
 		<meta name="theme-color" content="#121312" />
-		<title>Offline · FamHub</title>
+		<title>Keine Verbindung · FamHub</title>
 		<style>
+			/* Farben wie in layout.css (canvas, fg, muted, accent); nachts Amber auf Schwarz */
+			:root {
+				--bg: #121312;
+				--fg: #e8e7e0;
+				--muted: #b0b0a6;
+				--btn: #86cfae;
+				--on-btn: #0d1a14;
+				--ring: #a6dec4;
+			}
+			html.night {
+				--bg: #000;
+				--fg: #b07a1e;
+				--muted: #b07a1e;
+				--btn: transparent;
+				--on-btn: #b07a1e;
+				--ring: #b07a1e;
+			}
+			html {
+				background: var(--bg);
+				color-scheme: dark;
+			}
 			body {
 				margin: 0;
 				min-height: 100vh;
 				display: grid;
 				place-items: center;
-				background: #121312;
-				color: #e8e7e0;
-				font-family: system-ui, sans-serif;
+				background: var(--bg);
+				color: var(--fg);
+				font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
 				text-align: center;
+				padding: max(1rem, env(safe-area-inset-top, 0px)) 1rem
+					max(1rem, env(safe-area-inset-bottom, 0px));
+				box-sizing: border-box;
 			}
 			main {
-				max-width: 22rem;
-				padding: 2rem;
+				max-width: 24rem;
+				padding: 1.5rem;
 			}
 			.icon {
-				width: 3.5rem;
-				height: 3.5rem;
-				color: #b0b0a6;
+				width: 4rem;
+				height: 4rem;
+				color: var(--muted);
 			}
 			h1 {
-				font-size: 1.5rem;
+				font-size: 1.75rem;
+				margin: 1rem 0 0.5rem;
 			}
 			p {
-				color: #b0b0a6;
+				color: var(--muted);
 				line-height: 1.5;
+				margin: 0.5rem 0;
 			}
-			button {
-				margin-top: 1rem;
-				border: 0;
+			.actions {
+				display: flex;
+				flex-direction: column;
+				gap: 0.75rem;
+				margin-top: 1.5rem;
+			}
+			.btn {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				box-sizing: border-box;
 				min-height: 2.75rem;
 				border-radius: 0.625rem;
-				background: #86cfae;
-				color: #0d1a14;
 				padding: 0.75rem 1.5rem;
+				font: inherit;
 				font-size: 1rem;
 				font-weight: 700;
+				text-decoration: none;
 				cursor: pointer;
 			}
-			button:focus-visible {
-				outline: 3px solid #a6dec4;
+			.primary {
+				border: 2px solid var(--btn);
+				background: var(--btn);
+				color: var(--on-btn);
+			}
+			html.night .primary {
+				border-color: #8a5a10;
+			}
+			.secondary {
+				border: 1px solid #767971;
+				background: #242523;
+				color: var(--fg);
+			}
+			html.night .secondary {
+				border-color: #8a5a10;
+				background: transparent;
+			}
+			.btn:focus-visible {
+				outline: 3px solid var(--ring);
 				outline-offset: 3px;
 			}
+			.status {
+				min-height: 1.5em;
+				font-size: 0.875rem;
+			}
+			/* Wandtablet (1280 × 800): lesbar aus Abstand, große Ziele für Kinder */
+			html.kiosk main {
+				max-width: 48rem;
+			}
+			html.kiosk .icon {
+				width: 8rem;
+				height: 8rem;
+			}
+			html.kiosk h1 {
+				font-size: 3rem;
+			}
+			html.kiosk p {
+				font-size: 1.75rem;
+			}
+			html.kiosk .status {
+				font-size: 1.25rem;
+			}
+			html.kiosk .actions {
+				flex-direction: row;
+				justify-content: center;
+				gap: 1.25rem;
+			}
+			html.kiosk .btn {
+				min-height: 6rem;
+				padding: 0 2.5rem;
+				font-size: 1.75rem;
+				border-radius: 0.875rem;
+				gap: 1rem;
+			}
+			.btn svg {
+				width: 1.25em;
+				height: 1.25em;
+				margin-right: 0.5rem;
+			}
 		</style>
+		<script>
+			// Vor dem ersten Bild: Tablet oder Handy, Tag oder Nacht (kein helles Aufblitzen)
+			(function () {
+				var root = document.documentElement;
+				var kiosk = location.pathname.indexOf('/kiosk') === 0;
+				var hour = new Date().getHours();
+				if (kiosk) root.classList.add('kiosk');
+				if (kiosk && (hour >= 22 || hour < 6)) root.classList.add('night');
+			})();
+		</script>
 	</head>
 	<body>
 		<main>
 			<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/></svg>
 			<h1>Keine Verbindung</h1>
-			<p>
-				Diese Seite war noch nicht gespeichert. Sobald das Netz wieder da ist, geht es weiter. Seiten,
-				die du schon geöffnet hattest, funktionieren auch offline.
+			<p id="text">
+				Diese Seite ist noch nicht auf dem Gerät gespeichert. Seiten, die du schon geöffnet hattest,
+				gehen weiter.
 			</p>
-			<button type="button" onclick="location.reload()">Nochmal versuchen</button>
+			<p class="status" id="status" role="status">
+				Sobald das Netz zurück ist, lädt die Seite von selbst.
+			</p>
+			<div class="actions">
+				<button type="button" class="btn primary" id="retry">
+					<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Nochmal versuchen
+				</button>
+				<a class="btn secondary" id="home" href="/">
+					<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="home-label">Zur Startseite</span>
+				</a>
+			</div>
 		</main>
+		<script>
+			(function () {
+				var kiosk = document.documentElement.classList.contains('kiosk');
+				var home = document.getElementById('home');
+				var status = document.getElementById('status');
+				// Gespeicherte Startseite des Bereichs: am Tablet die Übersicht, am Handy die App
+				home.href = kiosk ? '/kiosk' : '/app';
+				if (kiosk) {
+					document.getElementById('home-label').textContent = 'Zur Übersicht';
+					document.getElementById('text').textContent =
+						'Das Tablet ist gerade nicht mit dem WLAN verbunden. Schon geöffnete Seiten zeigen den letzten Stand.';
+				}
+				var busy = false;
+				function retry() {
+					if (busy) return;
+					busy = true;
+					status.textContent = 'Wird versucht …';
+					location.reload();
+				}
+				document.getElementById('retry').addEventListener('click', retry);
+				// Netz zurück: sofort neu laden; das Wandtablet prüft zusätzlich jede halbe Minute
+				window.addEventListener('online', retry);
+				if (kiosk) setInterval(function () {
+					if (navigator.onLine) retry();
+				}, 30000);
+			})();
+		</script>
 	</body>
 </html>
