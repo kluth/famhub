@@ -174,8 +174,6 @@ test('Fertige Abendroutine gibt einmal am Abend Punkte', async () => {
 test('Bringen und Abholen geben Punkte, sobald die Zeit vorbei ist', async () => {
 	await parent.goto('/app/escort');
 	const today = berlinToday();
-	const off = parent.getByTestId('escort-day').first().getByText('🏖️');
-	test.skip(await off.isVisible().catch(() => false), `Heute (${today}) ist frei`);
 
 	await parent.getByTestId('escort-points').getByLabel('Punkte fürs Bringen und Abholen').fill('3');
 	await parent.getByTestId('escort-points').getByRole('button', { name: 'Speichern' }).click();
@@ -193,6 +191,9 @@ test('Bringen und Abholen geben Punkte, sobald die Zeit vorbei ist', async () =>
 	await ben.locator(`input[name="pickTime${weekday}"]`).fill('23:59');
 	await ben.getByRole('button', { name: 'Speichern' }).click();
 	await expect(parent.getByText('Wochenplan gespeichert.')).toBeVisible();
+	// Erst mit Wochenplan gibt es Tageskarten; an Feiertagen und in den Ferien gibt es nichts
+	const off = parent.getByTestId('escort-day').first().getByText('🏖️');
+	test.skip(await off.isVisible().catch(() => false), `Heute (${today}) ist frei`);
 
 	// Gutschrift beim Öffnen der Seite oder im Hintergrund – aber nur einmal
 	await parent.goto('/app/escort');

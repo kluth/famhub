@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
+import type { QuickKey } from './quick.js';
 
 export type KioskMember = {
 	id: string;
@@ -21,6 +22,8 @@ export interface KioskContext {
 	 */
 	withMember(action: () => void, prompt?: string, opts?: { once?: boolean }): void;
 	notify(text: string): void;
+	/** Die Startseite meldet, welche große Ansicht sie gerade zeigt (für den Schnellzugriff) */
+	showing(board: QuickKey | null): void;
 }
 
 const KEY = Symbol('kiosk');

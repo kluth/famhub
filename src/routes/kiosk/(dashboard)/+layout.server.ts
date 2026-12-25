@@ -15,7 +15,10 @@ import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { travelFlags } from '#lib/server/travel.js';
 import { healthFlags } from '#lib/server/health.js';
 import { babysitterActive } from '#lib/health.js';
-import { togetherFlags } from '#lib/server/together.js';
+import { eveningPlansFor, togetherFlags } from '#lib/server/together.js';
+import { morningFor } from '#lib/server/morning.js';
+import { eventsForDays } from '#lib/server/calendar.js';
+import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -30,8 +33,10 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('enroll'),
 		liveKey('travel'),
 		liveKey('health'),
-		liveKey('together')
+		liveKey('together'),
+		liveKey('morning')
 	);
+	const today = todayFor(family);
 	const [
 		familyMembers,
 		activeMember,
@@ -49,16 +54,24 @@ export const load: LayoutServerLoad = async (event) => {
 		listFamilyMembers(family.id),
 		getKioskMember(device),
 		listLists(family.id),
-		choreBoard(family.id, todayFor(family)),
+		choreBoard(family.id, today),
 		balances(family.id),
 		upcomingFor(family, 30),
 		photoCount(family.id),
 		readyMembers(family, 'face'),
 		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([]),
 		travelFlags(family.id),
-		healthFlags(family.id, todayFor(family)),
+		healthFlags(family.id, today),
 		togetherFlags(family.id)
 	]);
+	// Schnellzugriff: Fenster für Morgen und Abend (welche gerade dran sind, rechnet das Tablet)
+	const [morning, evening] = await Promise.all([
+		eventsForDays(family, today, 1, KIOSK_VIEWER).then((events) =>
+			morningFor(family, today, events, null)
+		),
+		eveningPlansFor(family)
+	]);
+	const leaving = morning.children.flatMap((c) => (c.leaveAt ? [c.leaveAt] : [])).sort();
 	const enroll = pendingEnroll(device.id);
 	// Aktivität verlängert die PIN-Anmeldung
 	if (activeMember) await setKioskMember(device.id, activeMember.id);
@@ -117,6 +130,21 @@ export const load: LayoutServerLoad = async (event) => {
 		ampel: together.ampel,
 		/** Schlafenszeiten der Kinder: ab 3 Stunden vor der frühesten wird es abends warm und dunkler */
 		bedtimes: familyMembers.flatMap((m) => (m.role === 'child' && m.bedtime ? [m.bedtime] : [])),
+		/** Schnellzugriff unten rechts: Morgen-Fahrplan und Abendroutine von heute */
+		quick: {
+			day: today,
+			morning:
+				morning.window && leaving.length
+					? { from: morning.window.from, until: morning.window.until, leaveAt: leaving[0] }
+					: null,
+			evening: evening.children.map((c) => ({
+				memberId: c.memberId,
+				from: c.from,
+				until: c.until,
+				total: c.steps.length,
+				done: c.steps.filter((s) => s.done).length
+			}))
+		},
 		badges: {
 			family: together.newVoice + together.openPolls,
 			shopping: lists.reduce((sum, l) => sum + l.openCount, 0),

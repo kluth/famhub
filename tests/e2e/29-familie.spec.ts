@@ -420,6 +420,28 @@ test('Abendroutine am Tablet und Aufsteh-Ampel', async () => {
 	await tablet.getByRole('button', { name: 'Übersicht' }).click();
 	await expect(tablet.getByTestId('start')).toBeVisible();
 
+	// Weggetippt: der Knopf unten rechts holt die Abendroutine zurück – auch von anderen Seiten
+	const fab = tablet.getByTestId('quick-fab');
+	await expect(fab).toHaveAccessibleName('Gerade wichtig: 1');
+	await fab.click();
+	const item = tablet.getByTestId('quick-evening');
+	await expect(item).toContainText('Abendroutine');
+	await expect(item).toContainText('Lina ✓');
+	await axe(tablet);
+	await item.click();
+	await expect(card).toBeVisible();
+	// Die gezeigte Ansicht steht nicht nochmal im Knopf
+	await expect(fab).toBeHidden();
+	await tablet.getByRole('button', { name: 'Übersicht' }).click();
+	await expect(tablet).toHaveURL(/\/kiosk$/);
+	await expect(tablet.getByTestId('start')).toBeVisible();
+	await tablet.getByRole('link', { name: 'Aufgaben' }).first().click();
+	await expect(tablet).toHaveURL(/\/kiosk\/chores/);
+	await fab.click();
+	await tablet.getByTestId('quick-evening').click();
+	await expect(card).toBeVisible();
+	await tablet.getByRole('button', { name: 'Übersicht' }).click();
+
 	// Vollbild-Ampel: vormittags gelb (gleich aufstehen), nachmittags rot (Zeit von morgen)
 	await tablet.goto('/kiosk/ampel');
 	const ampel = tablet.getByTestId('ampel');

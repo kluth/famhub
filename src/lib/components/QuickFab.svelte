@@ -1,0 +1,72 @@
+<script lang="ts">
+	import Layers from '@lucide/svelte/icons/layers';
+	import X from '@lucide/svelte/icons/x';
+	import type { QuickItem } from '#lib/quick.js';
+
+	let { items }: { items: QuickItem[] } = $props();
+
+	let open = $state(false);
+
+	// Nichts mehr da (Zeit vorbei, Ansicht geöffnet): Liste schließen
+	$effect(() => {
+		if (!items.length) open = false;
+	});
+</script>
+
+{#if items.length}
+	<button
+		type="button"
+		class="relative flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-black/40 transition-transform active:scale-95"
+		aria-label="Gerade wichtig: {items.length}"
+		aria-expanded={open}
+		aria-haspopup="dialog"
+		onclick={() => (open = !open)}
+		data-testid="quick-fab"
+	>
+		{#if open}
+			<X class="size-8" aria-hidden="true" />
+		{:else}
+			<Layers class="size-8" aria-hidden="true" />
+			<span
+				class="absolute -top-1 -right-1 min-w-7 rounded-full border-2 border-surface bg-danger px-1.5 text-center text-sm leading-6 font-bold text-on-accent tabular-nums"
+				aria-hidden="true"
+			>
+				{items.length}
+			</span>
+		{/if}
+	</button>
+{/if}
+
+{#if open && items.length}
+	<!-- Daneben tippen schließt -->
+	<div class="fixed inset-0 z-40" role="presentation" onpointerdown={() => (open = false)}></div>
+	<div
+		class="fixed right-6 bottom-32 z-50 w-[26rem] space-y-2 panel p-3 shadow-2xl shadow-black/60"
+		role="dialog"
+		aria-label="Gerade wichtig"
+		data-testid="quick-list"
+	>
+		<p class="px-2 pt-1 text-lg font-semibold text-muted">Gerade wichtig</p>
+		{#each items as item (item.key)}
+			<a
+				href={item.href}
+				class="flex min-h-16 items-center gap-4 rounded-card border border-line bg-raised px-4 py-2 active:bg-overlay"
+				onclick={() => (open = false)}
+				data-testid="quick-{item.key}"
+			>
+				<span class="text-4xl" aria-hidden="true">{item.icon}</span>
+				<span class="min-w-0 grow">
+					<span class="block text-xl leading-tight font-bold">{item.title}</span>
+					<span class="block truncate text-lg text-muted">{item.detail}</span>
+				</span>
+				{#if item.recent}
+					<span
+						class="shrink-0 rounded-full bg-overlay px-3 py-0.5 text-base font-semibold text-muted"
+					>
+						vorhin
+					</span>
+				{/if}
+			</a>
+		{/each}
+	</div>
+{/if}

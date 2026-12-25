@@ -32,6 +32,8 @@
 	import { localTime } from '#lib/time.js';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
 	import TimerDisc from '#lib/components/TimerDisc.svelte';
+	import QuickFab from '#lib/components/QuickFab.svelte';
+	import { quickItems, type QuickKey } from '#lib/quick.js';
 	import { VOICE_PHRASES } from '#lib/voice/phrases.js';
 	import {
 		KIOSK_FRESH_MS,
@@ -99,6 +101,26 @@
 			return member && s ? [{ member, ...s }] : [];
 		})
 	);
+
+	/** Welche große Ansicht die Startseite gerade zeigt (die fehlt dann im Schnellzugriff) */
+	let showing = $state<QuickKey | null>(null);
+	/** Schnellzugriff unten rechts: was gerade oder vor kurzem dran ist */
+	const quick = $derived.by(() => {
+		const name = (id: string) => data.members.find((m) => m.id === id)?.displayName ?? '';
+		const fresh = data.quick.day === localDate(now, data.family.timezone);
+		const items = quickItems({
+			now: clock,
+			babysitter: data.babysitterUntil
+				? { until: localTime(new Date(data.babysitterUntil), data.family.timezone) }
+				: null,
+			morning: fresh ? data.quick.morning : null,
+			evening: fresh
+				? data.quick.evening.map((c) => ({ ...c, name: name(c.memberId) })).filter((c) => c.name)
+				: [],
+			ampel: ampel.map((a) => ({ name: a.member.displayName, state: a.state, wake: a.wake }))
+		});
+		return page.url.pathname === '/kiosk' ? items.filter((i) => i.key !== showing) : items;
+	});
 
 	let now = $state(new Date());
 	/** Uhrzeit der Familie („HH:MM“) */
@@ -211,7 +233,10 @@
 				notify(prompt);
 			}
 		},
-		notify
+		notify,
+		showing(board) {
+			showing = board;
+		}
 	});
 
 	$effect(() => live.start());
@@ -776,6 +801,7 @@
 						<LogOut class="size-5" aria-hidden="true" />Abmelden
 					</button>
 				{/if}
+				<QuickFab items={quick} />
 			</footer>
 		</div>
 	</div>

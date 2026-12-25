@@ -24,7 +24,8 @@
 	import MorningBoard from '#lib/components/MorningBoard.svelte';
 	import EveningBoard from '#lib/components/EveningBoard.svelte';
 	import BabysitterBoard from '#lib/components/BabysitterBoard.svelte';
-	import { invalidate } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { inWindow } from '#lib/morning.js';
 	import { localTime } from '#lib/time.js';
 	import { liveKey } from '#lib/live-topics.js';
@@ -74,15 +75,43 @@
 		};
 	});
 
-	const showMorning = $derived(
+	/** Über den Schnellzugriff gewählt (?show=morning|evening) – auch nach dem Wegtippen */
+	const chosen = $derived(page.url.searchParams.get('show'));
+	const morningReady = $derived(data.morning.children.some((c) => c.leaveAt));
+	const eveningReady = $derived(data.evening.children.length > 0);
+	/** Von selbst: Morgen im Fenster, Abend solange ein Kind im Abendfenster ist */
+	const morningAuto = $derived(
 		morningClosed !== data.morning.day &&
-			inWindow(data.morning.window, localTime(now, data.family.timezone)) &&
-			data.morning.children.some((c) => c.leaveAt)
+			morningReady &&
+			inWindow(data.morning.window, localTime(now, data.family.timezone))
 	);
+	const eveningAuto = $derived(
+		eveningClosed !== data.evening.day && data.evening.children.some((c) => c.active)
+	);
+	const board = $derived<'babysitter' | 'morning' | 'evening' | null>(
+		data.babysitter
+			? 'babysitter'
+			: chosen === 'morning' && morningReady
+				? 'morning'
+				: chosen === 'evening' && eveningReady
+					? 'evening'
+					: morningAuto
+						? 'morning'
+						: eveningAuto
+							? 'evening'
+							: null
+	);
+	$effect(() => {
+		ctx.showing(board);
+		return () => ctx.showing(null);
+	});
 
-	const showEvening = $derived(
-		eveningClosed !== data.evening.day && data.evening.children.length > 0
-	);
+	/** „Übersicht“: heute nicht wieder von selbst, und die Wahl im Schnellzugriff vergessen */
+	function closeBoard(which: 'morning' | 'evening') {
+		if (which === 'morning') morningClosed = data.morning.day;
+		else eveningClosed = data.evening.day;
+		if (chosen) void goto('/kiosk', { replaceState: true });
+	}
 
 	async function toggleEvening(memberId: string, stepId: string) {
 		try {
@@ -205,16 +234,16 @@
 		doses={data.doseLog}
 		asNeeded={data.asNeeded}
 	/>
-{:else if showMorning}
+{:else if board === 'morning'}
 	<MorningBoard
 		morning={data.morning}
 		members={data.members}
 		{now}
 		only={onlyChild}
 		ontoggle={toggleMorning}
-		onclose={() => (morningClosed = data.morning.day)}
+		onclose={() => closeBoard('morning')}
 	/>
-{:else if showEvening}
+{:else if board === 'evening'}
 	<EveningBoard
 		children={data.evening.children}
 		members={data.members}
@@ -223,7 +252,7 @@
 		only={onlyChild}
 		tomorrow={tomorrowFirst}
 		ontoggle={toggleEvening}
-		onclose={() => (eveningClosed = data.evening.day)}
+		onclose={() => closeBoard('evening')}
 	/>
 {:else}
 	<div

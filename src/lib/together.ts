@@ -308,4 +308,6 @@ export type EveningChild = {
 	from: string;
 	steps: { id: string; icon: string; label: string; done: boolean }[];
 	minutesLeft: number;
+	/** Im Abendfenster (sonst gerade vorbei, nur auf Wunsch gezeigt) */
+	active: boolean;
 };

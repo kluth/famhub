@@ -24,6 +24,7 @@ import { currentSlot, nextMeal } from '#lib/meals.js';
 import { hourIn } from '#lib/time.js';
 import { liveKey } from '#lib/live-topics.js';
 import { morningFor } from '#lib/server/morning.js';
+import { RECENT_MINUTES } from '#lib/quick.js';
 import {
 	freeChildren,
 	holidayFreeMap,
@@ -75,6 +76,8 @@ export const load: PageServerLoad = async (event) => {
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
 	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'), liveKey('shopping'));
 	event.depends(liveKey('travel'), liveKey('health'), liveKey('together'));
+	// Schnellzugriff (?show=evening): frisch laden, damit auch „gerade vorbei“ stimmt
+	void event.url.searchParams.get('show');
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
 		listPosts(family.id, 24),
@@ -118,7 +121,8 @@ export const load: PageServerLoad = async (event) => {
 		listOutings(family.id),
 		voiceForDevice(family.id),
 		onThisDay(family, today),
-		eveningFor(family)
+		// Auch gerade vorbei: über den Schnellzugriff noch eine Stunde erreichbar
+		eveningFor(family, new Date(), RECENT_MINUTES)
 	]);
 	const tip = await weekendTip(family, today, outingList);
 	const firstMemory = memories.events[0] ?? null;

@@ -800,9 +800,12 @@ export function defaultEveningSteps() {
 }
 
 /** Abendansicht: Kinder mit Schlafenszeit und Schritten, deren Fenster gerade läuft */
-export async function eveningFor(family: Pick<Family, 'id' | 'timezone'>, now = new Date()) {
+/**
+ * Abendroutinen von heute je Kind (mit Schlafenszeit und Schritten), ohne Zeitfilter.
+ * `until`: Ende des Abendfensters (Schlafenszeit + 30 Min.).
+ */
+export async function eveningPlansFor(family: Pick<Family, 'id' | 'timezone'>, now = new Date()) {
 	const today = todayFor(family, now);
-	const hm = localTime(now, family.timezone);
 	const [plans, kids, progress] = await Promise.all([
 		listEveningPlans(family.id),
 		db
@@ -814,22 +817,48 @@ export async function eveningFor(family: Pick<Family, 'id' | 'timezone'>, now = 
 			.from(morningProgress)
 			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, today)))
 	]);
-	const children: EveningChild[] = [];
-	for (const kid of kids) {
-		const plan = plans.find((p) => p.memberId === kid.id);
-		if (kid.role !== 'child' || !kid.bedtime || !plan?.steps.length) continue;
-		const win = eveningWindow(kid.bedtime, plan.leadMinutes);
-		if (!inEvening(win, hm)) continue;
-		const done = progress.find((p) => p.memberId === kid.id)?.evening ?? [];
-		children.push({
-			memberId: kid.id,
-			bedtime: kid.bedtime,
-			from: win.from,
-			steps: plan.steps.map((s) => ({ ...s, done: done.includes(s.id) })),
-			minutesLeft: minutesUntil(kid.bedtime, hm)
-		});
-	}
-	return { day: today, children };
+	return {
+		day: today,
+		children: kids.flatMap((kid) => {
+			const plan = plans.find((p) => p.memberId === kid.id);
+			if (kid.role !== 'child' || !kid.bedtime || !plan?.steps.length) return [];
+			const win = eveningWindow(kid.bedtime, plan.leadMinutes);
+			const done = progress.find((p) => p.memberId === kid.id)?.evening ?? [];
+			return [
+				{
+					memberId: kid.id,
+					bedtime: kid.bedtime,
+					from: win.from,
+					until: win.until,
+					steps: plan.steps.map((s) => ({ ...s, done: done.includes(s.id) }))
+				}
+			];
+		})
+	};
+}
+
+/**
+ * Abendansicht: Kinder im Abendfenster (`active`). Mit `graceMinutes` auch solche, deren
+ * Fenster vor so kurzer Zeit endete – die zeigt das Tablet nur auf Wunsch (Schnellzugriff).
+ */
+export async function eveningFor(
+	family: Pick<Family, 'id' | 'timezone'>,
+	now = new Date(),
+	graceMinutes = 0
+) {
+	const hm = localTime(now, family.timezone);
+	const { day, children } = await eveningPlansFor(family, now);
+	return {
+		day,
+		children: children.flatMap(({ until, ...kid }): EveningChild[] => {
+			const win = { from: kid.from, until };
+			const active = inEvening(win, hm);
+			const recent =
+				!active && minutesUntil(until, hm) <= 0 && minutesUntil(until, hm) > -graceMinutes;
+			if (!active && !recent) return [];
+			return [{ ...kid, active, minutesLeft: minutesUntil(kid.bedtime, hm) }];
+		})
+	};
 }
 
 export async function toggleEveningStep(
