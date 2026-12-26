@@ -9,6 +9,7 @@ import { listMeals, setMeal } from './meals.js';
 import { listPantry } from './pantry.js';
 import { listFamilyMembers } from './families.js';
 import { offersForItemsSoon, type Offer } from './offers/index.js';
+import { offerAliasesFor } from './shopping-aliases.js';
 import { aiAccess, aiJson } from './ai/access.js';
 import { todayFor } from './today.js';
 import { FormError } from './validation.js';
@@ -99,15 +100,19 @@ export async function suggestMeals(
 
 	// Angebote zu allen wichtigen Zutaten (kurz warten, falls noch nicht im Zwischenspeicher)
 	const names = [...new Set(dishList.flatMap(keyIngredients))];
+	const aliases = family.offersZip
+		? await offerAliasesFor(family.id, names)
+		: new Map<string, string[]>();
 	const { byName } = family.offersZip
-		? await offersForItemsSoon(family, names)
+		? await offersForItemsSoon(family, names, aliases)
 		: { byName: new Map<string, Offer[]>() };
 	const hits = new Map<string, OfferHit | null>();
 	const offerFor = (name: string): OfferHit | null => {
 		if (!hits.has(name)) {
 			const o = bestOffer(name, byName.get(name) ?? [], {
 				day: today,
-				retailers: family.offersRetailers
+				retailers: family.offersRetailers,
+				aliases: aliases.get(name)
 			});
 			hits.set(name, o ? { retailer: o.retailer, price: o.price, oldPrice: o.oldPrice } : null);
 		}

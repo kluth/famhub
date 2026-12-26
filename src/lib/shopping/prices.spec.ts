@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+	aliasScore,
 	bestOffer,
 	fold,
 	itemWords,
 	matchScore,
+	offerFits,
 	offerMatches,
 	offerValidOn,
 	searchTerm,
@@ -97,6 +99,20 @@ describe('Angebote zuordnen', () => {
 		const butter = offer({ id: '6', name: 'Markenbutter', category: 'Butter', price: 149 });
 		expect(bestOffer('Butter', [marge, butter], { day, retailers: [] })?.id).toBe('6');
 		expect(bestOffer('Butter', [marge], { day, retailers: [] })?.id).toBe('5');
+		// Über andere Namen: „Tempos“ sind Taschentücher
+		const tissues = offer({
+			id: '11',
+			name: 'Papiertaschentücher',
+			brand: 'Tempo',
+			category: 'Drogerie',
+			price: 199
+		});
+		expect(bestOffer('Tempos', [tissues], { day, retailers: [] })).toBe(null);
+		expect(
+			bestOffer('Tempos', [tissues], { day, retailers: [], aliases: ['Taschentücher'] })?.id
+		).toBe('11');
+		expect(aliasScore('Tempos', ['Taschentücher'], tissues)).toBe(2);
+		expect(offerFits('Schwammerl', [], tissues)).toBe(false);
 		// Preis je Liter entscheidet, nicht der Packungspreis
 		const drink = offer({ id: '7', name: 'Müllermilch', price: 79, pack: '0.4 l' });
 		const milk = offer({ id: '8', name: 'Haltbare Milch', price: 99, pack: '1 l' });

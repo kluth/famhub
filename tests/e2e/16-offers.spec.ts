@@ -101,6 +101,37 @@ test('Angebote zu Artikeln der Liste – nur gültige, nur passende', async () =
 	await expect(item('Milch')).toHaveCount(1);
 });
 
+test('Andere Namen finden Angebote – nach Regeln und von Hand', async () => {
+	await parent.goto('/app/shopping');
+	// „Tempos“ heißt im Prospekt Taschentücher (Regel ohne KI)
+	await addToList('Tempos');
+	await expect(item('Tempos').getByTestId('item-offer-hint')).toContainText(
+		'Angebot: Lidl 1,99 €',
+		{ timeout: 15_000 }
+	);
+	// „Schwammerl“ kennt keine Regel: von Hand „Champignons“ eintragen
+	await addToList('Schwammerl');
+	await expect(item('Schwammerl').getByTestId('item-offer-hint')).toHaveCount(0);
+	await parent.getByRole('button', { name: 'Schwammerl bearbeiten' }).click();
+	const dialog = parent.getByRole('dialog', { name: 'Artikel bearbeiten' });
+	await expect(dialog.getByTestId('item-aliases')).toHaveAttribute(
+		'placeholder',
+		'leer = automatisch'
+	);
+	await dialog.getByTestId('item-aliases').fill('Champignons, Pilze');
+	await dialog.getByRole('button', { name: 'Speichern' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(item('Schwammerl').getByTestId('item-offer-hint')).toContainText(
+		'Angebot: Lidl 1,49 €',
+		{ timeout: 15_000 }
+	);
+	// Angebot übernehmen hängt es an den Artikel, statt einen neuen anzulegen
+	await parent.getByRole('button', { name: 'Schwammerl bearbeiten' }).click();
+	await dialog.getByRole('button', { name: 'Angebot übernehmen' }).click();
+	await expect(item('Schwammerl').getByTestId('item-offer')).toContainText('Lidl · 1,49 €');
+	await expect(item('Champignons')).toHaveCount(0);
+});
+
 test('Nur bestimmte Märkte', async () => {
 	await parent.goto('/app/shopping/angebote');
 	await parent.getByRole('button', { name: 'PLZ 50667' }).click();

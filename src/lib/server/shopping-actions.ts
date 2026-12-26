@@ -6,11 +6,11 @@ import { cachedOffer, offerSettings, offersForItems } from './offers/index.js';
 import { todayFor } from './today.js';
 import { CATEGORY_KEYS, normalizeOrder } from '#lib/shopping/categories.js';
 import { itemKey } from '#lib/shopping/parse.js';
-import { bestOffer, itemWords, offerMatches } from '#lib/shopping/offers.js';
+import { bestOffer, offerFits } from '#lib/shopping/offers.js';
 import { parsePrice, priceItem, priceTotal, type ItemPrice } from '#lib/shopping/prices.js';
 import { listPantry } from './pantry.js';
 import { getPicnicAccount, picnicDelivery } from './picnic.js';
-import { aliasesFor, queueAliases, setManualAliases } from './shopping-aliases.js';
+import { aliasesFor, offerAliasesFor, queueAliases, setManualAliases } from './shopping-aliases.js';
 import { PANTRY_SOON_DAYS, expiringSoon } from '#lib/pantry.js';
 
 /** Was die Liste zu einem Angebot zeigt */
@@ -100,13 +100,16 @@ export function shoppingActions(
 				});
 				if (!ok) throw new FormError('Artikel nicht gefunden.');
 				if (form.has('aliases')) {
-					const picnic = await getPicnicAccount(a.familyId);
-					if (picnic) {
+					const [picnic, offers] = await Promise.all([
+						getPicnicAccount(a.familyId),
+						offerSettings(a.familyId)
+					]);
+					if (picnic || offers.offersZip) {
 						await setManualAliases(
 							a.familyId,
 							raw(form, 'name').trim(),
 							raw(form, 'aliases').slice(0, 200),
-							picnic.country
+							picnic?.country ?? 'DE'
 						);
 					}
 				}
@@ -120,9 +123,15 @@ export function shoppingActions(
 				const found = cachedOffer(family.offersZip, raw(form, 'offerId'));
 				if (!found) throw new FormError('Das Angebot ist nicht mehr da – bitte neu laden.');
 				const { offer, term } = found;
+				const listId = raw(form, 'listId');
+				const open = await shopping.listItems(a.familyId, listId).catch(() => []);
+				const aliases = await offerAliasesFor(
+					a.familyId,
+					open.map((i) => i.name)
+				);
 				const { name } = await shopping.addOfferItem({
 					familyId: a.familyId,
-					listId: raw(form, 'listId'),
+					listId,
 					itemId: raw(form, 'id') || null,
 					offer: {
 						name: [offer.brand, offer.name].filter(Boolean).join(' '),
@@ -132,7 +141,7 @@ export function shoppingActions(
 						validTo: offer.validTo,
 						term
 					},
-					matches: (itemName) => offerMatches(itemWords(itemName), offer),
+					matches: (itemName) => offerFits(itemName, aliases.get(itemName) ?? [], offer),
 					memberId: a.memberId
 				});
 				return { added: name, store: offer.retailer };
@@ -232,13 +241,14 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 	const restockKeys = new Set(restock.map((r) => r.key));
 	const picnicReady = !!picnic && !picnic.pending2fa && !picnic.lastError;
 	// Andere Namen für die Suche bei Picnic: zeigen und fehlende im Hintergrund ergänzen
-	const aliases = picnic
-		? await aliasesFor(
-				familyId,
-				items.map((i) => i.name)
-			)
-		: null;
-	if (picnicReady) queueAliases(familyId);
+	const aliases =
+		picnic || family.offersZip
+			? await aliasesFor(
+					familyId,
+					items.map((i) => i.name)
+				)
+			: null;
+	if (picnicReady || family.offersZip) queueAliases(familyId);
 	return {
 		lists,
 		list: {
@@ -281,10 +291,11 @@ async function pricing(
 ) {
 	const open = items.filter((i) => !i.checked);
 	const today = todayFor(family);
-	const { byName, loading } = offersForItems(
-		family,
-		open.filter((i) => i.offerPriceCents === null).map((i) => i.name)
-	);
+	const wanted = open.filter((i) => i.offerPriceCents === null).map((i) => i.name);
+	const aliases = family.offersZip
+		? await offerAliasesFor(family.id, wanted)
+		: new Map<string, string[]>();
+	const { byName, loading } = offersForItems(family, wanted, aliases);
 	const own = await shopping.ownPrices(
 		family.id,
 		open.map((i) => i.name)
@@ -296,7 +307,8 @@ async function pricing(
 			item.offerPriceCents === null
 				? bestOffer(item.name, byName.get(item.name) ?? [], {
 						day: today,
-						retailers: family.offersRetailers
+						retailers: family.offersRetailers,
+						aliases: aliases.get(item.name)
 					})
 				: null;
 		const price = priceItem(item, {

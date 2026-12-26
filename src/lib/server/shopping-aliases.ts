@@ -1,7 +1,8 @@
 /**
  * Andere Namen für Artikel der Einkaufsliste speichern und von der KI ergänzen lassen –
- * damit Picnic findet, was gemeint ist. Die KI fragt nur, wer Picnic verbunden und eine KI
- * eingerichtet hat, und nur nach Artikeln, zu denen noch nichts gespeichert ist.
+ * damit Picnic und die Angebotssuche finden, was gemeint ist. Die KI fragt nur, wer eine KI
+ * eingerichtet und Picnic oder die Angebote eingeschaltet hat, und nur nach Artikeln, zu
+ * denen noch nichts gespeichert ist.
  */
 import { and, eq, inArray } from 'drizzle-orm';
 import { db } from './db/index.js';
@@ -12,6 +13,7 @@ import {
 	ALIAS_SCHEMA,
 	aliasPrompt,
 	aliasSystem,
+	offerAliases,
 	parseAliasAnswer,
 	parseTerms
 } from '#lib/shopping/aliases.js';
@@ -45,6 +47,24 @@ export async function aliasesFor(
 			{ terms: r.terms, source: r.source === 'manual' ? 'manual' : 'ai', country: r.country }
 		])
 	);
+}
+
+/**
+ * Andere Namen je Artikelname für die Angebotssuche (marktguru sucht nur auf Deutsch:
+ * gespeicherte Begriffe für ein anderes Picnic-Land zählen nicht).
+ */
+export async function offerAliasesFor(
+	familyId: string,
+	names: string[]
+): Promise<Map<string, string[]>> {
+	const stored = await aliasesFor(familyId, names);
+	const out = new Map<string, string[]>();
+	for (const name of names) {
+		const s = stored.get(itemKey(name));
+		const terms = offerAliases(name, s && s.country === 'DE' ? s.terms : null);
+		if (terms.length) out.set(name, terms);
+	}
+	return out;
 }
 
 /**
@@ -142,11 +162,13 @@ export async function fillAliases(
 }
 
 /**
- * Im Hintergrund: offene Artikel der Familie ergänzen, wenn Picnic bereit und eine KI
- * eingerichtet ist. Wartet auf nichts.
+ * Im Hintergrund: offene Artikel der Familie ergänzen, wenn eine KI eingerichtet ist und
+ * Picnic bereit oder die Angebotssuche eingeschaltet ist. Wartet auf nichts.
  */
 export function queueAliases(familyId: string): void {
 	void (async () => {
+		const [family] = await db.select().from(families).where(eq(families.id, familyId));
+		if (!family || !aiConfigured(family)) return;
 		const [account] = await db
 			.select({
 				country: picnicAccounts.country,
@@ -155,9 +177,8 @@ export function queueAliases(familyId: string): void {
 			})
 			.from(picnicAccounts)
 			.where(eq(picnicAccounts.familyId, familyId));
-		if (!account || account.pending || account.error) return;
-		const [family] = await db.select().from(families).where(eq(families.id, familyId));
-		if (!family || !aiConfigured(family)) return;
+		const picnic = !!account && !account.pending && !account.error;
+		if (!picnic && !family.offersZip) return;
 		const open = await db
 			.selectDistinct({ name: shoppingItems.name })
 			.from(shoppingItems)
@@ -165,7 +186,7 @@ export function queueAliases(familyId: string): void {
 			.limit(AI_MAX_ITEMS);
 		await fillAliases(
 			familyId,
-			account.country,
+			picnic ? account.country : 'DE',
 			open.map((o) => o.name)
 		);
 	})().catch((e: unknown) => console.warn('Suchbegriffe: Hintergrund', e));

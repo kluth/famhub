@@ -38,6 +38,13 @@ const OFFERS = {
 	],
 	kaffee: [
 		offer(9010, 'Krönung Kaffee gemahlen', 'Jacobs', 'lidl', 'Lidl', 4.99, 6.99, 500, 'g', 'Kaffee')
+	],
+	// Nur unter anderen Namen zu finden („Tempos“ über die Regeln, „Schwammerl“ von Hand)
+	taschentuecher: [
+		offer(9020, 'Papiertaschentücher', 'Tempo', 'lidl', 'Lidl', 1.99, 2.49, 30, 'St', 'Drogerie')
+	],
+	champignons: [
+		offer(9021, 'Braune Champignons', null, 'lidl', 'Lidl', 1.49, 1.79, 250, 'g', 'Gemüse')
 	]
 };
 

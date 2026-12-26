@@ -4,6 +4,7 @@ import {
 	aliasPrompt,
 	aliasSystem,
 	cleanTerm,
+	offerAliases,
 	parseAliasAnswer,
 	parseTerms,
 	ruleTerms,
@@ -88,5 +89,21 @@ describe('KI', () => {
 		);
 		expect(parseAliasAnswer({ intent: 'unknown' }, ['Milch'])).toBe(null);
 		expect(parseAliasAnswer(null, ['Milch'])).toBe(null);
+	});
+});
+
+describe('Andere Namen für die Angebote', () => {
+	it('gespeicherte, dann Umgangsnamen – ohne Schreibweisen, höchstens zwei', () => {
+		expect(offerAliases('Tempos', null)).toEqual(['Taschentücher']);
+		expect(offerAliases('Tomaten', null)).toEqual([]);
+		expect(offerAliases('Bio-Äpfel (süß)', null)).toEqual([]);
+		expect(offerAliases('Schwammerl', ['Champignons', 'Pilze', 'Egerlinge'])).toEqual([
+			'Champignons',
+			'Pilze'
+		]);
+		expect(offerAliases('Tempos', ['Papiertaschentücher'])).toEqual([
+			'Papiertaschentücher',
+			'Taschentücher'
+		]);
 	});
 });

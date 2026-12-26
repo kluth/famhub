@@ -53,7 +53,7 @@
 		prices?: Record<string, Price>;
 		total?: ReturnType<typeof priceTotal> | null;
 		offers?: { enabled: boolean; loading: boolean; today: string } | null;
-		/** Andere Namen je Artikel (Schlüssel: itemKey) – nur mit Picnic, sonst null */
+		/** Andere Namen je Artikel (Schlüssel: itemKey) – nur mit Picnic oder Angeboten, sonst null */
 		aliases?: Record<string, { terms: string[]; source: 'ai' | 'manual' }> | null;
 		/** Liefert den Submit-Handler; `onSuccess` erhält die Antwortdaten. */
 		submit: (onSuccess?: (data: Record<string, unknown> | undefined) => void) => SubmitFunction;
@@ -531,7 +531,7 @@
 			</label>
 			{#if aliases}
 				<label class="block">
-					<span class="label">Auch suchen als (für Picnic, mit Komma getrennt)</span>
+					<span class="label">Auch suchen als (für Picnic und Angebote, mit Komma getrennt)</span>
 					<input
 						class="input"
 						name="aliases"

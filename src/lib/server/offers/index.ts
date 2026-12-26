@@ -70,18 +70,36 @@ export type OffersFamily = Pick<Family, 'id' | 'offersZip' | 'offersRetailers'>;
 /**
  * Angebote zu den Artikeln: was im Zwischenspeicher liegt, sofort; der Rest
  * wird im Hintergrund geholt, danach lädt die Liste neu (Thema „shopping“).
+ * `aliases`: andere Namen je Artikel – auch danach wird gesucht, die Treffer kommen dazu.
  */
-export function offersForItems(family: OffersFamily, names: string[]) {
+export function offersForItems(
+	family: OffersFamily,
+	names: string[],
+	aliases: Map<string, string[]> = new Map()
+) {
 	const zip = family.offersZip;
 	const byName = new Map<string, Offer[]>();
 	if (!zip) return { byName, loading: false };
 	const missing: string[] = [];
+	let waiting = false;
 	for (const name of names) {
-		const term = searchTerm(name);
-		if (!term) continue;
-		const entry = cache.get(key(zip, term));
-		if (entry) byName.set(name, entry.offers);
-		if (!fresh(entry) && !pending.has(key(zip, term))) missing.push(term);
+		const terms = [
+			...new Set(
+				[name, ...(aliases.get(name) ?? [])].map(searchTerm).filter((t): t is string => !!t)
+			)
+		];
+		const found: Offer[] = [];
+		let any = false;
+		for (const term of terms) {
+			const entry = cache.get(key(zip, term));
+			if (entry) {
+				any = true;
+				for (const o of entry.offers) if (!found.some((f) => f.id === o.id)) found.push(o);
+			}
+			if (pending.has(key(zip, term))) waiting = true;
+			else if (!fresh(entry)) missing.push(term);
+		}
+		if (any) byName.set(name, found);
 	}
 	const todo = [...new Set(missing)].slice(0, MAX_TERMS);
 	if (todo.length) {
@@ -96,10 +114,7 @@ export function offersForItems(family: OffersFamily, names: string[]) {
 			if (changed) publish(family.id, 'shopping');
 		})();
 	}
-	return {
-		byName,
-		loading: todo.length > 0 || names.some((n) => pending.has(key(zip, searchTerm(n) ?? '')))
-	};
+	return { byName, loading: todo.length > 0 || waiting };
 }
 
 /** Direkte Suche auf der Angebotsseite (wartet auf marktguru, nutzt aber den Zwischenspeicher) */
@@ -173,12 +188,17 @@ export function clearOfferCache() {
  * Wie offersForItems, wartet aber kurz (höchstens `waitMs`), bis fehlende Angebote geholt sind –
  * für Essensvorschläge, die einmal auf Knopfdruck entstehen.
  */
-export async function offersForItemsSoon(family: OffersFamily, names: string[], waitMs = 6000) {
+export async function offersForItemsSoon(
+	family: OffersFamily,
+	names: string[],
+	aliases: Map<string, string[]> = new Map(),
+	waitMs = 6000
+) {
 	const deadline = Date.now() + waitMs;
-	let result = offersForItems(family, names);
+	let result = offersForItems(family, names, aliases);
 	while (result.loading && Date.now() < deadline) {
 		await new Promise((r) => setTimeout(r, 250));
-		result = offersForItems(family, names);
+		result = offersForItems(family, names, aliases);
 	}
 	return result;
 }

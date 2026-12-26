@@ -146,6 +146,24 @@ export function offerMatches(
 	return matchScore(words, offer) > 0;
 }
 
+/** Wie matchScore, aber auch über andere Namen des Artikels („Tempos“ → Taschentücher) */
+export function aliasScore(
+	name: string,
+	aliases: string[],
+	offer: Pick<OfferLike, 'name' | 'brand' | 'category'>
+): number {
+	return Math.max(0, ...[name, ...aliases].map((n) => matchScore(itemWords(n), offer)));
+}
+
+/** Passt das Angebot zum Artikel oder einem seiner anderen Namen? */
+export function offerFits(
+	name: string,
+	aliases: string[],
+	offer: Pick<OfferLike, 'name' | 'brand' | 'category'>
+): boolean {
+	return aliasScore(name, aliases, offer) > 0;
+}
+
 /** Läuft das Angebot an diesem Tag (yyyy-mm-dd, Ortszeit der Familie)? */
 export function offerValidOn(offer: Pick<OfferLike, 'validFrom' | 'validTo'>, day: string) {
 	const from = offer.validFrom?.slice(0, 10);
@@ -170,14 +188,14 @@ export function relevantOffers<T extends OfferLike>(
 export function bestOffer<T extends OfferLike>(
 	name: string,
 	offers: T[],
-	opts: { day: string; retailers: string[] }
+	opts: { day: string; retailers: string[]; aliases?: string[] }
 ): T | null {
-	const words = itemWords(name);
+	const aliases = opts.aliases ?? [];
 	let best: T | null = null;
 	let bestScore = 0;
 	// Bessere Übereinstimmung zuerst, dann der günstigste Preis je kg/l
 	for (const o of relevantOffers(offers, opts)) {
-		const score = matchScore(words, o);
+		const score = aliasScore(name, aliases, o);
 		if (
 			score > bestScore ||
 			(score > 0 && score === bestScore && best && unitPrice(o) < unitPrice(best))

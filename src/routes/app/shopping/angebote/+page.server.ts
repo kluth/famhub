@@ -12,7 +12,8 @@ import { ensureLists, listLists, topCatalog } from '#lib/server/shopping.js';
 import { todayFor } from '#lib/server/today.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
-import { itemWords, offerMatches, relevantOffers, type OfferLike } from '#lib/shopping/offers.js';
+import { offerFits, relevantOffers, type OfferLike } from '#lib/shopping/offers.js';
+import { offerAliasesFor } from '#lib/server/shopping-aliases.js';
 
 /** marktguru nicht überlasten: 20 freie Suchen je Familie in 5 Minuten */
 const limiter = new RateLimiter(20, 5 * 60 * 1000);
@@ -50,12 +51,12 @@ export const load: PageServerLoad = async (event) => {
 
 	// Ohne Suche: Angebote zu dem, was die Familie oft kauft
 	const top = (await topCatalog(family.id, 12)).map((c) => c.name);
-	const { byName, loading } = offersForItems(family, top);
+	const aliases = await offerAliasesFor(family.id, top);
+	const { byName, loading } = offersForItems(family, top, aliases);
 	const favourites = top
 		.map((name) => {
-			const words = itemWords(name);
 			const offers = relevantOffers(byName.get(name) ?? [], opts)
-				.filter((o) => offerMatches(words, o))
+				.filter((o) => offerFits(name, aliases.get(name) ?? [], o))
 				.slice(0, 4);
 			return { name, offers };
 		})

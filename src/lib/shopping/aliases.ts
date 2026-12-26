@@ -131,7 +131,7 @@ function plain(name: string): string {
  * Andere Namen nach festen Regeln (ohne KI): bekannte Umgangs- und Markennamen,
  * Name ohne Zusätze, Einzahl. Der Name selbst ist nicht dabei.
  */
-export function ruleTerms(name: string): string[] {
+export function ruleTerms(name: string, opts: { variants?: boolean } = {}): string[] {
 	const cleaned = plain(name);
 	const key = lower(cleaned);
 	const out: string[] = [];
@@ -144,11 +144,27 @@ export function ruleTerms(name: string): string[] {
 		// „TK Erbsen“ → „Tiefkühl Erbsen“, „Bio Hack“ → „Hackfleisch“
 		out.push([...words.slice(0, i), generic[0], ...words.slice(i + 1)].join(' '));
 	});
+	// Schreibweisen (ohne Zusätze, Einzahl) – für die Angebote unnötig, dort zählt der Wortstamm
+	if (opts.variants === false) return distinct(out, name, MAX_TERMS);
 	if (cleaned && itemKey(cleaned) !== itemKey(name)) out.push(cleaned);
 	const last = words.at(-1);
 	const singular = last ? SINGULAR[lower(last)] : undefined;
 	if (singular && singular !== last) out.push([...words.slice(0, -1), singular].join(' '));
 	return distinct(out, name, MAX_TERMS);
+}
+
+/** Höchstens so viele andere Namen je Artikel für die Angebotssuche */
+export const MAX_OFFER_ALIASES = 2;
+
+/**
+ * Andere Namen für die Angebotssuche: gespeicherte (KI oder von Hand), dann bekannte
+ * Umgangs- und Markennamen. Ohne den Namen selbst, höchstens `MAX_OFFER_ALIASES`.
+ */
+export function offerAliases(name: string, stored: string[] | null): string[] {
+	const terms = [...(stored ?? []), ...ruleTerms(name, { variants: false })]
+		.map(cleanTerm)
+		.filter((t): t is string => !!t);
+	return distinct(terms, name, MAX_OFFER_ALIASES);
 }
 
 /** Von Hand eingetragen: „Taschentücher, Papiertaschentücher“ */
