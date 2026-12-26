@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	voiceReady
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -220,7 +228,7 @@ test('Sprach-Timer: „Zwei Minuten Zähneputzen“', async () => {
 	expect(reply.followUp).toBe(false);
 
 	await tablet.goto('/kiosk');
-	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await voiceReady(tablet);
 	const before = (await spoken()).length;
 	await tablet.evaluate(async () => {
 		const voice = (window as unknown as { famhubVoice: { sendText(t: string): Promise<void> } })

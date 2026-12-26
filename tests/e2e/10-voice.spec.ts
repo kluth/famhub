@@ -5,9 +5,10 @@ import {
 	TABLET,
 	addChild,
 	createFamily,
+	gotoReady,
 	newPage,
 	pairTablet,
-	gotoReady
+	voiceReady
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -186,7 +187,7 @@ test('Am Tablet: Antwort wird angezeigt, vorgelesen und die Seite geöffnet', as
 
 test('Sprach-Timer verkleinern: läuft weiter im Schnellzugriff, kommt am Ende zurück', async () => {
 	await tablet.goto('/kiosk');
-	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await voiceReady(tablet);
 	await tablet.evaluate(async () => {
 		await (window as unknown as { famhubVoice: Voice }).famhubVoice.sendText(
 			'Stell einen Timer auf 9 Sekunden'
@@ -318,7 +319,7 @@ test('ElevenLabs: Schlüssel prüfen, Stimme wählen, damit erkennen und vorlese
 
 	// …und das Tablet liest mit ElevenLabs vor
 	await tablet.reload();
-	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await voiceReady(tablet);
 	await tablet.evaluate(async () => {
 		await (window as unknown as { famhubVoice: Voice }).famhubVoice.sendText('Wie spät ist es?');
 	});

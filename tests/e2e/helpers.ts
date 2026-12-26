@@ -132,3 +132,12 @@ export async function kioskAt(browser: Browser, tablet: Page, hhmm: string): Pro
 	await page.goto('/kiosk');
 	return page;
 }
+
+/**
+ * Sprachsteuerung am Tablet bereit: Das Mikrofon ist schon vor dem Hydrieren sichtbar,
+ * `window.famhubVoice` gibt es erst, wenn die Seite läuft.
+ */
+export async function voiceReady(tablet: Page) {
+	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await tablet.waitForFunction(() => 'famhubVoice' in window, null, { timeout: 10_000 });
+}

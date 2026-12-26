@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	voiceReady
+} from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
 test.describe.configure({ mode: 'serial' });
@@ -106,7 +114,7 @@ test('Nachfragen ohne KI: „Und morgen?“, „Und Brot“, „Wie bitte?“', 
 });
 
 test('Am Tablet: nach der Antwort kurz weiter zuhören, dann still schließen', async () => {
-	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await voiceReady(tablet);
 	const spoken = async () =>
 		(
 			(await (await tablet.request.get(`${MOCK_URL}/mock/tts`)).json()) as {
