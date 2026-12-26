@@ -66,15 +66,51 @@ describe('quickItems', () => {
 		expect(keys({ now: '06:40', ampel: [ampel[2]] })).toEqual([]);
 	});
 
-	it('Reihenfolge: Babysitter, Morgen, Abend, Ampel', () => {
+	it('Timer: verkleinert mit Restzeit, öffnet sich auf dem Tablet', () => {
+		expect(quickItems({ ...base, timer: { label: 'Zähneputzen', seconds: 95 } })[0]).toEqual({
+			key: 'timer',
+			icon: '⏱️',
+			title: 'Timer: Zähneputzen',
+			detail: 'noch 1:35 Min.',
+			href: null,
+			recent: false
+		});
+		expect(quickItems({ ...base, timer: { label: '', seconds: 9 } })[0]).toMatchObject({
+			title: 'Timer',
+			detail: 'noch 9 s'
+		});
+	});
+
+	it('Medizin: offen, ab 30 Min. vorher bis 2 Std. danach', () => {
+		const doses = [
+			{ name: 'Ibuprofen', dose: '5 ml', who: 'Lina', time: '08:00', given: false },
+			{ name: 'Vitamin D', dose: null, who: 'Ben', time: '08:00', given: true },
+			{ name: 'Antibiotikum', dose: null, who: 'Ben', time: '14:00', given: false }
+		];
+		expect(keys({ now: '07:29', doses })).toEqual([]);
+		expect(quickItems({ ...base, now: '07:30', doses })[0]).toMatchObject({
+			key: 'doses',
+			detail: 'Ibuprofen 5 ml für Lina um 08:00',
+			href: '/kiosk/health'
+		});
+		expect(keys({ now: '10:00', doses })).toEqual(['doses']);
+		expect(keys({ now: '10:01', doses })).toEqual([]);
+		expect(quickItems({ ...base, now: '13:45', doses })[0].detail).toBe(
+			'Antibiotikum für Ben um 14:00'
+		);
+	});
+
+	it('Reihenfolge: Timer, Medizin, Babysitter, Morgen, Abend, Ampel', () => {
 		expect(
 			keys({
 				now: '07:00',
+				timer: { label: 'Zähne', seconds: 60 },
+				doses: [{ name: 'Saft', dose: null, who: 'Lina', time: '07:00', given: false }],
 				babysitter: { until: '09:00' },
 				morning: { from: '06:30', until: '08:00', leaveAt: '07:50' },
 				evening: [{ name: 'Lina', from: '06:00', until: '08:00', total: 1, done: 0 }],
 				ampel: [{ name: 'Lina', state: 'green', wake: '06:30' }]
 			})
-		).toEqual(['babysitter', 'morning', 'evening', 'ampel']);
+		).toEqual(['timer', 'doses', 'babysitter', 'morning', 'evening', 'ampel']);
 	});
 });

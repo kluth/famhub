@@ -225,6 +225,13 @@
       "when": 1798056990616,
       "tag": "0031_absences",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798274353795,
+      "tag": "0032_offer_pack",
+      "breakpoints": true
     }
   ]
 }

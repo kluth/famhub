@@ -13,7 +13,7 @@ import { readyMembers } from '#lib/server/biometrics.js';
 import { pendingEnroll } from '#lib/server/enroll.js';
 import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { travelFlags } from '#lib/server/travel.js';
-import { healthFlags } from '#lib/server/health.js';
+import { dosesToday, healthFlags } from '#lib/server/health.js';
 import { babysitterActive } from '#lib/health.js';
 import { eveningPlansFor, togetherFlags } from '#lib/server/together.js';
 import { morningFor } from '#lib/server/morning.js';
@@ -65,11 +65,12 @@ export const load: LayoutServerLoad = async (event) => {
 		togetherFlags(family.id)
 	]);
 	// Schnellzugriff: Fenster für Morgen und Abend (welche gerade dran sind, rechnet das Tablet)
-	const [morning, evening] = await Promise.all([
+	const [morning, evening, meds] = await Promise.all([
 		eventsForDays(family, today, 1, KIOSK_VIEWER).then((events) =>
 			morningFor(family, today, events, null)
 		),
-		eveningPlansFor(family)
+		eveningPlansFor(family),
+		health.medications ? dosesToday(family) : Promise.resolve(null)
 	]);
 	const leaving = morning.children.flatMap((c) => (c.leaveAt ? [c.leaveAt] : [])).sort();
 	const enroll = pendingEnroll(device.id);
@@ -143,6 +144,14 @@ export const load: LayoutServerLoad = async (event) => {
 				until: c.until,
 				total: c.steps.length,
 				done: c.steps.filter((s) => s.done).length
+			})),
+			/** Feste Einnahmezeiten heute (offen oder gegeben) */
+			doses: (meds?.slots ?? []).map((d) => ({
+				memberId: d.memberId,
+				name: d.name,
+				dose: d.dose,
+				time: d.time,
+				given: d.given
 			}))
 		},
 		badges: {

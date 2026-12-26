@@ -335,6 +335,8 @@ export const shoppingItems = pgTable(
 		/** Aus den Angeboten übernommen: Markt, Preis (Cent) und letzter Angebotstag */
 		offerStore: text('offer_store'),
 		offerPriceCents: integer('offer_price_cents'),
+		/** Packungsgröße des übernommenen Angebots (darauf bezieht sich offerPriceCents) */
+		offerPack: text('offer_pack'),
 		offerValidTo: text('offer_valid_to'),
 		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
 			onDelete: 'set null'

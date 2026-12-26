@@ -3,9 +3,18 @@
 	import X from '@lucide/svelte/icons/x';
 	import type { QuickItem } from '#lib/quick.js';
 
-	let { items }: { items: QuickItem[] } = $props();
+	let {
+		items,
+		onopen
+	}: {
+		items: QuickItem[];
+		/** Eintrag ohne Adresse (z. B. Timer): das Tablet öffnet ihn selbst */
+		onopen?: (key: QuickItem['key']) => void;
+	} = $props();
 
 	let open = $state(false);
+	const ROW =
+		'flex min-h-16 items-center gap-4 rounded-card border border-line bg-raised px-4 py-2 active:bg-overlay';
 
 	// Nichts mehr da (Zeit vorbei, Ansicht geöffnet): Liste schließen
 	$effect(() => {
@@ -48,25 +57,41 @@
 	>
 		<p class="px-2 pt-1 text-lg font-semibold text-muted">Gerade wichtig</p>
 		{#each items as item (item.key)}
-			<a
-				href={item.href}
-				class="flex min-h-16 items-center gap-4 rounded-card border border-line bg-raised px-4 py-2 active:bg-overlay"
-				onclick={() => (open = false)}
-				data-testid="quick-{item.key}"
-			>
-				<span class="text-4xl" aria-hidden="true">{item.icon}</span>
-				<span class="min-w-0 grow">
-					<span class="block text-xl leading-tight font-bold">{item.title}</span>
-					<span class="block truncate text-lg text-muted">{item.detail}</span>
-				</span>
-				{#if item.recent}
-					<span
-						class="shrink-0 rounded-full bg-overlay px-3 py-0.5 text-base font-semibold text-muted"
-					>
-						vorhin
-					</span>
-				{/if}
-			</a>
+			{#if item.href}
+				<a
+					href={item.href}
+					class={ROW}
+					onclick={() => (open = false)}
+					data-testid="quick-{item.key}"
+				>
+					{@render row(item)}
+				</a>
+			{:else}
+				<button
+					type="button"
+					class="{ROW} w-full text-left"
+					onclick={() => {
+						open = false;
+						onopen?.(item.key);
+					}}
+					data-testid="quick-{item.key}"
+				>
+					{@render row(item)}
+				</button>
+			{/if}
 		{/each}
 	</div>
 {/if}
+
+{#snippet row(item: QuickItem)}
+	<span class="text-4xl" aria-hidden="true">{item.icon}</span>
+	<span class="min-w-0 grow">
+		<span class="block text-xl leading-tight font-bold">{item.title}</span>
+		<span class="block truncate text-lg text-muted">{item.detail}</span>
+	</span>
+	{#if item.recent}
+		<span class="shrink-0 rounded-full bg-overlay px-3 py-0.5 text-base font-semibold text-muted">
+			vorhin
+		</span>
+	{/if}
+{/snippet}

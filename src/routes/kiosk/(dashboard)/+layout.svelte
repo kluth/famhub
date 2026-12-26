@@ -110,6 +110,16 @@
 		const fresh = data.quick.day === localDate(now, data.family.timezone);
 		const items = quickItems({
 			now: clock,
+			timer:
+				timer && timerHidden
+					? {
+							label: timer.label,
+							seconds: Math.max(0, Math.ceil((timer.endsAt - now.getTime()) / 1000))
+						}
+					: null,
+			doses: fresh
+				? data.quick.doses.map((d) => ({ ...d, who: name(d.memberId) })).filter((d) => d.who)
+				: [],
 			babysitter: data.babysitterUntil
 				? { until: localTime(new Date(data.babysitterUntil), data.family.timezone) }
 				: null,
@@ -153,6 +163,8 @@
 	let voiceControl = $state<{ announce: (text: string) => Promise<boolean> }>();
 	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
 	let timer = $state<{ total: number; endsAt: number; label: string; rang: boolean } | null>(null);
+	/** Timer verkleinert: läuft weiter, steht im Schnellzugriff */
+	let timerHidden = $state(false);
 	let morningTriedAt = 0;
 
 	const live = new LiveConnection();
@@ -319,6 +331,8 @@
 			}
 			if (timer && !timer.rang && t >= timer.endsAt) {
 				timer.rang = true;
+				// Zeit um: wieder groß zeigen
+				timerHidden = false;
 				void voiceControl?.announce(VOICE_PHRASES.timerDone);
 				const done = timer;
 				setTimeout(() => {
@@ -699,13 +713,15 @@
 					{#if data.voice.enabled}
 						<VoiceControl
 							bind:this={voiceControl}
-							ontimer={(seconds: number, label: string) =>
-								(timer = {
+							ontimer={(seconds: number, label: string) => {
+								timerHidden = false;
+								timer = {
 									total: seconds,
 									endsAt: Date.now() + seconds * 1000,
 									label,
 									rang: false
-								})}
+								};
+							}}
 							config={data.voice}
 							onnavigate={(target: string) => void goto(target)}
 							onactivity={wake}
@@ -801,7 +817,7 @@
 						<LogOut class="size-5" aria-hidden="true" />Abmelden
 					</button>
 				{/if}
-				<QuickFab items={quick} />
+				<QuickFab items={quick} onopen={(key) => key === 'timer' && (timerHidden = false)} />
 			</footer>
 		</div>
 	</div>
@@ -817,13 +833,14 @@
 		/>
 	{/if}
 
-	{#if timer}
+	{#if timer && !timerHidden}
 		<TimerDisc
 			total={timer.total}
 			endsAt={timer.endsAt}
 			label={timer.label}
 			{now}
 			onclose={() => (timer = null)}
+			onhide={() => (timerHidden = true)}
 		/>
 	{/if}
 

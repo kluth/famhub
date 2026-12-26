@@ -250,6 +250,7 @@ async function pricing(
 		quantity: string | null;
 		checked: boolean;
 		offerPriceCents: number | null;
+		offerPack: string | null;
 	}[]
 ) {
 	const open = items.filter((i) => !i.checked);
@@ -274,7 +275,10 @@ async function pricing(
 				: null;
 		const price = priceItem(item, {
 			offer,
-			taken: item.offerPriceCents !== null ? { cents: item.offerPriceCents } : null,
+			taken:
+				item.offerPriceCents !== null
+					? { cents: item.offerPriceCents, pack: item.offerPack }
+					: null,
 			own: own.get(itemKey(item.name)) ?? null
 		});
 		all.push(price);

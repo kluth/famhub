@@ -3,7 +3,7 @@
  * auf dem Server nutzbar; die Angebote selbst kommen von marktguru.
  */
 
-import { parseQuantity } from '#lib/recipes/quantity.js';
+import { amount } from './amount.js';
 
 /** Was die Oberfläche von einem Angebot braucht (ohne Server-Typen) */
 export type OfferLike = {
@@ -126,19 +126,16 @@ export function matchScore(
 	return 0;
 }
 
-const UNIT_BASE: Record<string, number> = { g: 1, kg: 1000, ml: 1, l: 1000 };
-
 /**
- * Preis je kg/l (bzw. je Stück), um verschieden große Packungen zu vergleichen:
- * 1 l Milch für 0,99 € schlägt 0,4 l Milchgetränk für 0,79 €.
+ * Preis je kg/l (bzw. je Stück oder Packung), um verschieden große Packungen zu vergleichen:
+ * 1 l Milch für 0,99 € schlägt 0,4 l Milchgetränk für 0,79 €, und „6 x 1,5 l“ zählt als 9 l.
  */
 export function unitPrice(offer: Pick<OfferLike, 'price' | 'pack'>): number {
-	const q = offer.pack ? parseQuantity(offer.pack) : null;
-	if (!q || !(q.amount > 0)) return offer.price;
-	const base = q.unit ? UNIT_BASE[q.unit] : 1;
-	if (!base) return offer.price;
-	const amount = q.amount * base;
-	return q.unit ? (offer.price / amount) * 1000 : offer.price / amount;
+	const a = amount(offer.pack);
+	if (!a) return offer.price;
+	return a.kind === 'mass' || a.kind === 'volume'
+		? (offer.price / a.value) * 1000
+		: offer.price / a.value;
 }
 
 /** Passt das Angebot überhaupt zum Artikel? */

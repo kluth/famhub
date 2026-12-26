@@ -82,6 +82,7 @@ export async function listItems(familyId: string, listId: string) {
 			checkedAt: shoppingItems.checkedAt,
 			offerStore: shoppingItems.offerStore,
 			offerPriceCents: shoppingItems.offerPriceCents,
+			offerPack: shoppingItems.offerPack,
 			offerValidTo: shoppingItems.offerValidTo,
 			createdAt: shoppingItems.createdAt
 		})
@@ -275,7 +276,8 @@ export async function setChecked(familyId: string, itemId: string, checked: bool
 	}
 	// Im Angebot gekauft: Preis fürs nächste Mal merken
 	if (checked && item.offerPriceCents !== null) {
-		await setOwnPrice(familyId, item.name, item.offerPriceCents, item.quantity);
+		// Der Preis gilt für die Packung des Angebots, nicht für die Menge auf der Liste
+		await setOwnPrice(familyId, item.name, item.offerPriceCents, item.offerPack ?? item.quantity);
 	}
 	publish(familyId, 'shopping');
 	return true;
@@ -345,6 +347,7 @@ export async function addOfferItem(opts: {
 	const set = {
 		offerStore: opts.offer.store.slice(0, 40),
 		offerPriceCents: opts.offer.cents,
+		offerPack: opts.offer.quantity?.slice(0, 30) ?? null,
 		offerValidTo: opts.offer.validTo?.slice(0, 10) ?? null
 	};
 	const open = await db
@@ -391,7 +394,7 @@ export async function dropOffer(familyId: string, itemId: string) {
 	if (!item) return false;
 	await db
 		.update(shoppingItems)
-		.set({ offerStore: null, offerPriceCents: null, offerValidTo: null })
+		.set({ offerStore: null, offerPriceCents: null, offerPack: null, offerValidTo: null })
 		.where(eq(shoppingItems.id, item.id));
 	publish(familyId, 'shopping');
 	return true;

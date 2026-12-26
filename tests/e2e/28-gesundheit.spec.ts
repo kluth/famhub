@@ -160,6 +160,13 @@ test('Medikament: eintragen, Erinnerung mit „Gegeben“, am Tablet abhaken', a
 	const [{ id: medId }] = await sql<{ id: string }[]>`
 		select id from medications where family_id = ${familyId}`;
 	await expect(focusItem(tablet, `dose:${medId}:${soon}`)).toContainText('Amoxicillin · 5 ml');
+	// Auch im Schnellzugriff unten rechts – ein Tipp führt zu Gesundheit
+	await tablet.getByTestId('quick-fab').click();
+	const quick = tablet.getByTestId('quick-doses');
+	await expect(quick).toContainText(`Amoxicillin 5 ml für Lina um ${soon}`);
+	await quick.click();
+	await expect(tablet).toHaveURL(/\/kiosk\/health$/);
+	await tablet.goto('/kiosk');
 	await tablet.getByRole('link', { name: 'Gesundheit' }).click();
 	const dose = tablet.getByTestId('kiosk-dose').filter({ hasText: soon });
 	await dose.getByRole('button', { name: `Amoxicillin ${soon}: gegeben` }).click();

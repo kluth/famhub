@@ -104,6 +104,12 @@ describe('Angebote zuordnen', () => {
 		expect(unitPrice(drink)).toBeCloseTo(197.5);
 		expect(unitPrice(offer({ price: 299, pack: '8 Stk' }))).toBeCloseTo(37.375);
 		expect(unitPrice(offer({ price: 299, pack: null }))).toBe(299);
+		// Mehrfachpackungen und Mengen ohne Leerzeichen
+		expect(unitPrice(offer({ price: 450, pack: '6 x 1,5 l' }))).toBeCloseTo(50);
+		expect(unitPrice(offer({ price: 199, pack: '500g' }))).toBeCloseTo(398);
+		const six = offer({ id: '9', name: 'Mineralwasser', price: 450, pack: '6 x 1,5 l' });
+		const one = offer({ id: '10', name: 'Mineralwasser', price: 99, pack: '1,5 l' });
+		expect(bestOffer('Wasser', [one, six], { day, retailers: [] })?.id).toBe('9');
 	});
 	it('„bis Sa“', () => {
 		expect(validUntil('2026-12-26T22:59:59.000Z', '2026-12-21')).toBe('bis Sa');
@@ -134,13 +140,62 @@ describe('Preise', () => {
 		expect(scalePrice(99, '500 g', null)).toBe(99);
 		expect(scalePrice(99, '500 g', 'etwas')).toBe(99);
 	});
+	it('Mengen: ohne Leerzeichen, Mehrfachpackungen, Packungen und Kisten', () => {
+		const typical = (name: string, quantity: string | null) =>
+			priceItem({ name, quantity }, {})?.cents;
+		expect(typical('Butter', '500g')).toBe(358);
+		expect(typical('Mehl', '2kg')).toBe(138);
+		expect(typical('Milch', '1,5l')).toBe(164);
+		expect(typical('Butter', '3 x 200 g')).toBe(430);
+		expect(typical('Butter', '3x200g')).toBe(430);
+		expect(typical('Wasser', '6 × 1,5 l')).toBe(150);
+		expect(typical('Eier', '2 Packungen')).toBe(598);
+		expect(typical('Eier', '2 x 10 Stück')).toBe(598);
+		expect(typical('Bananen', '1 Bund')).toBe(139);
+		expect(typical('Cola', '2 Flaschen')).toBe(278);
+		expect(typical('Wasser', '2 Kisten')).toBe(300);
+		expect(typical('Bier', '1 Kasten')).toBe(1580);
+		expect(typical('Sahne', '400 ml')).toBe(218);
+		// Unverändert richtig
+		expect(typical('Milch', '3')).toBe(327);
+		expect(typical('Äpfel', '6')).toBe(247);
+		expect(typical('Eier', '6')).toBe(179);
+		expect(typical('Kartoffeln', '5 kg')).toBe(598);
+	});
+	it('eine bloße Zahl meint die übliche Menge, auch bei Großpackungen', () => {
+		// Eigener Preis für 6 × 1 l, auf der Liste „2“ (Liter)
+		expect(
+			priceItem({ name: 'Milch', quantity: '2' }, { own: { cents: 600, quantity: '6 x 1 l' } })
+				?.cents
+		).toBe(200);
+		expect(
+			priceItem({ name: 'Milch', quantity: '2' }, { offer: { price: 800, pack: '12 x 1 l' } })
+				?.cents
+		).toBe(133);
+		// Ohne übliche Menge: Zahl = Packungen
+		expect(scalePrice(500, '1 kg', '2')).toBe(1000);
+	});
 	it('Reihenfolge: übernommenes Angebot, Angebot, eigener Preis, typischer Preis', () => {
 		const milk = { name: 'Milch', quantity: '2 l' };
-		expect(priceItem(milk, { taken: { cents: 89 } })).toEqual({
+		// Übernommenes Angebot ohne gemerkte Packung (ältere Einträge): Preis wie übernommen
+		expect(priceItem(milk, { taken: { cents: 89, pack: null } })).toEqual({
 			cents: 89,
 			source: 'offer',
 			ownCents: null
 		});
+		// … mit Packung: auf die Menge auf der Liste umgerechnet
+		expect(priceItem(milk, { taken: { cents: 89, pack: '1 l' } })?.cents).toBe(178);
+		expect(
+			priceItem({ name: 'Milch', quantity: '3' }, { taken: { cents: 89, pack: '1 l' } })?.cents
+		).toBe(267);
+		expect(
+			priceItem({ name: 'Milch', quantity: null }, { taken: { cents: 89, pack: '1 l' } })?.cents
+		).toBe(89);
+		// Vom Angebot angelegt: Menge = Packung
+		expect(
+			priceItem({ name: 'Milch', quantity: '6 x 1 l' }, { taken: { cents: 534, pack: '6 x 1 l' } })
+				?.cents
+		).toBe(534);
 		expect(priceItem(milk, { offer: { price: 99, pack: '1 l' } })?.cents).toBe(198);
 		// Großpackung im Angebot, keine Menge auf der Liste: übliche Menge (1 l)
 		expect(

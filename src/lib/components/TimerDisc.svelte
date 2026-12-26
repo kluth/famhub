@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Minimize2 from '@lucide/svelte/icons/minimize-2';
 	import X from '@lucide/svelte/icons/x';
 
 	let {
@@ -6,8 +7,17 @@
 		endsAt,
 		label,
 		now,
-		onclose
-	}: { total: number; endsAt: number; label: string; now: Date; onclose: () => void } = $props();
+		onclose,
+		onhide
+	}: {
+		total: number;
+		endsAt: number;
+		label: string;
+		now: Date;
+		onclose: () => void;
+		/** Verkleinern: der Timer läuft weiter (im Schnellzugriff) */
+		onhide?: () => void;
+	} = $props();
 
 	const remaining = $derived(Math.max(0, Math.ceil((endsAt - now.getTime()) / 1000)));
 	const fraction = $derived(total > 0 ? remaining / total : 0);
@@ -24,6 +34,16 @@
 	aria-label="Timer {label}"
 	data-testid="timer"
 >
+	{#if onhide && remaining > 0}
+		<button
+			type="button"
+			class="absolute top-2 left-2 rounded-full p-2 text-muted active:bg-raised"
+			onclick={onhide}
+			aria-label="Timer verkleinern"
+		>
+			<Minimize2 class="size-6" aria-hidden="true" />
+		</button>
+	{/if}
 	<button
 		type="button"
 		class="absolute top-2 right-2 rounded-full p-2 text-muted active:bg-raised"

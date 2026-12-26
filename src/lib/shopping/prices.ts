@@ -3,7 +3,7 @@
  * Preis (grobe Discounter-Preise, „ca.“). Alles in Cent, umgerechnet auf die
  * Menge auf der Liste. Reine Logik, im Browser und auf dem Server nutzbar.
  */
-import { parseQuantity } from '#lib/recipes/quantity.js';
+import { amount, type Amount } from './amount.js';
 import { fold, itemWords } from './offers.js';
 
 /** Typischer Preis: Wörter, Preis in Cent für eine Packung, Packungsgröße, Gewicht je Stück */
@@ -206,48 +206,53 @@ export function typicalPrice(name: string): Typical | null {
 	return TYPICAL.find((t) => t.words.every((tw) => words.some((w) => wordFits(w, tw)))) ?? null;
 }
 
-type Amount = { kind: 'mass' | 'volume'; value: number } | { kind: 'count'; value: number };
+/** Flaschen in einer Kiste: 6 × 1,5 l, 20 × 0,5 l, sonst 12 */
+function crateSize(pack: Amount): number {
+	if (pack.kind !== 'volume') return 1;
+	if (pack.value >= 1500) return 6;
+	if (pack.value <= 500) return 20;
+	return 12;
+}
 
-const METRIC: Record<string, { kind: 'mass' | 'volume'; factor: number }> = {
-	g: { kind: 'mass', factor: 1 },
-	kg: { kind: 'mass', factor: 1000 },
-	ml: { kind: 'volume', factor: 1 },
-	l: { kind: 'volume', factor: 1000 }
-};
+const measured = (a: Amount) => a.kind === 'mass' || a.kind === 'volume';
 
-function amount(text: string | null): Amount | null {
-	if (!text) return null;
-	const q = parseQuantity(text.replace(/^(\d+)\s*x\s*/i, '$1 '));
-	if (!q || !(q.amount > 0)) return null;
-	const metric = q.unit ? METRIC[q.unit] : undefined;
-	if (metric) return { kind: metric.kind, value: q.amount * metric.factor };
-	// Stück, Packungen, Dosen, Flaschen …: zählbar
-	return { kind: 'count', value: q.amount };
+/** Wie viele Packungen (`p`) sind die gewünschte Menge (`w`)? */
+function packsFor(w: Amount, p: Amount, opts: { each?: number; unit?: string | null }): number {
+	if (w.kind === 'packs') {
+		if (p.kind === 'packs') return w.value / p.value;
+		return w.value * (w.crate ? crateSize(p) : 1);
+	}
+	if (w.kind === p.kind) return w.value / p.value;
+	// Gramm und Milliliter: bei Lebensmitteln ungefähr gleich (Sahne 200 ml ≈ 200 g)
+	if (measured(w) && measured(p)) return w.value / p.value;
+	if (p.kind === 'packs') return w.kind === 'count' ? w.value / p.value : 1;
+	if (w.kind === 'count') {
+		// Obst und Gemüse: Stück über das Gewicht eines Stücks
+		if (opts.each && p.kind === 'mass') return (w.value * opts.each) / p.value;
+		// „2“ Milch heißt 2 × die übliche Menge (1 l), auch wenn die Packung 6 × 1 l hat
+		const unit = amount(opts.unit ?? null);
+		if (unit && measured(unit) && measured(p)) return (w.value * unit.value) / p.value;
+		return w.value;
+	}
+	if (w.kind === 'mass' && p.kind === 'count' && opts.each) return w.value / opts.each / p.value;
+	return 1;
 }
 
 /**
  * Preis für die gewünschte Menge, ausgehend vom Preis einer Packung.
  * `each`: Gewicht eines Stücks in g (Obst/Gemüse), um Stück und kg umzurechnen.
+ * `unit`: übliche Menge eines Artikels („1 l“ Milch) – damit wird eine bloße Zahl gerechnet.
  */
 export function scalePrice(
 	cents: number,
 	pack: string | null,
 	want: string | null,
-	opts: { each?: number } = {}
+	opts: { each?: number; unit?: string | null } = {}
 ): number {
 	const w = amount(want);
 	if (!w) return cents;
 	const p = amount(pack) ?? { kind: 'count', value: 1 };
-	let packs: number;
-	if (w.kind !== 'count' && p.kind === w.kind) packs = w.value / p.value;
-	else if (w.kind === 'count' && p.kind === 'count') packs = w.value / p.value;
-	else if (w.kind === 'count' && p.kind === 'mass' && opts.each) {
-		packs = (w.value * opts.each) / p.value;
-	} else if (w.kind === 'mass' && p.kind === 'count' && opts.each) {
-		packs = w.value / opts.each / p.value;
-	} else if (w.kind === 'count') packs = w.value;
-	else packs = 1;
-	return Math.max(1, Math.round(cents * packs));
+	return Math.max(1, Math.round(cents * packsFor(w, p, opts)));
 }
 
 export type PriceSource = 'offer' | 'own' | 'typical';
@@ -264,37 +269,44 @@ export function priceItem(
 	item: { name: string; quantity: string | null },
 	known: {
 		offer?: { price: number; pack: string | null } | null;
-		/** Aus den Angeboten übernommen (am Artikel gespeichert) */
-		taken?: { cents: number } | null;
+		/** Aus den Angeboten übernommen (am Artikel gespeichert), Preis für `pack` */
+		taken?: { cents: number; pack: string | null } | null;
 		own?: { cents: number; quantity: string | null } | null;
 	}
 ): ItemPrice | null {
 	const ownCents = known.own?.cents ?? null;
-	if (known.taken) {
-		return { cents: known.taken.cents, source: 'offer', ownCents };
-	}
 	const typical = typicalPrice(item.name);
+	const opts = { each: typical?.each, unit: typical?.pack ?? null };
+	if (known.taken) {
+		// Ohne gemerkte Packungsgröße (ältere Einträge): der Preis, wie übernommen
+		const { pack } = known.taken;
+		return {
+			cents: pack
+				? scalePrice(known.taken.cents, pack, item.quantity ?? typical?.pack ?? pack, opts)
+				: known.taken.cents,
+			source: 'offer',
+			ownCents
+		};
+	}
 	if (known.offer) {
 		// Ohne Menge auf der Liste: die übliche Menge (12 × 1 l Milch im Angebot → 1 l)
 		const want = item.quantity ?? typical?.pack ?? null;
 		return {
-			cents: scalePrice(known.offer.price, known.offer.pack, want, { each: typical?.each }),
+			cents: scalePrice(known.offer.price, known.offer.pack, want, opts),
 			source: 'offer',
 			ownCents
 		};
 	}
 	if (known.own) {
 		return {
-			cents: scalePrice(known.own.cents, known.own.quantity, item.quantity, {
-				each: typical?.each
-			}),
+			cents: scalePrice(known.own.cents, known.own.quantity, item.quantity, opts),
 			source: 'own',
 			ownCents
 		};
 	}
 	if (typical) {
 		return {
-			cents: scalePrice(typical.cents, typical.pack, item.quantity, { each: typical.each }),
+			cents: scalePrice(typical.cents, typical.pack, item.quantity, opts),
 			source: 'typical',
 			ownCents
 		};

@@ -1,6 +1,7 @@
 /**
  * Schnellzugriff am Tablet: ein runder Knopf unten rechts sammelt, was gerade dran ist oder
- * vor kurzem dran war – Morgen-Fahrplan, Abendroutine, Babysitter-Modus, Aufsteh-Ampel.
+ * vor kurzem dran war – laufender Timer, fällige Medizin, Babysitter-Modus, Morgen-Fahrplan,
+ * Abendroutine, Aufsteh-Ampel.
  * So kommt man zurück, auch wenn man eine Ansicht weggetippt hat oder auf einer anderen
  * Seite ist. Alles mit lokaler Uhrzeit „HH:MM“, Fenster über Mitternacht gibt es nicht.
  */
@@ -8,20 +9,29 @@
 /** So lange nach dem Ende bleibt etwas im Knopf („vorhin“) */
 export const RECENT_MINUTES = 60;
 
-export type QuickKey = 'babysitter' | 'morning' | 'evening' | 'ampel';
+export type QuickKey = 'timer' | 'doses' | 'babysitter' | 'morning' | 'evening' | 'ampel';
 
 export type QuickItem = {
 	key: QuickKey;
 	icon: string;
 	title: string;
 	detail: string;
-	href: string;
+	/** Wohin; null: das Tablet öffnet es selbst (z. B. den verkleinerten Timer) */
+	href: string | null;
 	/** Schon vorbei, aber vor weniger als RECENT_MINUTES */
 	recent: boolean;
 };
 
+/** Medizin steht so lange vor und nach der Uhrzeit im Knopf (wie auf der Startseite) */
+export const DOSE_BEFORE_MINUTES = 30;
+export const DOSE_AFTER_MINUTES = 120;
+
 export type QuickInput = {
 	now: string;
+	/** Verkleinerter Sprach-Timer: Name und Sekunden übrig */
+	timer?: { label: string; seconds: number } | null;
+	/** Feste Einnahmezeiten heute */
+	doses?: { name: string; dose: string | null; who: string; time: string; given: boolean }[];
 	/** Babysitter-Modus läuft bis (HH:MM) */
 	babysitter: { until: string } | null;
 	/** Morgen-Fahrplan: Fenster und frühestes Losgehen (nur wenn heute jemand losgeht) */
@@ -50,6 +60,40 @@ function names(list: string[]): string {
 export function quickItems(input: QuickInput): QuickItem[] {
 	const { now } = input;
 	const out: QuickItem[] = [];
+
+	if (input.timer) {
+		const { label, seconds } = input.timer;
+		const left =
+			seconds >= 60
+				? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} Min.`
+				: `${seconds} s`;
+		out.push({
+			key: 'timer',
+			icon: '⏱️',
+			title: label ? `Timer: ${label}` : 'Timer',
+			detail: seconds > 0 ? `noch ${left}` : 'Fertig!',
+			href: null,
+			recent: false
+		});
+	}
+
+	const n = toMin(now);
+	const doses = (input.doses ?? []).filter((d) => {
+		const diff = toMin(d.time) - n;
+		return !d.given && diff <= DOSE_BEFORE_MINUTES && diff >= -DOSE_AFTER_MINUTES;
+	});
+	if (doses.length) {
+		out.push({
+			key: 'doses',
+			icon: '💊',
+			title: 'Medizin',
+			detail: doses
+				.map((d) => `${d.name}${d.dose ? ` ${d.dose}` : ''} für ${d.who} um ${d.time}`)
+				.join(' · '),
+			href: '/kiosk/health',
+			recent: false
+		});
+	}
 
 	if (input.babysitter) {
 		out.push({

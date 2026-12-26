@@ -29,6 +29,16 @@ const berlin = (offsetDays: number) =>
 	new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(
 		new Date(Date.now() + offsetDays * 86_400_000)
 	);
+/** Geplante Gerichte diese und nächste Woche (Vorschläge ab Samstag reichen über den Montag) */
+async function plannedMeals(): Promise<number> {
+	let count = 0;
+	for (const week of [berlin(0), berlin(7)]) {
+		await parent.goto(`/app/meals/${week}`);
+		await expect(parent.getByRole('heading', { level: 1 })).toBeVisible();
+		count += await parent.getByTestId('meal-title').count();
+	}
+	return count;
+}
 const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const weekdayIn = (days: number) => WEEKDAYS[new Date(`${berlin(days)}T12:00:00Z`).getUTCDay()];
 
@@ -105,8 +115,7 @@ test('Vorlesen – eintragen dürfen nur Eltern', async () => {
 	expect(yes.pending).toEqual({ need: 'confirm', action: 'mealshop' });
 	expect((await say('Ja', yes.pending)).say).toBe('6 Zutaten stehen jetzt auf der Einkaufsliste.');
 
-	await parent.goto('/app/meals');
-	await expect(parent.getByTestId('meal-title')).toHaveCount(3);
+	await expect.poll(plannedMeals).toBe(3);
 	await parent.goto('/app/shopping');
 	await expect(parent.getByTestId('item').filter({ hasText: 'Linsen' })).toBeVisible();
 });
@@ -124,8 +133,7 @@ test('Ein bestimmter Tag: schon geplant oder ein Vorschlag mit Nein', async () =
 		)
 	);
 	expect((await say('Nein danke', ask.pending)).say).toBe('Okay, dann trage ich nichts ein.');
-	await parent.goto('/app/meals');
-	await expect(parent.getByTestId('meal-title')).toHaveCount(3);
+	await expect.poll(plannedMeals).toBe(3);
 
 	// Manipulierte Rückfrage vom Tablet: nichts passiert
 	expect((await say('Ja', { need: 'confirm', action: 'mealplan' })).say).toBe(

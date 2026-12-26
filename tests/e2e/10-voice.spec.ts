@@ -184,6 +184,30 @@ test('Am Tablet: Antwort wird angezeigt, vorgelesen und die Seite geöffnet', as
 	await expect(tablet.getByTestId('voice-overlay')).toBeHidden({ timeout: 15_000 });
 });
 
+test('Sprach-Timer verkleinern: läuft weiter im Schnellzugriff, kommt am Ende zurück', async () => {
+	await tablet.goto('/kiosk');
+	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
+	await tablet.evaluate(async () => {
+		await (window as unknown as { famhubVoice: Voice }).famhubVoice.sendText(
+			'Stell einen Timer auf 9 Sekunden'
+		);
+	});
+	const timer = tablet.getByTestId('timer');
+	await expect(timer).toBeVisible();
+	await timer.getByRole('button', { name: 'Timer verkleinern' }).click();
+	await expect(timer).toBeHidden();
+	const fab = tablet.getByTestId('quick-fab');
+	await fab.click();
+	await expect(tablet.getByTestId('quick-timer')).toContainText(/noch \d s/);
+	await tablet.getByTestId('quick-timer').click();
+	await expect(timer).toBeVisible();
+	await timer.getByRole('button', { name: 'Timer verkleinern' }).click();
+	await expect(timer).toBeHidden();
+	// Zeit um: wieder groß
+	await expect(timer.getByTestId('timer-left')).toHaveText('Fertig! 🎉', { timeout: 15_000 });
+	await expect(timer).toBeHidden({ timeout: 12_000 });
+});
+
 test('Aufnahmen gehen an den Whisper-Dienst – mit Namen als Hinweis', async () => {
 	await tablet.request.post(`${MOCK_URL}/mock/stt`, { data: { text: 'Wie spät ist es?' } });
 	const wav = readFileSync('tests/e2e/fixtures/hallo-tablet.wav');
