@@ -294,6 +294,7 @@
 		prices={data.prices}
 		total={data.total}
 		offers={data.offers}
+		picnicPrices={data.picnicPrices}
 		aliases={data.aliases}
 		{submit}
 	/>

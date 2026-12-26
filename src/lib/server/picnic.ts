@@ -353,6 +353,120 @@ export async function picnicMatches(
 	return out;
 }
 
+export type PicnicPrice = {
+	productId: string;
+	name: string;
+	cents: number;
+	/** Packungsgröße bei Picnic („1 Liter“, „6 x 1,5 l“) */
+	pack: string | null;
+};
+
+/** Bester Picnic-Treffer je Familie und Artikel (null: nichts gefunden) */
+const priceCache = new Map<string, { at: number; price: PicnicPrice | null }>();
+const pricePending = new Map<string, Promise<void>>();
+
+function cachedPrice(familyId: string, key: string) {
+	const hit = priceCache.get(`${familyId}|${key}`);
+	return hit && Date.now() - hit.at < SEARCH_TTL ? hit : null;
+}
+
+/** Im Hintergrund suchen, was noch keinen Picnic-Preis hat; danach lädt die Liste neu. */
+function fetchPrices(familyId: string, names: string[]) {
+	if (pricePending.has(familyId)) return;
+	const job = (async () => {
+		const { account, api } = await readySession(familyId);
+		const aliases = await aliasesFor(familyId, names);
+		let next = 0;
+		let found = 0;
+		let authFailed: unknown = null;
+		async function worker() {
+			while (next < names.length && !authFailed) {
+				const name = names[next++];
+				const key = itemKey(name);
+				const stored = aliases.get(key);
+				let price: PicnicPrice | null = null;
+				try {
+					// Wie beim Übertragen: erst andere Namen, dann der Name, dann die Regeln
+					for (const query of searchQueries(
+						name,
+						stored && stored.country === account.country ? stored.terms : null
+					)) {
+						const best = (await search(api, account.country, query)).find(
+							(p) => p.priceCents !== null
+						);
+						if (best) {
+							price = {
+								productId: best.id,
+								name: [best.brand, best.name].filter(Boolean).join(' '),
+								cents: best.priceCents!,
+								pack: best.unitQuantity
+							};
+							break;
+						}
+					}
+				} catch (e) {
+					const code = status(e);
+					if (code === 401 || code === 403) authFailed = e;
+					continue;
+				}
+				remember(priceCache, `${familyId}|${key}`, { at: Date.now(), price });
+				found++;
+			}
+		}
+		await Promise.all(Array.from({ length: SEARCH_CONCURRENCY }, worker));
+		if (found) publish(familyId, 'shopping');
+		if (authFailed) await noteFailure(familyId, authFailed);
+	})()
+		.catch((e: unknown) => console.warn('Picnic-Preise:', e instanceof Error ? e.message : e))
+		.finally(() => pricePending.delete(familyId));
+	pricePending.set(familyId, job);
+}
+
+/**
+ * Picnic-Preise für Artikel der Einkaufsliste: das gemerkte Produkt (beim Übertragen gewählt),
+ * sonst der beste Treffer der Suche. Fehlendes wird im Hintergrund gesucht (`loading`).
+ */
+export async function picnicPrices(
+	familyId: string,
+	names: string[]
+): Promise<{ byName: Map<string, PicnicPrice>; loading: boolean }> {
+	const byName = new Map<string, PicnicPrice>();
+	const list = [...new Set(names)].slice(0, PICNIC_MAX_ITEMS);
+	const keys = [...new Set(list.map(itemKey))];
+	const known = keys.length
+		? await db
+				.select()
+				.from(picnicProducts)
+				.where(and(eq(picnicProducts.familyId, familyId), inArray(picnicProducts.key, keys)))
+		: [];
+	const byKey = new Map(known.map((k) => [k.key, k]));
+	const missing: string[] = [];
+	for (const name of list) {
+		const key = itemKey(name);
+		const mapped = byKey.get(key);
+		const hit = cachedPrice(familyId, key);
+		// Frischer Suchtreffer für das gemerkte Produkt: dessen aktueller Preis
+		if (mapped && (mapped.priceCents !== null || hit?.price?.productId === mapped.productId)) {
+			const fresh = hit?.price?.productId === mapped.productId ? hit.price : null;
+			byName.set(name, {
+				productId: mapped.productId,
+				name: mapped.name,
+				cents: fresh?.cents ?? mapped.priceCents!,
+				pack: fresh?.pack ?? mapped.unitQuantity
+			});
+		} else if (hit) {
+			if (hit.price) byName.set(name, hit.price);
+		} else missing.push(name);
+	}
+	if (missing.length) fetchPrices(familyId, missing);
+	return { byName, loading: missing.length > 0 };
+}
+
+/** Für Tests: warten, bis die Preissuche einer Familie fertig ist */
+export async function settlePicnicPrices(familyId: string) {
+	await pricePending.get(familyId);
+}
+
 /**
  * Ein Produkt, das eine eigene Suche bei Picnic in letzter Zeit geliefert hat (für den
  * Warenkorb: Produktdaten nie aus dem Formular übernehmen).

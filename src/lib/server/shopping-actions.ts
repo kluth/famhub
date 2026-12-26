@@ -9,7 +9,7 @@ import { itemKey } from '#lib/shopping/parse.js';
 import { bestOffer, offerFits } from '#lib/shopping/offers.js';
 import { parsePrice, priceItem, priceTotal, type ItemPrice } from '#lib/shopping/prices.js';
 import { listPantry } from './pantry.js';
-import { getPicnicAccount, picnicDelivery } from './picnic.js';
+import { getPicnicAccount, picnicDelivery, picnicPrices, type PicnicPrice } from './picnic.js';
 import { aliasesFor, offerAliasesFor, queueAliases, setManualAliases } from './shopping-aliases.js';
 import { PANTRY_SOON_DAYS, expiringSoon } from '#lib/pantry.js';
 
@@ -273,7 +273,7 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 			ready: picnicReady,
 			delivery: picnic ? picnicDelivery(familyId) : null
 		},
-		...(await pricing(family, items))
+		...(await pricing(family, items, picnicReady))
 	};
 }
 
@@ -287,9 +287,16 @@ async function pricing(
 		checked: boolean;
 		offerPriceCents: number | null;
 		offerPack: string | null;
-	}[]
+	}[],
+	picnicReady: boolean
 ) {
 	const open = items.filter((i) => !i.checked);
+	const picnic = picnicReady
+		? await picnicPrices(
+				family.id,
+				open.map((i) => i.name)
+			)
+		: { byName: new Map<string, PicnicPrice>(), loading: false };
 	const today = todayFor(family);
 	const wanted = open.filter((i) => i.offerPriceCents === null).map((i) => i.name);
 	const aliases = family.offersZip
@@ -300,7 +307,10 @@ async function pricing(
 		family.id,
 		open.map((i) => i.name)
 	);
-	const prices: Record<string, ItemPrice & { offer: OfferHint | null }> = {};
+	const prices: Record<
+		string,
+		ItemPrice & { offer: OfferHint | null; picnic: { name: string; pack: string | null } | null }
+	> = {};
 	const all: (ItemPrice | null)[] = [];
 	for (const item of open) {
 		const offer =
@@ -311,7 +321,9 @@ async function pricing(
 						aliases: aliases.get(item.name)
 					})
 				: null;
+		const fromPicnic = picnic.byName.get(item.name) ?? null;
 		const price = priceItem(item, {
+			picnic: fromPicnic ? { cents: fromPicnic.cents, pack: fromPicnic.pack } : null,
 			offer,
 			taken:
 				item.offerPriceCents !== null
@@ -323,6 +335,7 @@ async function pricing(
 		if (price) {
 			prices[item.id] = {
 				...price,
+				picnic: fromPicnic ? { name: fromPicnic.name, pack: fromPicnic.pack } : null,
 				offer: offer
 					? {
 							id: offer.id,
@@ -342,6 +355,7 @@ async function pricing(
 	return {
 		prices,
 		total: priceTotal(all),
-		offers: { enabled: !!family.offersZip, loading, today }
+		offers: { enabled: !!family.offersZip, loading, today },
+		picnicPrices: { enabled: picnicReady, loading: picnic.loading }
 	};
 }

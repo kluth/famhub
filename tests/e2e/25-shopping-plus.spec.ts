@@ -329,6 +329,46 @@ test('Picnic: verbinden mit SMS-Code, Warenkorb füllen, Lieferfenster', async (
 		/Weihenstephan H-Milch/
 	);
 
+	// Preise auf der Liste kommen von Picnic: gemerktes Produkt sofort, der Rest per Suche
+	await mama.goto('/app/shopping');
+	const milkPrice = listItem(mama, 'Milch').getByTestId('item-price');
+	await expect(milkPrice).toHaveText('1,59 €');
+	await expect(milkPrice).toHaveAttribute('data-source', 'picnic');
+	await expect(milkPrice).toHaveAttribute(
+		'title',
+		'Bei Picnic: Weihenstephan H-Milch 1,5%, 1 Liter'
+	);
+	await expect(listItem(mama, 'Tempos').getByTestId('item-price')).toHaveText('2,49 €', {
+		timeout: 15_000
+	});
+	// Nicht bei Picnic und ohne typischen Preis: kein Preis
+	await expect(listItem(mama, 'Zahnseide').getByTestId('item-price')).toHaveCount(0);
+	await expect(mama.getByTestId('shopping-total')).toContainText('2 mit Picnic-Preis');
+
+	// Angebote aus der Nähe stehen als eigener Eintrag darunter – der Preis bleibt von Picnic
+	await mama.getByTestId('offers-link').click();
+	await mama.getByTestId('offers-zip').fill('50667');
+	await mama.getByRole('button', { name: 'Speichern' }).click();
+	await expect(mama.getByRole('button', { name: 'PLZ 50667' })).toBeVisible();
+	await mama.goto('/app/shopping');
+	const milkOffer = listItem(mama, 'Milch').getByTestId('item-offer-hint');
+	await expect(milkOffer).toContainText('Angebot: Lidl 0,99 €', { timeout: 15_000 });
+	await expect(milkOffer.getByTestId('item-offer-saving')).toHaveText(
+		'· 0,60 € günstiger als Picnic'
+	);
+	await expect(milkPrice).toHaveText('1,59 €');
+	await expect(mama.getByTestId('shopping-total')).toContainText(
+		/mit Angeboten [\d,]+\s€ günstiger/
+	);
+	await mama.getByRole('button', { name: 'Milch bearbeiten' }).click();
+	await expect(mama.getByTestId('item-picnic-product')).toHaveText(
+		/Bei Picnic: Weihenstephan H-Milch 1,5%, 1 Liter · 1,59\s€/
+	);
+	await mama
+		.getByRole('dialog', { name: 'Artikel bearbeiten' })
+		.getByRole('button', { name: 'Abbrechen' })
+		.click();
+
 	// Mit KI: andere Namen werden im Hintergrund ergänzt und gespeichert
 	await mama.goto('/app/shopping');
 	await addToList(mama, 'Schwammerl');

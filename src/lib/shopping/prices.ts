@@ -255,19 +255,46 @@ export function scalePrice(
 	return Math.max(1, Math.round(cents * packsFor(w, p, opts)));
 }
 
-export type PriceSource = 'offer' | 'own' | 'typical';
+/**
+ * Wie viele ganze Packungen für die gewünschte Menge? (Bei Picnic gibt es nur ganze.)
+ * Ohne erkennbare Menge: eine; höchstens `max`.
+ */
+export function packsToBuy(
+	name: string,
+	quantity: string | null,
+	pack: string | null,
+	max = 20
+): number {
+	const w = amount(quantity);
+	if (!w) return 1;
+	const typical = typicalPrice(name);
+	const p = amount(pack) ?? { kind: 'count', value: 1 };
+	const packs = packsFor(w, p, { each: typical?.each, unit: typical?.pack ?? null });
+	// Kleine Rundungsfehler nicht zu einer Packung mehr werden lassen
+	return Math.min(max, Math.max(1, Math.ceil(packs - 1e-6)));
+}
+
+export type PriceSource = 'picnic' | 'offer' | 'own' | 'typical';
 
 export type ItemPrice = {
 	cents: number;
 	source: PriceSource;
 	/** Eigener Preis (für das Bearbeiten-Feld), Cent für `ownQuantity` */
 	ownCents: number | null;
+	/** Ein Angebot aus der Nähe für dieselbe Menge (eigener Eintrag, nicht der Preis) */
+	offerCents: number | null;
 };
 
-/** Preis eines Artikels der Liste: Angebot → eigener Preis → typischer Preis */
+/**
+ * Preis eines Artikels der Liste: übernommenes Angebot → Picnic → Angebot → eigener Preis →
+ * typischer Preis. Mit Picnic bleibt ein Angebot aus der Nähe ein eigener Eintrag
+ * (`offerCents`) und wird nicht zum Preis.
+ */
 export function priceItem(
 	item: { name: string; quantity: string | null },
 	known: {
+		/** Das Picnic-Produkt (gemerkte Wahl oder bester Treffer), Preis für `pack` */
+		picnic?: { cents: number; pack: string | null } | null;
 		offer?: { price: number; pack: string | null } | null;
 		/** Aus den Angeboten übernommen (am Artikel gespeichert), Preis für `pack` */
 		taken?: { cents: number; pack: string | null } | null;
@@ -277,6 +304,11 @@ export function priceItem(
 	const ownCents = known.own?.cents ?? null;
 	const typical = typicalPrice(item.name);
 	const opts = { each: typical?.each, unit: typical?.pack ?? null };
+	// Ohne Menge auf der Liste: die übliche Menge (12 × 1 l Milch im Angebot → 1 l)
+	const offerCents = known.offer
+		? scalePrice(known.offer.price, known.offer.pack, item.quantity ?? typical?.pack ?? null, opts)
+		: null;
+	const base = { ownCents, offerCents };
 	if (known.taken) {
 		// Ohne gemerkte Packungsgröße (ältere Einträge): der Preis, wie übernommen
 		const { pack } = known.taken;
@@ -285,30 +317,29 @@ export function priceItem(
 				? scalePrice(known.taken.cents, pack, item.quantity ?? typical?.pack ?? pack, opts)
 				: known.taken.cents,
 			source: 'offer',
-			ownCents
+			...base,
+			offerCents: null
 		};
 	}
-	if (known.offer) {
-		// Ohne Menge auf der Liste: die übliche Menge (12 × 1 l Milch im Angebot → 1 l)
-		const want = item.quantity ?? typical?.pack ?? null;
-		return {
-			cents: scalePrice(known.offer.price, known.offer.pack, want, opts),
-			source: 'offer',
-			ownCents
-		};
+	if (known.picnic) {
+		const packs = packsToBuy(item.name, item.quantity, known.picnic.pack);
+		return { cents: known.picnic.cents * packs, source: 'picnic', ...base };
+	}
+	if (known.offer && offerCents !== null) {
+		return { cents: offerCents, source: 'offer', ...base, offerCents: null };
 	}
 	if (known.own) {
 		return {
 			cents: scalePrice(known.own.cents, known.own.quantity, item.quantity, opts),
 			source: 'own',
-			ownCents
+			...base
 		};
 	}
 	if (typical) {
 		return {
 			cents: scalePrice(typical.cents, typical.pack, item.quantity, opts),
 			source: 'typical',
-			ownCents
+			...base
 		};
 	}
 	return null;
@@ -320,6 +351,9 @@ export function priceTotal(prices: (ItemPrice | null)[]) {
 	let estimated = 0;
 	let unknown = 0;
 	let offers = 0;
+	let picnic = 0;
+	/** So viel günstiger mit den Angeboten aus der Nähe (nur wo sie billiger sind) */
+	let savings = 0;
 	for (const p of prices) {
 		if (!p) {
 			unknown++;
@@ -328,8 +362,10 @@ export function priceTotal(prices: (ItemPrice | null)[]) {
 		cents += p.cents;
 		if (p.source === 'typical') estimated++;
 		if (p.source === 'offer') offers++;
+		if (p.source === 'picnic') picnic++;
+		if (p.offerCents !== null && p.offerCents < p.cents) savings += p.cents - p.offerCents;
 	}
-	return { cents, estimated, unknown, offers, count: prices.length };
+	return { cents, estimated, unknown, offers, picnic, savings, count: prices.length };
 }
 
 /** „1,49“, „1.49 €“, „2“ → Cent; leer → null; Unsinn → NaN */

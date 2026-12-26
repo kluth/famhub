@@ -28,7 +28,11 @@
 		validTo: string | null;
 		url: string;
 	};
-	type Price = ItemPrice & { offer: Hint | null };
+	type Price = ItemPrice & {
+		offer: Hint | null;
+		/** Das Picnic-Produkt hinter dem Preis */
+		picnic?: { name: string; pack: string | null } | null;
+	};
 
 	let {
 		list,
@@ -39,6 +43,7 @@
 		prices = {},
 		total = null,
 		offers = null,
+		picnicPrices = null,
 		aliases = null,
 		submit: makeSubmit
 	}: {
@@ -53,6 +58,8 @@
 		prices?: Record<string, Price>;
 		total?: ReturnType<typeof priceTotal> | null;
 		offers?: { enabled: boolean; loading: boolean; today: string } | null;
+		/** Picnic verbunden: Preise kommen von dort (Standard), Angebote stehen extra */
+		picnicPrices?: { enabled: boolean; loading: boolean } | null;
 		/** Andere Namen je Artikel (Schlüssel: itemKey) – nur mit Picnic oder Angeboten, sonst null */
 		aliases?: Record<string, { terms: string[]; source: 'ai' | 'manual' }> | null;
 		/** Liefert den Submit-Handler; `onSuccess` erhält die Antwortdaten. */
@@ -156,8 +163,11 @@
 			? 'Geschätzt'
 			: p.source === 'own'
 				? 'Euer letzter Preis'
-				: 'Angebotspreis'}
+				: p.source === 'picnic'
+					? `Bei Picnic: ${[p.picnic?.name, p.picnic?.pack].filter(Boolean).join(', ')}`
+					: 'Angebotspreis'}
 		data-testid="item-price"
+		data-source={p.source}
 	>
 		{p.source === 'typical' ? 'ca. ' : ''}{formatCents(p.cents)}
 	</span>
@@ -175,7 +185,7 @@
 			<span>{takenText(item)}</span>
 		</span>
 	{:else if prices[item.id]?.offer}
-		{@render hintLine(prices[item.id].offer!)}
+		{@render hintLine(prices[item.id].offer!, prices[item.id])}
 	{/if}
 {/snippet}
 
@@ -198,7 +208,7 @@
 	</div>
 {/snippet}
 
-{#snippet hintLine(o: Hint)}
+{#snippet hintLine(o: Hint, p: Price)}
 	<span
 		class="-mt-2 flex basis-full items-center gap-1 text-warn {indent} {large
 			? 'text-lg'
@@ -211,6 +221,11 @@
 			{formatCents(o.price)}
 			{#if o.oldPrice}<span class="text-subtle line-through">{formatCents(o.oldPrice)}</span>{/if}
 			{#if validUntil(o.validTo, today)}· {validUntil(o.validTo, today)}{/if}
+			{#if p.source === 'picnic' && p.offerCents !== null && p.offerCents < p.cents}
+				<span data-testid="item-offer-saving">
+					· {formatCents(p.cents - p.offerCents)} günstiger als Picnic
+				</span>
+			{/if}
 		</span>
 	</span>
 {/snippet}
@@ -436,17 +451,22 @@
 				</span>
 				<span class="text-muted {large ? 'text-lg' : 'text-sm'}">
 					{[
+						total.picnic ? `${total.picnic} mit Picnic-Preis` : null,
 						total.offers ? `${total.offers} im Angebot` : null,
 						total.estimated ? `${total.estimated} geschätzt` : null,
 						total.unknown ? `${total.unknown} ohne Preis` : null,
+						total.savings ? `mit Angeboten ${formatCents(total.savings)} günstiger` : null,
+						picnicPrices?.loading ? 'Picnic-Preise werden geladen …' : null,
 						offers?.loading ? 'Angebote werden geladen …' : null
 					]
 						.filter(Boolean)
 						.join(' · ')}
 				</span>
 			</p>
-		{:else if offers?.loading}
-			<p class="text-sm text-muted">Angebote werden geladen …</p>
+		{:else if picnicPrices?.loading || offers?.loading}
+			<p class="text-sm text-muted">
+				{picnicPrices?.loading ? 'Picnic-Preise' : 'Angebote'} werden geladen …
+			</p>
 		{/if}
 		{#if grouped.groups.length === 0}
 			<div class="py-6 text-center {sizes.text}">
@@ -502,7 +522,7 @@
 		<form
 			method="POST"
 			action="?/update"
-			class="w-full max-w-lg space-y-4 panel"
+			class="max-h-full w-full max-w-lg space-y-4 overflow-y-auto panel"
 			{@attach enhanced(submit(() => (editId = null)))}
 		>
 			<input type="hidden" name="id" value={editItem.id} />
@@ -529,6 +549,11 @@
 					data-testid="item-price-input"
 				/>
 			</label>
+			{#if editPrice?.source === 'picnic' && editPrice.picnic}
+				<p class="text-sm text-muted" data-testid="item-picnic-product">
+					{`Bei Picnic: ${[editPrice.picnic.name, editPrice.picnic.pack].filter(Boolean).join(', ')} · ${formatCents(editPrice.cents)}`}
+				</p>
+			{/if}
 			{#if aliases}
 				<label class="block">
 					<span class="label">Auch suchen als (für Picnic und Angebote, mit Komma getrennt)</span>

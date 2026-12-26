@@ -13,7 +13,15 @@ import {
 	validUntil,
 	type OfferLike
 } from './offers.js';
-import { parsePrice, priceItem, priceTotal, scalePrice, typicalPrice } from './prices.js';
+import {
+	packsToBuy,
+	parsePrice,
+	priceItem,
+	priceTotal,
+	scalePrice,
+	typicalPrice,
+	type ItemPrice
+} from './prices.js';
 
 function offer(over: Partial<OfferLike>): OfferLike {
 	return {
@@ -197,7 +205,8 @@ describe('Preise', () => {
 		expect(priceItem(milk, { taken: { cents: 89, pack: null } })).toEqual({
 			cents: 89,
 			source: 'offer',
-			ownCents: null
+			ownCents: null,
+			offerCents: null
 		});
 		// … mit Packung: auf die Menge auf der Liste umgerechnet
 		expect(priceItem(milk, { taken: { cents: 89, pack: '1 l' } })?.cents).toBe(178);
@@ -220,20 +229,91 @@ describe('Preise', () => {
 		expect(priceItem(milk, { own: { cents: 115, quantity: '1 l' } })).toEqual({
 			cents: 230,
 			source: 'own',
-			ownCents: 115
+			ownCents: 115,
+			offerCents: null
 		});
-		expect(priceItem(milk, {})).toEqual({ cents: 218, source: 'typical', ownCents: null });
+		expect(priceItem(milk, {})).toEqual({
+			cents: 218,
+			source: 'typical',
+			ownCents: null,
+			offerCents: null
+		});
 		expect(priceItem({ name: 'Gummistiefel', quantity: null }, {})).toBe(null);
 	});
 	it('Summe', () => {
+		const p = (cents: number, source: ItemPrice['source'], offerCents: number | null = null) => ({
+			cents,
+			source,
+			ownCents: null,
+			offerCents
+		});
 		expect(
 			priceTotal([
-				{ cents: 100, source: 'offer', ownCents: null },
-				{ cents: 250, source: 'typical', ownCents: null },
-				{ cents: 50, source: 'own', ownCents: 50 },
+				p(100, 'offer'),
+				p(250, 'typical'),
+				p(50, 'own'),
+				p(159, 'picnic', 99),
+				p(119, 'picnic', 129),
 				null
 			])
-		).toEqual({ cents: 400, estimated: 1, unknown: 1, offers: 1, count: 4 });
+		).toEqual({
+			cents: 678,
+			estimated: 1,
+			unknown: 1,
+			offers: 1,
+			picnic: 2,
+			savings: 60,
+			count: 6
+		});
+	});
+	it('Picnic ist der Standard, Angebote ein eigener Eintrag', () => {
+		const milk = { name: 'Milch', quantity: '2 l' };
+		const known = {
+			picnic: { cents: 119, pack: '1 Liter' },
+			offer: { price: 99, pack: '1 l' },
+			own: { cents: 115, quantity: '1 l' }
+		};
+		expect(priceItem(milk, known)).toEqual({
+			cents: 238,
+			source: 'picnic',
+			ownCents: 115,
+			offerCents: 198
+		});
+		// Selbst übernommenes Angebot gilt
+		expect(priceItem(milk, { ...known, taken: { cents: 89, pack: '1 l' } })).toMatchObject({
+			cents: 178,
+			source: 'offer',
+			offerCents: null
+		});
+		// Ohne Picnic wie bisher
+		expect(priceItem(milk, { offer: known.offer })).toMatchObject({ cents: 198, source: 'offer' });
+		// Ganze Packungen: 2 Bananen aus dem 5er-Bund = 1 Bund, 500 g Hack bei 400 g = 2
+		expect(
+			priceItem({ name: 'Bananen', quantity: '2' }, { picnic: { cents: 179, pack: '5 Stück' } })
+				?.cents
+		).toBe(179);
+		expect(
+			priceItem(
+				{ name: 'Hackfleisch', quantity: '500 g' },
+				{ picnic: { cents: 349, pack: '400 g' } }
+			)?.cents
+		).toBe(698);
+		expect(
+			priceItem({ name: 'Milch', quantity: null }, { picnic: { cents: 119, pack: '1 Liter' } })
+				?.cents
+		).toBe(119);
+	});
+	it('ganze Packungen', () => {
+		expect(packsToBuy('Milch', '3', '1 Liter')).toBe(3);
+		expect(packsToBuy('Milch', '1,5 l', '1 Liter')).toBe(2);
+		expect(packsToBuy('Eier', '10', '10 Stück')).toBe(1);
+		expect(packsToBuy('Bananen', '2', '5 Stück')).toBe(1);
+		expect(packsToBuy('Bananen', '3x', '5 Stück')).toBe(1);
+		expect(packsToBuy('Kaffee', '2 Packungen', '500 g')).toBe(2);
+		expect(packsToBuy('Wasser', '2 Kisten', '1,5 l')).toBe(12);
+		expect(packsToBuy('Wasser', '30 Kisten', '1,5 l')).toBe(20);
+		expect(packsToBuy('Brot', null, '750 g')).toBe(1);
+		expect(packsToBuy('Brot', 'etwas', '750 g')).toBe(1);
 	});
 	it('Preis eingeben', () => {
 		expect(parsePrice('1,49')).toBe(149);
