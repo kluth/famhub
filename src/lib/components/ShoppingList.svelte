@@ -12,6 +12,8 @@
 	import { applyPending, PENDING_PREFIX, type ShopItem } from '#lib/pwa/outbox.js';
 	import { formatCents, validUntil } from '#lib/shopping/offers.js';
 	import { rhythmText } from '#lib/shopping/restock.js';
+	import { itemKey } from '#lib/shopping/parse.js';
+	import { ruleTerms } from '#lib/shopping/aliases.js';
 	import type { ItemPrice, priceTotal } from '#lib/shopping/prices.js';
 
 	type Item = ShopItem;
@@ -37,6 +39,7 @@
 		prices = {},
 		total = null,
 		offers = null,
+		aliases = null,
 		submit: makeSubmit
 	}: {
 		list: { id: string; categoryOrder: string[] };
@@ -50,6 +53,8 @@
 		prices?: Record<string, Price>;
 		total?: ReturnType<typeof priceTotal> | null;
 		offers?: { enabled: boolean; loading: boolean; today: string } | null;
+		/** Andere Namen je Artikel (Schlüssel: itemKey) – nur mit Picnic, sonst null */
+		aliases?: Record<string, { terms: string[]; source: 'ai' | 'manual' }> | null;
 		/** Liefert den Submit-Handler; `onSuccess` erhält die Antwortdaten. */
 		submit: (onSuccess?: (data: Record<string, unknown> | undefined) => void) => SubmitFunction;
 	} = $props();
@@ -66,6 +71,9 @@
 	const grouped = $derived(groupItems(shown, list.categoryOrder));
 	const editItem = $derived(shown.find((i) => i.id === editId) ?? null);
 	const editPrice = $derived(editItem ? (prices[editItem.id] ?? null) : null);
+	const editAliases = $derived(
+		editItem && aliases ? (aliases[itemKey(editItem.name)] ?? null) : null
+	);
 	const today = $derived(offers?.today ?? new Date().toISOString().slice(0, 10));
 
 	/** Angebotszeile bündig unter dem Artikelnamen (Kästchen + Abstand) */
@@ -521,6 +529,26 @@
 					data-testid="item-price-input"
 				/>
 			</label>
+			{#if aliases}
+				<label class="block">
+					<span class="label">Auch suchen als (für Picnic, mit Komma getrennt)</span>
+					<input
+						class="input"
+						name="aliases"
+						value={editAliases?.terms.join(', ') ?? ''}
+						placeholder={ruleTerms(editItem.name).join(', ') || 'leer = automatisch'}
+						maxlength="200"
+						data-testid="item-aliases"
+					/>
+					<span class="mt-1 block text-sm text-muted" data-testid="item-aliases-source">
+						{editAliases?.source === 'manual'
+							? 'Von euch eingetragen. Leeren = wieder automatisch.'
+							: editAliases?.terms.length
+								? 'Von der KI vorgeschlagen – ändern geht jederzeit.'
+								: 'Leer = automatisch (Regeln und, falls eingerichtet, KI).'}
+					</span>
+				</label>
+			{/if}
 			{#if editItem.offerStore}
 				<div
 					class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-accent/40 bg-accent-soft px-3 py-2"

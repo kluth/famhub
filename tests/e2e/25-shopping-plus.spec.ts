@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { MOCK_URL, TABLET, createFamily, focusItem, newPage, pairTablet } from './helpers';
 import { PICNIC_LOGIN } from './mock-picnic.mjs';
+import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -234,6 +235,7 @@ test('Picnic: verbinden mit SMS-Code, Warenkorb füllen, Lieferfenster', async (
 	await addToList(mama, 'Milch');
 	await addToList(mama, '2 Bananen');
 	await addToList(mama, 'Zahnseide');
+	await addToList(mama, 'Tempos');
 	await mama.getByTestId('picnic-link').click();
 	await expect(mama.getByRole('heading', { name: 'Picnic-Konto verbinden' })).toBeVisible();
 
@@ -253,7 +255,7 @@ test('Picnic: verbinden mit SMS-Code, Warenkorb füllen, Lieferfenster', async (
 
 	// Passende Produkte: bester Treffer vorgewählt, Stückzahl aus der Menge
 	const rows = mama.getByTestId('picnic-row');
-	await expect(rows).toHaveCount(3);
+	await expect(rows).toHaveCount(4);
 	// Gespeichert ist nur der verschlüsselte Sitzungsschlüssel – kein Passwort
 	const [account] = await sql<{ auth_key: string; pending_2fa: boolean }[]>`
 		select auth_key, pending_2fa from picnic_accounts where family_id = ${familyId}`;
@@ -270,6 +272,15 @@ test('Picnic: verbinden mit SMS-Code, Warenkorb füllen, Lieferfenster', async (
 	await expect(
 		mama.getByLabel('Picnic-Produkt für Zahnseide').locator('option:checked')
 	).toHaveText('– nicht bei Picnic –');
+	// „Tempos“ findet Picnic nur als Taschentücher (Regeln, ohne KI)
+	const tempos = rows.filter({ hasText: 'Tempos' });
+	await expect(tempos.getByTestId('picnic-searched-as')).toHaveText(
+		'Gesucht auch als: Taschentücher'
+	);
+	await expect(mama.getByLabel('Picnic-Produkt für Tempos').locator('option:checked')).toHaveText(
+		/Tempo Taschentücher/
+	);
+	await mama.getByLabel('Picnic-Produkt für Tempos').selectOption('');
 	await milk.selectOption('s1002');
 	await axe(mama);
 	await mama.getByRole('button', { name: 'In den Picnic-Warenkorb' }).click();
@@ -318,7 +329,70 @@ test('Picnic: verbinden mit SMS-Code, Warenkorb füllen, Lieferfenster', async (
 		/Weihenstephan H-Milch/
 	);
 
+	// Mit KI: andere Namen werden im Hintergrund ergänzt und gespeichert
+	await mama.goto('/app/shopping');
+	await addToList(mama, 'Schwammerl');
+	await mama.goto('/app/settings');
+	await mama.locator('#verstehen').getByTestId('ai-key').fill(ANTHROPIC_KEY);
+	await mama.locator('#verstehen').getByRole('button', { name: 'Speichern' }).click();
+	await expect(
+		mama.getByText('Anthropic-Schlüssel geprüft und gespeichert.', { exact: false })
+	).toBeVisible();
+	await mama.request.delete(`${MOCK_URL}/mock/anthropic`);
+	await mama.request.post(`${MOCK_URL}/mock/anthropic`, {
+		data: {
+			items: [
+				{ name: 'Schwammerl', terms: ['Champignons', 'Pilze', 'Schwammerl'] },
+				{ name: 'Tempos', terms: ['Taschentücher', 'Papiertaschentücher'] },
+				{ name: 'Zahnseide', terms: [] },
+				{ name: 'Milch', terms: [] },
+				{ name: 'Nicht angefragt', terms: ['x'] }
+			]
+		}
+	});
+	await mama.goto('/app/shopping');
+	const aliases = () => sql<{ key: string; terms: string[]; source: string }[]>`
+		select key, terms, source from shopping_aliases where family_id = ${familyId} order by key`;
+	await expect.poll(aliases).toEqual([
+		{ key: 'milch', terms: [], source: 'ai' },
+		{ key: 'schwammerl', terms: ['Champignons', 'Pilze'], source: 'ai' },
+		{ key: 'tempos', terms: ['Taschentücher', 'Papiertaschentücher'], source: 'ai' },
+		{ key: 'zahnseide', terms: [], source: 'ai' }
+	]);
+	const asked = (await (await mama.request.get(`${MOCK_URL}/mock/anthropic`)).json()) as {
+		asked: { prompt: string; format: string }[];
+	};
+	expect(asked.asked).toHaveLength(1);
+	expect(asked.asked[0].prompt).toContain('"Schwammerl"');
+	expect(asked.asked[0].format).toBe('json_schema');
+
+	// Picnic sucht mit den Namen der KI
+	await mama.getByTestId('picnic-link').click();
+	const mushrooms = mama.getByTestId('picnic-row').filter({ hasText: 'Schwammerl' });
+	await expect(mushrooms.getByTestId('picnic-searched-as')).toContainText('Champignons');
+	await expect(
+		mama.getByLabel('Picnic-Produkt für Schwammerl').locator('option:checked')
+	).toHaveText(/Champignons braun · 250 g · 1,49\s€/);
+
+	// Von Hand ändern: bleibt, auch wenn die KI neu gefragt würde
+	await mama.goto('/app/shopping');
+	await mama.getByRole('button', { name: 'Schwammerl bearbeiten' }).click();
+	const dialog = mama.getByRole('dialog', { name: 'Artikel bearbeiten' });
+	await expect(dialog.getByTestId('item-aliases')).toHaveValue('Champignons, Pilze');
+	await expect(dialog.getByTestId('item-aliases-source')).toContainText('Von der KI');
+	await dialog.getByTestId('item-aliases').fill('Pilze, Kräuterseitlinge');
+	await dialog.getByRole('button', { name: 'Speichern' }).click();
+	await expect(dialog).toBeHidden();
+	await expect
+		.poll(async () => (await aliases()).find((a) => a.key === 'schwammerl'))
+		.toEqual({ key: 'schwammerl', terms: ['Pilze', 'Kräuterseitlinge'], source: 'manual' });
+	await mama.getByRole('button', { name: 'Schwammerl bearbeiten' }).click();
+	await expect(dialog.getByTestId('item-aliases-source')).toContainText('Von euch eingetragen');
+	await axe(mama);
+	await dialog.getByRole('button', { name: 'Abbrechen' }).click();
+
 	// Trennen
+	await mama.getByTestId('picnic-link').click();
 	await mama.getByText(/^Verbunden als Paula Picnic/).click();
 	await mama.getByRole('button', { name: 'Picnic trennen' }).click();
 	await expect(mama.getByRole('heading', { name: 'Picnic-Konto verbinden' })).toBeVisible();

@@ -246,6 +246,7 @@
 					unitQuantity: string | null;
 					priceCents: number | null;
 				}[];
+				searchedAs: string[];
 				error: string | null;
 		  }
 		| undefined
@@ -255,6 +256,11 @@
 			<span class="font-semibold">{item.name}</span>
 			{#if item.quantity}<span class="text-sm text-muted">{item.quantity}</span>{/if}
 		</div>
+		{#if match?.searchedAs.length}
+			<p class="text-sm text-muted" data-testid="picnic-searched-as">
+				Gesucht auch als: {match.searchedAs.join(', ')}
+			</p>
+		{/if}
 		{#if match?.error}<p class="text-sm text-warn">{match.error}</p>{/if}
 		<div class="flex gap-2">
 			<select class="input grow" name="pick:{item.id}" aria-label="Picnic-Produkt für {item.name}">

@@ -13,11 +13,17 @@ import {
 	picnicMatches,
 	picnicStatus,
 	resendPicnicCode,
+	searchedProduct,
 	verifyPicnic,
 	type PicnicPick
 } from '#lib/server/picnic.js';
 import { liveKey } from '#lib/live-topics.js';
 import { todayFor } from '#lib/server/today.js';
+import { fillAliases } from '#lib/server/shopping-aliases.js';
+import { aiConfigured } from '#lib/server/ai/access.js';
+
+/** So lange wartet die Suche höchstens auf die KI (danach mit Regeln; die KI arbeitet weiter) */
+const ALIAS_WAIT_MS = 20_000;
 
 function requireParent(event: Parameters<typeof requireFamilyMember>[0]) {
 	const ctx = requireFamilyMember(event);
@@ -49,7 +55,16 @@ export const load: PageServerLoad = async (event) => {
 		delivery: ready ? picnicDelivery(family.id) : null,
 		// Wird nachgereicht: Die Seite steht sofort, die Suche bei Picnic dauert etwas
 		matches: ready
-			? picnicMatches(family.id, items)
+			? (aiConfigured(family)
+					? fillAliases(
+							family.id,
+							account!.country,
+							items.map((i) => i.name),
+							ALIAS_WAIT_MS
+						).catch(() => undefined)
+					: Promise.resolve()
+				)
+					.then(() => picnicMatches(family.id, items))
 					.then((rows) => ({ rows, error: null }))
 					.catch((e: unknown) => ({
 						rows: [],
@@ -112,6 +127,7 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		try {
 			const { family } = requireParent(event);
+			const account = await getPicnicAccount(family.id);
 			const listId = raw(form, 'listId');
 			const open = (await shopping.listItems(family.id, listId)).filter((i) => !i.checked);
 			const chosen = open
@@ -126,9 +142,11 @@ export const actions: Actions = {
 			);
 			const picks: (PicnicPick & { itemId: string })[] = [];
 			for (const { item, productId } of chosen) {
-				const product = matches
-					.find((m) => m.itemId === item.id)
-					?.options.find((o) => o.id === productId);
+				// Hat die KI inzwischen andere Namen geliefert, kann die Liste anders aussehen:
+				// dann zählt, was eine eigene Suche vorhin gefunden hat
+				const product =
+					matches.find((m) => m.itemId === item.id)?.options.find((o) => o.id === productId) ??
+					(account ? searchedProduct(account.country, productId) : null);
 				if (!product) continue;
 				picks.push({
 					itemId: item.id,

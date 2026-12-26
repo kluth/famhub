@@ -34,7 +34,10 @@ const PRODUCTS = {
 		tile('s1002', 'Weihenstephan H-Milch 1,5%', '1 Liter', 159)
 	],
 	bananen: [tile('s2001', 'Bananen', '5 Stück', 179)],
-	kaffee: [tile('s3001', 'Jacobs Krönung gemahlen', '500 g', 699)]
+	kaffee: [tile('s3001', 'Jacobs Krönung gemahlen', '500 g', 699)],
+	// Nur unter anderen Namen zu finden (Regeln: „Tempos“, KI: „Schwammerl“)
+	taschentücher: [tile('s4001', 'Tempo Taschentücher', '30 Stück', 249)],
+	champignons: [tile('s5001', 'Champignons braun', '250 g', 149)]
 };
 
 /** @param {string} term */

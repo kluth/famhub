@@ -10,6 +10,7 @@ import { bestOffer, itemWords, offerMatches } from '#lib/shopping/offers.js';
 import { parsePrice, priceItem, priceTotal, type ItemPrice } from '#lib/shopping/prices.js';
 import { listPantry } from './pantry.js';
 import { getPicnicAccount, picnicDelivery } from './picnic.js';
+import { aliasesFor, queueAliases, setManualAliases } from './shopping-aliases.js';
 import { PANTRY_SOON_DAYS, expiringSoon } from '#lib/pantry.js';
 
 /** Was die Liste zu einem Angebot zeigt */
@@ -98,6 +99,17 @@ export function shoppingActions(
 					price
 				});
 				if (!ok) throw new FormError('Artikel nicht gefunden.');
+				if (form.has('aliases')) {
+					const picnic = await getPicnicAccount(a.familyId);
+					if (picnic) {
+						await setManualAliases(
+							a.familyId,
+							raw(form, 'name').trim(),
+							raw(form, 'aliases').slice(0, 200),
+							picnic.country
+						);
+					}
+				}
 				return { updated: true };
 			}),
 
@@ -218,6 +230,15 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 		getPicnicAccount(familyId)
 	]);
 	const restockKeys = new Set(restock.map((r) => r.key));
+	const picnicReady = !!picnic && !picnic.pending2fa && !picnic.lastError;
+	// Andere Namen für die Suche bei Picnic: zeigen und fehlende im Hintergrund ergänzen
+	const aliases = picnic
+		? await aliasesFor(
+				familyId,
+				items.map((i) => i.name)
+			)
+		: null;
+	if (picnicReady) queueAliases(familyId);
 	return {
 		lists,
 		list: {
@@ -232,9 +253,14 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 		restock,
 		timeZone: family.timezone,
 		pantrySoon: expiringSoon(pantry, today, PANTRY_SOON_DAYS).length,
+		aliases: aliases
+			? Object.fromEntries(
+					[...aliases].map(([key, a]) => [key, { terms: a.terms, source: a.source }])
+				)
+			: null,
 		picnic: {
 			connected: !!picnic,
-			ready: !!picnic && !picnic.pending2fa && !picnic.lastError,
+			ready: picnicReady,
 			delivery: picnic ? picnicDelivery(familyId) : null
 		},
 		...(await pricing(family, items))

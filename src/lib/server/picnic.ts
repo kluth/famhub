@@ -15,6 +15,8 @@ import { FormError } from './validation.js';
 import { RateLimiter } from './rate-limit.js';
 import { publish } from './events.js';
 import { itemKey } from '#lib/shopping/parse.js';
+import { searchQueries } from '#lib/shopping/aliases.js';
+import { aliasesFor } from './shopping-aliases.js';
 import { MAX_PICNIC_COUNT, isPicnicCountry, type PicnicCountry } from '#lib/picnic.js';
 
 export type PicnicProduct = {
@@ -268,6 +270,8 @@ export type PicnicMatch = {
 	/** Vorausgewählt: zuletzt gewähltes Produkt, sonst der beste Treffer */
 	chosen: string | null;
 	options: PicnicProduct[];
+	/** Andere Namen, unter denen gesucht wurde (ohne den Namen selbst) */
+	searchedAs: string[];
 	error: string | null;
 };
 
@@ -286,6 +290,10 @@ export async function picnicMatches(
 				.where(and(eq(picnicProducts.familyId, familyId), inArray(picnicProducts.key, keys)))
 		: [];
 	const byKey = new Map(known.map((k) => [k.key, k]));
+	const aliases = await aliasesFor(
+		familyId,
+		list.map((i) => i.name)
+	);
 	const out: PicnicMatch[] = [];
 	let next = 0;
 	let authFailed: unknown = null;
@@ -304,12 +312,27 @@ export async function picnicMatches(
 					}
 				: null;
 			try {
-				const found = await search(api, account.country, item.name);
+				// Erst die gespeicherten anderen Namen, dann der Name, dann die Regeln – bis genug da ist
+				const stored = aliases.get(itemKey(item.name));
+				const queries = searchQueries(
+					item.name,
+					stored && stored.country === account.country ? stored.terms : null
+				);
+				const found: PicnicProduct[] = [];
+				const used: string[] = [];
+				for (const query of queries) {
+					used.push(query);
+					for (const p of await search(api, account.country, query)) {
+						if (!found.some((f) => f.id === p.id)) found.push(p);
+					}
+					if (found.length >= PICNIC_OPTIONS) break;
+				}
 				const options = own ? [own, ...found.filter((p) => p.id !== own.id)] : found;
 				out[index] = {
 					itemId: item.id,
 					chosen: options[0]?.id ?? null,
 					options: options.slice(0, PICNIC_OPTIONS),
+					searchedAs: used.filter((q) => itemKey(q) !== itemKey(item.name)),
 					error: null
 				};
 			} catch (e) {
@@ -319,6 +342,7 @@ export async function picnicMatches(
 					itemId: item.id,
 					chosen: own?.id ?? null,
 					options: own ? [own] : [],
+					searchedAs: [],
 					error: 'Suche bei Picnic hat nicht geklappt.'
 				};
 			}
@@ -327,6 +351,19 @@ export async function picnicMatches(
 	await Promise.all(Array.from({ length: SEARCH_CONCURRENCY }, worker));
 	if (authFailed) await noteFailure(familyId, authFailed);
 	return out;
+}
+
+/**
+ * Ein Produkt, das eine eigene Suche bei Picnic in letzter Zeit geliefert hat (für den
+ * Warenkorb: Produktdaten nie aus dem Formular übernehmen).
+ */
+export function searchedProduct(country: string, productId: string): PicnicProduct | null {
+	for (const [key, hit] of searchCache) {
+		if (!key.startsWith(`${country}|`) || Date.now() - hit.at >= SEARCH_TTL) continue;
+		const product = hit.products.find((p) => p.id === productId);
+		if (product) return product;
+	}
+	return null;
 }
 
 export type PicnicPick = {

@@ -294,6 +294,7 @@
 		prices={data.prices}
 		total={data.total}
 		offers={data.offers}
+		aliases={data.aliases}
 		{submit}
 	/>
 </section>

@@ -474,6 +474,28 @@ export const picnicProducts = pgTable(
 	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
 );
 
+/**
+ * Andere Namen eines Artikels der Einkaufsliste (Suchbegriffe für Picnic): von der KI ergänzt
+ * oder von Hand eingetragen. Leere Liste von der KI: „nichts Besseres gefunden“, nicht neu fragen.
+ */
+export const shoppingAliases = pgTable(
+	'shopping_aliases',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** itemKey(name) */
+		key: text('key').notNull(),
+		terms: text('terms').array().notNull(),
+		/** ai | manual */
+		source: text('source').notNull(),
+		/** Sprache des Shops, für den die Begriffe gelten (Picnic-Land) */
+		country: text('country').notNull().default('DE'),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.key] })]
+);
+
 /** Welches Flaschenpost-Gebinde zu einem Artikel der Einkaufsliste passt (gemerkte Wahl). */
 export const flaschenpostProducts = pgTable(
 	'flaschenpost_products',
