@@ -71,6 +71,8 @@ const GATE_HANGOVER_MS = 900;
 const CLOSE_AFTER_MS = 5000;
 /** Nach einer Antwort so lange auf eine Nachfrage warten (ohne Aktivierungswort) */
 const FOLLOW_UP_MS = 5000;
+/** Zweiklang (0,32 s) plus Nachhall */
+const CHIME_DEAF_MS = 550;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -95,6 +97,8 @@ export class VoiceAssistant {
 	private gateUntil = 0;
 	private gateOpen = false;
 	private muteUntil = 0;
+	/** Bis dahin zählt in der Aufnahme nichts als Sprache: eigener Zweiklang und Nachhall */
+	private deafUntil = 0;
 	private recorded: Float32Array[] = [];
 	private endpointer = new Endpointer();
 	private pending: unknown = null;
@@ -258,7 +262,7 @@ export class VoiceAssistant {
 
 		if (this.mode === 'recording') {
 			this.recorded.push(chunk);
-			const state = this.endpointer.push(speech, ms);
+			const state = this.endpointer.push(speech && now >= this.deafUntil, ms);
 			if (state === 'done') void this.finishRecording();
 			else if (state === 'timeout') void this.nothingHeard();
 			return;
@@ -322,6 +326,10 @@ export class VoiceAssistant {
 			: new Endpointer();
 		this.mode = 'recording';
 		this.status = 'recording';
+		// Ohne Vorlauf (Nachfrage, Rückfrage) hört das Mikrofon zuerst nur den eigenen Zweiklang.
+		// Zählte der als Sprache, wäre die Aufnahme nach einer Pause schon fertig, bevor jemand
+		// „und Brot“ sagt.
+		this.deafUntil = withPreroll ? 0 : performance.now() + CHIME_DEAF_MS;
 		this.chime();
 	}
 

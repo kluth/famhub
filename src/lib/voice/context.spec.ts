@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFollowUp, withContext, type VoiceMemory } from './context';
+import { isFollowUp, stripEcho, withContext, type VoiceMemory } from './context';
 import {
 	dayOffset,
 	extractMissing,
@@ -243,5 +243,34 @@ describe('Etwas ist alle', () => {
 		['Wir haben noch Milch', []]
 	])('%s', (text, expected) => {
 		expect(items(text)).toEqual(expected);
+	});
+});
+
+describe('Nachhören: „Ja, und Brot“ und mitgehörte eigene Antwort', () => {
+	const added = memo({ kind: 'shopping.add', items: ['Nudeln'], listId: null });
+	it('Zustimmung und Füllwörter vor dem Artikel fallen weg', () => {
+		for (const text of ['Ja, und Brot.', 'Genau, und Brot', 'Und dann noch Brot.', 'Außerdem Brot'])
+			expect(follow(text, added).intent, text).toEqual({
+				kind: 'shopping.add',
+				items: ['Brot'],
+				listId: null
+			});
+		expect(follow('Ja', added).intent.kind).toBe('unknown');
+	});
+	it('Ende der eigenen Antwort am Anfang wird abgeschnitten', () => {
+		const said = 'Okay. Nudeln steht jetzt auf der Liste Supermarkt.';
+		expect(stripEcho('Liste Supermarkt. Und Brot.', said)).toBe('Und Brot.');
+		expect(stripEcho('Okay. Nudeln steht jetzt. Und Brot.', said)).toBe('Und Brot.');
+		// Nur ganze Sätze, und nie alles
+		expect(stripEcho('Supermarkt und Brot.', said)).toBe('Supermarkt und Brot.');
+		expect(stripEcho('Liste Supermarkt.', said)).toBe('Liste Supermarkt.');
+		expect(stripEcho('Und Brot.', said)).toBe('Und Brot.');
+		expect(stripEcho('Und Brot.', null)).toBe('Und Brot.');
+		const echo = stripEcho('Liste Supermarkt. Und Brot.', said);
+		expect(follow(echo, added).intent).toEqual({
+			kind: 'shopping.add',
+			items: ['Brot'],
+			listId: null
+		});
 	});
 });

@@ -21,7 +21,7 @@ import { hourIn, localTime } from '#lib/time.js';
 import { pickupLabel, WASTE_TYPES, type Pickup } from '#lib/waste.js';
 import { HOLIDAYS, nextHoliday } from '#lib/voice/holidays.js';
 import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
-import { withContext } from '#lib/voice/context.js';
+import { stripEcho, withContext } from '#lib/voice/context.js';
 import { isoWeekday } from '#lib/chores/schedule.js';
 import { aiAccess, aiText, askAi, type AiAccess } from '../ai/access.js';
 import { applySuggestions, suggestMeals } from '../meal-suggest.js';
@@ -233,6 +233,8 @@ export async function handleTranscript(
 		...extra
 	});
 	const silent = (): VoiceReply => ({ transcript, say: '', understood: false, silent: true });
+	// Beim Nachhören: den mitgehörten Rest der eigenen Antwort abschneiden
+	if (opts.followUp) transcript = stripEcho(transcript, recall(ctx.deviceId)?.say);
 
 	if (!transcript.trim()) {
 		if (opts.followUp) return silent();

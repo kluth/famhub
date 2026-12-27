@@ -333,7 +333,7 @@
 				timer.rang = true;
 				// Zeit um: wieder groß zeigen
 				timerHidden = false;
-				void voiceControl?.announce(VOICE_PHRASES.timerDone);
+				void announceWhenFree(VOICE_PHRASES.timerDone);
 				const done = timer;
 				setTimeout(() => {
 					if (timer === done) timer = null;
@@ -370,6 +370,18 @@
 	};
 	function fully() {
 		return (window as unknown as { fully?: Fully }).fully;
+	}
+
+	/**
+	 * Ansagen, sobald die Sprachsteuerung frei ist: hört oder spricht sie gerade (Nachfrage,
+	 * andere Ansage), sonst ginge „Die Zeit ist um!“ verloren. Höchstens 20 Sekunden lang.
+	 */
+	async function announceWhenFree(text: string) {
+		const until = Date.now() + 20_000;
+		while (voiceControl && Date.now() < until) {
+			if (await voiceControl.announce(text)) return;
+			await new Promise((r) => setTimeout(r, 500));
+		}
 	}
 
 	/** Nach dem Erkennen am Gesicht: persönliche Begrüßung (der Server entscheidet, ob und was) */

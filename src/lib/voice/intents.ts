@@ -272,6 +272,9 @@ const NOTE_VERBS = new Set(['aufschreiben', 'notieren', 'mitbringen', 'besorgen'
 const QUESTION_WORDS = new Set(['was', 'wer', 'wie', 'wann', 'warum', 'wo', 'welche', 'welcher']);
 const ITEM_FILLERS = new Set([
 	'mal',
+	'dann',
+	'ausserdem',
+	'zusaetzlich',
 	'bitte',
 	'doch',
 	'noch',

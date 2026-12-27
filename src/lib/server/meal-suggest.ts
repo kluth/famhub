@@ -192,8 +192,24 @@ export async function suggestMeals(
 			(c): c is Choice => !!c && !chosen.has(c.dishId)
 		);
 		if (!pick) {
-			// Von der KI frei gelassen: nach Regeln, aber nichts, was die KI schon eingeplant hat
-			const [first, ...rest] = options;
+			// Von der KI frei gelassen: nach Regeln, aber nichts, was die KI schon eingeplant hat.
+			// Sind Regelvorschlag und Alternativen schon vergeben, die übrigen Gerichte neu bewerten.
+			const fallback = options.length
+				? options
+				: dishList
+						.filter((d) => !chosen.has(d.id))
+						.map((d) =>
+							rateDish(d, {
+								date: slot.date,
+								today,
+								history: pastMeals,
+								offerFor,
+								pantry: pantryHints,
+								neighbours: []
+							})
+						)
+						.sort((a, b) => b.score - a.score);
+			const [first, ...rest] = fallback;
 			if (!first) return [];
 			chosen.add(first.dishId);
 			return [{ ...first, ...slot, alternatives: rest.slice(0, 3), idea: false }];

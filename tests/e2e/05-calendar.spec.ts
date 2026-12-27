@@ -372,7 +372,8 @@ test('Termine ausblenden: nur für mich bzw. nur nicht am Tablet', async ({ brow
 	await expect(section.getByRole('status')).toHaveText('Regel entfernt');
 	await expect(section.getByTestId('calendar-filter')).toHaveCount(1);
 	await expect(tabletEvent('Elternabend')).toBeVisible({ timeout: 10_000 });
-	await tablet.goto(`/kiosk/calendar/week/${TODAY}`);
+	// Woche mit „morgen“: sonntags liegt der Elternabend schon in der nächsten Woche
+	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);
 	await mama.context().close();
 });
 

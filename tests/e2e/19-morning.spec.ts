@@ -229,7 +229,13 @@ test('Sprach-Timer: „Zwei Minuten Zähneputzen“', async () => {
 
 	await tablet.goto('/kiosk');
 	await voiceReady(tablet);
-	const before = (await spoken()).length;
+	// Feste Ansagen kommen nach dem ersten Mal aus dem Zwischenspeicher des Servers – also auf
+	// die Anfrage des Tablets achten, nicht nur auf den Sprachdienst
+	const timesUp = tablet.waitForRequest(
+		(r) =>
+			r.url().endsWith('/kiosk/voice/speech') && (r.postData() ?? '').includes('Die Zeit ist um!'),
+		{ timeout: 20_000 }
+	);
 	await tablet.evaluate(async () => {
 		const voice = (window as unknown as { famhubVoice: { sendText(t: string): Promise<void> } })
 			.famhubVoice;
@@ -240,7 +246,7 @@ test('Sprach-Timer: „Zwei Minuten Zähneputzen“', async () => {
 	await expect(timer.getByTestId('timer-left')).toHaveText(/\d s/);
 	await axe(tablet);
 	await expect(timer.getByTestId('timer-left')).toHaveText('Fertig! 🎉', { timeout: 12_000 });
-	await expect.poll(async () => (await spoken()).slice(before)).toContain('Die Zeit ist um!');
+	await timesUp;
 	await expect(timer).toBeHidden({ timeout: 12_000 });
 });
 

@@ -26,6 +26,33 @@ export type VoiceMemory = {
 	speakerId: string | null;
 };
 
+/** Zustimmung vor der Nachfrage: „Ja, und Brot“, „Genau, und morgen?“ */
+const AGREE = new Set(['ja', 'jo', 'jap', 'genau', 'gut', 'super', 'prima', 'okay', 'ok', 'danke']);
+
+function dropAgree<T extends { norm: string }>(tokens: T[]): T[] {
+	let i = 0;
+	while (i < tokens.length - 1 && AGREE.has(tokens[i].norm)) i++;
+	return tokens.slice(i);
+}
+
+/**
+ * Hört das Tablet nach seiner Antwort weiter zu, fängt das Mikrofon manchmal noch deren Ende
+ * mit ein („… auf der Liste Supermarkt. Und Brot.“). Ganze Sätze am Anfang, die nur aus Wörtern
+ * der eigenen Antwort bestehen, fallen weg – solange danach noch etwas kommt.
+ */
+export function stripEcho(text: string, said: string | null | undefined): string {
+	if (!said) return text;
+	const own = new Set(tokenize(said).map((t) => t.norm));
+	const parts = text.split(/(?<=[.!?])\s+/);
+	let i = 0;
+	while (i < parts.length - 1) {
+		const words = tokenize(parts[i]).map((t) => t.norm);
+		if (words.length === 0 || !words.every((w) => own.has(w))) break;
+		i++;
+	}
+	return i === 0 ? text : parts.slice(i).join(' ');
+}
+
 /** Beginnt der Satz wie eine Nachfrage? „Und …“, „Was ist mit …“, „Wie sieht's … aus“ */
 export function isFollowUp(words: string[]): 'explicit' | 'short' | false {
 	if (words.length === 0) return false;
@@ -53,7 +80,7 @@ export function withContext(
 	ctx: VoiceContext
 ): ParsedUtterance {
 	if (!memory) return parsed;
-	const tokens = stripLeading(tokenize(text), ctx.wakeWord);
+	const tokens = dropAgree(stripLeading(tokenize(text), ctx.wakeWord));
 	const w = tokens.map((t) => t.norm);
 	const followUp = isFollowUp(w);
 	if (!followUp) return parsed;

@@ -104,6 +104,12 @@ test('Nachfragen ohne KI: „Und morgen?“, „Und Brot“, „Wie bitte?“', 
 		'Milch steht jetzt auf der Liste'
 	);
 	expect((await say('Und Brot')).say).toContain('Brot steht jetzt auf der Liste');
+	// Nachhören: Zustimmung davor und mitgehörtes Ende der eigenen Antwort stören nicht
+	const pasta = await say('Hallo Tablet! Wir brauchen Nudeln');
+	expect(pasta.say).toContain('Nudeln steht jetzt auf der Liste');
+	const tail = pasta.say.split(' ').slice(-3).join(' ');
+	expect((await say(`${tail} Und Toast.`, true)).say).toContain('Toast steht jetzt auf der Liste');
+	expect((await say('Ja, und Käse.', true)).say).toContain('Käse steht jetzt auf der Liste');
 	expect((await say('Wir haben keine Butter mehr')).say).toContain('Butter steht jetzt');
 	expect((await say('Wie bitte?')).say).toContain('Butter steht jetzt');
 
