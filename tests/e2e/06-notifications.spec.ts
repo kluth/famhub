@@ -273,7 +273,8 @@ test('Gerät entfernen', async () => {
 test('Tablet dunkelt nachts nach kurzer Ruhe ab, Antippen weckt nur auf', async () => {
 	// 23:30 Uhr in Berlin
 	await tablet.clock.install({ time: new Date('2026-12-20T22:30:00Z') });
-	await tablet.goto('/kiosk');
+	// Erst nach dem Hydrieren laufen die Zeitgeber und Klicks
+	await gotoReady(tablet, '/kiosk');
 	await expect(tablet.getByTestId('night-dim')).toBeHidden();
 	await tablet.clock.runFor(35_000);
 	await expect(tablet.getByTestId('night-dim')).toBeVisible();

@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, newPage, pairTablet, setOwnPin } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet,
+	setOwnPin
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -161,7 +169,8 @@ test('Tablet meldet Akku und Selbsttest, die Eltern sehen Warnungen', async () =
 
 test('Putz-Modus: eine Minute lang nimmt der Bildschirm nichts an', async () => {
 	await tablet.clock.install();
-	await tablet.goto('/kiosk');
+	// Erst nach dem Hydrieren laufen die Zeitgeber und Klicks
+	await gotoReady(tablet, '/kiosk');
 	await tablet.getByTestId('clean-button').click();
 	const overlay = tablet.getByTestId('clean-mode');
 	await expect(overlay).toBeVisible();
