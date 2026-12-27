@@ -212,8 +212,11 @@ export async function addTally(
 	label: string,
 	day: string,
 	by: string | null
-): Promise<number> {
-	await db.insert(ruleTallies).values({ familyId, memberId, label, day, createdBy: by });
+): Promise<{ id: string; count: number }> {
+	const [added] = await db
+		.insert(ruleTallies)
+		.values({ familyId, memberId, label, day, createdBy: by })
+		.returning({ id: ruleTallies.id });
 	publish(familyId, 'rules');
 	const [row] = await db
 		.select({ n: count() })
@@ -226,7 +229,7 @@ export async function addTally(
 				gte(ruleTallies.day, weekStart(day))
 			)
 		);
-	return row.n;
+	return { id: added.id, count: row.n };
 }
 
 /** Strichliste dieser Woche je Kind und Sache */

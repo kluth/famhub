@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import postgres from 'postgres';
 import { MOCK_URL, TABLET, createFamily, loginAdmin, newPage, pairTablet } from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
+import { NEWS } from '../../src/lib/news';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -227,7 +228,8 @@ test('Was ist neu? – nach dem Lesen weg', async () => {
 	await papa.reload();
 	const news = papa.getByTestId('news');
 	await expect(news).toContainText('Was ist neu?');
-	await expect(news).toContainText('Sicherung vor Updates');
+	// Der neueste Eintrag steht oben (ältere rutschen nach drei Einträgen heraus)
+	await expect(news).toContainText(NEWS[0].title);
 	await axe(papa);
 	await news.getByRole('button', { name: 'Gelesen' }).click();
 	await expect(news).toHaveCount(0);

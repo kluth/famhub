@@ -1,6 +1,8 @@
 import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { calendars, events, googleAccounts, type Family } from './db/schema.js';
+import { calendars, eventTrash, events, googleAccounts, type Family } from './db/schema.js';
+import type { TrashedEvent } from '#lib/trash.js';
+import { TRASH_DAYS } from '#lib/changes.js';
 import { publish } from './events.js';
 import { listFilters } from './calendar-filters.js';
 import { pushSoon } from './calendar-sync.js';
@@ -279,10 +281,49 @@ export async function updateEvent(
 	pushSoon(found.calendar.accountId);
 }
 
-export async function deleteEvent(familyId: string, id: string, viewer?: Viewer) {
+/** Die Felder eines Termins für den Papierkorb */
+export function trashCopy(e: typeof events.$inferSelect): TrashedEvent {
+	return {
+		title: e.title,
+		description: e.description,
+		location: e.location,
+		allDay: e.allDay,
+		startDate: e.startDate,
+		endDate: e.endDate,
+		startAt: e.startAt.toISOString(),
+		endAt: e.endAt.toISOString(),
+		memberIds: e.memberIds,
+		recurring: e.recurring
+	};
+}
+
+/**
+ * Löscht einen Termin; eine Kopie liegt 30 Tage im Papierkorb. Gibt den Papierkorb-Eintrag
+ * zurück (für das Änderungsprotokoll).
+ */
+export async function deleteEvent(
+	familyId: string,
+	id: string,
+	viewer?: Viewer,
+	by: { memberId: string | null; source: 'app' | 'tablet' | 'voice' } = {
+		memberId: null,
+		source: 'app'
+	}
+) {
 	const found = await getEvent(familyId, id, viewer);
 	if (!found) throw new FormError('Termin nicht gefunden.');
 	if (!found.calendar.writable) throw new FormError('Dieser Termin kann nicht gelöscht werden.');
+	const [trashed] = await db
+		.insert(eventTrash)
+		.values({
+			familyId,
+			calendarId: found.calendar.id,
+			title: found.event.title,
+			event: trashCopy(found.event),
+			source: by.source,
+			deletedBy: by.memberId
+		})
+		.returning();
 	if (found.calendar.accountId && found.event.googleEventId) {
 		await db.update(events).set({ deletedAt: new Date() }).where(eq(events.id, found.event.id));
 	} else {
@@ -290,6 +331,64 @@ export async function deleteEvent(familyId: string, id: string, viewer?: Viewer)
 	}
 	publish(familyId, 'calendar');
 	pushSoon(found.calendar.accountId);
+	return { trash: trashed, event: found.event };
+}
+
+/** Papierkorb der letzten 30 Tage, neueste zuerst */
+export async function listTrash(familyId: string, now = new Date()) {
+	return db
+		.select()
+		.from(eventTrash)
+		.where(
+			and(
+				eq(eventTrash.familyId, familyId),
+				isNull(eventTrash.restoredAt),
+				gt(eventTrash.deletedAt, new Date(now.getTime() - TRASH_DAYS * 86_400_000))
+			)
+		)
+		.orderBy(sql`${eventTrash.deletedAt} desc`)
+		.limit(200);
+}
+
+/**
+ * Holt einen Termin aus dem Papierkorb zurück – als neuen Termin im selben Kalender (bei
+ * Google neu angelegt). Ist der Kalender weg oder nicht mehr beschreibbar, im ersten
+ * beschreibbaren.
+ */
+export async function restoreEvent(family: Pick<Family, 'id'>, trashId: string) {
+	if (!UUID.test(trashId)) throw new FormError('Nicht gefunden.');
+	const [row] = await db
+		.select()
+		.from(eventTrash)
+		.where(and(eq(eventTrash.id, trashId), eq(eventTrash.familyId, family.id)));
+	if (!row) throw new FormError('Nicht gefunden.');
+	if (row.restoredAt) throw new FormError('Der Termin ist schon wieder da.');
+	const writable = await writableCalendarIds(family.id);
+	const calendarId =
+		row.calendarId && writable.includes(row.calendarId) ? row.calendarId : writable[0];
+	if (!calendarId) throw new FormError('Es gibt keinen Kalender, in den der Termin zurück kann.');
+	const e = row.event;
+	const created = await createEvent(family, {
+		calendarId,
+		title: e.title,
+		description: e.description,
+		location: e.location,
+		allDay: e.allDay,
+		startDate: e.startDate,
+		endDate: e.endDate,
+		startAt: new Date(e.startAt),
+		endAt: new Date(e.endAt),
+		memberIds: e.memberIds
+	});
+	await db.update(eventTrash).set({ restoredAt: new Date() }).where(eq(eventTrash.id, row.id));
+	return created;
+}
+
+/** Alte Einträge aus dem Papierkorb entfernen */
+export async function pruneTrash(now = new Date()) {
+	await db
+		.delete(eventTrash)
+		.where(lt(eventTrash.deletedAt, new Date(now.getTime() - TRASH_DAYS * 86_400_000)));
 }
 
 /** Termine für die Tage [from, from + days) in der Zeitzone der Familie. */

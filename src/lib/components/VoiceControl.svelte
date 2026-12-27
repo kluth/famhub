@@ -2,6 +2,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import Mic from '@lucide/svelte/icons/mic';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import MicOff from '@lucide/svelte/icons/mic-off';
 	import X from '@lucide/svelte/icons/x';
 	import { VoiceAssistant, type VoiceConfig } from '#lib/voice/assistant.svelte.js';
@@ -19,7 +20,7 @@
 		onnavigate: (page: KioskPage) => void;
 		onactivity: () => void;
 		onchanged: () => void;
-		ontimer?: (seconds: number, label: string) => void;
+		ontimer?: (seconds: number, label: string, id?: string, endsAt?: number) => void;
 		onclean?: () => void;
 	} = $props();
 
@@ -29,7 +30,7 @@
 		navigate: (p) => onnavigate(p),
 		activity: () => onactivity(),
 		changed: () => onchanged(),
-		timer: (seconds, label) => ontimer?.(seconds, label),
+		timer: (seconds, label, id, endsAt) => ontimer?.(seconds, label, id, endsAt),
 		clean: () => onclean?.()
 	});
 
@@ -179,6 +180,16 @@
 					>
 						{voice.reply}
 					</p>
+					{#if voice.undoId}
+						<button
+							type="button"
+							class="flex h-16 items-center justify-center gap-3 self-start rounded-[1.5rem] bg-white/55 px-6 text-2xl font-black active:scale-[0.98]"
+							data-testid="voice-undo"
+							onclick={() => void voice.undo()}
+						>
+							<Undo2 class="size-7" aria-hidden="true" />Rückgängig
+						</button>
+					{/if}
 				{:else if voice.status === 'recording'}
 					<p class="m-auto text-center text-4xl font-black">Sag einfach, was du brauchst.</p>
 				{/if}

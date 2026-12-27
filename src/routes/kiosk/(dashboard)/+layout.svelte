@@ -69,6 +69,8 @@
 	const REFRESH_EVERY_MS = 5 * 60_000;
 	/** Erst so lange ohne Live-Verbindung melden – kurzes Neuverbinden ist kein Ausfall */
 	const OFFLINE_AFTER_MS = 15_000;
+	/** Ab dieser Ausfallzeit berichtet das Tablet, was es verpasst hat */
+	const REPORT_AFTER_MS = 2 * 60_000;
 
 	type NavItem = {
 		href: string;
@@ -180,6 +182,8 @@
 	let voiceControl = $state<{ announce: (text: string) => Promise<boolean> }>();
 	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
 	let timer = $state<{
+		/** Endzeit liegt auf dem Server (überlebt Neuladen; bei Ausfall klingeln die Handys) */
+		id: string | null;
 		total: number;
 		endsAt: number;
 		label: string;
@@ -191,6 +195,8 @@
 	const TIMER_FOLD_MS = 8000;
 	/** Timer verkleinert: läuft weiter, steht im Schnellzugriff */
 	let timerHidden = $state(false);
+	/** Bericht nach Neustart oder Ausfall: was das Tablet verpasst hat */
+	let report = $state<{ title: string; lines: string[] } | null>(null);
 	let morningTriedAt = 0;
 
 	const live = new LiveConnection();
@@ -281,6 +287,9 @@
 			}
 		},
 		notify,
+		say(text) {
+			void voiceControl?.announce(text);
+		},
 		showing(board) {
 			showing = board;
 		},
@@ -352,6 +361,9 @@
 				}
 			}
 			if (live.connected) {
+				if (offlineSince !== null && t - offlineSince > REPORT_AFTER_MS) {
+					void catchUp(offlineSince);
+				}
 				offlineSince = null;
 				freshAt = t;
 			} else offlineSince ??= t;
@@ -383,6 +395,7 @@
 				timerHidden = false;
 				void announceWhenFree(VOICE_PHRASES.timerDone);
 				const done = timer;
+				void timerDone(done.id);
 				setTimeout(() => {
 					if (timer === done) timer = null;
 				}, 8000);
@@ -424,6 +437,71 @@
 	 * Ansagen, sobald die Sprachsteuerung frei ist: hört oder spricht sie gerade (Nachfrage,
 	 * andere Ansage), sonst ginge „Die Zeit ist um!“ verloren. Höchstens 20 Sekunden lang.
 	 */
+	function startTimer(seconds: number, label: string, id: string | null, endsAt: number) {
+		timerHidden = false;
+		timer = {
+			id,
+			total: seconds,
+			endsAt,
+			label,
+			rang: false,
+			foldAt: seconds > 20 ? Date.now() + TIMER_FOLD_MS : null
+		};
+	}
+
+	function timerDone(id: string | null) {
+		if (!id) return;
+		void fetch('/kiosk/timer', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ id })
+		}).catch(() => {});
+	}
+
+	type CatchUp = {
+		now: number;
+		running: { id: string; seconds: number; label: string; endsAt: number } | null;
+		missed: { label: string; endsAt: number }[];
+		changes: { summary: string; who: string | null }[];
+	};
+
+	/** Nach dem Start oder einem Ausfall: Timer übernehmen, Verpasstes berichten */
+	async function catchUp(since: number | null) {
+		let res: CatchUp;
+		try {
+			const r = await fetch(`/kiosk/timer${since ? `?since=${since}` : ''}`);
+			if (!r.ok) return;
+			res = (await r.json()) as CatchUp;
+		} catch {
+			return;
+		}
+		// Uhr des Tablets kann abweichen: Restzeit zählt, nicht die Uhrzeit
+		const skew = Date.now() - res.now;
+		if (res.running && !timer) {
+			startTimer(res.running.seconds, res.running.label, res.running.id, res.running.endsAt + skew);
+		}
+		const lines = [
+			...res.missed.map(
+				(m) =>
+					`Timer${m.label ? ` „${m.label}“` : ''} ist um ${localTime(new Date(m.endsAt), data.family.timezone)} abgelaufen.`
+			),
+			...res.changes.map((c) => (c.who ? `${c.who}: ${c.summary}` : c.summary))
+		];
+		if (lines.length === 0) return;
+		const from = since ? localTime(new Date(since), data.family.timezone) : null;
+		report = {
+			title: from
+				? `Während das Tablet weg war (seit ${from})`
+				: 'Verpasst, während das Tablet aus war',
+			lines
+		};
+		if (res.missed.length) void announceWhenFree(lines[0]);
+	}
+
+	$effect(() => {
+		void catchUp(null);
+	});
+
 	async function announceWhenFree(text: string) {
 		const until = Date.now() + 20_000;
 		while (voiceControl && Date.now() < until) {
@@ -791,6 +869,16 @@
 									</span>
 								</span>
 							{/if}
+							{#if data.connections}
+								<span
+									class="inline-flex items-center gap-1.5 text-base text-warn"
+									title={data.connections}
+									data-testid="kiosk-connections"
+								>
+									<span class="size-3 rounded-full bg-warn" aria-hidden="true"></span>
+									<span class="sr-only">{data.connections}</span>
+								</span>
+							{/if}
 						</span>
 					</p>
 				</div>
@@ -889,16 +977,8 @@
 				{#if data.voice.enabled}
 					<VoiceControl
 						bind:this={voiceControl}
-						ontimer={(seconds: number, label: string) => {
-							timerHidden = false;
-							timer = {
-								total: seconds,
-								endsAt: Date.now() + seconds * 1000,
-								label,
-								rang: false,
-								foldAt: seconds > 20 ? Date.now() + TIMER_FOLD_MS : null
-							};
-						}}
+						ontimer={(seconds: number, label: string, id?: string) =>
+							startTimer(seconds, label, id ?? null, Date.now() + seconds * 1000)}
 						config={data.voice}
 						onclean={() => (cleaning = true)}
 						onnavigate={(target: string) => void goto(target)}
@@ -948,9 +1028,30 @@
 			endsAt={timer.endsAt}
 			label={timer.label}
 			{now}
-			onclose={() => (timer = null)}
+			onclose={() => {
+				timerDone(timer?.id ?? null);
+				timer = null;
+			}}
 			onhide={() => (timerHidden = true)}
 		/>
+	{/if}
+
+	{#if report}
+		<section
+			class="fixed top-6 left-1/2 z-[70] w-[34rem] -translate-x-1/2 rounded-[1.75rem] bg-surface p-6 shadow-2xl shadow-black/60"
+			aria-labelledby="outage-title"
+			data-testid="outage-report"
+		>
+			<h2 id="outage-title" class="text-xl font-black">{report.title}</h2>
+			<ul class="mt-3 space-y-1.5 text-lg">
+				{#each report.lines as line, i (i)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+			<button class="mt-4 btn-primary min-h-14 w-full text-lg" onclick={() => (report = null)}>
+				Okay
+			</button>
+		</section>
 	{/if}
 
 	{#if dimmed}

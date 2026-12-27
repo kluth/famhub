@@ -92,7 +92,7 @@ export function listSubscriptions(userId: string) {
 		.orderBy(pushSubscriptions.createdAt);
 }
 
-type Payload = Pick<Notice, 'title' | 'body' | 'url' | 'tag' | 'actions'> & {
+type Payload = Pick<Notice, 'title' | 'body' | 'url' | 'tag' | 'actions' | 'silent'> & {
 	kind?: Notice['kind'];
 };
 
@@ -111,6 +111,7 @@ export async function sendToUsers(userIds: string[], notice: Payload): Promise<n
 		url: notice.url,
 		tag: notice.tag,
 		...(notice.kind ? { kind: notice.kind } : {}),
+		...(notice.silent ? { silent: true } : {}),
 		...(notice.actions?.length ? { actions: notice.actions } : {})
 	};
 	const results = await Promise.all(

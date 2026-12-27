@@ -22,6 +22,8 @@ export interface KioskContext {
 	 */
 	withMember(action: () => void, prompt?: string, opts?: { once?: boolean }): void;
 	notify(text: string): void;
+	/** Laut sagen, wenn die Sprachausgabe an ist (z. B. Rückfrage vor dem Löschen) */
+	say(text: string): void;
 	/** Die Startseite meldet, welche große Ansicht sie gerade zeigt (für den Schnellzugriff) */
 	showing(board: QuickKey | null): void;
 	/** Von der Kamera erkannt und begrüßt (nicht angemeldet): die Startseite zeigt die Karte */

@@ -288,6 +288,13 @@
       "when": 1798395034556,
       "tag": "0040_regelbuch",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798396795376,
+      "tag": "0041_vertrauen",
+      "breakpoints": true
     }
   ]
 }

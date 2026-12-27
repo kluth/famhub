@@ -3,8 +3,8 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Settings from '@lucide/svelte/icons/settings';
-	import Cake from '@lucide/svelte/icons/cake';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Cake from '@lucide/svelte/icons/cake';
 	import EventRow from '#lib/components/EventRow.svelte';
 	import WasteChip from '#lib/components/WasteChip.svelte';
 	import DayOff from '#lib/components/DayOff.svelte';
@@ -48,6 +48,14 @@
 			title="Besondere Tage"
 		>
 			<Cake class="size-4" aria-hidden="true" />
+		</a>
+		<a
+			href="/app/calendar/papierkorb"
+			class="btn-secondary px-3"
+			aria-label="Papierkorb"
+			title="Papierkorb"
+		>
+			<Trash2 class="size-4" aria-hidden="true" />
 		</a>
 		<a
 			href="/app/calendar/settings"

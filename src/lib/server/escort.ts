@@ -255,15 +255,19 @@ export async function addAbsence(
 		throw new FormError(`Höchstens ${MAX_ABSENCE_DAYS} Tage am Stück.`, 'to');
 	}
 	if (!isAbsenceReason(reason)) throw new FormError('Bitte einen Grund wählen.', 'reason');
-	await db.insert(absences).values({
-		familyId: family.id,
-		memberId: child.id,
-		fromDay,
-		toDay,
-		reason,
-		createdBy: actor.id
-	});
+	const [row] = await db
+		.insert(absences)
+		.values({
+			familyId: family.id,
+			memberId: child.id,
+			fromDay,
+			toDay,
+			reason,
+			createdBy: actor.id
+		})
+		.returning({ id: absences.id });
 	publish(family.id, 'morning');
+	return row.id;
 }
 
 /** Ausfall ab heute für `days` Tage (Tablet, Sprache) – über dasselbe Formular wie in der App */

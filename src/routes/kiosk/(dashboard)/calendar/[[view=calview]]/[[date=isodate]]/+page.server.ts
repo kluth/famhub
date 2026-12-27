@@ -1,8 +1,8 @@
+import { deleteEventLogged } from '#lib/server/changes.js';
 import type { Actions, PageServerLoad } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
 import {
 	createEvent,
-	deleteEvent,
 	eventsForDays,
 	getEvent,
 	listCalendars,
@@ -93,7 +93,8 @@ export const actions: Actions = {
 		try {
 			const { family, member } = await requireKioskMember(event);
 			if (member.role !== 'parent') throw new FormError('Termine löschen nur Eltern.');
-			await deleteEvent(family.id, raw(form, 'id'), KIOSK_VIEWER);
+			const { device } = requireDevice(event);
+			await deleteEventLogged(family, raw(form, 'id'), KIOSK_VIEWER, member, 'tablet', device.id);
 			return { deleted: true };
 		} catch (e) {
 			return formFail(e);

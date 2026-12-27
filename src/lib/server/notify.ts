@@ -13,6 +13,8 @@ export type Notice = {
 	kind: 'calendar' | 'chores' | 'board' | 'waste' | 'orga' | 'travel' | 'health' | 'family';
 	/** Knöpfe in der Benachrichtigung, die direkt eine Form-Action ausführen */
 	actions?: NoticeAction[];
+	/** Ohne Ton und Vibration (z. B. das Änderungs-Echo) */
+	silent?: boolean;
 };
 
 export type NoticeAction = {

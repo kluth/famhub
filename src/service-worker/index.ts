@@ -55,6 +55,7 @@ type PushData = {
 	tag?: string;
 	kind?: string;
 	actions?: NoticeAction[];
+	silent?: boolean;
 };
 
 // ---------------------------------------------------------------- Lebenszyklus
@@ -394,6 +395,7 @@ self.addEventListener('push', (event) => {
 				badge: '/icons/badge-96.png',
 				data: { url: data.url ?? '/app', actions, kind: data.kind },
 				lang: 'de',
+				...(data.silent ? { silent: true } : {}),
 				// Knöpfe direkt in der Benachrichtigung (Android, Windows, macOS)
 				...({ actions: actions.map(({ action, title }) => ({ action, title })) } as object)
 			});

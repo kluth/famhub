@@ -446,3 +446,11 @@ describe('Regelbuch per Sprache', () => {
 		expect(parseUtterance('Emma hat Hausaufgaben gemacht', ctx).intent.kind).not.toBe('tally');
 	});
 });
+
+describe('Zurück per Sprache', () => {
+	it('versteht „Zurück!“ und „Mach das rückgängig“', () => {
+		for (const t of ['Zurück!', 'Mach das rückgängig', 'Das war falsch', 'Nimm das zurück'])
+			expect(parseUtterance(t, ctx).intent).toEqual({ kind: 'undo' });
+		expect(parseUtterance('Zurück zur Übersicht', ctx).intent.kind).not.toBe('undo');
+	});
+});

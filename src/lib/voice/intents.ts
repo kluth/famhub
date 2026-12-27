@@ -54,6 +54,8 @@ export type CountdownTarget =
 export type VoiceIntent =
 	| { kind: 'help' }
 	| { kind: 'cancel' }
+	/** „Zurück!“, „Mach das rückgängig“ – letzte Änderung per Sprache zurücknehmen */
+	| { kind: 'undo' }
 	| { kind: 'thanks' }
 	| { kind: 'repeat' }
 	| { kind: 'greet' }
@@ -603,6 +605,12 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'greet' });
 	}
 
+	if (
+		/^(zurueck|zurueck bitte|rueckgaengig|das war falsch|falsch|nimm das zurueck|mach (das|es) rueckgaengig|das (bitte )?rueckgaengig( machen)?|stopp (das war falsch|zurueck))$/.test(
+			s
+		)
+	)
+		return result({ kind: 'undo' });
 	if (/^(nichts|nix|abbrechen|abbruch|stopp|stop|egal|vergiss es|schon gut|nein|nee|ende)$/.test(s))
 		return result({ kind: 'cancel' });
 	if (/^(danke|dankeschoen|danke schoen|vielen dank|super danke|toll danke)$/.test(s))

@@ -1,14 +1,9 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireFamilyMember } from '#lib/server/auth.js';
-import {
-	deleteEvent,
-	getEvent,
-	listCalendars,
-	parseEventForm,
-	updateEvent
-} from '#lib/server/calendar.js';
+import { getEvent, listCalendars, parseEventForm, updateEvent } from '#lib/server/calendar.js';
 import { listFamilyMembers } from '#lib/server/families.js';
+import { deleteEventLogged } from '#lib/server/changes.js';
 import { publicMember } from '#lib/server/public.js';
 import { formFail } from '#lib/server/validation.js';
 import { eventToValues } from '#lib/calendar/form.js';
@@ -57,7 +52,7 @@ export const actions: Actions = {
 	delete: async (event) => {
 		const { family, member } = requireFamilyMember(event);
 		try {
-			await deleteEvent(family.id, event.params.id, memberViewer(member.id));
+			await deleteEventLogged(family, event.params.id, memberViewer(member.id), member, 'app');
 		} catch (e) {
 			return formFail(e);
 		}

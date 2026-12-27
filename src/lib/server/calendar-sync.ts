@@ -1,8 +1,15 @@
 import { and, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { calendars, events, families, googleAccounts, type Calendar } from './db/schema.js';
+import {
+	calendars,
+	eventTrash,
+	events,
+	families,
+	googleAccounts,
+	type Calendar
+} from './db/schema.js';
 import { publish } from './events.js';
-import { ensureLocalCalendar } from './calendar.js';
+import { ensureLocalCalendar, trashCopy } from './calendar.js';
 import { GoogleClient, type GoogleCalendarEntry } from './google/api.js';
 import { fromGoogle, toGoogle } from './google/map.js';
 import { DEFAULT_SYNC_MINUTES, getGoogleConfig } from './google/config.js';
@@ -182,6 +189,16 @@ async function pullWindow(client: GoogleClient, cal: Calendar, familyId: string,
 			e.endAt > min
 	);
 	if (removed.length) {
+		// Im Papierkorb nachsehen können, was bei Google verschwunden ist
+		await db.insert(eventTrash).values(
+			removed.map((e) => ({
+				familyId: e.familyId,
+				calendarId: e.calendarId,
+				title: e.title,
+				event: trashCopy(e),
+				source: 'google'
+			}))
+		);
 		await db.delete(events).where(
 			inArray(
 				events.id,

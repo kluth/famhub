@@ -22,6 +22,8 @@ type CacheEntry = {
 	data: Weather | null;
 	fetchedAt: number;
 	failedAt?: number;
+	/** Seit wann es ohne Erfolg dazwischen scheitert */
+	downSince?: number;
 	pending?: Promise<Weather | null>;
 };
 const cache = new Map<string, CacheEntry>();
@@ -75,17 +77,39 @@ export async function getWeather(
 			const failed: CacheEntry = {
 				data: entry?.data ?? null,
 				fetchedAt: entry?.fetchedAt ?? 0,
-				failedAt: Date.now()
+				failedAt: Date.now(),
+				downSince: entry?.downSince ?? Date.now()
 			};
 			cache.set(key, failed);
 			return staleOrNull(failed, Date.now());
 		});
-	cache.set(key, { data: entry?.data ?? null, fetchedAt: entry?.fetchedAt ?? 0, pending });
+	cache.set(key, {
+		data: entry?.data ?? null,
+		fetchedAt: entry?.fetchedAt ?? 0,
+		downSince: entry?.downSince,
+		pending
+	});
 	return pending;
 }
 
 function staleOrNull(entry: CacheEntry, now: number): Weather | null {
 	return entry.data && now - entry.fetchedAt < STALE_MAX_MS ? entry.data : null;
+}
+
+/** Für den Verbindungswächter: zuletzt erfolgreich und ob es gerade scheitert */
+export function weatherHealth(
+	lat: number | null,
+	lon: number | null,
+	timezone: string
+): { okAt: Date | null; error: string | null } | null {
+	if (lat === null || lon === null) return null;
+	const entry = cache.get(`${lat.toFixed(2)},${lon.toFixed(2)},${timezone}`);
+	if (!entry) return null;
+	const since = entry.fetchedAt || entry.downSince;
+	return {
+		okAt: since ? new Date(since) : null,
+		error: entry.downSince ? 'Der Wetterdienst ist nicht erreichbar.' : null
+	};
 }
 
 /** Nur für Tests */

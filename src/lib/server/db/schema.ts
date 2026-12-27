@@ -1,6 +1,8 @@
 import type { LetterProposal } from '#lib/letters.js';
 import type { DeviceStatus } from '#lib/device-health.js';
 import type { YearStats } from '#lib/memories.js';
+import type { ChangeUndo } from '#lib/changes.js';
+import type { TrashedEvent } from '#lib/trash.js';
 import type { UntisPerson } from '#lib/school.js';
 import {
 	pgTable,
@@ -1817,6 +1819,74 @@ export const ruleTallies = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('rule_tallies_family_day_idx').on(t.familyId, t.day)]
+);
+
+/** Änderungsprotokoll: wer, wie sicher erkannt, welcher Weg, vorher/nachher, rückgängig */
+export const changeLog = pgTable(
+	'change_log',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		deviceId: uuid('device_id').references(() => devices.id, { onDelete: 'set null' }),
+		/** voice, tablet, app */
+		channel: text('channel').notNull(),
+		/** konto, angemeldet, stimme, genannt, unbekannt */
+		how: text('how').notNull(),
+		/** Bereich, z. B. shopping, chores, calendar */
+		kind: text('kind').notNull(),
+		summary: text('summary').notNull(),
+		before: text('before'),
+		after: text('after'),
+		undo: jsonb('undo').$type<ChangeUndo>(),
+		undoneAt: tstz('undone_at'),
+		undoneBy: uuid('undone_by').references(() => members.id, { onDelete: 'set null' }),
+		at: tstz('at').notNull().defaultNow()
+	},
+	(t) => [index('change_log_family_idx').on(t.familyId, t.at)]
+);
+
+/** Sprach-Timer mit Endzeit auf dem Server – überstehen Neuladen und Ausfall des Tablets */
+export const kioskTimers = pgTable(
+	'kiosk_timers',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		deviceId: uuid('device_id')
+			.notNull()
+			.references(() => devices.id, { onDelete: 'cascade' }),
+		label: text('label').notNull().default(''),
+		seconds: integer('seconds').notNull(),
+		endsAt: tstz('ends_at').notNull(),
+		/** Geklingelt, weggetippt oder nach dem Ausfall gemeldet */
+		doneAt: tstz('done_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('kiosk_timers_device_idx').on(t.deviceId, t.endsAt)]
+);
+
+/** Papierkorb für gelöschte Termine (30 Tage) */
+export const eventTrash = pgTable(
+	'event_trash',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		calendarId: uuid('calendar_id').references(() => calendars.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		event: jsonb('event').$type<TrashedEvent>().notNull(),
+		/** app, tablet, voice, google */
+		source: text('source').notNull(),
+		deletedBy: uuid('deleted_by').references(() => members.id, { onDelete: 'set null' }),
+		deletedAt: tstz('deleted_at').notNull().defaultNow(),
+		restoredAt: tstz('restored_at')
+	},
+	(t) => [index('event_trash_family_idx').on(t.familyId, t.deletedAt)]
 );
 
 /** Mitteilungen je Mitglied, Art und Monat: wie viele kamen, wie viele wurden geöffnet */

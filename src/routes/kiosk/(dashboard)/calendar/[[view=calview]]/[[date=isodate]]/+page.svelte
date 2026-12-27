@@ -38,6 +38,12 @@
 	let openId = $state<string | null>(null);
 	let openDay = $state<string | null>(null);
 	let editing = $state<'new' | 'edit' | null>(null);
+	/** Vor dem Löschen fragt das Tablet nach – auch laut */
+	let confirmDelete = $state<string | null>(null);
+	function askDelete(id: string, title: string) {
+		confirmDelete = id;
+		ctx.say(`${title} wirklich löschen? Tippe auf Ja, löschen.`);
+	}
 	let newDate = $state('');
 
 	const tz = $derived(data.family.timezone);
@@ -113,6 +119,7 @@
 		openId = null;
 		openDay = null;
 		editing = null;
+		confirmDelete = null;
 	}
 </script>
 
@@ -435,12 +442,32 @@
 					>
 						<Pencil class="size-5" aria-hidden="true" />Ändern
 					</button>
-					<form method="POST" action="?/delete" {@attach enhanced(kioskSubmit(ctx, closeAll))}>
-						<input type="hidden" name="id" value={openEvent.id} />
-						<button class="btn-danger min-h-14 px-6 text-xl">
+					{#if confirmDelete === openEvent.id}
+						<p class="w-full text-right text-xl font-semibold" role="alert">
+							„{openEvent.title}“ wirklich löschen? Er liegt danach 30 Tage im Papierkorb.
+						</p>
+						<button
+							type="button"
+							class="btn-secondary min-h-14 px-6 text-xl"
+							onclick={() => (confirmDelete = null)}
+						>
+							Nein, behalten
+						</button>
+						<form method="POST" action="?/delete" {@attach enhanced(kioskSubmit(ctx, closeAll))}>
+							<input type="hidden" name="id" value={openEvent.id} />
+							<button class="btn-danger min-h-14 px-6 text-xl">
+								<Trash2 class="size-5" aria-hidden="true" />Ja, löschen
+							</button>
+						</form>
+					{:else}
+						<button
+							type="button"
+							class="btn-danger min-h-14 px-6 text-xl"
+							onclick={() => askDelete(openEvent.id, openEvent.title)}
+						>
 							<Trash2 class="size-5" aria-hidden="true" />Löschen
 						</button>
-					</form>
+					{/if}
 				{/if}
 				<button
 					type="button"

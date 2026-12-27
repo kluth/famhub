@@ -12,6 +12,10 @@ import { pruneSignInRequests } from './sign-in-requests.js';
 import { checkDevices } from './device-health.js';
 import { prunePhotos, yearReviewTick } from './memories.js';
 import { sendRuleReviews } from './rules.js';
+import { pruneChanges } from './changes.js';
+import { checkConnections } from './connections.js';
+import { pruneTimers, pushMissedTimers } from './timers.js';
+import { pruneTrash } from './calendar.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
@@ -19,6 +23,7 @@ const EXPIRED_POST_RETENTION_MS = 7 * 24 * HOUR;
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let deviceTimer: ReturnType<typeof setInterval> | null = null;
+let minuteTimer: ReturnType<typeof setInterval> | null = null;
 
 export async function cleanupExpiredPosts(now = new Date()) {
 	const cutoff = new Date(now.getTime() - EXPIRED_POST_RETENTION_MS);
@@ -53,6 +58,10 @@ export function startMaintenance() {
 		prunePhotos().catch((e) => console.error('Fotos aufräumen fehlgeschlagen', e));
 		yearReviewTick().catch((e) => console.error('Jahresrückblick fehlgeschlagen', e));
 		sendRuleReviews().catch((e) => console.error('Regel-Wiedervorlage fehlgeschlagen', e));
+		pruneChanges().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		pruneTrash().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		pruneTimers().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		checkConnections().catch((e) => console.error('Verbindungswächter fehlgeschlagen', e));
 		checkOps();
 	}, HOUR);
 	timer.unref();
@@ -61,6 +70,11 @@ export function startMaintenance() {
 		checkDevices().catch((e) => console.error('Tablet-Prüfung fehlgeschlagen', e));
 	}, 10 * 60_000);
 	deviceTimer.unref();
+	// Timer, die ein ausgefallenes Tablet nicht klingeln lassen kann
+	minuteTimer = setInterval(() => {
+		pushMissedTimers().catch((e) => console.error('Timer-Prüfung fehlgeschlagen', e));
+	}, 60_000);
+	minuteTimer.unref();
 	// Kurz nach dem Start: z. B. eine gescheiterte Sicherung vor dem Update sofort melden
 	setTimeout(checkOps, 60_000).unref();
 }

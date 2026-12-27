@@ -299,7 +299,7 @@ export async function completeChore(opts: {
 	const bloomed = chore.habit ? await checkBloom(opts.familyId, chore.id, doerId, opts.date) : null;
 	const jarFull = await checkJar(opts.familyId);
 	publish(opts.familyId, 'chores');
-	return { points, memberId: doerId, bloomed, jarFull };
+	return { points, memberId: doerId, bloomed, jarFull, completionId: done.id };
 }
 
 /** Rückgängig nur am selben Tag, durch die Person selbst oder Eltern. */

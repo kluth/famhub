@@ -34,8 +34,9 @@ type Reply = {
 	understood: boolean;
 	followUp?: boolean;
 	silent?: boolean;
-	timer?: { seconds: number; label: string };
+	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
 	clean?: boolean;
+	undoId?: string;
 };
 
 type Recognizer = {
@@ -82,6 +83,8 @@ export class VoiceAssistant {
 	message = $state<string | null>(null);
 	transcript = $state('');
 	reply = $state('');
+	/** Die letzte Antwort hat etwas geändert – so lässt es sich zurücknehmen */
+	undoId = $state<string | null>(null);
 	overlay = $state(false);
 	level = $state(0);
 	/** Womit zuletzt gesprochen wurde – für Tests und die Fehlersuche am Tablet */
@@ -115,7 +118,7 @@ export class VoiceAssistant {
 			navigate: (page: KioskPage) => void;
 			activity: () => void;
 			changed: () => void;
-			timer?: (seconds: number, label: string) => void;
+			timer?: (seconds: number, label: string, id?: string, endsAt?: number) => void;
 			clean?: () => void;
 		}
 	) {}
@@ -182,8 +185,32 @@ export class VoiceAssistant {
 		if (this.mode === 'listening' && this.status === 'listening') this.wake(false);
 	}
 
+	/** Knopf „Rückgängig“ auf der Antwort-Karte */
+	async undo() {
+		const id = this.undoId;
+		if (!id) return;
+		this.undoId = null;
+		clearTimeout(this.closeTimer);
+		let say = 'Das ging leider nicht.';
+		try {
+			const res = await fetch('/kiosk/voice/undo', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ id })
+			});
+			const body = (await res.json()) as { say?: string };
+			if (body.say) say = body.say;
+		} catch {
+			// bleibt bei der Fehlermeldung
+		}
+		this.reply = say;
+		await this.speak(say);
+		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+	}
+
 	close() {
 		this.overlay = false;
+		this.undoId = null;
 		this.pending = null;
 		this.followUp = false;
 		if (this.mode === 'recording') this.backToListening();
@@ -385,10 +412,14 @@ export class VoiceAssistant {
 		}
 		this.transcript = reply.transcript || this.transcript;
 		this.reply = reply.say;
+		this.undoId = reply.undoId ?? null;
 		this.pending = reply.pending ?? null;
 		this.hooks.changed();
 		if (reply.navigate) this.hooks.navigate(reply.navigate);
-		if (reply.timer) this.hooks.timer?.(reply.timer.seconds, reply.timer.label);
+		if (reply.timer) {
+			const t = reply.timer;
+			this.hooks.timer?.(t.seconds, t.label, t.id, t.endsAt);
+		}
 		if (reply.clean) this.hooks.clean?.();
 		await this.speak(reply.say);
 		if (this.stopped) return;

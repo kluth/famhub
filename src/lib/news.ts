@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: '„Zurück!“, Änderungsprotokoll und Papierkorb',
+		text: 'Hat das Tablet etwas falsch verstanden, sagt „Zurück!“ – in den ersten 10 Minuten wird es zurückgenommen. Unter Mehr → Änderungsprotokoll seht ihr, wer was per Sprache geändert hat. Gelöschte Termine liegen 30 Tage im Papierkorb. Hakt eine Verbindung (Google, Picnic, Untis), meldet FamHub sich.',
+		href: '/app/protokoll'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Familienregeln und ein Tablet, das Bescheid weiß',
 		text: 'Unter Mehr → Familienregeln schreibt ihr auf, was bei euch gilt. Das Tablet liest sie wörtlich vor („Welche Regeln gelten für Medien?“) und führt Strichlisten („Ben hatte ein Eis“). Fragen wie „Haben wir noch Mehl?“ beantwortet die KI jetzt aus euren Daten – mit Quelle.',
 		href: '/app/regeln'

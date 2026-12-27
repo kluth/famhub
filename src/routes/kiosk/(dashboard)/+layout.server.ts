@@ -1,3 +1,5 @@
+import { connectionIssues } from '#lib/server/connections.js';
+import { statusText } from '#lib/connections.js';
 import type { LayoutServerLoad } from './$types';
 import { extendKioskMember, getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
@@ -76,9 +78,12 @@ export const load: LayoutServerLoad = async (event) => {
 	const enroll = pendingEnroll(device.id);
 	// Aktivität verlängert die PIN-Anmeldung – aber nur, wenn sich niemand inzwischen abgemeldet hat
 	const stillActive = activeMember ? await extendKioskMember(device.id, activeMember.id) : false;
+	// Verbindungswächter: kleiner Punkt in der Kopfzeile, wenn etwas gestört ist
+	const connections = statusText(await connectionIssues(family).catch(() => []));
 
 	return {
 		device: { id: device.id, name: device.name },
+		connections,
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
 		activeMemberId: stillActive && activeMember ? activeMember.id : null,

@@ -101,6 +101,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - **Backup-Wächter**: Speicher, Alter des Backups, externes verschlüsseltes Backup mit Wiederherstellungstest, Export je Familie (GF-33).
 - Bericht nach einem Ausfall; Timer serverseitig mit Endzeit (GF-18).
 
+> Stand: umgesetzt (SPEC Punkt 51); Tablet-Selbsttest und Backup-Wächter schon mit P22 (SPEC Punkte 47, 48). Offen: Wischen nach links als Geste für „Zurück!“ kommt mit P5; Änderungen in der App selbst (außer Termine löschen) stehen noch nicht im Protokoll.
+
 ### P4 · Wer ist im Raum? Privatsphäre nach Anwesenheit ★★★
 
 - **Mehrere Personen**: ab zwei Erkannten Familienansicht mit Spalten oder Schnittmenge; eigene Ansicht nur bei < 1 m oder erhobenem Finger; „Am Tisch“-Modus mit Hysterese gegen Flackern (W1-23, W2-21, W4-21).

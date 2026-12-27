@@ -1,6 +1,9 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { startTimer } from '../timers.js';
+import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
+import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
 import { guessTopic, topicLabel } from '#lib/rules.js';
 import { familyKnowledge } from '#lib/server/knowledge.js';
@@ -91,9 +94,11 @@ export type VoiceReply = {
 	/** Nichts sagen und still schließen (Nachhören hat nur Geräusche aufgefangen) */
 	silent?: boolean;
 	/** Timer am Tablet starten */
-	timer?: { seconds: number; label: string };
+	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
 	/** Putz-Modus am Tablet */
 	clean?: boolean;
+	/** Diese Antwort hat etwas geändert: Knopf „Rückgängig“ auf der Antwort-Karte */
+	undoId?: string;
 };
 
 type Ctx = {
@@ -184,6 +189,29 @@ function nameOf(ctx: Ctx, id: string | null | undefined) {
 	return ctx.members.find((m) => m.id === id) ?? null;
 }
 
+/** Eine Änderung per Sprache festhalten (Protokoll, leises Echo an die Eltern) */
+async function record(
+	ctx: Ctx,
+	who: Member | null,
+	kind: string,
+	summary: string,
+	undo: ChangeUndo | null,
+	after: string | null = null
+) {
+	const row = await logChange({
+		familyId: ctx.family.id,
+		member: who,
+		deviceId: ctx.deviceId,
+		channel: 'voice',
+		how: voiceHow(who?.id ?? null, ctx.voiceSpeaker?.id ?? null, ctx.activeMember?.id ?? null),
+		kind,
+		summary,
+		after,
+		undo
+	});
+	return row.id;
+}
+
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
 	'cancel',
@@ -202,7 +230,8 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'absence.end',
 	'rule.add',
 	'rules',
-	'tally'
+	'tally',
+	'undo'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -387,9 +416,9 @@ async function runIntent(
 		case 'timer': {
 			const span = durationWords(intent.seconds);
 			const what = intent.label ? `${span} ${intent.label}` : `Der Timer läuft: ${span}`;
-			return reply(`Okay! ${what}. Los geht's!`, {
-				timer: { seconds: intent.seconds, label: intent.label }
-			});
+			// Endzeit auf dem Server: überlebt Neuladen, und fällt das Tablet aus, klingelt das Handy
+			const timer = await startTimer(family.id, ctx.deviceId, intent.seconds, intent.label);
+			return reply(`Okay! ${what}. Los geht's!`, { timer });
 		}
 		case 'clean':
 			return reply('Putz-Modus: Eine Minute lang darfst du abwischen.', { clean: true });
@@ -520,8 +549,14 @@ async function runIntent(
 					? ' Und deine Pflanze im Garten blüht jetzt – das ist richtig Gewohnheit geworden!'
 					: '';
 				const jar = result.jarFull ? ' Das Familien-Glas ist voll!' : '';
+				const undoId = await record(ctx, doer, 'chores', `${chore.title} abgehakt`, {
+					type: 'chore.undo',
+					completionId: result.completionId,
+					day: today
+				});
 				return reply(
-					`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${points}${bloom}${jar}`
+					`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${points}${bloom}${jar}`,
+					{ undoId }
 				);
 			} catch (e) {
 				if (e instanceof FormError) {
@@ -536,6 +571,7 @@ async function runIntent(
 			const list = ctx.lists.find((l) => l.id === intent.listId) ?? ctx.lists[0];
 			if (!list) return reply('Es gibt noch keine Einkaufsliste.');
 			const added: string[] = [];
+			const addedIds: string[] = [];
 			const already: string[] = [];
 			for (const input of intent.items.slice(0, 5)) {
 				try {
@@ -546,6 +582,7 @@ async function runIntent(
 						memberId: speaker?.id ?? ctx.activeMember?.id ?? null
 					});
 					(merged ? already : added).push(item.name);
+					if (!merged) addedIds.push(item.id);
 				} catch (e) {
 					if (!(e instanceof FormError)) throw e;
 				}
@@ -559,7 +596,20 @@ async function runIntent(
 				parts.push(
 					`${listJoin(already)} ${already.length === 1 ? 'stand' : 'standen'} schon drauf.`
 				);
-			return reply(parts.length ? `Okay. ${parts.join(' ')}` : 'Das konnte ich nicht eintragen.');
+			const who = speaker ?? ctx.activeMember;
+			const undoId = addedIds.length
+				? await record(
+						ctx,
+						who,
+						'shopping',
+						`${listJoin(added)} auf die Liste ${list.name}`,
+						{ type: 'shopping.remove', itemIds: addedIds },
+						added.join(', ')
+					)
+				: undefined;
+			return reply(parts.length ? `Okay. ${parts.join(' ')}` : 'Das konnte ich nicht eintragen.', {
+				...(undoId ? { undoId } : {})
+			});
 		}
 
 		case 'shopping.read': {
@@ -649,19 +699,26 @@ async function runIntent(
 			const named = mentionedIds.filter((id) =>
 				ctx.members.some((m) => m.id === id && m.role === 'child')
 			);
-			const { conflicts } = await addRule(
+			const { rule, conflicts } = await addRule(
 				family.id,
 				speaker,
 				{ topic, text: intent.text, memberIds: named, validFrom: null, reviewOn: null },
 				{ byVoice: true }
 			);
+			const undoId = await record(ctx, speaker, 'rules', `Regel vorgeschlagen: ${rule.text}`, {
+				type: 'rule.drop',
+				ruleId: rule.id
+			});
 			if (speaker.role !== 'parent') {
-				return reply('Dein Vorschlag ist notiert. Mama und Papa schauen ihn sich an.');
+				return reply('Dein Vorschlag ist notiert. Mama und Papa schauen ihn sich an.', {
+					undoId
+				});
 			}
 			return reply(
 				conflicts.length
 					? `Notiert. Das widerspricht vielleicht der Regel: ${conflicts[0].text}. Ich frage nach, bevor sie gilt.`
-					: 'Notiert. Sie gilt, sobald jemand am Handy mit Daumen hoch bestätigt.'
+					: 'Notiert. Sie gilt, sobald jemand am Handy mit Daumen hoch bestätigt.',
+				{ undoId }
 			);
 		}
 
@@ -688,10 +745,40 @@ async function runIntent(
 		case 'tally': {
 			const child = ctx.members.find((m) => m.id === intent.memberId);
 			if (!child) return reply('Für wen soll ich das notieren?');
-			const n = await addTally(family.id, child.id, intent.label, today, speaker?.id ?? null);
-			return reply(
-				`Notiert: ${child.displayName}, ${intent.label}. Diese Woche ${n === 1 ? 'das erste Mal' : `${n} Mal`}.`
+			const { id, count: n } = await addTally(
+				family.id,
+				child.id,
+				intent.label,
+				today,
+				speaker?.id ?? null
 			);
+			const undoId = await record(
+				ctx,
+				speaker ?? ctx.activeMember,
+				'rules',
+				`Strichliste: ${child.displayName}, ${intent.label}`,
+				{ type: 'tally.remove', tallyId: id }
+			);
+			return reply(
+				`Notiert: ${child.displayName}, ${intent.label}. Diese Woche ${n === 1 ? 'das erste Mal' : `${n} Mal`}.`,
+				{ undoId }
+			);
+		}
+
+		case 'undo': {
+			const last = await lastVoiceChange(family.id, ctx.deviceId);
+			if (!last) {
+				return reply(
+					`Hier gibt es nichts zurückzunehmen – das geht nur in den ersten ${UNDO_MINUTES} Minuten. Alles Ältere steht in der App unter Mehr, Änderungsprotokoll.`
+				);
+			}
+			try {
+				await undoChange(family, last.id, null);
+			} catch (e) {
+				if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+				throw e;
+			}
+			return reply(`Okay, zurückgenommen: ${last.summary}.`);
 		}
 
 		case 'unknown':
@@ -823,14 +910,31 @@ async function confirmReply(
 	}
 	if (offer.action === 'absence') {
 		const child = nameOf(ctx, offer.childId);
+		let absenceId: string;
 		try {
-			await addAbsenceDays(ctx.family, speaker, offer.childId, offer.reason, offer.from, offer.to);
+			absenceId = await addAbsenceDays(
+				ctx.family,
+				speaker,
+				offer.childId,
+				offer.reason,
+				offer.from,
+				offer.to
+			);
 		} catch (e) {
 			if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
 			throw e;
 		}
+		const span = spanWords(offer.from, offer.to, ctx.today);
+		const undoId = await record(
+			ctx,
+			speaker,
+			'escort',
+			`${child?.displayName ?? 'Kind'} fällt aus: ${span}`,
+			{ type: 'absence.remove', absenceId }
+		);
 		return reply(
-			`Eingetragen. ${child?.displayName ?? 'Das Kind'} muss ${spanWords(offer.from, offer.to, ctx.today)} niemand bringen oder abholen.`
+			`Eingetragen. ${child?.displayName ?? 'Das Kind'} muss ${span} niemand bringen oder abholen.`,
+			{ undoId }
 		);
 	}
 	if (offer.action === 'mealplan') {
