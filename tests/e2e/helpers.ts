@@ -62,8 +62,14 @@ export async function createFamily(
 
 export async function addChild(parent: Page, name: string, pin?: string) {
 	await parent.goto('/app/members');
-	await parent.getByRole('button', { name: 'Kind', exact: true }).click();
-	await parent.getByLabel('Name', { exact: true }).fill(name);
+	// Der Knopf öffnet das Formular erst, wenn die Seite im Browser läuft: bis dahin wiederholen
+	const nameField = parent.getByLabel('Name', { exact: true });
+	await expect(async () => {
+		const open = parent.getByRole('button', { name: 'Kind', exact: true });
+		if (await open.isVisible()) await open.click();
+		await expect(nameField).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 15_000 });
+	await nameField.fill(name);
 	if (pin) await parent.getByLabel('PIN (optional, 4–6 Ziffern)').fill(pin);
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();
 	await expect(parent.getByText(`${name} wurde hinzugefügt.`)).toBeVisible();
