@@ -267,6 +267,20 @@
       "when": 1798392209093,
       "tag": "0037_geraete",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798393405493,
+      "tag": "0038_erinnerungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798393582997,
+      "tag": "0039_push_quote",
+      "breakpoints": true
     }
   ]
 }

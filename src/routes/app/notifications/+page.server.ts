@@ -10,11 +10,17 @@ import {
 	sendToUsers
 } from '#lib/server/push/index.js';
 import { formFail, FormError, raw } from '#lib/server/validation.js';
+import { statsFor } from '#lib/server/push/stats.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { user, member } = requireFamilyMember(event);
-	const [keys, subscriptions] = await Promise.all([getVapidKeys(), listSubscriptions(user.id)]);
+	const [keys, subscriptions, stats] = await Promise.all([
+		getVapidKeys(),
+		listSubscriptions(user.id),
+		statsFor(member.id)
+	]);
 	return {
+		stats,
 		vapidPublicKey: keys.publicKey,
 		subscriptions,
 		prefs: {

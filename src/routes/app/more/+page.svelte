@@ -11,6 +11,7 @@
 	import ScanText from '@lucide/svelte/icons/scan-text';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Images from '@lucide/svelte/icons/images';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Sunrise from '@lucide/svelte/icons/sunrise';
@@ -119,6 +120,13 @@
 					icon: Images,
 					hint: 'Diashow am Tablet, Fotos vom Handy',
 					keys: 'bilder google'
+				},
+				{
+					href: '/app/rueckblick',
+					label: 'Jahresrückblick',
+					icon: Sparkles,
+					hint: 'Euer Jahr in Zahlen und gemerkten Momenten',
+					keys: 'silvester jahr erinnerungen'
 				}
 			]
 		},

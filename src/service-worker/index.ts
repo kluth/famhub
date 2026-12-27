@@ -53,6 +53,7 @@ type PushData = {
 	body?: string;
 	url?: string;
 	tag?: string;
+	kind?: string;
 	actions?: NoticeAction[];
 };
 
@@ -391,7 +392,7 @@ self.addEventListener('push', (event) => {
 				tag: data.tag,
 				icon: '/icons/icon-192.png',
 				badge: '/icons/badge-96.png',
-				data: { url: data.url ?? '/app', actions },
+				data: { url: data.url ?? '/app', actions, kind: data.kind },
 				lang: 'de',
 				// Knöpfe direkt in der Benachrichtigung (Android, Windows, macOS)
 				...({ actions: actions.map(({ action, title }) => ({ action, title })) } as object)
@@ -404,12 +405,25 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const data = event.notification.data as { url?: string; actions?: NoticeAction[] } | null;
+	const data = event.notification.data as {
+		url?: string;
+		actions?: NoticeAction[];
+		kind?: string;
+	} | null;
 	const target = new URL(data?.url ?? '/app', self.location.origin);
 	if (target.origin !== self.location.origin) return;
 	const chosen = data?.actions?.find((a) => a.action === event.action);
 	event.waitUntil(
 		(async () => {
+			// Für die Push-Quote: diese Art wurde geöffnet
+			if (data?.kind) {
+				await fetch('/app/notifications/opened', {
+					method: 'POST',
+					headers: { 'content-type': 'application/json' },
+					body: JSON.stringify({ kind: data.kind }),
+					credentials: 'same-origin'
+				}).catch(() => null);
+			}
 			if (chosen && (await runAction(chosen))) {
 				// Kurz bestätigen, dass es geklappt hat (ersetzt die alte Benachrichtigung)
 				await self.registration.showNotification(event.notification.title, {

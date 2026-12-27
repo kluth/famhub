@@ -277,7 +277,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 ### P22 · Betrieb über Jahre ★★★
 
-> Stand: Updates, KI-Status und Bus-Faktor umgesetzt (SPEC Punkt 47); Erkennung altert mit und Gerät ebenfalls (SPEC Punkt 48). Ein automatisches Update-Fenster entfällt: FamHub aktualisiert sich nicht selbst, der README-Abschnitt nennt die gute Zeit.
+> Stand: Updates, KI-Status und Bus-Faktor umgesetzt (SPEC Punkt 47); Erkennung altert mit und Gerät ebenfalls (SPEC Punkt 48); Daten, Rückblick, Push-Quote und Erinnerungen mit Feingefühl (SPEC Punkt 49). Offen: Hinweis bei fremden Kindern und „nicht bei Gästen“ hängen an der Anwesenheit (P4). Ein automatisches Update-Fenster entfällt: FamHub aktualisiert sich nicht selbst, der README-Abschnitt nennt die gute Zeit.
 
 - **Updates**: Backup vor jeder Migration, Zurückrollen, Update-Fenster außerhalb der Schulmorgen, „Was ist neu?“ (JA-17).
 - **KI-Status**: Token-Ablauf als Frist, Modellprüfung mit Ausweichmodell, Kosten und Obergrenze je Monat (JA-25).

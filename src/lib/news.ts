@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Fotos: wer drauf ist, merken, Jahresrückblick',
+		text: 'Tippe ein Foto an: markiere, wer drauf ist, merke besondere Momente oder blende es aus. Wer auf einem Foto ist, kann „Bitte nicht zeigen“ sagen. Neu unter Mehr: der Jahresrückblick.',
+		href: '/app/photos'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Tablet: Erkennung, Akku und Putz-Modus',
 		text: 'Das Tablet lernt Gesichter und Stimmen nach, warnt bei leerem Akku und kennt einen Verkleidungstag. Wer krank ist, bestätigt die Anmeldung am Handy. „Putzmodus“ sperrt eine Minute lang das Tippen.',
 		href: '/app/settings#anmeldung'

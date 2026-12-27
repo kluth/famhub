@@ -71,6 +71,7 @@ test('Eltern-App und Tablet', async ({ browser }) => {
 		'/app/letters',
 		'/app/waste',
 		'/app/photos',
+		'/app/rueckblick',
 		'/app/members',
 		'/app/devices',
 		'/app/settings',

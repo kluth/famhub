@@ -6,6 +6,8 @@ import { listFamilyMembers } from '#lib/server/families.js';
 import { getGoogleConfig } from '#lib/server/google/config.js';
 import { authorizationUrl } from '#lib/server/google/oauth.js';
 import { getJob } from '#lib/server/google/photos.js';
+import { deletePhotosBefore, savePhotoMeta, setPhotoKeep, setVeto } from '#lib/server/memories.js';
+import { keepLabel, parsePhotoKeep, PHOTO_KEEP_MONTHS } from '#lib/memories.js';
 import {
 	deleteAllPhotos,
 	deletePhoto,
@@ -13,7 +15,7 @@ import {
 	parseScreensaverForm,
 	saveScreensaver
 } from '#lib/server/photos.js';
-import { formFail, raw } from '#lib/server/validation.js';
+import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
 import { MAX_PHOTOS } from '#lib/photos.js';
 import { OAUTH_COOKIE, callbackUrl } from '../calendar/google/oauth-cookie.js';
@@ -30,9 +32,22 @@ export const load: PageServerLoad = async (event) => {
 	return {
 		photos: photos.map((p) => ({
 			...p,
+			takenAt: p.takenAt?.toISOString() ?? null,
+			createdAt: p.createdAt.toISOString(),
 			canDelete: member.role === 'parent' || p.addedBy === member.id,
-			by: familyMembers.find((m) => m.id === p.addedBy)?.displayName ?? null
+			by: familyMembers.find((m) => m.id === p.addedBy)?.displayName ?? null,
+			names: p.people
+				.map((id) => familyMembers.find((m) => m.id === id)?.displayName)
+				.filter((n): n is string => !!n),
+			onIt: p.people.includes(member.id),
+			myVeto: p.veto.includes(member.id),
+			shown: !p.hidden && p.veto.length === 0
 		})),
+		people: familyMembers.map((m) => ({ id: m.id, name: m.displayName })),
+		keep: {
+			months: family.photoKeepMonths,
+			options: PHOTO_KEEP_MONTHS.map((m) => ({ value: m ?? '', label: keepLabel(m) }))
+		},
 		max: MAX_PHOTOS,
 		isParent: member.role === 'parent',
 		google: google !== null,
@@ -80,6 +95,58 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	meta: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await savePhotoMeta(family.id, raw(form, 'id'), member, {
+				people: form.getAll('people').map(String),
+				keep: form.get('keep') === 'on',
+				hidden: form.get('hidden') === 'on'
+			});
+			return { saved: 'Foto gespeichert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	veto: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const on = form.get('on') === 'true';
+			await setVeto(family.id, raw(form, 'id'), member.id, on);
+			return {
+				saved: on ? 'Das Foto wird nicht mehr gezeigt.' : 'Das Foto darf wieder gezeigt werden.'
+			};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	deleteBefore: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const day = raw(form, 'before');
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
+				throw new FormError('Bitte ein Datum wählen.', 'before');
+			const n = await deletePhotosBefore(family, day);
+			return { saved: n === 1 ? '1 Foto gelöscht.' : `${n} Fotos gelöscht.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	keep: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const months = parsePhotoKeep(form.get('months'));
+		if (months === undefined) return formFail(new FormError('Bitte auswählen.', 'months'));
+		await setPhotoKeep(family.id, months);
+		return { saved: 'Aufbewahrung gespeichert.' };
 	},
 
 	deleteAll: async (event) => {

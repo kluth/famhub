@@ -580,7 +580,7 @@ Voraussetzungen am Tablet: FamHub über **https** öffnen (sonst gibt der Browse
 
 ### Backups
 
-Der Dienst `backup` legt beim Start und danach täglich einen Dump unter `./backups/` ab und behält die Dumps `BACKUP_KEEP_DAYS` Tage (Standard: 14).
+Der Dienst `backup` legt beim Start und danach täglich einen Dump unter `./backups/` ab und behält die Dumps `BACKUP_KEEP_DAYS` Tage (Standard: 14). Gestaffelt kommen dazu: sonntags eine Kopie nach `./backups/woche/` (`BACKUP_KEEP_WEEKS`, Standard 8 Wochen) und am Monatsersten nach `./backups/monat/` (`BACKUP_KEEP_MONTHS`, Standard 12 Monate) – so lässt sich auch ein Fehler beheben, der erst nach Wochen auffällt.
 Ein zusätzliches Backup, z. B. vor einem Update: `docker compose restart backup`.
 
 Der Ordner `./backups/` liegt auf demselben Rechner. Kopiere ihn regelmäßig woandershin, z. B. auf ein NAS oder in einen Cloud-Speicher.

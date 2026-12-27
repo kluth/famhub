@@ -139,6 +139,8 @@ services:
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_WEEKS: ${BACKUP_KEEP_WEEKS:-8}
+      BACKUP_KEEP_MONTHS: ${BACKUP_KEEP_MONTHS:-12}
     volumes:
       - ./backups:/backups
     # Täglicher Dump; Dumps älter als BACKUP_KEEP_DAYS Tage werden entfernt
@@ -154,7 +156,13 @@ services:
         while true; do
           file=/backups/famhub-$$(date +%Y-%m-%d_%H%M).sql.gz
           pg_dump --clean --if-exists -h db -U famhub famhub | gzip > "$$file" && echo "Backup: $$file"
-          find /backups -name 'famhub-*.sql.gz' -mtime +$$BACKUP_KEEP_DAYS -delete
+          # Gestaffelt: sonntags eine Wochen-, am Monatsersten eine Monatssicherung dazu
+          mkdir -p /backups/woche /backups/monat
+          [ "$$(date +%u)" = 7 ] && cp "$$file" /backups/woche/
+          [ "$$(date +%d)" = 01 ] && cp "$$file" /backups/monat/
+          find /backups -maxdepth 1 -name 'famhub-*.sql.gz' -mtime +$$BACKUP_KEEP_DAYS -delete
+          find /backups/woche -name 'famhub-*.sql.gz' -mtime +$$((BACKUP_KEEP_WEEKS * 7)) -delete
+          find /backups/monat -name 'famhub-*.sql.gz' -mtime +$$((BACKUP_KEEP_MONTHS * 31)) -delete
           sleep 86400
         done
 

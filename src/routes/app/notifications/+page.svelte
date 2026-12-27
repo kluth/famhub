@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { quota, quotaText } from '#lib/push-stats.js';
 	import { invalidateAll } from '$app/navigation';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
@@ -18,6 +19,18 @@
 		where = key;
 		return ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+	};
+
+	const statOf = (kind: string) => data.stats.find((s) => s.kind === kind && s.sent > 0) ?? null;
+	const quotaLow = (kind: string) => {
+		const row = statOf(kind);
+		return !!row && quota(row).low;
+	};
+	/** „Letzte 3 Monate: 2 von 14 geöffnet (14 %)“ – mit Hinweis, wenn kaum jemand hinschaut */
+	const quotaLine = (kind: string) => {
+		const row = statOf(kind);
+		if (!row) return null;
+		return `Letzte 3 Monate: ${quotaText(row)}${quotaLow(kind) ? ' – kaum geöffnet, vielleicht abbestellen?' : ''}`;
 	};
 
 	const KINDS = [
@@ -218,6 +231,16 @@
 					<span>
 						<span class="block font-semibold">{kind.label}</span>
 						<span class="block text-sm text-muted">{kind.hint}</span>
+						{#if quotaLine(kind.key)}
+							<span
+								class="block text-sm {quotaLow(kind.key)
+									? 'font-semibold text-warn'
+									: 'text-muted'}"
+								data-testid="push-quota-{kind.key}"
+							>
+								{quotaLine(kind.key)}
+							</span>
+						{/if}
 					</span>
 				</label>
 			{/each}

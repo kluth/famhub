@@ -3,6 +3,7 @@
  * Sprachnachrichten, „Heute vor einem Jahr“, Abendroutine und Aufsteh-Ampel.
  */
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { memoryWorthyEvent } from '#lib/memories.js';
 import { db } from './db/index.js';
 import {
 	eveningPlans,
@@ -711,19 +712,28 @@ export async function onThisDay(family: Pick<Family, 'id' | 'timezone'>, today: 
 		db
 			.select({ id: photos.id, day: photoDay })
 			.from(photos)
-			.where(and(eq(photos.familyId, family.id), inArray(photoDay, days)))
+			.where(
+				and(
+					eq(photos.familyId, family.id),
+					inArray(photoDay, days),
+					eq(photos.hidden, false),
+					sql`cardinality(${photos.veto}) = 0`
+				)
+			)
 			.orderBy(desc(photoDay))
 			.limit(12),
 		db
-			.select({ id: events.id, title: events.title, day: eventDay })
+			.select({ id: events.id, title: events.title, recurring: events.recurring, day: eventDay })
 			.from(events)
 			.where(and(eq(events.familyId, family.id), isNull(events.deletedAt), inArray(eventDay, days)))
 			.orderBy(desc(eventDay))
-			.limit(6)
+			.limit(30)
 	]);
+	// Keine Serien, nichts zu Gesundheit oder Trauer
+	const worthy = evs.filter(memoryWorthyEvent).slice(0, 6);
 	return {
 		photos: pics.map((p) => ({ id: p.id, years: yearsAgo(p.day, today) ?? 1 })),
-		events: evs.map((e) => ({ id: e.id, title: e.title, years: yearsAgo(e.day, today) ?? 1 }))
+		events: worthy.map((e) => ({ id: e.id, title: e.title, years: yearsAgo(e.day, today) ?? 1 }))
 	};
 }
 

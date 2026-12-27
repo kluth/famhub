@@ -3,6 +3,9 @@
 	import Images from '@lucide/svelte/icons/images';
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Star from '@lucide/svelte/icons/star';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import X from '@lucide/svelte/icons/x';
 	import { onMount } from 'svelte';
 	import { invalidateAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -31,6 +34,10 @@
 	let pick = $state<Pick | null>(data.pick);
 
 	const busy = $derived(!!upload && upload.done < upload.total);
+	/** Foto, das gerade bearbeitet wird */
+	let editing = $state<string | null>(null);
+	const edited = $derived(data.photos.find((p) => p.id === editing) ?? null);
+	const dayFmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' });
 	const hours = Array.from({ length: 24 }, (_, i) => i);
 
 	/** Rückmeldung erscheint im Abschnitt, in dem abgeschickt wurde */
@@ -239,12 +246,41 @@
 					class="group relative aspect-square overflow-hidden rounded-control bg-raised"
 					data-testid="photo"
 				>
-					<img
-						src="/media/photo/{photo.id}?thumb"
-						alt={photo.by ? `Foto von ${photo.by}` : 'Foto'}
-						loading="lazy"
-						class="size-full object-cover"
-					/>
+					<button
+						type="button"
+						class="block size-full"
+						aria-label="Foto bearbeiten{photo.names.length ? ` (${photo.names.join(', ')})` : ''}"
+						onclick={() => (editing = photo.id)}
+					>
+						<img
+							src="/media/photo/{photo.id}?thumb"
+							alt=""
+							loading="lazy"
+							class="size-full object-cover {photo.shown ? '' : 'opacity-40'}"
+						/>
+					</button>
+					<span class="pointer-events-none absolute bottom-1 left-1 flex gap-1">
+						{#if photo.keep}
+							<span
+								class="flex size-7 items-center justify-center rounded-full bg-black/75 text-warn"
+								title="Gemerkt"
+								data-testid="photo-kept"
+							>
+								<Star class="size-4" aria-hidden="true" /><span class="sr-only">Gemerkt</span>
+							</span>
+						{/if}
+						{#if !photo.shown}
+							<span
+								class="flex size-7 items-center justify-center rounded-full bg-black/75 text-white"
+								title="Wird nicht gezeigt"
+								data-testid="photo-hidden"
+							>
+								<EyeOff class="size-4" aria-hidden="true" /><span class="sr-only">
+									Wird nicht gezeigt
+								</span>
+							</span>
+						{/if}
+					</span>
 					{#if photo.canDelete}
 						<form
 							method="POST"
@@ -270,7 +306,130 @@
 			{/each}
 		</ul>
 	{/if}
+	{#if edited}
+		<div
+			class="space-y-4 card"
+			data-testid="photo-editor"
+			role="group"
+			aria-label="Foto bearbeiten"
+		>
+			<div class="flex items-start justify-between gap-3">
+				<div class="flex items-center gap-3">
+					<img
+						src="/media/photo/{edited.id}?thumb"
+						alt=""
+						class="size-20 rounded-control object-cover"
+					/>
+					<p class="text-sm text-muted">
+						{dayFmt.format(new Date(edited.takenAt ?? edited.createdAt))}
+						{#if edited.by}· von {edited.by}{/if}
+					</p>
+				</div>
+				<button
+					type="button"
+					class="btn-ghost size-11 p-0"
+					aria-label="Schließen"
+					onclick={() => (editing = null)}
+				>
+					<X class="size-5" aria-hidden="true" />
+				</button>
+			</div>
+			{#if edited.canDelete}
+				<form
+					method="POST"
+					action="?/meta"
+					class="space-y-3"
+					{@attach enhanced(from('photos', false))}
+				>
+					<input type="hidden" name="id" value={edited.id} />
+					<fieldset>
+						<legend class="label">Wer ist drauf?</legend>
+						<div class="flex flex-wrap gap-x-4 gap-y-2">
+							{#each data.people as person (person.id)}
+								<label class="flex min-h-11 items-center gap-2">
+									<input
+										type="checkbox"
+										name="people"
+										value={person.id}
+										class="size-5 rounded"
+										checked={edited.people.includes(person.id)}
+									/>
+									{person.name}
+								</label>
+							{/each}
+						</div>
+					</fieldset>
+					<label class="flex min-h-11 items-center gap-2">
+						<input type="checkbox" name="keep" class="size-5 rounded" checked={edited.keep} />
+						Moment merken – bleibt beim Aufräumen und kommt in den Jahresrückblick
+					</label>
+					<label class="flex min-h-11 items-center gap-2">
+						<input type="checkbox" name="hidden" class="size-5 rounded" checked={edited.hidden} />
+						Nicht im Bildschirmschoner und nicht in „Heute vor einem Jahr“
+					</label>
+					<button class="btn-primary">Foto speichern</button>
+				</form>
+			{/if}
+			{#if edited.onIt}
+				<form method="POST" action="?/veto" {@attach enhanced(from('photos', false))}>
+					<input type="hidden" name="id" value={edited.id} />
+					<input type="hidden" name="on" value={edited.myVeto ? 'false' : 'true'} />
+					<p class="mb-2 text-sm text-muted">
+						Du bist auf diesem Foto. Wenn du nicht möchtest, dass es gezeigt wird, zählt dein Wort –
+						nur du kannst das zurücknehmen.
+					</p>
+					<button class="btn-secondary">
+						{edited.myVeto ? 'Darf wieder gezeigt werden' : 'Bitte nicht zeigen'}
+					</button>
+				</form>
+			{/if}
+		</div>
+	{/if}
 </section>
+
+{#if data.isParent}
+	<section class="space-y-4 card" aria-labelledby="keep-heading" data-testid="photo-keep">
+		<h2 id="keep-heading" class="text-lg font-bold">Aufbewahren und aufräumen</h2>
+		<form
+			method="POST"
+			action="?/keep"
+			class="flex flex-wrap items-end gap-3"
+			{@attach enhanced(from('keep', false))}
+		>
+			<div>
+				<label class="label" for="months">Fotos behalten</label>
+				<select class="input" id="months" name="months">
+					{#each data.keep.options as o (o.value)}
+						<option value={o.value} selected={(data.keep.months ?? '') === o.value}>
+							{o.label}
+						</option>
+					{/each}
+				</select>
+			</div>
+			<button class="btn-primary">Aufbewahrung speichern</button>
+		</form>
+		<p class="text-sm text-muted">
+			Ältere Fotos löscht FamHub dann von selbst. Gemerkte Momente bleiben, und die Zahlen des
+			Jahres wandern vorher in den <a class="underline" href="/app/rueckblick">Jahresrückblick</a>.
+		</p>
+		<form
+			method="POST"
+			action="?/deleteBefore"
+			class="flex flex-wrap items-end gap-3"
+			{@attach enhanced(({ cancel }) => {
+				if (!confirm('Alle nicht gemerkten Fotos vor diesem Tag löschen?')) return cancel();
+				at = 'keep';
+			})}
+		>
+			<div>
+				<label class="label" for="before">Fotos löschen, aufgenommen vor dem</label>
+				<input class="input" type="date" id="before" name="before" required />
+			</div>
+			<button class="btn-ghost text-danger">Löschen</button>
+		</form>
+		{#if at === 'keep'}{@render feedback()}{/if}
+	</section>
+{/if}
 
 {#if data.isParent}
 	<section class="space-y-4 card" aria-labelledby="saver-heading">

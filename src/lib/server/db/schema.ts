@@ -1,5 +1,6 @@
 import type { LetterProposal } from '#lib/letters.js';
 import type { DeviceStatus } from '#lib/device-health.js';
+import type { YearStats } from '#lib/memories.js';
 import type { UntisPerson } from '#lib/school.js';
 import {
 	pgTable,
@@ -135,6 +136,8 @@ export const families = pgTable('families', {
 	faceWatch: boolean('face_watch').notNull().default(false),
 	/** Verkleidungstag: bis dahin meldet das Gesicht niemanden an und begrüßt niemanden */
 	disguiseUntil: tstz('disguise_until'),
+	/** Fotos nach so vielen Monaten löschen (gemerkte bleiben); leer = nie */
+	photoKeepMonths: integer('photo_keep_months'),
 	/** Punkte für jedes Bringen und Abholen (0: keine) */
 	escortPoints: integer('escort_points').notNull().default(5),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
@@ -1202,6 +1205,14 @@ export const photos = pgTable(
 		takenAt: tstz('taken_at'),
 		data: bytea('data').notNull(),
 		thumb: bytea('thumb').notNull(),
+		/** Wer drauf ist (Mitglieder) */
+		people: uuid('people').array().notNull().default([]),
+		/** Abgebildete, die das Foto nicht gezeigt haben wollen – nur sie selbst nehmen das zurück */
+		veto: uuid('veto').array().notNull().default([]),
+		/** Nicht im Bildschirmschoner und nicht in „Heute vor einem Jahr“ */
+		hidden: boolean('hidden').notNull().default(false),
+		/** „Moment merken“: übersteht das automatische Aufräumen */
+		keep: boolean('keep').notNull().default(false),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -1755,6 +1766,36 @@ export type VoiceMessage = typeof voiceMessages.$inferSelect;
 export type EveningPlan = typeof eveningPlans.$inferSelect;
 
 /** KI-Nutzung je Familie und Monat (UTC): Anfragen, Fehler, Tokens, Kosten in Millionstel-Dollar */
+/** Mitteilungen je Mitglied, Art und Monat: wie viele kamen, wie viele wurden geöffnet */
+export const pushStats = pgTable(
+	'push_stats',
+	{
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		kind: text('kind').notNull(),
+		/** JJJJ-MM */
+		month: text('month').notNull(),
+		sent: integer('sent').notNull().default(0),
+		opened: integer('opened').notNull().default(0)
+	},
+	(t) => [primaryKey({ columns: [t.memberId, t.kind, t.month] })]
+);
+
+/** Jahresrückblick: Kennzahlen eines Jahres, festgehalten bevor Daten aufgeräumt werden */
+export const yearReviews = pgTable(
+	'year_reviews',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		stats: jsonb('stats').$type<YearStats>().notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.year] })]
+);
+
 export const aiUsage = pgTable(
 	'ai_usage',
 	{

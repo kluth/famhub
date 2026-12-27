@@ -140,7 +140,7 @@ test('Einstellungen und Löschen', async () => {
 	// Keine Nachtruhe: der Test läuft zu jeder Uhrzeit gleich
 	await parent.getByLabel('Nachtruhe ab').selectOption('0');
 	await parent.getByLabel('Nachtruhe bis').selectOption('0');
-	await parent.getByRole('button', { name: 'Speichern' }).click();
+	await parent.getByRole('button', { name: 'Speichern', exact: true }).click();
 	await expect(parent.getByText('Bildschirmschoner gespeichert.')).toBeVisible();
 	await parent.reload();
 	await expect(parent.getByLabel('Starten')).toHaveValue('1');
@@ -173,6 +173,9 @@ test('Tablet: nach der Wartezeit Diashow mit Uhr, Antippen weckt auf', async () 
 		.not.toBe(first);
 	await tablet.screenshot({ path: 'test-results/kiosk-diashow.png' });
 
+	// Daumen runter: dieses Foto kommt nicht mehr
+	await saver.getByTestId('saver-hide').click();
+
 	await saver.click();
 	await expect(saver).toBeHidden();
 	await expect(tablet.getByTestId('today-events')).toBeVisible();
@@ -180,6 +183,7 @@ test('Tablet: nach der Wartezeit Diashow mit Uhr, Antippen weckt auf', async () 
 
 test('Ohne Fotos bleibt der Startbildschirm', async () => {
 	await parent.goto('/app/photos');
+	await expect(parent.getByTestId('photo-hidden')).toHaveCount(1);
 	parent.once('dialog', (d) => void d.accept());
 	await parent.getByRole('button', { name: 'Alle löschen' }).click();
 	await expect(parent.getByText('Alle Fotos gelöscht.')).toBeVisible();

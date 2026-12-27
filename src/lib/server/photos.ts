@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { families, photos, type Member } from './db/schema.js';
 import { publish } from './events.js';
@@ -22,6 +22,11 @@ export function listPhotos(familyId: string) {
 			addedBy: photos.addedBy,
 			width: photos.width,
 			height: photos.height,
+			takenAt: photos.takenAt,
+			people: photos.people,
+			veto: photos.veto,
+			hidden: photos.hidden,
+			keep: photos.keep,
 			createdAt: photos.createdAt
 		})
 		.from(photos)
@@ -31,7 +36,17 @@ export function listPhotos(familyId: string) {
 
 /** Nur die IDs, für die Diashow am Tablet */
 export async function photoIds(familyId: string) {
-	const rows = await db.select({ id: photos.id }).from(photos).where(eq(photos.familyId, familyId));
+	// Ausgeblendete und solche mit Veto einer abgebildeten Person nicht
+	const rows = await db
+		.select({ id: photos.id })
+		.from(photos)
+		.where(
+			and(
+				eq(photos.familyId, familyId),
+				eq(photos.hidden, false),
+				sql`cardinality(${photos.veto}) = 0`
+			)
+		);
 	return rows.map((r) => r.id);
 }
 

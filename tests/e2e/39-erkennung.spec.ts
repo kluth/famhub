@@ -30,6 +30,8 @@ function face(who: number, noise = 0) {
 }
 
 test.beforeAll(async ({ browser }) => {
+	// Familie, Mitglieder und Tablet anlegen dauert im vollen Lauf länger
+	test.setTimeout(90_000);
 	papa = await createFamily(browser, PAPA);
 	await setOwnPin(papa, PAPA.name, '2468');
 	await addChild(papa, 'Lina');

@@ -7,6 +7,7 @@ import { VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT } from '$app/env/pri
 import { db } from '../db/index.js';
 import { members, pushSubscriptions, serverSettings } from '../db/schema.js';
 import { setNotificationSender, type Audience, type Notice } from '../notify.js';
+import { countSent } from './stats.js';
 import type { SubscriptionInput } from './endpoints.js';
 import { generateVapidKeys, isValidVapidKeys, sendPush, type VapidKeys } from './webpush.js';
 
@@ -91,7 +92,9 @@ export function listSubscriptions(userId: string) {
 		.orderBy(pushSubscriptions.createdAt);
 }
 
-type Payload = Pick<Notice, 'title' | 'body' | 'url' | 'tag' | 'actions'>;
+type Payload = Pick<Notice, 'title' | 'body' | 'url' | 'tag' | 'actions'> & {
+	kind?: Notice['kind'];
+};
 
 /** Schickt eine Nachricht an alle Geräte der Konten. Gibt die Zahl der Zustellungen zurück. */
 export async function sendToUsers(userIds: string[], notice: Payload): Promise<number> {
@@ -107,6 +110,7 @@ export async function sendToUsers(userIds: string[], notice: Payload): Promise<n
 		body: notice.body,
 		url: notice.url,
 		tag: notice.tag,
+		...(notice.kind ? { kind: notice.kind } : {}),
 		...(notice.actions?.length ? { actions: notice.actions } : {})
 	};
 	const results = await Promise.all(
@@ -163,6 +167,15 @@ const PREF_COLUMN = {
 
 /** Welche Konten bekommen eine Benachrichtigung? Berücksichtigt die Einstellungen pro Mitglied. */
 export async function recipients(audience: Audience, kind: Notice['kind']): Promise<string[]> {
+	return (await recipientRows(audience, kind))
+		.map((r) => r.userId)
+		.filter((id, i, all) => all.indexOf(id) === i);
+}
+
+async function recipientRows(
+	audience: Audience,
+	kind: Notice['kind']
+): Promise<{ userId: string; memberId: string }[]> {
 	if (audience.memberIds && audience.memberIds.length === 0) return [];
 	const rows = await db
 		.select({ userId: members.userId, memberId: members.id })
@@ -178,14 +191,20 @@ export async function recipients(audience: Audience, kind: Notice['kind']): Prom
 		);
 	return rows
 		.filter((r) => r.memberId !== audience.exceptMemberId)
-		.map((r) => r.userId!)
-		.filter((id, i, all) => all.indexOf(id) === i);
+		.map((r) => ({ userId: r.userId!, memberId: r.memberId }));
 }
 
 export function startPush() {
 	setNotificationSender(async (audience, notice) => {
-		const userIds = await recipients(audience, notice.kind);
-		await sendToUsers(userIds, notice);
+		const rows = await recipientRows(audience, notice.kind);
+		const userIds = [...new Set(rows.map((r) => r.userId))];
+		const sent = await sendToUsers(userIds, notice);
+		// Nur zählen, was wirklich rausging (ohne Abo keine Quote)
+		if (sent > 0)
+			await countSent(
+				rows.map((r) => r.memberId),
+				notice.kind
+			);
 	});
 	// Schlüssel früh anlegen, damit der erste Abo-Wunsch nicht warten muss
 	getVapidKeys().catch((e: unknown) => console.error('VAPID-Schlüssel', e));
