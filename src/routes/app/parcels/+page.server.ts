@@ -17,7 +17,7 @@ import { liveKey } from '#lib/live-topics.js';
 import { trackingUrl, isCarrier } from '#lib/parcels.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('travel'), liveKey('members'));
 	const [list, people] = await Promise.all([listParcels(family.id), listFamilyMembers(family.id)]);
 	const today = todayFor(family);
@@ -26,22 +26,26 @@ export const load: PageServerLoad = async (event) => {
 		tomorrow: addDays(today, 1),
 		people: people.map(publicMember),
 		hasDhlKey: !!family.dhlApiKey,
-		parcels: list.map((p) => ({
-			id: p.id,
-			carrier: p.carrier,
-			number: p.number,
-			label: p.label,
-			memberId: p.memberId,
-			status: p.status,
-			statusText: p.statusText,
-			location: p.location,
-			expectedFrom: p.expectedFrom,
-			expectedTo: p.expectedTo,
-			deliveredAt: p.deliveredAt,
-			checkedAt: p.checkedAt,
-			lastError: p.lastError,
-			url: isCarrier(p.carrier) ? trackingUrl(p.carrier, p.number) : null
-		}))
+		// Geschenke für mich sehe ich nicht – sonst ist die Überraschung weg
+		parcels: list
+			.filter((p) => !(p.gift && p.memberId === member.id))
+			.map((p) => ({
+				id: p.id,
+				carrier: p.carrier,
+				number: p.number,
+				label: p.label,
+				memberId: p.memberId,
+				gift: p.gift,
+				status: p.status,
+				statusText: p.statusText,
+				location: p.location,
+				expectedFrom: p.expectedFrom,
+				expectedTo: p.expectedTo,
+				deliveredAt: p.deliveredAt,
+				checkedAt: p.checkedAt,
+				lastError: p.lastError,
+				url: isCarrier(p.carrier) ? trackingUrl(p.carrier, p.number) : null
+			}))
 	};
 };
 

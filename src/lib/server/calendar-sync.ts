@@ -1,7 +1,8 @@
-import { and, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { calendars, events, families, googleAccounts, type Calendar } from './db/schema.js';
 import { publish } from './events.js';
+import { ensureLocalCalendar } from './calendar.js';
 import { GoogleClient, type GoogleCalendarEntry } from './google/api.js';
 import { fromGoogle, toGoogle } from './google/map.js';
 import { DEFAULT_SYNC_MINUTES, getGoogleConfig } from './google/config.js';
@@ -74,9 +75,13 @@ export async function importCalendars(accountId: string) {
 			});
 		}
 	}
-	// Kalender, die es bei Google nicht mehr gibt, entfernen
+	// Kalender, die es bei Google nicht mehr gibt, entfernen – ältere Termine bleiben im Familienkalender
 	const gone = existing.filter((c) => !entries.some((e) => e.id === c.googleCalendarId));
 	if (gone.length) {
+		await archiveOldEvents(
+			account.familyId,
+			gone.map((c) => c.id)
+		);
 		await db.delete(calendars).where(
 			inArray(
 				calendars.id,
@@ -269,8 +274,34 @@ export async function rescheduleCalendarSync() {
 	schedule((config?.syncMinutes ?? DEFAULT_SYNC_MINUTES) * 60_000);
 }
 
+/**
+ * Vor dem Trennen oder Abschalten: Termine, die älter sind als das Abgleich-Fenster, in den
+ * Familienkalender retten. Google holt beim Neuverbinden nur die letzten SYNC_PAST_DAYS Tage –
+ * sonst wären „Heute vor einem Jahr“ und der Jahresrückblick leer. Jüngere Termine kommen beim
+ * nächsten Abgleich wieder (und würden sonst doppelt erscheinen).
+ */
+export async function archiveOldEvents(familyId: string, calendarIds: string[], now = new Date()) {
+	if (!calendarIds.length) return 0;
+	const local = await ensureLocalCalendar(familyId);
+	const cutoff = new Date(now.getTime() - SYNC_PAST_DAYS * DAY);
+	const moved = await db
+		.update(events)
+		.set({ calendarId: local.id, googleEventId: null, etag: null, dirty: false, recurring: false })
+		.where(
+			and(
+				eq(events.familyId, familyId),
+				inArray(events.calendarId, calendarIds),
+				lt(events.endAt, cutoff),
+				isNull(events.deletedAt)
+			)
+		)
+		.returning({ id: events.id });
+	return moved.length;
+}
+
 /** Für die Einstellungen: Termine eines Kalenders lokal verwerfen, wenn der Abgleich abgeschaltet wird. */
-export async function dropCalendarEvents(calendarId: string) {
+export async function dropCalendarEvents(calendarId: string, familyId?: string) {
+	if (familyId) await archiveOldEvents(familyId, [calendarId]);
 	await db
 		.delete(events)
 		.where(

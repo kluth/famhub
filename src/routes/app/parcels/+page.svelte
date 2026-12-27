@@ -124,6 +124,12 @@
 					{/each}
 				</select>
 			</div>
+			<label class="flex items-center gap-2 sm:col-span-2">
+				<input type="checkbox" name="gift" class="size-5" />
+				<span>
+					🎁 Geschenk – Inhalt geheim halten (nicht am Tablet, nicht für die beschenkte Person)
+				</span>
+			</label>
 		</div>
 		{#if at === 'add'}{@render feedback(['number'])}{/if}
 		<button class="btn-primary w-full sm:w-auto sm:self-start">Hinzufügen</button>
@@ -190,7 +196,7 @@
 {#snippet row(p: Parcel)}
 	<li class="p-4" data-testid="parcel">
 		<div class="flex items-start gap-3">
-			<span class="text-3xl" aria-hidden="true">📦</span>
+			<span class="text-3xl" aria-hidden="true">{p.gift ? '🎁' : '📦'}</span>
 			<div class="min-w-0 grow">
 				<p class="font-semibold break-words">
 					{p.label ?? `Paket von ${carrierName(p.carrier)}`}

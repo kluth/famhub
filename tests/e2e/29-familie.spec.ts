@@ -332,6 +332,36 @@ test('Sprachnachrichten in beide Richtungen', async ({ browser }) => {
 	).toBe(401);
 	await stranger.close();
 
+	// An Lina: am Tablet hört sie nur Lina – nicht Ben und nicht, wer gerade vorbeikommt
+	const toLina = await mama.request.post('/app/messages/send', {
+		headers: origin,
+		multipart: {
+			audio: { name: 'nachricht', mimeType: 'audio/webm', buffer: WEBM },
+			durationMs: '3000',
+			to: linaId
+		}
+	});
+	expect(toLina.status(), await toLina.text()).toBe(200);
+	const [{ id: linaMsg }] = await sql<{ id: string }[]>`
+		select id from voice_messages where family_id = ${familyId} and to_member_id = ${linaId}`;
+	const status = async () => (await tablet.request.get(`/media/voice/${linaMsg}`)).status();
+	expect(await status()).toBe(403);
+	await tablet.reload();
+	// „an Lina“ – für Lina selbst „an dich“
+	const forLina = tablet
+		.getByTestId('voice-message')
+		.filter({ has: tablet.getByRole('button', { name: / an (Lina|dich) (gesperrt|abspielen)/ }) });
+	await forLina.getByRole('button', { name: /gesperrt/ }).click();
+	await expect(tablet.getByText('Nur für Lina – Lina, tippe unten auf dein Bild 👇')).toBeVisible();
+	await tablet.getByTestId('member-Ben').click();
+	await expect(tablet.getByTestId('member-Ben')).toHaveAttribute('aria-pressed', 'true');
+	expect(await status()).toBe(403);
+	await expect(forLina.getByRole('button', { name: /gesperrt/ })).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
+	await expect(forLina.getByRole('button', { name: /an dich abspielen/ })).toBeVisible();
+	expect(await status()).toBe(200);
+	await signOutTablet();
+
 	// Vom Tablet an Mama: Lina nimmt auf
 	await tablet.getByRole('button', { name: 'Wer spricht?' }).click();
 	await tablet.getByTestId('member-Lina').click();
@@ -355,7 +385,7 @@ test('Sprachnachrichten in beide Richtungen', async ({ browser }) => {
 	await axe(mama);
 	// Ältere als 7 Tage verschwinden (Aufräumen läuft stündlich) – hier nur die Abfrage
 	const rows = await sql`select 1 from voice_messages where family_id = ${familyId}`;
-	expect(rows).toHaveLength(2);
+	expect(rows).toHaveLength(3);
 });
 
 test('Heute vor einem Jahr: Foto auf der Startseite und im Bildschirmschoner', async () => {
@@ -408,7 +438,13 @@ test('Abendroutine am Tablet und Aufsteh-Ampel', async () => {
 	await expect(card).toBeVisible();
 	await expect(card).toContainText(`Ins Bett um ${berlinClock(20)}`);
 	await expect(card.getByTestId('evening-remaining')).toContainText(/noch (19|20) Minuten/);
-	for (const step of await card.getByTestId('evening-step').all()) await step.click();
+	// Abhaken nur nach Anmeldung: erst fragt das Tablet, wer es ist
+	const steps = await card.getByTestId('evening-step').all();
+	await steps[0].click();
+	await expect(tablet.getByText('Lina, tippe unten auf dein Bild 👇')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
+	await expect(steps[0]).toHaveAttribute('aria-pressed', 'true');
+	for (const step of steps.slice(1)) await step.click();
 	// Standard: 10 Punkte für die ganze Routine
 	await expect(tablet.getByText('Lina ist bettfertig! +10 Punkte. Gute Nacht')).toBeVisible();
 	await expect
@@ -419,6 +455,7 @@ test('Abendroutine am Tablet und Aufsteh-Ampel', async () => {
 		})
 		.toBe(3);
 	await axe(tablet);
+	await signOutTablet();
 	await tablet.getByRole('button', { name: 'Übersicht' }).click();
 	await expect(tablet.getByTestId('start')).toBeVisible();
 

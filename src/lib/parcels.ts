@@ -172,12 +172,15 @@ export type ParcelLike = {
 	statusText: string | null;
 	expectedFrom: Date | null;
 	deliveredAt: Date | null;
+	/** Geschenk: am Tablet nur neutral („Paket von DHL“) */
+	gift?: boolean;
 };
 
 /** Was heute an Paketen wichtig ist: in Zustellung, heute erwartet, heute angekommen */
 export function parcelsToday(list: ParcelLike[], timeZone: string, today: string) {
 	const name = (p: ParcelLike) =>
-		p.label ?? `Paket von ${isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier}`;
+		(!p.gift && p.label) ||
+		`Paket von ${isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier}`;
 	const out = list.filter((p) => p.status === 'out').map(name);
 	const expected = list
 		.filter(

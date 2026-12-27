@@ -227,17 +227,30 @@ test('Pakete: Nummer erkennen, DHL-Schlüssel prüfen, Zustellung sehen', async 
 	// Hermes-Paket: nur Link, „Ist da“ von Hand
 	await mama.getByLabel('Sendungsnummer').fill('H1001990123456789012');
 	await mama.getByRole('button', { name: 'Hinzufügen' }).click();
-	const hermes = mama.getByTestId('parcel').filter({ hasText: 'Hermes' });
+	const hermes = mama.getByTestId('parcel').filter({ hasText: 'Paket von Hermes' });
 	await expect(hermes).toContainText('Paket von Hermes');
 	await axe(mama);
+
+	// Geschenk für Lina: Inhalt bleibt geheim – am Tablet nur „Paket von Hermes“
+	await mama.getByLabel('Sendungsnummer').fill('H1001990123456789099');
+	await mama.getByLabel('Was ist drin? (optional)').fill('Lego Feuerwehr');
+	await mama.getByLabel('Für wen? (optional)').selectOption(lina.id);
+	await mama.getByLabel(/Geschenk – Inhalt geheim halten/).check();
+	await mama.getByRole('button', { name: 'Hinzufügen' }).click();
+	const gift = mama.getByTestId('parcel').filter({ hasText: 'Lego Feuerwehr' });
+	await expect(gift).toContainText('🎁');
+	await sql`update parcels set status = 'out' where number = 'H1001990123456789099'`;
 
 	// Tablet: Fokus-Karte und Liste (ohne Haltestelle, damit nichts die Karte verdrängt)
 	await sql`delete from transit_stops where family_id = ${familyId}`;
 	await tablet.goto('/kiosk');
 	await expect(focusItem(tablet, 'parcels')).toContainText('Winterschuhe');
+	await expect(focusItem(tablet, 'parcels')).not.toContainText('Lego');
 	await openArea(tablet, /Unterwegs/);
 	await expect(tablet.getByTestId('kiosk-parcel').first()).toContainText('Winterschuhe');
 	await expect(tablet.getByTestId('kiosk-parcel').first()).toContainText('In Zustellung');
+	await expect(tablet.getByTestId('kiosk-parcel').filter({ hasText: 'Lego' })).toHaveCount(0);
+	await sql`delete from parcels where number = 'H1001990123456789099'`;
 
 	await hermes.getByRole('button', { name: 'Ist da' }).click();
 	await expect(mama.getByRole('region', { name: 'Angekommen' })).toContainText('Paket von Hermes');

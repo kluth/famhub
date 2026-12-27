@@ -101,7 +101,7 @@
 		</section>
 		<section class="rounded-card border border-line bg-surface p-5" aria-labelledby="sitter-meds">
 			<h2 id="sitter-meds" class="mb-3 text-xl font-bold">💊 Medizin heute</h2>
-			<DoseList {slots} {doses} {asNeeded} {members} only={childIds} />
+			<DoseList {slots} {doses} {asNeeded} {members} only={childIds} open />
 		</section>
 	</div>
 </div>

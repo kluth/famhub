@@ -28,6 +28,19 @@ let tablet: Page;
 let familyId: string;
 const ids: Record<string, string> = {};
 
+function berlinClock(minutes: number) {
+	return new Intl.DateTimeFormat('en-GB', {
+		timeZone: 'Europe/Berlin',
+		hour: '2-digit',
+		minute: '2-digit',
+		hourCycle: 'h23'
+	}).format(new Date(Date.now() + minutes * 60_000));
+}
+const minutesToday = () => {
+	const [h, m] = berlinClock(0).split(':').map(Number);
+	return h * 60 + m;
+};
+
 const berlinToday = () =>
 	new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
@@ -148,8 +161,10 @@ test('„Will ich mit“ gleichzeitig: beide bleiben drin', async () => {
 });
 
 test('Fertige Abendroutine gibt einmal am Abend Punkte', async () => {
+	test.skip(minutesToday() > 23 * 60 + 10 || minutesToday() < 50, 'kurz vor oder nach Mitternacht');
 	await parent.goto('/app/evening');
 	const plan = parent.getByRole('form', { name: 'Abendroutine von Lina' });
+	await plan.getByLabel('Schlafenszeit').fill(berlinClock(20));
 	await plan
 		.getByLabel('Abend-Schritte (ein Schritt je Zeile, Symbol vorne)')
 		.fill('📚 Lesen\n💡 Licht aus');
@@ -157,12 +172,21 @@ test('Fertige Abendroutine gibt einmal am Abend Punkte', async () => {
 	await plan.getByRole('button', { name: 'Speichern' }).click();
 	await expect(parent.getByText('Abendroutine gespeichert.')).toBeVisible();
 
-	const toggle = async (stepId: string) => {
-		const res = await tablet.request.post('/kiosk/evening', {
-			data: { memberId: ids.Lina, stepId }
-		});
-		return (await res.json()) as { finished: boolean; points: number };
-	};
+	const post = (memberId: string, stepId: string) =>
+		tablet.request.post('/kiosk/evening', { data: { memberId, stepId } });
+	const toggle = async (stepId: string) =>
+		(await (await post(ids.Lina, stepId)).json()) as { finished: boolean; points: number };
+	// Ohne Anmeldung hakt niemand ab – auch nicht für die Geschwister
+	await gotoReady(tablet, '/kiosk');
+	const signOut = tablet.getByRole('button', { name: /Abmelden/ });
+	if (await signOut.isVisible()) await signOut.click();
+	await expect(signOut).toBeHidden();
+	expect((await post(ids.Lina, 'e0-lesen')).status()).toBe(403);
+	await tablet.getByTestId('member-Ben').click();
+	await expect(tablet.getByTestId('member-Ben')).toHaveAttribute('aria-pressed', 'true');
+	expect((await post(ids.Lina, 'e0-lesen')).status()).toBe(403);
+	await tablet.getByTestId('member-Lina').click();
+	await expect(tablet.getByTestId('member-Lina')).toHaveAttribute('aria-pressed', 'true');
 	expect(await toggle('e0-lesen')).toMatchObject({ finished: false });
 	expect(await toggle('e1-licht-aus')).toMatchObject({ finished: true, points: 7 });
 	// Zurücknehmen und wieder abhaken: fertig, aber keine Punkte mehr

@@ -100,6 +100,16 @@ describe('quickItems', () => {
 		);
 	});
 
+	it('Medizin ohne Anmeldung: nur Uhrzeit, kein Mittel und keine Person', () => {
+		const doses = [
+			{ name: 'Fiebersaft', dose: '5 ml', who: 'Ben', time: '08:00', given: false },
+			{ name: 'Antibiotikum', dose: null, who: 'Lina', time: '08:15', given: false }
+		];
+		const item = quickItems({ ...base, now: '08:00', doses, discreet: true })[0];
+		expect(item).toMatchObject({ key: 'doses', title: 'Medizin', detail: 'um 08:00, 08:15' });
+		expect(item.detail).not.toMatch(/Fiebersaft|Ben|Lina/);
+	});
+
 	it('Reihenfolge: Timer, Medizin, Babysitter, Morgen, Abend, Ampel', () => {
 		expect(
 			keys({

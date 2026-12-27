@@ -239,6 +239,13 @@
       "when": 1798303608439,
       "tag": "0033_shopping_aliases",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798389768031,
+      "tag": "0034_gift_parcels",
+      "breakpoints": true
     }
   ]
 }

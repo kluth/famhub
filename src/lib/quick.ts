@@ -32,6 +32,8 @@ export type QuickInput = {
 	timer?: { label: string; seconds: number } | null;
 	/** Feste Einnahmezeiten heute */
 	doses?: { name: string; dose: string | null; who: string; time: string; given: boolean }[];
+	/** Niemand angemeldet: Medizin ohne Namen und Mittel (nur Uhrzeit) */
+	discreet?: boolean;
 	/** Babysitter-Modus läuft bis (HH:MM) */
 	babysitter: { until: string } | null;
 	/** Morgen-Fahrplan: Fenster und frühestes Losgehen (nur wenn heute jemand losgeht) */
@@ -87,9 +89,11 @@ export function quickItems(input: QuickInput): QuickItem[] {
 			key: 'doses',
 			icon: '💊',
 			title: 'Medizin',
-			detail: doses
-				.map((d) => `${d.name}${d.dose ? ` ${d.dose}` : ''} für ${d.who} um ${d.time}`)
-				.join(' · '),
+			detail: input.discreet
+				? `um ${doses.map((d) => d.time).join(', ')}`
+				: doses
+						.map((d) => `${d.name}${d.dose ? ` ${d.dose}` : ''} für ${d.who} um ${d.time}`)
+						.join(' · '),
 			href: '/kiosk/health',
 			recent: false
 		});

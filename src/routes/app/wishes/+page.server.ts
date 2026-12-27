@@ -41,7 +41,7 @@ export const load: PageServerLoad = async (event) => {
 				: null
 		})),
 		wishes: wishes.map((w) => {
-			const v = wishForViewer(w, member.id);
+			const v = wishForViewer(w, member);
 			return {
 				id: v.id,
 				memberId: v.memberId,
@@ -54,7 +54,7 @@ export const load: PageServerLoad = async (event) => {
 				mine: v.mine
 			};
 		}),
-		ideas: giftIdeasFor(ideas, member.id).map(
+		ideas: giftIdeasFor(ideas, member).map(
 			({ id, forMemberId, byMemberId, title, note, done }) => ({
 				id,
 				forMemberId,

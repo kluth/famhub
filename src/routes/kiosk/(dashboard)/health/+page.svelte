@@ -2,9 +2,14 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import DoseList from '#lib/components/DoseList.svelte';
 	import { levelWord, pollenFor, pollenLabel, uvWord } from '#lib/health.js';
+	import { kiosk } from '#lib/kiosk.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const ctx = kiosk();
+	/** Medizin zeigt das Tablet nur Angemeldeten (oder im Babysitter-Modus) – Gäste sehen nichts */
+	const hidden = $derived(!ctx.activeMember && !data.babysitterUntil);
+	const due = $derived(data.slots.filter((s) => !s.given).length);
 
 	const memberOf = (id: string) => data.members.find((m) => m.id === id);
 	const levelClass = (n: number) =>
@@ -19,14 +24,32 @@
 		aria-labelledby="meds-heading"
 	>
 		<h2 id="meds-heading" class="mb-3 text-2xl font-bold">💊 Medizin heute</h2>
-		<div class="min-h-0 overflow-y-auto">
-			<DoseList
-				slots={data.slots}
-				doses={data.doses}
-				asNeeded={data.asNeeded}
-				members={data.members}
-			/>
-		</div>
+		{#if hidden}
+			<div class="flex flex-col items-center gap-3 py-8 text-center" data-testid="dose-hidden">
+				<span class="text-6xl" aria-hidden="true">🔒</span>
+				<p class="text-2xl font-semibold">
+					{due
+						? `Heute ist noch ${due === 1 ? 'eine Medizin' : `${due}× Medizin`} dran.`
+						: 'Medizin'}
+				</p>
+				<button
+					type="button"
+					class="btn-primary min-h-14 px-6 text-xl"
+					onclick={() => ctx.withMember(() => {}, 'Wer schaut? Tippe unten auf dein Bild 👇')}
+				>
+					Anzeigen
+				</button>
+			</div>
+		{:else}
+			<div class="min-h-0 overflow-y-auto">
+				<DoseList
+					slots={data.slots}
+					doses={data.doses}
+					asNeeded={data.asNeeded}
+					members={data.members}
+				/>
+			</div>
+		{/if}
 	</section>
 
 	<section

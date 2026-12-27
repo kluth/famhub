@@ -70,7 +70,7 @@ export const load: PageServerLoad = async (event) => {
 		tip: tip ? { id: tip.outing.id, weather: tip.weather } : null,
 		/** Ohne Anmeldung: keine Reservierungen; angemeldet: wie in der App */
 		wishes: wishes.map((w) => {
-			const v = wishForViewer(w, viewer?.id ?? null);
+			const v = wishForViewer(w, viewer ?? null);
 			return {
 				id: v.id,
 				memberId: v.memberId,
@@ -81,7 +81,7 @@ export const load: PageServerLoad = async (event) => {
 				mine: v.mine
 			};
 		}),
-		ideas: giftIdeasFor(ideas, viewer?.id ?? null).map(({ id, forMemberId, title, done }) => ({
+		ideas: giftIdeasFor(ideas, viewer ?? null).map(({ id, forMemberId, title, done }) => ({
 			id,
 			forMemberId,
 			title,

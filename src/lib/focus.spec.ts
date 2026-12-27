@@ -496,6 +496,13 @@ describe('Fokus: Gesundheit', () => {
 		// Angemeldet: „für dich“
 		const mine = focusItems(input('12:00', { doses: [slot('12:00', 0)], viewerId: 'lina' }));
 		expect(mine.find((i) => i.key.startsWith('dose:'))?.detail).toBe('für dich um 12:00');
+		// Niemand angemeldet: kein Mittel und keine Person (Gäste vor dem Tablet)
+		const shy = focusItems(input('12:00', { doses: [slot('12:00', 0)], discreet: true }));
+		expect(shy.find((i) => i.key.startsWith('dose:'))).toMatchObject({
+			title: 'Medizin',
+			detail: 'um 12:00',
+			memberIds: []
+		});
 	});
 
 	it('zeigt Pollen nur, wenn es für jemanden mindestens mittel wird', () => {

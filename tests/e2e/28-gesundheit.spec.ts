@@ -6,6 +6,8 @@ import {
 	MOCK_URL,
 	TABLET,
 	addChild,
+	enterPin,
+	setOwnPin,
 	createFamily,
 	focusItem,
 	newPage,
@@ -49,6 +51,9 @@ function plusMonths(day: string, n: number) {
 }
 
 /** HH:MM in Berlin, um `minutes` verschoben */
+const PIN = '2580';
+const ORIGIN = `http://localhost:${process.env.E2E_PORT ?? 4174}`;
+
 function berlinClock(minutes: number) {
 	return new Intl.DateTimeFormat('en-GB', {
 		timeZone: 'Europe/Berlin',
@@ -79,6 +84,7 @@ async function axe(page: Page) {
 
 test.beforeAll(async ({ browser }) => {
 	mama = await createFamily(browser, MAMA);
+	await setOwnPin(mama, 'Mama', PIN);
 	await addChild(mama, 'Lina');
 	[{ id: familyId }] = await sql<{ id: string }[]>`
 		select id from families where name = ${MAMA.family}`;
@@ -160,23 +166,56 @@ test('Medikament: eintragen, Erinnerung mit „Gegeben“, am Tablet abhaken', a
 	await tablet.goto('/kiosk');
 	const [{ id: medId }] = await sql<{ id: string }[]>`
 		select id from medications where family_id = ${familyId}`;
-	await expect(focusItem(tablet, `dose:${medId}:${soon}`)).toContainText('Amoxicillin · 5 ml');
+	// Ohne Anmeldung: nur „Medizin um …“ – kein Mittel, keine Person (es könnte Besuch da sein)
+	const doseFocus = focusItem(tablet, `dose:${medId}:${soon}`);
+	await expect(doseFocus).toContainText(`Medizin`);
+	await expect(doseFocus).toContainText(`um ${soon}`);
+	await expect(doseFocus).not.toContainText('Amoxicillin');
+	await expect(doseFocus).not.toContainText('Lina');
 	// Auch im Schnellzugriff unten rechts – ein Tipp führt zu Gesundheit
 	await tablet.getByTestId('quick-fab').click();
 	const quick = tablet.getByTestId('quick-doses');
-	await expect(quick).toContainText(`Amoxicillin 5 ml für Lina um ${soon}`);
+	await expect(quick).toContainText(`um ${soon}`);
+	await expect(quick).not.toContainText('Amoxicillin');
 	await quick.click();
 	await expect(tablet).toHaveURL(/\/kiosk\/health$/);
+	await expect(tablet.getByTestId('dose-hidden')).toBeVisible();
+	await expect(tablet.getByTestId('kiosk-dose')).toHaveCount(0);
+	// Lina angemeldet: sieht ihre Medizin
+	await tablet.getByTestId('member-Lina').click();
+	await expect(tablet.getByTestId('member-Lina')).toHaveAttribute('aria-pressed', 'true');
 	await tablet.goto('/kiosk');
+	await expect(focusItem(tablet, `dose:${medId}:${soon}`)).toContainText('Amoxicillin · 5 ml');
+	await tablet.getByRole('button', { name: /Abmelden/ }).click();
+	await expect(tablet.getByTestId('start')).toHaveAttribute('data-view', 'family');
 	await openArea(tablet, /Gesundheit/);
+	await tablet.getByRole('button', { name: 'Anzeigen' }).click();
+	await tablet.getByTestId('member-Lina').click();
 	const dose = tablet.getByTestId('kiosk-dose').filter({ hasText: soon });
-	await dose.getByRole('button', { name: `Amoxicillin ${soon}: gegeben` }).click();
-	await expect(dose).toContainText('Gegeben');
+	// Medizin hakt nur ein Elternteil ab: Lina angemeldet → abgelehnt, Mama angemeldet → klappt
+	const give = dose.getByRole('button', { name: `Amoxicillin ${soon}: gegeben` });
+	await give.click();
+	await expect(tablet.getByText('Medizin hakt nur Mama oder Papa ab.')).toBeVisible();
+	await expect(give).toBeVisible();
+	// Auch am Server: als Kind angemeldet wird nichts eingetragen
+	const childTry = await tablet.request.post('/kiosk/health?/give', {
+		form: { medicationId: medId, time: soon },
+		headers: { origin: ORIGIN, 'x-sveltekit-action': 'true' }
+	});
+	expect(await childTry.text()).toContain('"type":"failure"');
+	await tablet.getByTestId('member-Mama').click();
+	await enterPin(tablet, PIN);
+	await expect(tablet.getByTestId('member-Mama')).toHaveAttribute('aria-pressed', 'true');
+	await give.click();
+	await expect(
+		dose.getByRole('button', { name: `Amoxicillin ${soon}: zurücknehmen` })
+	).toBeVisible();
 	await axe(tablet);
-	// ohne Anmeldung abgehakt: niemand eingetragen
+	// Wer abgehakt hat, steht dabei
 	const rows = await sql<{ time: string; given_by: string | null }[]>`
 		select time, given_by from medication_doses where medication_id = ${medId} order by time`;
-	expect(rows.find((r) => r.time === soon)?.given_by).toBeNull();
+	expect(rows.find((r) => r.time === soon)?.given_by).not.toBeNull();
+	await tablet.getByRole('button', { name: /Abmelden/ }).click();
 
 	// Rückgängig am Handy
 	await mama.reload();

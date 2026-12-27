@@ -9,7 +9,7 @@
 	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
 	import MessageRecorder from '#lib/components/MessageRecorder.svelte';
 	import VoiceMessageList from '#lib/components/VoiceMessageList.svelte';
-	import { resultText, type OutingSetting } from '#lib/together.js';
+	import { resultText, voicePlayableBy, type OutingSetting } from '#lib/together.js';
 	import { ABSENCE_REASONS, type AbsenceReason } from '#lib/escort.js';
 	import { isoWeekday } from '#lib/chores/schedule.js';
 	import type { SubmitFunction } from '$app/forms';
@@ -40,6 +40,7 @@
 	);
 
 	const me = $derived(ctx.activeMember);
+	type VoiceMsg = { fromMemberId: string | null; fromDevice: boolean; toMemberId: string | null };
 	const memberOf = (id: string | null) => data.members.find((m) => m.id === id);
 	const parents = $derived(data.members.filter((m) => m.role === 'parent'));
 	const open = $derived(data.polls.filter((p) => p.open));
@@ -331,6 +332,16 @@
 						people={data.members}
 						timezone={data.family.timezone}
 						viewerId={me?.id ?? null}
+						canPlay={(m: VoiceMsg) => voicePlayableBy(m, me ?? null)}
+						onlocked={(m: VoiceMsg) => {
+							const rcpt = data.members.find((p) => p.id === m.toMemberId);
+							ctx.withMember(
+								() => {},
+								rcpt
+									? `Nur für ${rcpt.displayName} – ${rcpt.displayName}, tippe unten auf dein Bild 👇`
+									: 'Nur für Mama und Papa – bitte unten aufs Bild tippen 👇'
+							);
+						}}
 						big
 					/>
 				</div>
@@ -485,8 +496,13 @@
 
 {#snippet absentRow(child: (typeof data.members)[number], a: (typeof data.absences)[number])}
 	<span class="text-xl font-semibold" data-testid="away-status">
-		{reasonOf(a.reason).icon}
-		{reasonOf(a.reason).label} · {until(a)}
+		{#if me || a.reason !== 'sick'}
+			{reasonOf(a.reason).icon}
+			{reasonOf(a.reason).label} · {until(a)}
+		{:else}
+			<!-- Krank ist privat: ohne Anmeldung nur „nicht da“ -->
+			🏠 nicht da · {until(a)}
+		{/if}
 	</span>
 	<button
 		type="button"

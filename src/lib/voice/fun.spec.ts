@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	ASK_SYSTEM,
 	askPrompt,
+	BELIEF,
+	STORY_SYSTEM,
 	builtinJoke,
 	cleanSpoken,
 	JOKES,
@@ -83,5 +86,15 @@ describe('speechChunks', () => {
 			'x'.repeat(100),
 			'x'.repeat(50)
 		]);
+	});
+});
+
+describe('Kinderglaube', () => {
+	it('Fragen und Geschichten verraten das Christkind nicht', () => {
+		for (const prompt of [ASK_SYSTEM, STORY_SYSTEM]) {
+			expect(prompt).toContain(BELIEF);
+		}
+		expect(BELIEF).toMatch(/Christkind/);
+		expect(BELIEF).toMatch(/Kinder mit/);
 	});
 });

@@ -3,7 +3,12 @@ import { db } from './db/index.js';
 import { calendars, googleAccounts } from './db/schema.js';
 import { publish } from './events.js';
 import { ensureLocalCalendar } from './calendar.js';
-import { dropCalendarEvents, importCalendars, syncAccount } from './calendar-sync.js';
+import {
+	archiveOldEvents,
+	dropCalendarEvents,
+	importCalendars,
+	syncAccount
+} from './calendar-sync.js';
 import { decryptToken, encryptToken } from './google/crypto.js';
 import { GoogleAuthError, revokeToken } from './google/oauth.js';
 import { FormError } from './validation.js';
@@ -77,6 +82,15 @@ export async function syncNow(familyId: string, accountId: string) {
 
 export async function disconnectAccount(familyId: string, accountId: string) {
 	if (!UUID.test(accountId)) throw new FormError('Konto nicht gefunden.');
+	// Alte Termine retten, bevor die Kalender des Kontos (samt Terminen) verschwinden
+	const owned = await db
+		.select({ id: calendars.id })
+		.from(calendars)
+		.where(and(eq(calendars.accountId, accountId), eq(calendars.familyId, familyId)));
+	await archiveOldEvents(
+		familyId,
+		owned.map((c) => c.id)
+	);
 	const [account] = await db
 		.delete(googleAccounts)
 		.where(and(eq(googleAccounts.id, accountId), eq(googleAccounts.familyId, familyId)))
@@ -128,7 +142,7 @@ export async function updateCalendarSettings(
 			...(input.color ? { color: input.color } : {})
 		})
 		.where(eq(calendars.id, cal.id));
-	if (cal.syncEnabled && !syncEnabled) await dropCalendarEvents(cal.id);
+	if (cal.syncEnabled && !syncEnabled) await dropCalendarEvents(cal.id, familyId);
 	await ensureDefault(familyId);
 	publish(familyId, 'calendar');
 	if (!cal.syncEnabled && syncEnabled && cal.accountId) {

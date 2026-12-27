@@ -157,4 +157,18 @@ describe('Anzeige', () => {
 			arrived: [{ name: 'Buch', where: 'Packstation' }]
 		});
 	});
+
+	it('Geschenk: am Tablet ohne Inhalt', () => {
+		const gift = {
+			id: 'g',
+			label: 'Lego Feuerwehr',
+			carrier: 'dhl',
+			status: 'out',
+			statusText: null,
+			expectedFrom: null,
+			deliveredAt: null,
+			gift: true
+		};
+		expect(parcelsToday([gift], TZ, '2026-12-23').out).toEqual(['Paket von DHL']);
+	});
 });

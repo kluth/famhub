@@ -3,7 +3,7 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MODELS = ['blazeface', 'facemesh', 'faceres'];
+const MODELS = ['blazeface', 'facemesh', 'faceres', 'antispoof', 'liveness'];
 const pkg = join(import.meta.dirname, '..', 'node_modules', '@vladmandic', 'human');
 const target = join(import.meta.dirname, '..', 'static', 'models', 'face');
 mkdirSync(target, { recursive: true });

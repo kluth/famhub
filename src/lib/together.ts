@@ -155,26 +155,36 @@ export type WishLike = {
 	reservedBy: string | null;
 };
 
+export type Viewer = { id: string; role: 'parent' | 'child' } | null;
+
 /**
  * Was eine Person von einem Wunsch sehen darf: auf dem eigenen Zettel nie, ob jemand etwas
- * besorgt; ohne bekannte Person (Tablet ohne Anmeldung) auch nicht.
+ * besorgt; ohne bekannte Person (Tablet ohne Anmeldung) auch nicht. Kinder sehen bei den
+ * Geschwistern nur, was sie selbst besorgen – nicht, dass Mama schon etwas gekauft hat.
  */
-export function wishForViewer<T extends WishLike>(wish: T, viewerId: string | null) {
-	const hide = !viewerId || viewerId === wish.memberId;
+export function wishForViewer<T extends WishLike>(wish: T, viewer: Viewer) {
+	const mine = !!viewer && wish.reservedBy === viewer.id;
+	const hide = !viewer || viewer.id === wish.memberId || (viewer.role === 'child' && !mine);
 	return {
 		...wish,
 		reservedBy: hide ? null : wish.reservedBy,
 		reserved: hide ? false : wish.reservedBy !== null,
-		mine: !!viewerId && wish.reservedBy === viewerId
+		mine
 	};
 }
 
-/** Geschenkideen sieht jeder außer der Person, für die sie sind – am Tablet nur angemeldet */
-export function giftIdeasFor<T extends { forMemberId: string }>(
+/**
+ * Geschenkideen sieht jeder Erwachsene außer der Person, für die sie sind – am Tablet nur
+ * angemeldet. Kinder sehen nur ihre eigenen Ideen (für die Geschwister oder die Eltern).
+ */
+export function giftIdeasFor<T extends { forMemberId: string; byMemberId?: string | null }>(
 	ideas: T[],
-	viewerId: string | null
+	viewer: Viewer
 ) {
-	return viewerId ? ideas.filter((i) => i.forMemberId !== viewerId) : [];
+	if (!viewer) return [];
+	return ideas.filter(
+		(i) => i.forMemberId !== viewer.id && (viewer.role === 'parent' || i.byMemberId === viewer.id)
+	);
 }
 
 // ── Heute vor einem Jahr ────────────────────────────────────────────────────
@@ -311,3 +321,21 @@ export type EveningChild = {
 	/** Im Abendfenster (sonst gerade vorbei, nur auf Wunsch gezeigt) */
 	active: boolean;
 };
+
+/**
+ * Darf diese Person die Sprachnachricht abspielen? Nachrichten an eine Person hört nur sie (und
+ * wer sie geschickt hat); was am Tablet für die Eltern aufgenommen wurde, nur die Eltern und
+ * wer es aufgenommen hat. „An alle“ hört jeder. `viewer` null: niemand angemeldet.
+ */
+export function voicePlayableBy(
+	m: { fromMemberId: string | null; fromDevice: boolean; toMemberId: string | null },
+	viewer: { id: string; role: 'parent' | 'child' } | null
+) {
+	if (m.fromDevice) {
+		if (!viewer) return false;
+		if (viewer.id === m.fromMemberId) return true;
+		return m.toMemberId ? viewer.id === m.toMemberId : viewer.role === 'parent';
+	}
+	if (!m.toMemberId) return true;
+	return !!viewer && (viewer.id === m.toMemberId || viewer.id === m.fromMemberId);
+}

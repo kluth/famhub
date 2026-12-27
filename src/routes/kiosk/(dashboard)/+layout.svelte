@@ -128,6 +128,7 @@
 			doses: fresh
 				? data.quick.doses.map((d) => ({ ...d, who: name(d.memberId) })).filter((d) => d.who)
 				: [],
+			discreet: !activeMember && !data.babysitterUntil,
 			babysitter: data.babysitterUntil
 				? { until: localTime(new Date(data.babysitterUntil), data.family.timezone) }
 				: null,

@@ -32,8 +32,14 @@ describe('checkShot', () => {
 		expect(checkShot(shot([240, 140, 160, 200], 0.5))).toEqual({ ok: false, hint: 'blurry' });
 		expect(checkShot(shot([240, 140, 160, 200], 0.75)).ok).toBe(true);
 	});
+	it('Foto oder Bildschirm → zählt nicht', () => {
+		const ok = shot([240, 140, 160, 200]);
+		expect(checkShot({ ...ok, real: 0.2, live: 0.9 })).toEqual({ ok: false, hint: 'fake' });
+		expect(checkShot({ ...ok, real: 0.9, live: 0.3 })).toEqual({ ok: false, hint: 'fake' });
+		expect(checkShot({ ...ok, real: 0.5, live: 0.5 }).ok).toBe(true);
+	});
 	it('jeder Hinweis hat einen Text, fünf Schritte zum Einlernen', () => {
-		expect(Object.keys(HINTS).sort()).toEqual(['blurry', 'center', 'closer', 'none']);
+		expect(Object.keys(HINTS).sort()).toEqual(['blurry', 'center', 'closer', 'fake', 'none']);
 		expect(ENROLL_STEPS).toHaveLength(5);
 	});
 });

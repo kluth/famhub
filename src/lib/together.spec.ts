@@ -155,25 +155,38 @@ describe('Ausflüge', () => {
 
 describe('Wunschzettel', () => {
 	const wish = { id: 'w', memberId: 'lina', reservedBy: 'mama' };
+	const lina = { id: 'lina', role: 'child' as const };
+	const ben = { id: 'ben', role: 'child' as const };
+	const papa = { id: 'papa', role: 'parent' as const };
+	const mama = { id: 'mama', role: 'parent' as const };
 
 	it('verrät auf dem eigenen Zettel nicht, wer etwas besorgt', () => {
-		expect(wishForViewer(wish, 'lina')).toMatchObject({ reserved: false, reservedBy: null });
+		expect(wishForViewer(wish, lina)).toMatchObject({ reserved: false, reservedBy: null });
 		expect(wishForViewer(wish, null)).toMatchObject({ reserved: false, reservedBy: null });
-		expect(wishForViewer(wish, 'papa')).toMatchObject({
+		expect(wishForViewer(wish, papa)).toMatchObject({
 			reserved: true,
 			reservedBy: 'mama',
 			mine: false
 		});
-		expect(wishForViewer(wish, 'mama')).toMatchObject({ reserved: true, mine: true });
+		expect(wishForViewer(wish, mama)).toMatchObject({ reserved: true, mine: true });
+	});
+
+	it('verrät Geschwistern nicht, was die Eltern besorgen', () => {
+		expect(wishForViewer(wish, ben)).toMatchObject({ reserved: false, reservedBy: null });
+		const fromBen = { ...wish, reservedBy: 'ben' };
+		expect(wishForViewer(fromBen, ben)).toMatchObject({ reserved: true, mine: true });
 	});
 
 	it('zeigt Geschenkideen nie der beschenkten Person und am Tablet nur angemeldet', () => {
 		const ideas = [
-			{ id: '1', forMemberId: 'lina' },
-			{ id: '2', forMemberId: 'papa' }
+			{ id: '1', forMemberId: 'lina', byMemberId: 'mama' },
+			{ id: '2', forMemberId: 'papa', byMemberId: 'lina' },
+			{ id: '3', forMemberId: 'ben', byMemberId: 'papa' }
 		];
-		expect(giftIdeasFor(ideas, 'lina').map((i) => i.id)).toEqual(['2']);
-		expect(giftIdeasFor(ideas, 'mama').map((i) => i.id)).toEqual(['1', '2']);
+		expect(giftIdeasFor(ideas, lina).map((i) => i.id)).toEqual(['2']);
+		expect(giftIdeasFor(ideas, mama).map((i) => i.id)).toEqual(['1', '2', '3']);
+		// Kinder sehen nur ihre eigenen Ideen – nicht, was Mama für Lina plant
+		expect(giftIdeasFor(ideas, ben).map((i) => i.id)).toEqual([]);
 		expect(giftIdeasFor(ideas, null)).toEqual([]);
 	});
 });

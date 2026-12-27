@@ -1,0 +1,1 @@
+ALTER TABLE "parcels" ADD COLUMN "gift" boolean DEFAULT false NOT NULL;

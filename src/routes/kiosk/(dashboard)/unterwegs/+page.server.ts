@@ -18,8 +18,9 @@ export const load: PageServerLoad = async (event) => {
 		parcels: parcels.map((p) => ({
 			id: p.id,
 			carrier: p.carrier,
-			label: p.label,
-			memberId: p.memberId,
+			// Geschenke am Tablet ohne Inhalt und ohne Empfänger
+			label: p.gift ? null : p.label,
+			memberId: p.gift ? null : p.memberId,
 			status: p.status,
 			statusText: p.statusText,
 			expectedFrom: p.expectedFrom,

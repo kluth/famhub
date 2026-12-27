@@ -153,6 +153,8 @@ export async function moveTurn(opts: {
 	today: string;
 	to?: string | null;
 	expect?: string | null;
+	/** Darf die Person weiterreichen? Bekommt, wer gerade dran ist (am Tablet: nur sie selbst oder Eltern) */
+	allow?: (current: string) => boolean;
 }) {
 	const raw0 = await getTurn(opts.familyId, opts.id);
 	if (!raw0) throw new FormError('Nicht gefunden.');
@@ -160,6 +162,9 @@ export async function moveTurn(opts: {
 	const who = whoseTurn(turn, opts.today);
 	if (!who) throw new FormError('Niemand in der Reihenfolge.');
 	if (opts.expect && opts.expect !== who.current) return who;
+	if (opts.allow && !opts.allow(who.current)) {
+		throw new FormError('Weiterreichen darf nur, wer gerade dran ist – oder Mama/Papa.');
+	}
 	const next = opts.to ? setTurn(turn, opts.to, opts.today) : advance(turn, opts.today);
 	if (!next) throw new FormError('Diese Person ist nicht in der Reihenfolge.');
 	await db
@@ -179,10 +184,19 @@ export async function moveTurn(opts: {
 }
 
 /** „Hoppla“: das letzte Weiterreichen zurücknehmen (nur kurz danach) */
-export async function undoTurn(familyId: string, id: string, now = new Date()) {
+export async function undoTurn(
+	familyId: string,
+	id: string,
+	now = new Date(),
+	/** Am Tablet: nur, wer weitergereicht hat, oder ein Elternteil */
+	by?: Pick<Member, 'id' | 'role'>
+) {
 	const turn = await getTurn(familyId, id);
 	if (!turn || turn.prevIdx === null || turn.prevChangedOn === null || !turn.changedAt) {
 		throw new FormError('Da gibt es nichts zurückzunehmen.');
+	}
+	if (by && by.role !== 'parent' && turn.changedBy !== by.id) {
+		throw new FormError('Zurücknehmen darf nur, wer weitergereicht hat – oder Mama/Papa.');
 	}
 	if (now.getTime() - turn.changedAt.getTime() >= UNDO_MS) {
 		throw new FormError('Das ist schon zu lange her.');

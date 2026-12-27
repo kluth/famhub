@@ -257,14 +257,39 @@
 		if (chosen) void goto('/kiosk', { replaceState: true });
 	}
 
-	async function toggleEvening(memberId: string, stepId: string) {
+	/** Ohne Anmeldung erst fragen, wer es ist – dann das Formular abschicken (Server prüft) */
+	function signedFirst(e: MouseEvent, prompt: string) {
+		if (ctx.activeMember) return;
+		e.preventDefault();
+		const form = (e.currentTarget as HTMLButtonElement).form;
+		ctx.withMember(() => form?.requestSubmit(), prompt);
+	}
+
+	/** Abhaken darf nur das Kind selbst oder ein Elternteil (im Babysitter-Modus alle) */
+	function toggleEvening(memberId: string, stepId: string): Promise<number | null> {
+		const me = ctx.activeMember;
+		if (data.babysitter || (me && (me.id === memberId || me.role === 'parent'))) {
+			return sendEvening(memberId, stepId);
+		}
+		const name = data.members.find((m) => m.id === memberId)?.displayName ?? '';
+		ctx.withMember(
+			() => void sendEvening(memberId, stepId),
+			`${name}, tippe unten auf dein Bild 👇`
+		);
+		return Promise.resolve(null);
+	}
+
+	async function sendEvening(memberId: string, stepId: string) {
 		try {
 			const res = await fetch('/kiosk/evening', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify({ memberId, stepId })
 			});
-			if (!res.ok) return null;
+			if (!res.ok) {
+				if (res.status === 403) ctx.notify('Das darf nur das Kind selbst oder Mama/Papa.');
+				return null;
+			}
 			const body = (await res.json()) as { finished?: boolean; points?: number };
 			return body.finished === true ? (body.points ?? 0) : null;
 		} catch {
@@ -317,6 +342,7 @@
 		departures: data.departures,
 		parcels: data.parcels,
 		doses: data.doses,
+		discreet: !ctx.activeMember && !data.babysitter,
 		uv: data.uv,
 		pollen: data.pollen,
 		checkups: data.checkups,
@@ -602,6 +628,7 @@
 					class="flex min-h-11 items-center rounded-full px-2.5 active:bg-white/60"
 					aria-label="{turn.title}: zurücknehmen"
 					title="Zurücknehmen"
+					onclick={(e) => signedFirst(e, 'Wer nimmt das zurück? Tippe unten auf dein Bild 👇')}
 				>
 					<Undo2 class="size-5" aria-hidden="true" />
 				</button>
@@ -614,6 +641,8 @@
 				<button
 					class="flex min-h-11 items-center gap-1 rounded-full bg-on-tile px-3.5 font-black text-white active:scale-95"
 					aria-label="{turn.title}: weiter zu {next.displayName}"
+					onclick={(e) =>
+						signedFirst(e, `${current?.displayName ?? 'Du'}, tippe unten auf dein Bild 👇`)}
 				>
 					Weiter <span aria-hidden="true">→</span>
 				</button>

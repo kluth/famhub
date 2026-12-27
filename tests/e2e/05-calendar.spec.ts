@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
 import {
 	MOCK_URL,
 	TABLET,
@@ -21,6 +22,14 @@ const PAPA = {
 };
 const GOOGLE_PRIMARY = 'papa.kalender@gmail.test';
 const GOOGLE_FAMILY = 'familie@group.calendar.google.com';
+
+const sql = postgres(
+	process.env.TEST_DATABASE_URL ?? 'postgres://famhub:famhub@localhost:5432/famhub_test',
+	{ onnotice: () => {} }
+);
+test.afterAll(async () => {
+	await sql.end();
+});
 
 let parent: Page;
 let tablet: Page;
@@ -446,9 +455,24 @@ test('Widerrufener Zugriff wird angezeigt, Trennen entfernt die Termine', async 
 	await expect(parent.getByTestId('google-account').getByRole('alert')).toHaveCount(0);
 	await expect(parent.getByRole('button', { name: 'Neu verbinden' })).toHaveCount(0);
 
+	// Ein Termin von vor einem Jahr (außerhalb des Abgleich-Fensters) aus einem Google-Kalender
+	const [cal] = await sql<{ id: string; family_id: string }[]>`
+		select c.id, c.family_id from calendars c join families f on f.id = c.family_id
+		where f.name = ${PAPA.family} and c.account_id is not null limit 1`;
+	await sql`
+		insert into events (family_id, calendar_id, google_event_id, title, start_at, end_at)
+		values (${cal.family_id}, ${cal.id}, 'alt-1', 'Zoo-Ausflug letztes Jahr',
+			now() - interval '365 days', now() - interval '365 days' + interval '3 hours')`;
+
 	parent.once('dialog', (d) => void d.accept());
 	await parent.getByRole('button', { name: 'Trennen' }).click();
 	await expect(parent.getByTestId('google-account')).toHaveCount(0);
+	// … bleibt nach dem Trennen im Familienkalender (für „Heute vor einem Jahr“ und Rückblick)
+	const kept = await sql<{ calendar: string; google: string | null }[]>`
+		select c.name as calendar, e.google_event_id as google from events e
+		join calendars c on c.id = e.calendar_id
+		where e.family_id = ${cal.family_id} and e.title = 'Zoo-Ausflug letztes Jahr'`;
+	expect(kept).toEqual([{ calendar: 'Familie', google: null }]);
 	await expect(
 		parent.getByTestId('calendar-Familie').getByLabel('Neue Termine hier')
 	).toBeChecked();

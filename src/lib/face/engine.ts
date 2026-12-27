@@ -13,6 +13,10 @@ export type FaceShot = {
 	score: number;
 	width: number;
 	height: number;
+	/** Antispoof: echtes Gesicht (0–1) */
+	real?: number;
+	/** Liveness: lebendig (0–1) */
+	live?: number;
 };
 
 export interface FaceEngine {
@@ -39,8 +43,9 @@ const CONFIG: Partial<Config> = {
 		iris: { enabled: false },
 		emotion: { enabled: false },
 		description: { enabled: true },
-		antispoof: { enabled: false },
-		liveness: { enabled: false },
+		// Gegen Fotos und Bildschirme: ohne diese zwei meldet ein Handyfoto jemanden an
+		antispoof: { enabled: true },
+		liveness: { enabled: true },
 		attention: { enabled: false },
 		gear: { enabled: false }
 	},
@@ -77,7 +82,9 @@ export async function loadFaceEngine(): Promise<FaceEngine> {
 				box: face.box,
 				score: face.score ?? 0,
 				width: video.videoWidth,
-				height: video.videoHeight
+				height: video.videoHeight,
+				real: face.real ?? 0,
+				live: face.live ?? 0
 			};
 		}
 	};

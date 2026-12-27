@@ -84,6 +84,11 @@ export type FocusInput = {
 	uv?: number | null;
 	/** Medikamente: feste Einnahmezeiten heute */
 	doses?: DoseSlot[];
+	/**
+	 * Niemand angemeldet: Gesundheitsdaten nur neutral zeigen (kein Medikament, keine Person) –
+	 * vor dem Tablet können auch Gäste oder Handwerker stehen.
+	 */
+	discreet?: boolean;
 	/** Vorsorge: nächste U-Untersuchung je Kind (fällig, Toleranz, bald) */
 	checkups?: { memberId: string; code: string; state: string; tolTo: string; tolFrom: string }[];
 	/** Impfungen mit Fälligkeit */
@@ -598,9 +603,9 @@ function healthItems(input: FocusInput, nowMin: number): FocusItem[] {
 			tone: late ? 'alert' : now ? 'warn' : 'info',
 			icon: '💊',
 			eyebrow: late ? 'Medizin noch nicht gegeben' : now ? 'Jetzt Medizin' : 'Gleich Medizin',
-			title: d.dose ? `${d.name} · ${d.dose}` : d.name,
-			detail: `für ${name(d.memberId)} um ${d.time}`,
-			memberIds: [d.memberId],
+			title: input.discreet ? 'Medizin' : d.dose ? `${d.name} · ${d.dose}` : d.name,
+			detail: input.discreet ? `um ${d.time}` : `für ${name(d.memberId)} um ${d.time}`,
+			memberIds: input.discreet ? [] : [d.memberId],
 			href: '/kiosk/health'
 		});
 	}

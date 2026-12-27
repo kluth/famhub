@@ -631,6 +631,8 @@ export const parcels = pgTable(
 		label: text('label'),
 		/** Für wen ist das Paket? */
 		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Geschenk für `memberId`: Inhalt bleibt geheim (Tablet, Push, Liste der beschenkten Person) */
+		gift: boolean('gift').notNull().default(false),
 		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
 			onDelete: 'set null'
 		}),

@@ -73,6 +73,7 @@ export type ParcelInput = {
 	carrier: Carrier;
 	label: string | null;
 	memberId: string | null;
+	gift: boolean;
 };
 
 export function parseParcelForm(form: FormData): ParcelInput {
@@ -90,7 +91,8 @@ export function parseParcelForm(form: FormData): ParcelInput {
 		number,
 		carrier,
 		label: label || null,
-		memberId: memberId && UUID.test(memberId) ? memberId : null
+		memberId: memberId && UUID.test(memberId) ? memberId : null,
+		gift: form.has('gift')
 	};
 }
 
@@ -231,9 +233,13 @@ async function announce(p: Parcel, result: TrackResult) {
 		.from(members)
 		.where(and(eq(members.familyId, p.familyId), eq(members.role, 'parent')));
 	const ids = new Set(parents.map((m) => m.id));
-	if (p.memberId) ids.add(p.memberId);
+	// Geschenk: nie an die beschenkte Person (auch nicht, wenn sie ein Elternteil ist)
+	if (p.gift && p.memberId) ids.delete(p.memberId);
+	else if (p.memberId) ids.add(p.memberId);
+	if (!ids.size) return;
 	const name =
-		p.label ?? `Paket von ${isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier}`;
+		(p.gift ? '🎁 ' : '') +
+		(p.label ?? `Paket von ${isCarrier(p.carrier) ? CARRIERS[p.carrier].name : p.carrier}`);
 	notify(
 		{ familyId: p.familyId, memberIds: [...ids] },
 		{

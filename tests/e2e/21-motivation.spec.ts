@@ -271,8 +271,19 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 
 	// Kiosk-Startseite: Tom ist dran → weiter → Lina
 	await tablet.goto('/kiosk');
+	const signOut = tablet.getByRole('button', { name: 'Abmelden' });
+	if (await signOut.isVisible()) await signOut.click();
+	await expect(signOut).toBeHidden();
 	const turns = await showTile(tablet, tablet.getByTestId('turns'));
 	await expect(turns.getByTestId('turn-current')).toHaveText('Tom');
+	// Weiterreichen nur nach Anmeldung – und nicht durch die Geschwister
+	await turns.getByRole('button', { name: 'Vorne sitzen: weiter zu Lina' }).click();
+	await expect(tablet.getByText('Tom, tippe unten auf dein Bild 👇')).toBeVisible();
+	await tablet.getByTestId('member-Lina').click();
+	await expect(tablet.getByText(/Weiterreichen darf nur, wer gerade dran ist/)).toBeVisible();
+	await expect(turns.getByTestId('turn-current')).toHaveText('Tom');
+	await tablet.getByTestId('member-Tom').click();
+	await expect(tablet.getByTestId('member-Tom')).toHaveAttribute('aria-pressed', 'true');
 	await turns.getByRole('button', { name: 'Vorne sitzen: weiter zu Lina' }).click();
 	await expect(turns.getByTestId('turn-current')).toHaveText('Lina');
 	await expect(mama.getByTestId('turn-who')).toContainText('Lina ist dran', { timeout: 10_000 });
@@ -291,10 +302,12 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 	await showTile(tablet, turns);
 	await expect(turns.getByTestId('turn-current')).toHaveText('Lina');
 
-	// Versehen: zurücknehmen
+	// Versehen: Tom nimmt es zurück
+	await tablet.getByTestId('member-Tom').click();
 	await turns.getByRole('button', { name: 'Vorne sitzen: zurücknehmen' }).click();
 	await expect(turns.getByTestId('turn-current')).toHaveText('Tom');
 	await axe(tablet);
+	await tablet.getByRole('button', { name: /Abmelden/ }).click();
 
 	expect(await say('Wer darf heute vorne sitzen?')).toBe(
 		'Bei „Vorne sitzen“ ist Tom dran, danach Lina.'
@@ -315,9 +328,13 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 	await expect(overview).toContainText('danach Tom');
 	await overview.getByRole('button', { name: 'Vorne sitzen: weiter zu Tom' }).click();
 	await expect(overview.getByTestId('app-turn-current')).toHaveText('Tom');
-	await expect(tablet.getByTestId('turns').getByTestId('turn-current')).toHaveText('Tom', {
-		timeout: 10_000
-	});
+	// Nach dem Abmelden steht das Tablet wieder auf der ersten Kachelseite
+	await expect(async () => {
+		await showTile(tablet, tablet.getByTestId('turns'));
+		await expect(tablet.getByTestId('turns').getByTestId('turn-current')).toHaveText('Tom', {
+			timeout: 1000
+		});
+	}).toPass({ timeout: 15_000 });
 	await overview.getByRole('link', { name: 'Alle' }).click();
 	await expect(mama).toHaveURL(/\/app\/turns$/);
 

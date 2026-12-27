@@ -42,7 +42,10 @@ async function cameraPage(storageState?: Awaited<ReturnType<Page['context']>>['s
 					box: [220, 120, 200, 240],
 					score: 0.99,
 					width: 640,
-					height: 480
+					height: 480,
+					// „Foto vors Tablet gehalten“: Fälschungserkennung schlägt an
+					real: localStorage.getItem('face-photo') ? 0.1 : 0.95,
+					live: 0.95
 				});
 			}
 		};
@@ -117,6 +120,16 @@ test('Gesicht zeigen meldet an – Fremde werden abgewiesen', async () => {
 	await expect(tablet.getByTestId('face-scan')).toBeHidden();
 	await expect(tablet.getByTestId('member-Lina')).toHaveAttribute('aria-pressed', 'true');
 	await tablet.getByRole('button', { name: 'Abmelden' }).click();
+
+	// Linas Foto auf dem Handy vors Tablet gehalten: zählt nicht
+	await tablet.evaluate(() => localStorage.setItem('face-photo', '1'));
+	await tablet.getByTestId('face-login').click();
+	await expect(tablet.getByTestId('face-status')).toHaveText(
+		'Bitte selbst in die Kamera schauen – Fotos zählen nicht'
+	);
+	await expect(tablet.getByTestId('member-Lina')).toHaveAttribute('aria-pressed', 'false');
+	await tablet.getByRole('button', { name: 'Abbrechen' }).click();
+	await tablet.evaluate(() => localStorage.removeItem('face-photo'));
 
 	await showFace(tablet, 5);
 	await tablet.getByTestId('face-login').click();

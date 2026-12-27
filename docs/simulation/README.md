@@ -42,6 +42,18 @@ Die Monate nach dem Januar bestätigen die acht Punkte oben und fügen fünf neu
 
 ## Sofort: Lücken im heutigen Stand (im Code bestätigt)
 
+**Stand: alle neun geschlossen.** So sind sie gelöst:
+
+- Abendroutine: nur das Kind selbst, Mama/Papa oder im Babysitter-Modus, und nur im Zeitfenster (Schlafenszeit ± 1 Stunde).
+- Wer ist dran: weiterreichen nur, wer dran ist, oder Mama/Papa; zurücknehmen nur, wer weitergereicht hat, oder Mama/Papa.
+- Medizin: abhaken nur Mama/Papa (am Tablet mit PIN) oder im Babysitter-Modus.
+- Gesichtserkennung: Fälschungs- und Lebenderkennung an; ein Foto zählt nicht („Bitte selbst in die Kamera schauen“).
+- Sprachnachrichten: nur Empfänger und Absender hören sie, auch der Server prüft das.
+- Ohne Anmeldung steht auf der Startseite nur „Medizin um 12:00“, ohne Namen; die Gesundheitsseite zeigt erst nach Anmeldung, wer krank ist.
+- Wunschzettel: Kinder sehen nicht, wer was besorgt, und nur eigene Geschenkideen; die KI verrät nie, wer Christkind oder Osterhase ist.
+- Geschenk-Pakete: ein Haken „Geschenk“ beim Paket hält den Inhalt geheim, am Tablet und für die beschenkte Person.
+- Google trennen: Termine, die älter sind als das Abgleichfenster, wandern in den Kalender „Familie“ statt zu verschwinden.
+
 | Lücke                                                                                                                         | Wo                                                                                              | Folge in der Simulation                                  | Befunde             |
 | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------- |
 | Abendroutine ohne Anmeldung und ohne Zeitfenster abhakbar, auch für Geschwister                                               | `src/routes/kiosk/evening/+server.ts` → `toggleEveningStep`                                     | Ben holt sich in 4 Sekunden 10 ⭐                        | W4-01               |
@@ -279,7 +291,7 @@ Festmenü mit mehreren Gängen und Allergenprüfung gegen die Esser (DZ-09), Gar
 
 ## Vorgeschlagene Reihenfolge
 
-1. **Lücken schließen** (Tabelle oben, jetzt neun): klein, sofort.
+1. **Lücken schließen** (Tabelle oben, jetzt neun): erledigt.
 2. **P22 Betrieb (Update-Backup, KI-Status, zweiter Admin)**: wenig Aufwand, verhindert stille Ausfälle über das Jahr.
 3. **P1 Familienwissen + P19 Regelbuch + P3 Vertrauen**: macht alle Sprachantworten belastbar und ist Voraussetzung für Bedienen ohne Anfassen.
 4. **P4 Anwesenheit + P5 Gesten + P6 Rollen + P17 Geheimnisse**: Kern des neuen Bedienkonzepts; P17 vor dem nächsten Dezember.

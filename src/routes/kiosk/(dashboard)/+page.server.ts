@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
+import { requireDevice, setKioskMember } from '#lib/server/auth.js';
 import { requireKioskMember } from '#lib/server/kiosk.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import {
@@ -321,17 +321,18 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
-	/** „Wer ist dran?“ weiterreichen – geht ohne Anmeldung, Kinder tippen einfach */
+	/** „Wer ist dran?“ weiterreichen – nur, wer gerade dran ist (oder ein Elternteil) */
 	turn: async (event) => {
 		const form = await event.request.formData();
 		try {
-			const { device, family } = requireDevice(event);
+			const { family, member } = await requireKioskMember(event);
 			const who = await moveTurn({
 				familyId: family.id,
 				id: raw(form, 'id'),
-				actor: await getKioskMember(device),
+				actor: member,
 				today: todayFor(family),
-				expect: raw(form, 'expect') || null
+				expect: raw(form, 'expect') || null,
+				allow: (current) => member.role === 'parent' || member.id === current
 			});
 			return { turned: who?.current ?? null };
 		} catch (e) {
@@ -342,8 +343,8 @@ export const actions: Actions = {
 	undoTurn: async (event) => {
 		const form = await event.request.formData();
 		try {
-			const { family } = requireDevice(event);
-			await undoTurn(family.id, raw(form, 'id'));
+			const { family, member } = await requireKioskMember(event);
+			await undoTurn(family.id, raw(form, 'id'), new Date(), member);
 			return { turnUndone: true };
 		} catch (e) {
 			return formFail(e);

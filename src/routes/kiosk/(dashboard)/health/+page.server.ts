@@ -1,13 +1,14 @@
-import { fail } from '@sveltejs/kit';
+import { fail, type RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getKioskMember, requireDevice } from '#lib/server/auth.js';
+import { requireDevice } from '#lib/server/auth.js';
+import { OTHER_MEMBER, kioskActor } from '#lib/server/kiosk.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { todayFor } from '#lib/server/today.js';
-import { raw } from '#lib/server/validation.js';
+import { FormError, raw } from '#lib/server/validation.js';
 import { getWeather } from '#lib/server/weather.js';
 import { dosesToday, giveDose, pollenForecast, undoDose } from '#lib/server/health.js';
 import { liveKey } from '#lib/live-topics.js';
-import { pollenDays } from '#lib/health.js';
+import { babysitterActive, pollenDays } from '#lib/health.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
@@ -44,26 +45,46 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+/**
+ * Medizin abhaken oder zurücknehmen: nur ein angemeldeter Elternteil – oder ohne Anmeldung im
+ * Babysitter-Modus. Kinder sollen keine Dosis abhaken, an die dann alle glauben.
+ */
+async function caregiver(event: RequestEvent) {
+	const { family, member, mismatch } = await kioskActor(event);
+	if (mismatch) throw new FormError(OTHER_MEMBER);
+	if (member?.role === 'parent') return { family, member };
+	if (!member && babysitterActive(family.babysitterUntil)) return { family, member: null };
+	throw new FormError('Medizin hakt nur Mama oder Papa ab – bitte unten aufs Bild tippen.');
+}
+
 export const actions: Actions = {
-	/** Abhaken geht auch ohne Anmeldung (Babysitter); angemeldet wird die Person vermerkt */
 	give: async (event) => {
-		const { family, device } = requireDevice(event);
-		const form = await event.request.formData();
-		const actor = await getKioskMember(device);
-		const result = await giveDose(family, {
-			medicationId: raw(form, 'medicationId'),
-			time: raw(form, 'time') || null,
-			givenBy: actor?.id ?? null
-		});
-		if (result === 'unknown' || result === 'inactive') {
-			return fail(400, { error: 'Das Medikament ist heute nicht dran.' });
+		try {
+			const { family, member } = await caregiver(event);
+			const form = await event.request.formData();
+			const result = await giveDose(family, {
+				medicationId: raw(form, 'medicationId'),
+				time: raw(form, 'time') || null,
+				givenBy: member?.id ?? null
+			});
+			if (result === 'unknown' || result === 'inactive') {
+				return fail(400, { error: 'Das Medikament ist heute nicht dran.' });
+			}
+			return { saved: true };
+		} catch (e) {
+			if (e instanceof FormError) return fail(403, { error: e.message });
+			throw e;
 		}
-		return { saved: true };
 	},
 	undo: async (event) => {
-		const { family } = requireDevice(event);
-		const form = await event.request.formData();
-		await undoDose(family, raw(form, 'id'));
-		return { saved: true };
+		try {
+			const { family } = await caregiver(event);
+			const form = await event.request.formData();
+			await undoDose(family, raw(form, 'id'));
+			return { saved: true };
+		} catch (e) {
+			if (e instanceof FormError) return fail(403, { error: e.message });
+			throw e;
+		}
 	}
 };

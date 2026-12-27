@@ -655,7 +655,13 @@ export async function voiceForDevice(familyId: string) {
 export async function voiceAudio(familyId: string, id: string) {
 	if (!UUID.test(id)) return null;
 	const [row] = await db
-		.select({ mime: voiceMessages.mime, data: voiceMessages.data })
+		.select({
+			mime: voiceMessages.mime,
+			data: voiceMessages.data,
+			fromMemberId: voiceMessages.fromMemberId,
+			fromDevice: voiceMessages.fromDevice,
+			toMemberId: voiceMessages.toMemberId
+		})
 		.from(voiceMessages)
 		.where(and(eq(voiceMessages.id, id), eq(voiceMessages.familyId, familyId)));
 	return row ?? null;

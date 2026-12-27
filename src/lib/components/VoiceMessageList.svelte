@@ -2,6 +2,7 @@
 	import Play from '@lucide/svelte/icons/play';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Lock from '@lucide/svelte/icons/lock';
 	import { invalidateAll } from '$app/navigation';
 	import Avatar from './Avatar.svelte';
 	import { durationText } from '#lib/together.js';
@@ -23,6 +24,8 @@
 		timezone,
 		big = false,
 		viewerId = null,
+		canPlay = () => true,
+		onlocked,
 		ondelete
 	}: {
 		messages: Message[];
@@ -31,6 +34,9 @@
 		big?: boolean;
 		/** Wer schaut? „Von dir“ statt Name */
 		viewerId?: string | null;
+		/** Darf die angemeldete Person das hören? Sonst 🔒 und `onlocked` */
+		canPlay?: (m: Message) => boolean;
+		onlocked?: (m: Message) => void;
 		ondelete?: (id: string) => void;
 	} = $props();
 
@@ -57,6 +63,10 @@
 	}
 
 	function toggle(m: Message) {
+		if (!canPlay(m)) {
+			onlocked?.(m);
+			return;
+		}
 		if (playing === m.id) {
 			audio?.pause();
 			playing = null;
@@ -98,10 +108,16 @@
 				<button
 					type="button"
 					class="btn-primary shrink-0 rounded-full {big ? 'size-16' : 'size-12'} p-0"
-					aria-label="{from(m)} {toText(m)} {playing === m.id ? 'anhalten' : 'abspielen'}"
+					aria-label="{from(m)} {toText(m)} {!canPlay(m)
+						? 'gesperrt'
+						: playing === m.id
+							? 'anhalten'
+							: 'abspielen'}"
 					onclick={() => toggle(m)}
 				>
-					{#if playing === m.id}
+					{#if !canPlay(m)}
+						<Lock class="mx-auto size-6" aria-hidden="true" />
+					{:else if playing === m.id}
 						<Pause class="mx-auto size-6" aria-hidden="true" />
 					{:else}
 						<Play class="mx-auto size-6" aria-hidden="true" />

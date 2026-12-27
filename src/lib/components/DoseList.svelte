@@ -21,8 +21,25 @@
 		members: PublicMember[];
 		/** Nur diese Personen (Babysitter: Kinder) */
 		only?: string[] | null;
+		/** Babysitter-Modus: abhaken ohne Anmeldung */
+		open?: boolean;
 	};
-	let { slots, doses, asNeeded, members, only = null }: Props = $props();
+	let { slots, doses, asNeeded, members, only = null, open = false }: Props = $props();
+
+	/** Medizin haken nur Eltern ab (oder die Babysitterin); sonst erst anmelden lassen */
+	function gate(e: MouseEvent) {
+		if (open || ctx.activeMember?.role === 'parent') return;
+		e.preventDefault();
+		const form = (e.currentTarget as HTMLButtonElement).form;
+		if (ctx.activeMember) {
+			ctx.notify('Medizin hakt nur Mama oder Papa ab.');
+			return;
+		}
+		ctx.withMember(() => {
+			if (ctx.activeMember?.role === 'parent') form?.requestSubmit();
+			else ctx.notify('Medizin hakt nur Mama oder Papa ab.');
+		}, 'Mama oder Papa: bitte unten aufs Bild tippen 👇');
+	}
 	const ctx = kiosk();
 
 	const shown = $derived(slots.filter((s) => !only || only.includes(s.memberId)));
@@ -90,7 +107,11 @@
 						{@attach enhanced(submit(`${s.medicationId}${s.time}`))}
 					>
 						<input type="hidden" name="id" value={doseOf(s)?.id} />
-						<button class="btn-ghost min-h-14 px-3" aria-label="{s.name} {s.time}: zurücknehmen">
+						<button
+							class="btn-ghost min-h-14 px-3"
+							aria-label="{s.name} {s.time}: zurücknehmen"
+							onclick={gate}
+						>
 							<Undo2 class="size-5" aria-hidden="true" />
 						</button>
 					</form>
@@ -109,6 +130,7 @@
 								: ''}"
 							aria-busy={busy === `${s.medicationId}${s.time}` || undefined}
 							aria-label="{s.name} {s.time}: gegeben"
+							onclick={gate}
 						>
 							<Check class="size-6" aria-hidden="true" />Gegeben
 						</button>
@@ -136,6 +158,7 @@
 							: ''}"
 						aria-busy={busy === m.id || undefined}
 						aria-label="{m.name}: jetzt gegeben"
+						onclick={gate}
 					>
 						Jetzt gegeben
 					</button>
