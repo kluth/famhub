@@ -1,6 +1,11 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestEvent, RequestHandler } from './$types';
-import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
+import {
+	extendKioskMember,
+	getKioskMember,
+	requireDevice,
+	setKioskMember
+} from '#lib/server/auth.js';
 import { getFamilyMember } from '#lib/server/families.js';
 import { checkMemberPin } from '#lib/server/pin.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
@@ -102,8 +107,8 @@ export const PUT: RequestHandler = async (event) => {
 	requireJson(event);
 	const { device } = requireDevice(event);
 	const member = await getKioskMember(device);
-	if (member) await setKioskMember(device.id, member.id);
-	return json({ ok: true, active: !!member });
+	const active = member ? await extendKioskMember(device.id, member.id) : false;
+	return json({ ok: true, active });
 };
 
 export const DELETE: RequestHandler = async (event) => {

@@ -187,6 +187,25 @@ export async function setKioskMember(deviceId: string, memberId: string | null) 
 		.where(eq(devices.id, deviceId));
 }
 
+/**
+ * Verlängert die Anmeldung nur, wenn noch dieselbe Person angemeldet ist. Ein Ping, der sich mit
+ * dem Abmelden überschneidet, meldet sie sonst wieder an.
+ */
+export async function extendKioskMember(deviceId: string, memberId: string) {
+	const rows = await db
+		.update(devices)
+		.set({ activeMemberExpiresAt: new Date(Date.now() + KIOSK_MEMBER_TTL_MS) })
+		.where(
+			and(
+				eq(devices.id, deviceId),
+				eq(devices.activeMemberId, memberId),
+				gt(devices.activeMemberExpiresAt, new Date())
+			)
+		)
+		.returning({ id: devices.id });
+	return rows.length > 0;
+}
+
 export async function findPendingPairing(secretToken: string) {
 	const [row] = await db
 		.select()

@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { getKioskMember, requireDevice, setKioskMember } from '#lib/server/auth.js';
+import { extendKioskMember, getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicFamily, publicMember } from '#lib/server/public.js';
 import { listLists } from '#lib/server/shopping.js';
@@ -74,14 +74,14 @@ export const load: LayoutServerLoad = async (event) => {
 	]);
 	const leaving = morning.children.flatMap((c) => (c.leaveAt ? [c.leaveAt] : [])).sort();
 	const enroll = pendingEnroll(device.id);
-	// Aktivität verlängert die PIN-Anmeldung
-	if (activeMember) await setKioskMember(device.id, activeMember.id);
+	// Aktivität verlängert die PIN-Anmeldung – aber nur, wenn sich niemand inzwischen abgemeldet hat
+	const stillActive = activeMember ? await extendKioskMember(device.id, activeMember.id) : false;
 
 	return {
 		device: { id: device.id, name: device.name },
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
-		activeMemberId: activeMember?.id ?? null,
+		activeMemberId: stillActive && activeMember ? activeMember.id : null,
 		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat) */
 		points,
 		/** Wer sich per Gesicht bzw. Stimme anmelden kann */

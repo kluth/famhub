@@ -330,6 +330,21 @@ test('PIN raten: gleichzeitige Versuche zählen alle, die Sperre greift sofort',
 	});
 	expect(((await unlocked.json()) as { ok: boolean }).ok).toBe(true);
 	await tabletA.request.delete('/kiosk/session', { data: {} });
+
+	// Abmelden, während das Tablet gerade „noch aktiv“ meldet: bleibt abgemeldet
+	for (let i = 0; i < 8; i++) {
+		const again = await tabletA.request.post('/kiosk/session', {
+			data: { memberId: me.id, pin: '1357' }
+		});
+		expect(((await again.json()) as { ok: boolean }).ok).toBe(true);
+		await Promise.all([
+			tabletA.request.put('/kiosk/session', { data: {} }),
+			tabletA.request.delete('/kiosk/session', { data: {} }),
+			tabletA.request.put('/kiosk/session', { data: {} })
+		]);
+		const ping = await tabletA.request.put('/kiosk/session', { data: {} });
+		expect(((await ping.json()) as { active: boolean }).active).toBe(false);
+	}
 });
 
 test('Gespeichertes XSS: Pinnwand-Text wird nicht ausgeführt', async () => {
