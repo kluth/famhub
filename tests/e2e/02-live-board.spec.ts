@@ -86,6 +86,22 @@ test('Nachricht vom Handy erscheint ohne Neuladen auf dem Tablet', async () => {
 	});
 });
 
+test('Neue Daten lassen die Kachel-Seite stehen', async () => {
+	const tiles = tablet.getByTestId('tiles');
+	await expect(tiles).toHaveAttribute('data-page', '1');
+	await tablet.getByTestId('tile-pager').click();
+	await expect(tiles).toHaveAttribute('data-page', '2');
+	await expect(tablet.getByTestId('tile-shopping')).toContainText('Die Liste ist leer.');
+	// Vom Handy etwas auf die Einkaufsliste: das Tablet aktualisiert live und bleibt auf Seite 2
+	await parent.goto('/app/shopping');
+	await parent.getByLabel('Artikel hinzufügen').fill('Zahnpasta');
+	await parent.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+	await expect(tablet.getByTestId('tile-shopping')).toContainText('Zahnpasta', { timeout: 5000 });
+	await expect(tiles).toHaveAttribute('data-page', '2');
+	await tablet.goto('/kiosk');
+	await parent.goto('/app/board');
+});
+
 test('Kind schreibt am Tablet eine Notiz (Anmeldung wird abgefragt)', async () => {
 	await tablet.getByRole('button', { name: 'Neue Notiz' }).click();
 	await expect(tablet.getByText('Wer schreibt? Tippe unten auf dein Bild')).toBeVisible();

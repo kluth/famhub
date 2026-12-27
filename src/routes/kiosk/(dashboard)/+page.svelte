@@ -112,9 +112,11 @@
 		const found = pages.findIndex((p) => p.some((t) => t.key === anchor));
 		return Math.max(0, found);
 	});
-	// Abmelden (auch von selbst) beginnt wieder auf der ersten Seite
+	// Abmelden (auch von selbst) beginnt wieder auf der ersten Seite. Nur der Wechsel zählt:
+	// neue Daten (Live-Update) bauen `view` neu, die Person bleibt aber dieselbe
+	const viewMember = $derived(view.memberId);
 	$effect(() => {
-		if (!view.memberId) anchor = null;
+		if (!viewMember) anchor = null;
 	});
 	function flip(step: number) {
 		if (pages.length < 2) return;
