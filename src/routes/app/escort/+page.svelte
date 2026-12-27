@@ -101,6 +101,9 @@
 <p class="text-sm text-muted">
 	Kannst du einmal nicht, tippe auf „Ich kann nicht“ – die anderen Eltern bekommen eine Mitteilung
 	und übernehmen mit einem Tipp. Fehlt am Abend für morgen noch jemand, erinnert FamHub alle Eltern.
+	Wer in den Ferien aufpasst, steht im <a class="underline" href="/app/care">
+		Ferienbetreuungsplan
+	</a>.
 </p>
 
 {#if at === null}{@render feedback()}{/if}

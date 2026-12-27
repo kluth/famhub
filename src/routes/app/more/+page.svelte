@@ -2,6 +2,7 @@
 	import InstallCard from '#lib/components/InstallCard.svelte';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Bus from '@lucide/svelte/icons/bus';
+	import TreePalm from '@lucide/svelte/icons/tree-palm';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 	import Package from '@lucide/svelte/icons/package';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
@@ -48,6 +49,13 @@
 					icon: Car,
 					hint: 'Wer bringt, wer holt ab, wer springt ein',
 					keys: 'kita schule fahren'
+				},
+				{
+					href: '/app/care',
+					label: 'Ferienbetreuung',
+					icon: TreePalm,
+					hint: 'Wer passt in den Ferien auf? Oma per Link fragen',
+					keys: 'ferien betreuung oma hort urlaub'
 				},
 				{
 					href: '/app/meals',

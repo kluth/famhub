@@ -10,6 +10,7 @@ import { notify } from './notify.js';
 import { sendEveningNotices } from './special-days.js';
 import { sendWasteNotices } from './waste.js';
 import { sendHolidayHeadsUp } from './holidays.js';
+import { sendCareGaps } from './holiday-care.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendEscortGaps } from './escort.js';
 import { creditEscorts } from './bonus.js';
@@ -107,6 +108,7 @@ export function startReminders() {
 		sendEveningNotices().catch((e: unknown) => console.error('Tages-Hinweise fehlgeschlagen', e));
 		sendWasteNotices().catch((e: unknown) => console.error('Müll-Hinweise fehlgeschlagen', e));
 		sendHolidayHeadsUp().catch((e: unknown) => console.error('Ferien-Hinweis fehlgeschlagen', e));
+		sendCareGaps().catch((e: unknown) => console.error('Ferienbetreuung fehlgeschlagen', e));
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));
 		creditEscorts().catch((e: unknown) => console.error('Punkte fürs Bringen fehlgeschlagen', e));

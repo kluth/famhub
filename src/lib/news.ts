@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Ferienbetreuung planen',
+		text: 'Unter Mehr → Ferienbetreuung tragt ihr je Kind und Ferientag ein, wer aufpasst – Mama, Papa, Oma, Hort oder „Zusammen Urlaub“. Was eine Woche vorher noch offen ist, meldet FamHub. Und mit „Link erstellen“ kann Oma ohne Konto ankreuzen, welche Tage sie übernimmt.',
+		href: '/app/care'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Fieber notieren, Medizin mit Abstand',
 		text: 'Sagt am Tablet „Lina hat 38,5 Fieber“ oder „Lina hat Ibuprofen bekommen“ – unter Gesundheit steht der Verlauf für die Kinderärztin. Bei Bedarfsmedikamenten könnt ihr Mindestabstand und Höchstmenge eintragen, FamHub warnt bei zu früh. Und nachts antwortet das Tablet nur noch auf dem Bildschirm.',
 		href: '/app/health'
