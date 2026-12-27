@@ -148,10 +148,14 @@ export async function voiceReady(tablet: Page) {
  */
 export async function showTile(tablet: Page, target: Locator) {
 	const pager = tablet.getByTestId('tile-pager');
+	const tiles = tablet.getByTestId('tiles');
 	for (let i = 0; i < 4; i++) {
 		if (await target.isVisible()) return target;
 		if (!(await pager.isVisible())) break;
+		// Erst weiterblättern, wenn die neue Seite wirklich da ist – sonst springt man drüber
+		const before = await tiles.getAttribute('data-page');
 		await pager.click();
+		await expect(tiles).not.toHaveAttribute('data-page', before ?? '');
 	}
 	await expect(target).toBeVisible();
 	return target;
