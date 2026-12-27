@@ -67,7 +67,12 @@ async function addEvent(
 	await page.getByLabel('Datum', { exact: true }).fill(opts.date);
 	await page.getByLabel('Beginn', { exact: true }).fill(opts.start);
 	await page.getByLabel('Ende', { exact: true }).fill(opts.end);
-	if (opts.who) await page.locator('form').getByText(opts.who, { exact: true }).click();
+	if (opts.who)
+		await page
+			.locator('form')
+			.getByText(opts.who, { exact: true })
+			.filter({ visible: true })
+			.click();
 	await page.getByRole('button', { name: 'Termin speichern' }).click();
 	await expect(page).toHaveURL(/\/app\/calendar$/);
 }
