@@ -526,3 +526,45 @@ describe('Termin fällt aus (P7)', () => {
 		expect(parse('Geht Emma heute zum Schwimmen').intent.kind).not.toBe('event.skip');
 	});
 });
+
+describe('Fieber, Beschwerden, Medizin (P7)', () => {
+	const meds = { ...ctx, meds: [{ name: 'Ibuprofen' }, { name: 'Nasenspray' }] };
+	it.each([
+		['Emma hat 38,5 Fieber', 385, null],
+		['Emma hat 38.5 Grad', 385, null],
+		['Paul hat 39 Komma 2 Fieber', 392, null],
+		['Fieber gemessen bei Emma 37,8', 378, null],
+		['Paul hat Bauchweh', null, 'Bauchweh'],
+		['Emma hat sich übergeben und hat 38,9 Fieber', 389, 'Erbrochen']
+	])('%s', (text, temperature, symptom) => {
+		expect(parseUtterance(text, meds).intent).toEqual({
+			kind: 'symptom',
+			temperature,
+			text: symptom
+		});
+	});
+
+	it('ohne Zahl bleibt „Fieber“ eine Krankmeldung', () => {
+		expect(parse('Emma hat Fieber').intent).toMatchObject({ kind: 'absence', reason: 'sick' });
+		expect(parse('Paul ist krank und hat Husten').intent).toMatchObject({ kind: 'absence' });
+		expect(parse('Emma hat 38 Punkte').intent.kind).not.toBe('symptom');
+	});
+
+	it('Verlauf als Frage', () => {
+		expect(parse('Wie war das Fieber von Emma?').intent).toEqual({ kind: 'symptom.history' });
+		expect(parse('Fieberverlauf Paul').intent).toEqual({ kind: 'symptom.history' });
+		expect(parse('Hat Emma Fieber?').intent.kind).not.toBe('symptom');
+	});
+
+	it('Medizin gegeben', () => {
+		expect(parseUtterance('Emma hat Ibuprofen bekommen', meds).intent).toEqual({
+			kind: 'dose.give',
+			name: 'Ibuprofen'
+		});
+		expect(parseUtterance('Ich habe Paul Nasenspray gegeben', meds).intent).toEqual({
+			kind: 'dose.give',
+			name: 'Nasenspray'
+		});
+		expect(parseUtterance('Emma hat Hustensaft bekommen', meds).intent.kind).not.toBe('dose.give');
+	});
+});

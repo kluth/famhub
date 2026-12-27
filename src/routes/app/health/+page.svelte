@@ -116,6 +116,13 @@
 								? ` · heute ${m.given.map((g) => g.time).join(', ')}`
 								: ''}
 						</span>
+						{#if m.status && (m.status.maxPerDay || m.status.minHours)}
+							<span class="block text-sm" data-testid="prn-status">
+								{#if m.status.maxPerDay}{m.status.count} von {m.status.maxPerDay} in 24 Std.{/if}{#if m.status.next}
+									<span class="font-semibold text-warn"> · wieder ab {m.status.next} Uhr</span>
+								{/if}
+							</span>
+						{/if}
 					</span>
 					<form method="POST" action="?/give" {@attach enhanced(from('today'))}>
 						<input type="hidden" name="medicationId" value={m.id} />
@@ -124,9 +131,112 @@
 						</button>
 					</form>
 				</li>
+				{#if form && 'warning' in form && form.medicationId === m.id}
+					<li
+						class="flex flex-wrap items-center gap-3 alert-warn"
+						role="alert"
+						data-testid="prn-warning"
+					>
+						<span class="grow">⚠️ {form.warning}</span>
+						{#if form.mayForce}
+							<form method="POST" action="?/give" {@attach enhanced(from('today'))}>
+								<input type="hidden" name="medicationId" value={m.id} />
+								<input type="hidden" name="force" value="on" />
+								<button class="btn-secondary">Trotzdem eintragen</button>
+							</form>
+						{/if}
+					</li>
+				{/if}
 			{/each}
 		</ul>
 	{/if}
+</section>
+
+<section class="card" aria-labelledby="symptoms-heading" data-testid="symptoms">
+	<h2 id="symptoms-heading" class="mb-1 text-lg font-bold">🌡️ Fieber und Beschwerden</h2>
+	<p class="mb-2 text-sm text-muted">
+		Am Tablet sagen: „Lina hat 38,5 Fieber“, „Ben hat Bauchweh“ – oder hier notieren. Zusammen mit
+		den gegebenen Medikamenten ist das der Verlauf für die Kinderärztin.
+	</p>
+	{#if at === 'symptoms'}{@render feedback()}{/if}
+	{#each data.symptoms as s (s.memberId)}
+		<div class="mt-3" data-testid="symptom-person">
+			<h3 class="flex items-center gap-2 font-semibold">
+				{#if personOf(s.memberId)}<Avatar member={personOf(s.memberId)!} size="sm" />{/if}
+				{nameOf(s.memberId)}
+			</h3>
+			<ul class="divide-border divide-y">
+				{#each s.entries as e, i (i)}
+					<li class="flex items-center gap-3 py-1.5 text-sm" data-testid="symptom-entry">
+						<span class="w-24 shrink-0 text-muted">{e.day} {e.time}</span>
+						<span
+							class={[
+								'grow',
+								e.temperature !== null && e.temperature >= 385 && 'font-semibold text-danger',
+								e.kind === 'dose' && 'text-muted'
+							]}
+						>
+							{e.text}
+						</span>
+						{#if e.id && isParent}
+							<form method="POST" action="?/removeSymptom" {@attach enhanced(from('symptoms'))}>
+								<input type="hidden" name="id" value={e.id} />
+								<button class="btn-ghost text-sm" aria-label="Eintrag {e.time} löschen">✕</button>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			<details class="mt-1">
+				<summary class="cursor-pointer text-sm font-semibold">Für die Kinderärztin</summary>
+				<textarea
+					class="mt-2 input font-mono text-sm"
+					rows="6"
+					readonly
+					aria-label="Verlauf {nameOf(s.memberId)}"
+					data-testid="doctor-text">{s.doctor}</textarea
+				>
+			</details>
+		</div>
+	{/each}
+	<form
+		method="POST"
+		action="?/symptom"
+		class="mt-3 grid gap-3 sm:grid-cols-4"
+		{@attach enhanced(from('symptoms'))}
+	>
+		{#if isParent || data.member?.role !== 'child'}
+			<div>
+				<label class="label" for="symptom-member">Wer</label>
+				<select class="input" id="symptom-member" name="memberId">
+					{#each children.length ? children : data.people as p (p.id)}
+						<option value={p.id}>{p.displayName}</option>
+					{/each}
+				</select>
+			</div>
+		{/if}
+		<div>
+			<label class="label" for="symptom-temp">Temperatur</label>
+			<input
+				class="input"
+				id="symptom-temp"
+				name="temperature"
+				inputmode="decimal"
+				placeholder="38,5"
+			/>
+		</div>
+		<div>
+			<label class="label" for="symptom-text">Beschwerden</label>
+			<input class="input" id="symptom-text" name="text" maxlength="200" placeholder="Husten" />
+		</div>
+		<div>
+			<label class="label" for="symptom-time">Uhrzeit (leer: jetzt)</label>
+			<input class="input" id="symptom-time" name="time" type="time" />
+		</div>
+		<div class="sm:col-span-4">
+			<button class="btn-primary">Notieren</button>
+		</div>
+	</form>
 </section>
 
 <section class="card p-0" aria-labelledby="meds-heading">
@@ -242,7 +352,7 @@
 				name="name"
 				required
 				maxlength="60"
-				value={m?.name ?? ''}
+				defaultValue={m?.name ?? ''}
 				enterkeyhint="next"
 			/>
 		</div>
@@ -254,7 +364,7 @@
 				name="dose"
 				maxlength="40"
 				placeholder="z. B. 5 ml, 1 Tablette"
-				value={m?.dose ?? ''}
+				defaultValue={m?.dose ?? ''}
 			/>
 		</div>
 		<div>
@@ -266,7 +376,7 @@
 				placeholder="z. B. 8:00, 13:00, 20:00"
 				enterkeyhint="next"
 				aria-describedby="med-times-hint-{m?.id ?? 'new'}"
-				value={m?.times.join(', ') ?? ''}
+				defaultValue={m?.times.join(', ') ?? ''}
 				disabled={m ? m.asNeeded : asNeeded}
 				aria-invalid={(at === medKey(m) && form?.field === 'times') || undefined}
 			/>
@@ -283,6 +393,38 @@
 			{/if}
 			Bei Bedarf (keine festen Zeiten, nur abhaken, wenn gegeben)
 		</label>
+		{#if m ? m.asNeeded : asNeeded}
+			<div>
+				<label class="label" for="med-gap-{m?.id ?? 'new'}">Mindestabstand (Stunden)</label>
+				<input
+					class="input"
+					id="med-gap-{m?.id ?? 'new'}"
+					name="minHours"
+					inputmode="numeric"
+					placeholder="z. B. 6"
+					defaultValue={m?.minHours ?? ''}
+					aria-invalid={(at === medKey(m) && form?.field === 'minHours') || undefined}
+				/>
+				{#if at === medKey(m)}<FieldError {form} name="minHours" />{/if}
+			</div>
+			<div>
+				<label class="label" for="med-max-{m?.id ?? 'new'}">Höchstens so oft in 24 Std.</label>
+				<input
+					class="input"
+					id="med-max-{m?.id ?? 'new'}"
+					name="maxPerDay"
+					inputmode="numeric"
+					placeholder="z. B. 3"
+					defaultValue={m?.maxPerDay ?? ''}
+					aria-invalid={(at === medKey(m) && form?.field === 'maxPerDay') || undefined}
+				/>
+				{#if at === medKey(m)}<FieldError {form} name="maxPerDay" />{/if}
+			</div>
+			<p class="text-sm text-muted sm:col-span-2">
+				Steht auf dem Beipackzettel oder sagt die Kinderärztin. Wer zu früh „gegeben“ tippt, bekommt
+				eine Warnung.
+			</p>
+		{/if}
 		<div>
 			<label class="label" for="med-start-{m?.id ?? 'new'}">Ab</label>
 			<input
@@ -290,7 +432,7 @@
 				id="med-start-{m?.id ?? 'new'}"
 				name="startOn"
 				type="date"
-				value={m?.startOn ?? data.today}
+				defaultValue={m?.startOn ?? data.today}
 			/>
 		</div>
 		<div>
@@ -300,7 +442,7 @@
 				id="med-end-{m?.id ?? 'new'}"
 				name="endOn"
 				type="date"
-				value={m?.endOn ?? ''}
+				defaultValue={m?.endOn ?? ''}
 				aria-invalid={(at === medKey(m) && form?.field === 'endOn') || undefined}
 			/>
 			{#if at === medKey(m)}<FieldError {form} name="endOn" />{/if}
@@ -328,7 +470,7 @@
 				name="note"
 				maxlength="200"
 				placeholder="z. B. nach dem Essen, im Kühlschrank"
-				value={m?.note ?? ''}
+				defaultValue={m?.note ?? ''}
 			/>
 		</div>
 		{#if at === medKey(m) && form && 'error' in form}

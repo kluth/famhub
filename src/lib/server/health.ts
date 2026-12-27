@@ -32,8 +32,12 @@ import {
 	MAX_MEDICATIONS,
 	POISON_CENTRES,
 	POLLEN_REGIONS,
+	MAX_PRN_HOURS,
+	MAX_PRN_PER_DAY,
 	VACCINE_REMIND_DAYS,
 	activeOn,
+	prnStatus,
+	prnWarning,
 	checkupPlan,
 	doseSlots,
 	isPollenType,
@@ -177,6 +181,8 @@ export type MedicationInput = {
 	startOn: string;
 	endOn: string | null;
 	asNeeded: boolean;
+	minHours: number | null;
+	maxPerDay: number | null;
 	note: string | null;
 };
 
@@ -209,7 +215,29 @@ export async function parseMedicationForm(
 	}
 	if (endOn && endOn < startOn) throw new FormError('„Bis“ liegt vor „Ab“.', 'endOn');
 	const note = str(form, 'note', { label: 'Hinweis', max: 200, optional: true }) || null;
-	return { memberId: member.id, name, dose, times, startOn, endOn, asNeeded, note };
+	const limit = (key: string, max: number, label: string) => {
+		const text = raw(form, key).trim();
+		if (!asNeeded || !text) return null;
+		const n = Number(text.replace(',', '.'));
+		if (!Number.isInteger(n) || n < 1 || n > max) {
+			throw new FormError(`${label}: bitte eine ganze Zahl von 1 bis ${max}.`, key);
+		}
+		return n;
+	};
+	const minHours = limit('minHours', MAX_PRN_HOURS, 'Mindestabstand');
+	const maxPerDay = limit('maxPerDay', MAX_PRN_PER_DAY, 'Höchstens');
+	return {
+		memberId: member.id,
+		name,
+		dose,
+		times,
+		startOn,
+		endOn,
+		asNeeded,
+		minHours,
+		maxPerDay,
+		note
+	};
 }
 
 export async function addMedication(familyId: string, input: MedicationInput) {
@@ -266,18 +294,27 @@ async function medicationOf(familyId: string, id: string): Promise<Medication | 
  * Dosis abhaken. Feste Zeit: `time` muss eine der Uhrzeiten sein (doppelt zählt nicht).
  * Bei Bedarf: die aktuelle Uhrzeit wird eingetragen.
  */
+export type GiveResult = 'ok' | 'unknown' | 'inactive' | 'already' | { warning: string };
+
 export async function giveDose(
 	family: Pick<Family, 'id' | 'timezone'>,
-	input: { medicationId: string; time: string | null; givenBy: string | null },
+	input: { medicationId: string; time: string | null; givenBy: string | null; force?: boolean },
 	now = new Date()
-): Promise<'ok' | 'unknown' | 'inactive' | 'already'> {
+): Promise<GiveResult> {
 	const med = await medicationOf(family.id, input.medicationId);
 	if (!med) return 'unknown';
 	const day = todayFor(family, now);
 	if (!activeOn(med, day)) return 'inactive';
 	let time: string;
-	if (med.asNeeded) time = localTime(now, family.timezone);
-	else if (input.time && med.times.includes(input.time)) time = input.time;
+	if (med.asNeeded) {
+		time = localTime(now, family.timezone);
+		// Mindestabstand und Höchstmenge: warnen, Eltern können trotzdem eintragen
+		if (!input.force) {
+			const status = prnStatus(med, await givenSince(family.id, [med.id], now), now);
+			const warning = prnWarning(med.name, med, status, (d) => localTime(d, family.timezone));
+			if (warning) return { warning };
+		}
+	} else if (input.time && med.times.includes(input.time)) time = input.time;
 	else return 'unknown';
 	const rows = await db
 		.insert(medicationDoses)
@@ -286,6 +323,44 @@ export async function giveDose(
 		.returning({ id: medicationDoses.id });
 	publish(family.id, 'health');
 	return rows.length ? 'ok' : 'already';
+}
+
+/** Gaben der letzten 48 Stunden (für Mindestabstand und Höchstmenge) */
+async function givenSince(familyId: string, medicationIds: string[], now: Date) {
+	if (!medicationIds.length) return [];
+	const rows = await db
+		.select({ medicationId: medicationDoses.medicationId, givenAt: medicationDoses.givenAt })
+		.from(medicationDoses)
+		.where(
+			and(
+				eq(medicationDoses.familyId, familyId),
+				inArray(medicationDoses.medicationId, medicationIds),
+				gte(medicationDoses.givenAt, new Date(now.getTime() - MAX_PRN_HOURS * 3_600_000))
+			)
+		);
+	return rows.map((r) => r.givenAt);
+}
+
+/** Stand je Bedarfsmedikament: wie oft in 24 Std., ab wann wieder, Warnung */
+export async function prnOverview(
+	family: Pick<Family, 'id' | 'timezone'>,
+	meds: Medication[],
+	now = new Date()
+) {
+	const prn = meds.filter((m) => m.asNeeded);
+	return Promise.all(
+		prn.map(async (m) => {
+			const status = prnStatus(m, await givenSince(family.id, [m.id], now), now);
+			return {
+				medicationId: m.id,
+				count: status.count,
+				maxPerDay: m.maxPerDay,
+				minHours: m.minHours,
+				next: status.next ? localTime(status.next, family.timezone) : null,
+				warning: prnWarning(m.name, m, status, (d) => localTime(d, family.timezone))
+			};
+		})
+	);
 }
 
 /** Versehentlich abgehakt: wieder öffnen (nur heute) */

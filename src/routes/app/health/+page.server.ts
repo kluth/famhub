@@ -13,6 +13,7 @@ import {
 	listMedications,
 	parseMedicationForm,
 	pollenForecast,
+	prnOverview,
 	removeMedication,
 	saveAllergies,
 	savePollenRegion,
@@ -21,22 +22,49 @@ import {
 	updateMedication
 } from '#lib/server/health.js';
 import { addDays } from '#lib/chores/schedule.js';
+import { addSymptomFromForm, doctorText, removeSymptom, symptomLog } from '#lib/server/symptoms.js';
 import { liveKey } from '#lib/live-topics.js';
 import { localTime } from '#lib/time.js';
 import { activeOn, doseSlots, pollenDays, regionsFor } from '#lib/health.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('health'), liveKey('members'), liveKey('family'));
 	const today = todayFor(family);
-	const [people, meds, doses, forecast, weather] = await Promise.all([
+	const [people, meds, doses, forecast, weather, log] = await Promise.all([
 		listFamilyMembers(family.id),
 		listMedications(family.id),
 		dosesBetween(family.id, addDays(today, -6), today),
 		pollenForecast(family.pollenRegion),
-		getWeather(family.latitude, family.longitude, family.timezone)
+		getWeather(family.latitude, family.longitude, family.timezone),
+		// Kinder sehen nur ihren eigenen Verlauf
+		symptomLog(family, member.role === 'child' ? member.id : null)
 	]);
 	const active = meds.filter((m) => activeOn(m, today));
+	const prn = await prnOverview(family, active);
+	// Verlauf je Person, nur wer etwas notiert hat (oder ein Fieberthermometer-Eintrag)
+	const noted = [...new Set(log.filter((e) => e.kind !== 'dose').map((e) => e.memberId))];
+	const symptoms = noted.map((id) => {
+		const entries = log.filter((e) => e.memberId === id);
+		const name = people.find((p) => p.id === id)?.displayName ?? '';
+		return {
+			memberId: id,
+			entries: entries.slice(0, 30).map((e) => ({
+				id: e.id,
+				kind: e.kind,
+				temperature: e.temperature,
+				text: e.text,
+				day: new Intl.DateTimeFormat('de-DE', {
+					timeZone: family.timezone,
+					weekday: 'short',
+					day: '2-digit',
+					month: '2-digit'
+				}).format(e.at),
+				time: localTime(e.at, family.timezone)
+			})),
+			doctor: doctorText(entries, name, family.timezone)
+		};
+	});
 	const doseToday = doses.filter((d) => d.day === today);
 	return {
 		today,
@@ -52,7 +80,12 @@ export const load: PageServerLoad = async (event) => {
 		/** Bei Bedarf: heute schon gegeben */
 		asNeeded: active
 			.filter((m) => m.asNeeded)
-			.map((m) => ({ ...m, given: doseToday.filter((d) => d.medicationId === m.id) })),
+			.map((m) => ({
+				...m,
+				given: doseToday.filter((d) => d.medicationId === m.id),
+				status: prn.find((p) => p.medicationId === m.id) ?? null
+			})),
+		symptoms,
 		pollen: {
 			region: family.pollenRegion,
 			regions: regionsFor(family.state),
@@ -68,14 +101,42 @@ export const actions: Actions = {
 	give: async (event) => {
 		const { family, member } = requireFamilyMember(event);
 		const form = await event.request.formData();
+		const medicationId = raw(form, 'medicationId');
 		const result = await giveDose(family, {
-			medicationId: raw(form, 'medicationId'),
+			medicationId,
 			time: raw(form, 'time') || null,
-			givenBy: member.id
+			givenBy: member.id,
+			// Trotz Warnung: nur Eltern
+			force: member.role === 'parent' && form.get('force') === 'on'
 		});
+		if (typeof result === 'object') {
+			return fail(409, {
+				warning: result.warning,
+				medicationId,
+				mayForce: member.role === 'parent'
+			});
+		}
 		if (result === 'already') return { saved: 'War schon abgehakt.' };
 		if (result !== 'ok') return fail(400, { error: 'Das Medikament ist heute nicht dran.' });
 		return { saved: 'Abgehakt.' };
+	},
+	/** Fieber oder Beschwerden notieren (alle; Kinder nur für sich) */
+	symptom: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		if (member.role === 'child') form.set('memberId', member.id);
+		try {
+			await addSymptomFromForm(family, form, member.id);
+			return { saved: 'Notiert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	removeSymptom: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await removeSymptom(family.id, raw(form, 'id'));
+		return { saved: 'Gelöscht.' };
 	},
 	undo: async (event) => {
 		const { family } = requireFamilyMember(event);

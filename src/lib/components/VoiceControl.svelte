@@ -206,6 +206,9 @@
 					>
 						{voice.reply}
 					</p>
+					{#if voice.quiet}
+						<p class="text-lg text-muted" data-testid="voice-quiet">🤫 Nachts nur zum Lesen</p>
+					{/if}
 					{#if voice.asking}
 						{#key voice.repliedAt}
 							<!-- Rückfrage: Ring zählt 8 Sekunden; Daumen hoch/runter vor der Kamera oder antippen -->

@@ -90,6 +90,12 @@ export type VoiceIntent =
 	| { kind: 'absence.end' }
 	/** „Lina geht heute nicht zum Schwimmen“ (back: „… geht doch zum Schwimmen“) */
 	| { kind: 'event.skip'; title: string; day: number; back: boolean }
+	/** „Lina hat 38,5 Fieber“, „Ben hat Bauchweh“: Verlauf für den Kinderarzt (P7) */
+	| { kind: 'symptom'; temperature: number | null; text: string | null }
+	/** „Wie war Linas Fieber?“, „Fieberverlauf Ben“ */
+	| { kind: 'symptom.history' }
+	/** „Lina hat Ibuprofen bekommen“ – Medikament abhaken (bei Bedarf mit Abstands-Warnung) */
+	| { kind: 'dose.give'; name: string }
 	/** „Neue Regel: Süßes nur nach dem Mittagessen“ – geht an die Eltern zum Daumen */
 	| { kind: 'rule.add'; text: string }
 	/** „Welche Regeln gelten für Medien?“ */
@@ -131,6 +137,8 @@ export type VoiceContext = {
 	specials: { key: string; title: string }[];
 	/** „Wer ist dran?“-Reihenfolgen */
 	turns?: { id: string; title: string }[];
+	/** Laufende Medikamente (Namen zum Abhaken per Sprache) */
+	meds?: { name: string }[];
 	wakeWord?: string;
 };
 
@@ -754,6 +762,9 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			.trim();
 		if (text.length >= 3) return result({ kind: 'rule.add', text: text.slice(0, 300) });
 	}
+	// Fieber, Beschwerden, Medizin – vor Strichliste („hat Ibuprofen bekommen“) und „krank“
+	const health = mentions.length > 0 || has('ich') ? parseHealth(all, w, ctx.meds ?? []) : null;
+	if (health) return result(health);
 	// Strichliste: „Ben hatte ein Eis“, „Lina hat einen Lolli gegessen“ – der Name ist hier nicht der Sprecher
 	const first = mentions[0];
 	if (first && first.idx === 0) {
@@ -1077,6 +1088,72 @@ function parseEventSkip(w: string[], all: Token[], today: string): VoiceIntent |
 }
 
 /** Ausfall aus einem Satz – oder null */
+const SYMPTOMS: Record<string, string> = {
+	husten: 'Husten',
+	hustet: 'Husten',
+	schnupfen: 'Schnupfen',
+	bauchweh: 'Bauchweh',
+	bauchschmerzen: 'Bauchweh',
+	kopfweh: 'Kopfweh',
+	kopfschmerzen: 'Kopfweh',
+	halsweh: 'Halsweh',
+	halsschmerzen: 'Halsweh',
+	ohrenweh: 'Ohrenweh',
+	ohrenschmerzen: 'Ohrenweh',
+	zahnweh: 'Zahnweh',
+	zahnschmerzen: 'Zahnweh',
+	durchfall: 'Durchfall',
+	uebergeben: 'Erbrochen',
+	erbrochen: 'Erbrochen',
+	gebrochen: 'Erbrochen',
+	gekotzt: 'Erbrochen',
+	kotzt: 'Erbrochen',
+	gespuckt: 'Erbrochen',
+	spuckt: 'Erbrochen',
+	ausschlag: 'Ausschlag',
+	schwindelig: 'Schwindelig',
+	schuettelfrost: 'Schüttelfrost'
+};
+const GIVEN = new Set(['bekommen', 'gegeben', 'genommen', 'eingenommen', 'gekriegt', 'geschluckt']);
+const FEVER = new Set(['fieber', 'grad', 'temperatur', 'gemessen', 'fiebert']);
+
+/** Temperatur aus „38,5“, „38 Komma 5“, „neununddreißig“ – in Zehntelgrad */
+function spokenTemperature(w: string[]): number | null {
+	for (let i = 0; i < w.length; i++) {
+		const n = numberWord(w[i]);
+		if (n === null || n < 34 || n > 43) continue;
+		let at = i + 1;
+		if (w[at] === 'komma' || w[at] === 'punkt') at++;
+		const d = /^\d$/.test(w[at] ?? '') ? Number(w[at]) : (numberWord(w[at] ?? '') ?? -1);
+		return n * 10 + (d >= 0 && d <= 9 ? d : 0);
+	}
+	return null;
+}
+
+function parseHealth(all: Token[], w: string[], meds: { name: string }[]): VoiceIntent | null {
+	const has = (...words: string[]) => words.some((x) => w.includes(x));
+	const asking = QUESTION_WORDS.has(w[0]) || ASKING.has(w[0]);
+	if (
+		(asking && has('fieber', 'temperatur', 'beschwerden', 'zuletzt')) ||
+		has('fieberverlauf', 'verlauf', 'fieberprotokoll')
+	)
+		return QUESTION_WORDS.has(w[0]) || has('fieberverlauf', 'verlauf', 'fieberprotokoll')
+			? { kind: 'symptom.history' }
+			: null;
+	if (asking) return null;
+	if (w.some((x) => GIVEN.has(x))) {
+		const med = meds
+			.map((m) => ({ name: m.name, score: titleScore(m.name, all) }))
+			.filter((m) => m.score >= 1)
+			.sort((a, b) => b.name.length - a.name.length)[0];
+		if (med) return { kind: 'dose.give', name: med.name };
+	}
+	const temperature = w.some((x) => FEVER.has(x)) ? spokenTemperature(w) : null;
+	const labels = [...new Set(w.map((x) => SYMPTOMS[x]).filter(Boolean))];
+	if (temperature === null && (!labels.length || has('krank', 'urlaub', 'wieder'))) return null;
+	return { kind: 'symptom', temperature, text: labels.join(', ') || null };
+}
+
 function parseAbsence(w: string[], today: string): VoiceIntent | null {
 	if (w.length < 2 || ASKING.has(w[0])) return null;
 	const has = (...words: string[]) => words.some((x) => w.includes(x));

@@ -153,6 +153,8 @@ export const families = pgTable('families', {
 	standInBonus: integer('stand_in_bonus').notNull().default(2),
 	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
 	sickDayLimit: integer('sick_day_limit').notNull().default(15),
+	/** Nachts (Nachtzeit oben) antwortet das Tablet nur auf dem Bildschirm, ohne Ton */
+	whisperAtNight: boolean('whisper_at_night').notNull().default(true),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
@@ -804,6 +806,10 @@ export const medications = pgTable(
 		startOn: text('start_on').notNull(),
 		endOn: text('end_on'),
 		asNeeded: boolean('as_needed').notNull().default(false),
+		/** Bei Bedarf: Mindestabstand in Stunden */
+		minHours: integer('min_hours'),
+		/** Bei Bedarf: höchstens so oft in 24 Stunden */
+		maxPerDay: integer('max_per_day'),
 		note: text('note'),
 		createdAt: createdAt()
 	},
@@ -1453,6 +1459,75 @@ export const absences = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('absences_family_idx').on(t.familyId, t.toDay)]
+);
+
+/** Ferienbetreuung: wer an welchem Ferientag auf welches Kind aufpasst */
+export const holidayCare = pgTable(
+	'holiday_care',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		childId: uuid('child_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		/** Jemand aus der Familie (Eltern, Großeltern als Gast) … */
+		caregiverId: uuid('caregiver_id').references(() => members.id, { onDelete: 'cascade' }),
+		/** … oder Ferienprogramm, gemeinsamer Urlaub, andere (CARE_KINDS) */
+		kind: text('kind'),
+		/** Name bei „andere“ oder wer über den Anfrage-Link zugesagt hat */
+		name: text('name'),
+		requestId: uuid('request_id').references(() => careRequests.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [
+		uniqueIndex('holiday_care_child_day_idx').on(t.childId, t.day),
+		index('holiday_care_family_idx').on(t.familyId, t.day)
+	]
+);
+
+/** „Oma, kannst du?“ – Link ohne Konto, über den jemand offene Ferientage übernimmt */
+export const careRequests = pgTable('care_requests', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	token: text('token').notNull().unique(),
+	/** An wen (steht dann im Plan) */
+	name: text('name').notNull(),
+	days: text('days')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	childIds: uuid('child_ids')
+		.array()
+		.notNull()
+		.default(sql`'{}'::uuid[]`),
+	createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+	createdAt: createdAt(),
+	expiresAt: tstz('expires_at').notNull()
+});
+
+/** Fieber und Beschwerden: Verlauf für den Kinderarzt */
+export const symptomNotes = pgTable(
+	'symptom_notes',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		at: tstz('at').notNull().defaultNow(),
+		/** Temperatur in Zehntelgrad (385 = 38,5 °C) */
+		temperature: integer('temperature'),
+		text: text('text'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' })
+	},
+	(t) => [index('symptom_notes_member_idx').on(t.familyId, t.memberId, t.at)]
 );
 
 /** „Lina geht heute nicht zum Schwimmen“: eine Person fällt bei einem Termin aus */

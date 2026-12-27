@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Fieber notieren, Medizin mit Abstand',
+		text: 'Sagt am Tablet „Lina hat 38,5 Fieber“ oder „Lina hat Ibuprofen bekommen“ – unter Gesundheit steht der Verlauf für die Kinderärztin. Bei Bedarfsmedikamenten könnt ihr Mindestabstand und Höchstmenge eintragen, FamHub warnt bei zu früh. Und nachts antwortet das Tablet nur noch auf dem Bildschirm.',
+		href: '/app/health'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Krank? FamHub denkt mit',
 		text: 'Wer krank oder verreist eingetragen ist, fehlt jetzt überall: „Wer ist dran?“ überspringt, Aufgaben übernimmt die/der Nächste mit Bonus, der Garten welkt nicht, Termine zeigen „fällt aus“. Bei Krankheit erfahren die Eingeteilten, dass Bringen/Abholen entfällt, und unter Bringen & Abholen gibt es Krankmeldung, Kontakte, „Wer bleibt zu Hause?“ und die Kinderkrankentage. Einzelne Termine absagen: „Lina geht heute nicht zum Schwimmen“.',
 		href: '/app/escort#krank'

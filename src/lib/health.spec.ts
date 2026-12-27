@@ -3,6 +3,11 @@ import {
 	POISON_CENTRES,
 	POLLEN_REGIONS,
 	activeOn,
+	feverLevel,
+	formatTemperature,
+	parseTemperature,
+	prnStatus,
+	prnWarning,
 	addMonths,
 	babysitterActive,
 	checkupPlan,
@@ -234,5 +239,64 @@ describe('Babysitter', () => {
 		expect(babysitterActive(new Date('2026-03-01T21:00:00Z'), now)).toBe(true);
 		expect(babysitterActive('2026-03-01T19:59:00Z', now)).toBe(false);
 		expect(babysitterActive(null, now)).toBe(false);
+	});
+});
+
+describe('Bei Bedarf (P7)', () => {
+	const now = new Date('2026-12-27T14:00:00Z');
+	const ago = (h: number) => new Date(now.getTime() - h * 3_600_000);
+
+	it('ohne Grenzen immer möglich', () => {
+		expect(prnStatus({ minHours: null, maxPerDay: null }, [ago(1)], now)).toEqual({
+			count: 1,
+			next: null,
+			reason: null
+		});
+	});
+
+	it('Mindestabstand ab der letzten Gabe', () => {
+		const s = prnStatus({ minHours: 6, maxPerDay: null }, [ago(10), ago(2)], now);
+		expect(s.reason).toBe('interval');
+		expect(s.next).toEqual(new Date('2026-12-27T18:00:00Z'));
+		expect(prnStatus({ minHours: 6, maxPerDay: null }, [ago(7)], now).next).toBeNull();
+	});
+
+	it('Höchstmenge gleitend über 24 Stunden', () => {
+		const s = prnStatus({ minHours: 4, maxPerDay: 3 }, [ago(20), ago(13), ago(5)], now);
+		expect(s).toMatchObject({ count: 3, reason: 'max' });
+		// die älteste der drei fällt um 18:00 heraus
+		expect(s.next).toEqual(new Date('2026-12-27T18:00:00Z'));
+		expect(
+			prnStatus({ minHours: 4, maxPerDay: 3 }, [ago(25), ago(13), ago(5)], now).next
+		).toBeNull();
+	});
+
+	it('Warnung als Satz', () => {
+		const limits = { minHours: 6, maxPerDay: 3 };
+		const s = prnStatus(limits, [ago(2)], now);
+		expect(prnWarning('Ibuprofen', limits, s, () => '15:00')).toBe(
+			'Ibuprofen: Mindestabstand 6 Std. – erst wieder ab 15:00 Uhr.'
+		);
+		expect(prnWarning('Ibuprofen', limits, prnStatus(limits, [], now), () => '')).toBeNull();
+	});
+});
+
+describe('Temperatur (P7)', () => {
+	it.each([
+		['38,5', 385],
+		['38.5', 385],
+		['39', 390],
+		[' 37,2 °C', 372],
+		['385', null],
+		['12', null],
+		['abc', null]
+	])('%s', (text, tenths) => expect(parseTemperature(text)).toBe(tenths));
+
+	it('schreibt und ordnet ein', () => {
+		expect(formatTemperature(385)).toBe('38,5 °C');
+		expect(feverLevel(385)).toBe('fever');
+		expect(feverLevel(377)).toBe('raised');
+		expect(feverLevel(369)).toBe('normal');
+		expect(feverLevel(401)).toBe('high');
 	});
 });

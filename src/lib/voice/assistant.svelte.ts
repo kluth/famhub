@@ -34,6 +34,8 @@ type Reply = {
 	understood: boolean;
 	followUp?: boolean;
 	silent?: boolean;
+	/** Nachts: nur anzeigen, nicht vorlesen */
+	quiet?: boolean;
 	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
 	clean?: boolean;
 	undoId?: string;
@@ -83,6 +85,8 @@ export class VoiceAssistant {
 	message = $state<string | null>(null);
 	transcript = $state('');
 	reply = $state('');
+	/** Die letzte Antwort kam nachts nur als Text */
+	quiet = $state(false);
 	/** Die letzte Antwort hat etwas geändert – so lässt es sich zurücknehmen */
 	undoId = $state<string | null>(null);
 	overlay = $state(false);
@@ -464,7 +468,8 @@ export class VoiceAssistant {
 			this.hooks.timer?.(t.seconds, t.label, t.id, t.endsAt);
 		}
 		if (reply.clean) this.hooks.clean?.();
-		await this.speak(reply.say);
+		this.quiet = !!reply.quiet;
+		if (!reply.quiet) await this.speak(reply.say);
 		if (this.stopped) return;
 		if (this.pending && this.overlay) {
 			if (this.config.server) this.startRecording(false);
@@ -477,7 +482,11 @@ export class VoiceAssistant {
 			return;
 		}
 		this.backToListening();
-		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+		// Leise Antworten länger stehen lassen – sie müssen gelesen werden
+		const close = reply.quiet
+			? Math.min(20_000, CLOSE_AFTER_MS + reply.say.length * 60)
+			: CLOSE_AFTER_MS;
+		this.closeTimer = setTimeout(() => (this.overlay = false), close);
 	}
 
 	/**

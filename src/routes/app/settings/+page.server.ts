@@ -403,7 +403,11 @@ export const actions: Actions = {
 			const enabled = form.get('enabled') === 'on';
 			await db
 				.update(families)
-				.set({ voiceEnabled: enabled, voiceWakeWord: wakeWord })
+				.set({
+					voiceEnabled: enabled,
+					voiceWakeWord: wakeWord,
+					whisperAtNight: form.get('whisperAtNight') === 'on'
+				})
 				.where(eq(families.id, family.id));
 			publish(family.id, 'family');
 			return {

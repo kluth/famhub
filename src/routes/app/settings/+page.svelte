@@ -673,6 +673,16 @@
 				/>
 				<span>Sprachsteuerung einschalten</span>
 			</label>
+			<label class="flex items-center gap-3">
+				<input
+					type="checkbox"
+					name="whisperAtNight"
+					class="size-5 rounded"
+					checked={data.family.whisperAtNight}
+					data-testid="whisper-at-night"
+				/>
+				<span>Nachts nur anzeigen, nicht vorlesen (Nachtzeit wie beim Bildschirmschoner)</span>
+			</label>
 			<div>
 				<label class="label" for="wakeWord">Aktivierungswort</label>
 				<select class="input" id="wakeWord" name="wakeWord" value={data.family.voiceWakeWord}>

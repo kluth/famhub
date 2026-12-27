@@ -14,6 +14,7 @@ import {
 import type { VoiceIntent } from '#lib/voice/intents.js';
 import { identifySpeaker } from '#lib/server/voice/speaker.js';
 import { speechChunks } from '#lib/voice/say.js';
+import { hourIn, isNightHour } from '#lib/time.js';
 
 /** Max. 40 Sprachbefehle je Tablet in 5 Minuten */
 const limiter = new RateLimiter(40, 5 * 60 * 1000);
@@ -96,7 +97,12 @@ export const POST: RequestHandler = async (event) => {
 	const { device, family } = requireDevice(event);
 	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
 	/** Antwort ans Tablet; den Text darf es danach vorlesen lassen (/kiosk/voice/speech) */
+	// Nachts nur auf dem Bildschirm antworten (Kinder schlafen)
+	const quiet =
+		family.whisperAtNight &&
+		isNightHour(hourIn(new Date(), family.timezone), family.nightStart, family.nightEnd);
 	const reply = (body: { say: string } & Record<string, unknown>, init?: ResponseInit) => {
+		if (quiet) return json({ ...body, quiet: true }, init);
 		for (const part of speechChunks(body.say)) rememberSpoken(device.id, part);
 		return json(body, init);
 	};

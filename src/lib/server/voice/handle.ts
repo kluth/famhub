@@ -58,6 +58,9 @@ import {
 	type Listener
 } from '#lib/voice/fun.js';
 import { listTurns } from '../turns.js';
+import { dosesToday, giveDose } from '../health.js';
+import { addSymptom, spokenSummary, symptomLog } from '../symptoms.js';
+import { formatTemperature } from '#lib/health.js';
 import { addAbsenceDays, endAbsence } from '../escort.js';
 import type { AbsenceReason } from '#lib/escort.js';
 import { openJar } from '../jar.js';
@@ -103,6 +106,8 @@ export type VoiceReply = {
 	followUp?: boolean;
 	/** Nichts sagen und still schließen (Nachhören hat nur Geräusche aufgefangen) */
 	silent?: boolean;
+	/** Nachts: Antwort nur anzeigen, nicht vorlesen */
+	quiet?: boolean;
 	/** Timer am Tablet starten */
 	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
 	/** Putz-Modus am Tablet */
@@ -141,7 +146,7 @@ function beliefsOf(ctx: Ctx): string | null {
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
 	const today = todayFor(family);
-	const [members, board, lists, countdowns, activeMember, ai, turns] = await Promise.all([
+	const [members, board, lists, countdowns, activeMember, ai, turns, meds] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listLists(family.id),
@@ -150,7 +155,8 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		),
 		getKioskMember(device),
 		aiAccess(family),
-		listTurns(family.id, today)
+		listTurns(family.id, today),
+		dosesToday(family).then((d) => d.medications)
 	]);
 	return {
 		family,
@@ -171,6 +177,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 			lists: lists.map((l) => ({ id: l.id, name: l.name })),
 			specials: countdowns.map((c) => ({ key: `countdown:${c.id}`, title: c.title })),
 			turns: turns.map((t) => ({ id: t.id, title: t.title })),
+			meds: [...new Set(meds.map((m) => m.name))].map((name) => ({ name })),
 			wakeWord: family.voiceWakeWord
 		}
 	};
@@ -266,6 +273,9 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'absence',
 	'absence.end',
 	'event.skip',
+	'symptom',
+	'symptom.history',
+	'dose.give',
 	'rule.add',
 	'rules',
 	'tally',
@@ -277,6 +287,9 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'absence',
 	'absence.end',
 	'event.skip',
+	'symptom',
+	'symptom.history',
+	'dose.give',
 	'tally',
 	'gifts.missing',
 	'wichtel',
@@ -777,6 +790,11 @@ async function runIntent(
 		case 'event.skip':
 			return eventSkipReply(ctx, intent, speaker, mentionedIds, reply);
 
+		case 'symptom':
+		case 'symptom.history':
+		case 'dose.give':
+			return healthReply(ctx, intent, speaker, mentionedIds, reply);
+
 		case 'rule.add': {
 			// „Neue Regel …“ hat kein „ich“ – es zählt, wer am Tablet ist
 			speaker ??= ctx.voiceSpeaker ?? ctx.activeMember;
@@ -1208,6 +1226,89 @@ function parentActing(ctx: Ctx, speaker: Member | null): Member | null {
 				m.role === 'parent' &&
 				mayActByVoice(m, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)
 		) ?? null
+	);
+}
+
+/** Fieber notieren, Verlauf vorlesen, Medizin abhaken (P7) */
+async function healthReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'symptom' | 'symptom.history' | 'dose.give' }>,
+	speaker: Member | null,
+	mentionedIds: string[],
+	reply: Reply
+): Promise<VoiceReply> {
+	const mentioned = mentionedIds.map((id) => ctx.members.find((m) => m.id === id));
+	// Erwähnte Kinder zuerst („Mama, Lina hat Fieber“)
+	const named = mentioned.find((m) => m?.role === 'child') ?? mentioned.find(Boolean);
+	const children = ctx.members.filter((m) => m.role === 'child');
+	const person =
+		named ?? speaker ?? ctx.activeMember ?? (children.length === 1 ? children[0] : null);
+	if (!person) return reply('Für wen? Sag es bitte mit Namen, zum Beispiel: Lina hat 38,5 Fieber.');
+	const tz = ctx.family.timezone;
+
+	if (intent.kind === 'symptom.history') {
+		const log = await symptomLog(ctx.family, person.id, 3);
+		return reply(spokenSummary(log, person.displayName, tz, ctx.today));
+	}
+
+	if (intent.kind === 'symptom') {
+		await addSymptom(ctx.family, {
+			memberId: person.id,
+			temperature: intent.temperature,
+			text: intent.text,
+			createdBy: (speaker ?? ctx.activeMember)?.id ?? null
+		});
+		const what = [
+			intent.temperature !== null
+				? formatTemperature(intent.temperature).replace(' °C', ' Grad')
+				: null,
+			intent.text
+		]
+			.filter(Boolean)
+			.join(', ');
+		const high = intent.temperature !== null && intent.temperature >= 385;
+		return reply(
+			`Notiert: ${person.displayName}, ${what}, um ${localTime(new Date(), tz)}.` +
+				(high && person.role === 'child'
+					? ` Wenn ${person.displayName} morgen zu Hause bleibt, sag: ${person.displayName} ist morgen krank.`
+					: '')
+		);
+	}
+
+	// Medizin abhaken: Eltern oder Gäste (Oma, Babysitterin), wie am Tablet
+	const giver =
+		parentActing(ctx, speaker) ?? (ctx.activeMember?.role === 'guest' ? ctx.activeMember : null);
+	if (!giver)
+		return reply('Medizin tragen Mama, Papa oder der Gast am Tablet ein – bitte erst anmelden.');
+	const { medications, doses } = await dosesToday(ctx.family);
+	const spoken = tokenize(intent.name);
+	const candidates = medications.filter((m) => titleScore(m.name, spoken) >= 1);
+	const med =
+		candidates.find((m) => m.memberId === person.id) ??
+		(candidates.length === 1 && !named ? candidates[0] : undefined);
+	if (!med)
+		return reply(`Ich finde kein ${intent.name} für ${person.displayName}, das heute dran ist.`);
+	// Feste Zeiten: die nächstliegende offene Uhrzeit
+	const now = localTime(new Date(), tz);
+	const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+	const open = med.times
+		.filter((t) => !doses.some((d) => d.medicationId === med.id && d.time === t))
+		.sort((a, b) => Math.abs(minutes(a) - minutes(now)) - Math.abs(minutes(b) - minutes(now)));
+	if (!med.asNeeded && !open.length) return reply(`${med.name} ist heute schon ganz abgehakt.`);
+	const result = await giveDose(ctx.family, {
+		medicationId: med.id,
+		time: med.asNeeded ? null : open[0],
+		givenBy: giver.id
+	});
+	const owner = ctx.members.find((m) => m.id === med.memberId)?.displayName ?? '';
+	if (typeof result === 'object') {
+		return reply(`Achtung: ${result.warning} Ich habe nichts eingetragen.`);
+	}
+	if (result !== 'ok') return reply(`${med.name} war schon abgehakt.`);
+	return reply(
+		med.asNeeded
+			? `Eingetragen: ${owner} hat ${med.name} um ${now} bekommen.`
+			: `Abgehakt: ${med.name} für ${owner} (${open[0]}).`
 	);
 }
 

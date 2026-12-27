@@ -238,6 +238,10 @@
 	@apply rounded-control border border-success/60 bg-success-soft px-4 py-3 text-sm text-success;
 }
 
+@utility alert-warn {
+	@apply rounded-control border border-warn/60 bg-warn-soft px-4 py-3 text-sm text-warn;
+}
+
 /* Kleine Überschrift über Abschnitten („Heute“, „Im Wagen“) */
 @utility eyebrow {
 	@apply text-xs font-bold tracking-wider text-subtle uppercase;

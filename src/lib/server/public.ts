@@ -35,6 +35,7 @@ export function publicFamily(family: Family) {
 		longitude: family.longitude,
 		voiceEnabled: family.voiceEnabled,
 		voiceWakeWord: family.voiceWakeWord,
+		whisperAtNight: family.whisperAtNight,
 		state: family.state
 	};
 }

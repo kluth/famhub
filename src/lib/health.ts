@@ -538,3 +538,93 @@ export function telHref(phone: string): string {
 export function babysitterActive(until: Date | string | null, now = new Date()): boolean {
 	return !!until && new Date(until).getTime() > now.getTime();
 }
+
+// ── Bei Bedarf: Mindestabstand und Höchstmenge ───────────────────────────────────────────────
+
+export const MAX_PRN_HOURS = 48;
+export const MAX_PRN_PER_DAY = 12;
+const HOUR = 3_600_000;
+
+export type PrnLimits = { minHours: number | null; maxPerDay: number | null };
+export type PrnStatus = {
+	/** Gaben in den letzten 24 Stunden */
+	count: number;
+	/** Frühestens wieder ab (null: jetzt möglich) */
+	next: Date | null;
+	/** Was gerade dagegen spricht */
+	reason: 'interval' | 'max' | null;
+};
+
+/**
+ * Darf jetzt wieder gegeben werden? Mindestabstand ab der letzten Gabe, Höchstmenge über
+ * 24 Stunden gleitend (so steht es auf Beipackzetteln: „höchstens 3-mal in 24 Stunden“).
+ */
+export function prnStatus(
+	limits: PrnLimits,
+	given: (Date | string)[],
+	now = new Date()
+): PrnStatus {
+	const times = given
+		.map((g) => new Date(g).getTime())
+		.filter((t) => t <= now.getTime() && t > now.getTime() - Math.max(24, MAX_PRN_HOURS) * HOUR)
+		.sort((a, b) => a - b);
+	const day = times.filter((t) => t > now.getTime() - 24 * HOUR);
+	let next = 0;
+	let reason: PrnStatus['reason'] = null;
+	if (limits.maxPerDay && day.length >= limits.maxPerDay) {
+		next = day[day.length - limits.maxPerDay] + 24 * HOUR;
+		reason = 'max';
+	}
+	const last = times.at(-1);
+	if (
+		limits.minHours &&
+		last !== undefined &&
+		last + limits.minHours * HOUR > Math.max(next, now.getTime())
+	) {
+		next = last + limits.minHours * HOUR;
+		reason = 'interval';
+	}
+	return {
+		count: day.length,
+		next: next > now.getTime() ? new Date(next) : null,
+		reason: next > now.getTime() ? reason : null
+	};
+}
+
+/** Warnung in einem Satz – oder null */
+export function prnWarning(
+	name: string,
+	limits: PrnLimits,
+	status: PrnStatus,
+	clock: (d: Date) => string
+): string | null {
+	if (!status.next) return null;
+	const at = clock(status.next);
+	if (status.reason === 'max') {
+		return `${name}: schon ${status.count}-mal in 24 Stunden (höchstens ${limits.maxPerDay}) – erst wieder ab ${at} Uhr.`;
+	}
+	return `${name}: Mindestabstand ${limits.minHours} Std. – erst wieder ab ${at} Uhr.`;
+}
+
+// ── Fieber und Beschwerden ───────────────────────────────────────────────────────────────────
+
+/** „38,5“, „38.5“, „38“ → Zehntelgrad (385); Unsinn → null */
+export function parseTemperature(text: string): number | null {
+	const m = /^\s*(\d{2})(?:[.,](\d))?\s*(?:°\s*C?)?\s*$/.exec(text);
+	if (!m) return null;
+	const tenths = Number(m[1]) * 10 + Number(m[2] ?? 0);
+	return tenths >= 340 && tenths <= 430 ? tenths : null;
+}
+
+export function formatTemperature(tenths: number): string {
+	return `${Math.floor(tenths / 10)},${tenths % 10} °C`;
+}
+
+/** Einordnung (Kinder, im Ohr/Po gemessen): ab 38,5 Fieber, ab 37,6 erhöht */
+export function feverLevel(tenths: number): 'high' | 'fever' | 'raised' | 'normal' | 'low' {
+	if (tenths >= 395) return 'high';
+	if (tenths >= 385) return 'fever';
+	if (tenths >= 376) return 'raised';
+	if (tenths < 355) return 'low';
+	return 'normal';
+}

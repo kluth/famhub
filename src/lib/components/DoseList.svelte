@@ -17,6 +17,8 @@
 			name: string;
 			dose: string | null;
 			given: string[];
+			/** Mindestabstand/Höchstmenge: frühestens wieder ab */
+			next?: string | null;
 		}[];
 		members: PublicMember[];
 		/** Nur diese Personen (Babysitter: Kinder) */
@@ -150,6 +152,11 @@
 							? ` · heute ${m.given.join(', ')}`
 							: ''}
 					</span>
+					{#if m.next}
+						<span class="block text-lg font-semibold text-warn" data-testid="prn-next">
+							wieder ab {m.next} Uhr
+						</span>
+					{/if}
 				</span>
 				<form method="POST" action="/kiosk/health?/give" {@attach enhanced(submit(m.id))}>
 					<input type="hidden" name="medicationId" value={m.id} />

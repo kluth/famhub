@@ -7,7 +7,7 @@ import { listFamilyMembers } from '#lib/server/families.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, raw } from '#lib/server/validation.js';
 import { getWeather } from '#lib/server/weather.js';
-import { dosesToday, giveDose, pollenForecast, undoDose } from '#lib/server/health.js';
+import { dosesToday, giveDose, pollenForecast, prnOverview, undoDose } from '#lib/server/health.js';
 import { liveKey } from '#lib/live-topics.js';
 import { babysitterActive, pollenDays } from '#lib/health.js';
 
@@ -21,6 +21,7 @@ export const load: PageServerLoad = async (event) => {
 		pollenForecast(family.pollenRegion),
 		getWeather(family.latitude, family.longitude, family.timezone)
 	]);
+	const prn = await prnOverview(family, meds.medications);
 	return {
 		slots: meds.slots,
 		doses: meds.doses,
@@ -32,7 +33,8 @@ export const load: PageServerLoad = async (event) => {
 				name: m.name,
 				dose: m.dose,
 				note: m.note,
-				given: meds.doses.filter((d) => d.medicationId === m.id).map((d) => d.time)
+				given: meds.doses.filter((d) => d.medicationId === m.id).map((d) => d.time),
+				next: prn.find((p) => p.medicationId === m.id)?.next ?? null
 			})),
 		notes: Object.fromEntries(meds.medications.map((m) => [m.id, m.note])),
 		pollen: {
@@ -73,6 +75,11 @@ export const actions: Actions = {
 				time: raw(form, 'time') || null,
 				givenBy: member?.id ?? null
 			});
+			if (typeof result === 'object') {
+				return fail(409, {
+					error: `${result.warning} Eintragen geht trotzdem – in der App von Mama oder Papa.`
+				});
+			}
 			if (result === 'unknown' || result === 'inactive') {
 				return fail(400, { error: 'Das Medikament ist heute nicht dran.' });
 			}
