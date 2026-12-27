@@ -139,6 +139,10 @@ export const families = pgTable('families', {
 	faceWatch: boolean('face_watch').notNull().default(false),
 	/** Verkleidungstag: bis dahin meldet das Gesicht niemanden an und begrüßt niemanden */
 	disguiseUntil: tstz('disguise_until'),
+	/** „Wir haben Besuch“: bis dahin keine Namen, Medizin, Geld, Abwesenheiten, Nachrichten */
+	visitorsUntil: tstz('visitors_until'),
+	/** Party-Modus: Kamera aus, nur Uhr, Timer, Ablauf und Witze */
+	partyUntil: tstz('party_until'),
 	/** Fotos nach so vielen Monaten löschen (gemerkte bleiben); leer = nie */
 	photoKeepMonths: integer('photo_keep_months'),
 	/** Punkte für jedes Bringen und Abholen (0: keine) */
@@ -274,6 +278,10 @@ export const devices = pgTable(
 		activeMemberExpiresAt: tstz('active_member_expires_at'),
 		/** Wie angemeldet: pin, tap, face, voice, phone – Eltern nur mit Gesicht dürfen nichts ändern */
 		activeMemberVia: text('active_member_via'),
+		/** Kamera und Mikro aus (offene Hand oder Knopf), bis dahin */
+		cameraOffUntil: tstz('camera_off_until'),
+		/** Wer gerade vor dem Tablet ist (Gesichter), mit Zeitpunkt – für „Geheim vor …“ */
+		presence: jsonb('presence').$type<{ ids: string[]; strangers: boolean; at: string }>(),
 		lastSeenAt: tstz('last_seen_at'),
 		/** Zuletzt gemeldeter Zustand: Akku, Selbsttest, Browser (siehe #lib/device-health) */
 		status: jsonb('status').$type<DeviceStatus>(),
@@ -317,6 +325,13 @@ export const posts = pgTable(
 		showAt: tstz('show_at'),
 		/** Mitteilung zur zeitversetzten Nachricht verschickt */
 		announcedAt: tstz('announced_at'),
+		/** Geheim vor diesen Personen (nie angezeigt, nie im KI-Kontext; am Tablet nur ohne sie) */
+		hiddenFrom: uuid('hidden_from')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
+		/** Privat: nur diese Person sieht den Eintrag (ältere Kinder) */
+		privateTo: uuid('private_to').references(() => members.id, { onDelete: 'cascade' }),
 		createdAt: createdAt()
 	},
 	(t) => [index('posts_family_idx').on(t.familyId, t.createdAt)]
@@ -383,6 +398,11 @@ export const shoppingItems = pgTable(
 		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
 			onDelete: 'set null'
 		}),
+		/** Geheim vor diesen Personen (nie angezeigt, nie im KI-Kontext; am Tablet nur ohne sie) */
+		hiddenFrom: uuid('hidden_from')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
 		createdAt: createdAt()
 	},
 	(t) => [index('shopping_items_list_idx').on(t.listId)]
@@ -687,6 +707,11 @@ export const parcels = pgTable(
 		deliveredAt: tstz('delivered_at'),
 		checkedAt: tstz('checked_at'),
 		lastError: text('last_error'),
+		/** Geheim vor diesen Personen (nie angezeigt, nie im KI-Kontext; am Tablet nur ohne sie) */
+		hiddenFrom: uuid('hidden_from')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
 		createdAt: createdAt()
 	},
 	(t) => [uniqueIndex('parcels_family_number_idx').on(t.familyId, t.carrier, t.number)]
@@ -1009,6 +1034,13 @@ export const events = pgTable(
 		deletedAt: tstz('deleted_at'),
 		reminderSentAt: tstz('reminder_sent_at'),
 		updatedAt: tstz('updated_at').notNull().defaultNow(),
+		/** Geheim vor diesen Personen (nie angezeigt, nie im KI-Kontext; am Tablet nur ohne sie) */
+		hiddenFrom: uuid('hidden_from')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
+		/** Privat: nur diese Person sieht den Eintrag (ältere Kinder) */
+		privateTo: uuid('private_to').references(() => members.id, { onDelete: 'cascade' }),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -1052,6 +1084,11 @@ export const countdowns = pgTable(
 		/** YYYY-MM-DD; bei Geburtstagen mit Geburtsjahr */
 		date: text('date').notNull(),
 		kind: countdownKind('kind').notNull(),
+		/** Geheim vor diesen Personen (nie angezeigt, nie im KI-Kontext; am Tablet nur ohne sie) */
+		hiddenFrom: uuid('hidden_from')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
 		createdAt: createdAt()
 	},
 	(t) => [index('countdowns_family_idx').on(t.familyId)]

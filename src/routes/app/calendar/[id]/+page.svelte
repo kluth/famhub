@@ -2,6 +2,7 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
+	import SecretPicker from '#lib/components/SecretPicker.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -33,6 +34,13 @@
 			initial={data.initial}
 			lockCalendar
 			error={form}
+		/>
+		<SecretPicker
+			members={data.members}
+			me={data.me}
+			hiddenFrom={data.secret.hiddenFrom}
+			privateTo={data.secret.privateTo}
+			allowPrivate={data.allowPrivate}
 		/>
 	</fieldset>
 	{#if data.event.writable}

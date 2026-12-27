@@ -15,16 +15,22 @@ import { formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { liveKey } from '#lib/live-topics.js';
 import { trackingUrl, isCarrier } from '#lib/parcels.js';
+import { memberViewer } from '#lib/calendar/filters.js';
+import { parseSecret } from '#lib/server/secrets.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('travel'), liveKey('members'));
-	const [list, people] = await Promise.all([listParcels(family.id), listFamilyMembers(family.id)]);
+	const [list, people] = await Promise.all([
+		listParcels(family.id, memberViewer(member.id)),
+		listFamilyMembers(family.id)
+	]);
 	const today = todayFor(family);
 	return {
 		today,
 		tomorrow: addDays(today, 1),
 		people: people.map(publicMember),
+		me: member.id,
 		hasDhlKey: !!family.dhlApiKey,
 		// Geschenke für mich sehe ich nicht – sonst ist die Überraschung weg
 		parcels: list
@@ -36,6 +42,7 @@ export const load: PageServerLoad = async (event) => {
 				label: p.label,
 				memberId: p.memberId,
 				gift: p.gift,
+				secret: p.hiddenFrom.length > 0,
 				status: p.status,
 				statusText: p.statusText,
 				location: p.location,
@@ -54,7 +61,9 @@ export const actions: Actions = {
 		const { family, member } = requireFamilyMember(event);
 		const form = await event.request.formData();
 		try {
-			await addParcel(family.id, member.id, parseParcelForm(form));
+			const memberIds = (await listFamilyMembers(family.id)).map((m) => m.id);
+			const { hiddenFrom } = parseSecret(form, { me: member, memberIds, family });
+			await addParcel(family.id, member.id, { ...parseParcelForm(form), hiddenFrom });
 			return { saved: 'Paket wird verfolgt.' };
 		} catch (e) {
 			return formFail(e);

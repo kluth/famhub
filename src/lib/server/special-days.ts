@@ -19,6 +19,9 @@ import {
 	type SpecialSource
 } from '#lib/special-days.js';
 
+import { canSee } from '#lib/presence.js';
+import type { Viewer } from '#lib/calendar/filters.js';
+
 const UUID = /^[0-9a-f-]{36}$/i;
 const KINDS: SpecialKind[] = ['once', 'yearly', 'birthday'];
 
@@ -30,7 +33,7 @@ export function listCountdowns(familyId: string) {
 		.orderBy(asc(countdowns.date));
 }
 
-export async function specialSources(familyId: string): Promise<SpecialSource[]> {
+export async function specialSources(familyId: string, viewer?: Viewer): Promise<SpecialSource[]> {
 	const [people, items, [family]] = await Promise.all([
 		db
 			.select({ id: members.id, displayName: members.displayName, birthday: members.birthday })
@@ -55,14 +58,16 @@ export async function specialSources(familyId: string): Promise<SpecialSource[]>
 			kind: 'birthday' as const,
 			memberId: m.id
 		})),
-		...items.map((c) => ({
-			key: `countdown:${c.id}`,
-			title: c.title,
-			icon: c.icon,
-			date: c.date,
-			kind: c.kind,
-			memberId: null
-		})),
+		...items
+			.filter((c) => !viewer || canSee(c, viewer))
+			.map((c) => ({
+				key: `countdown:${c.id}`,
+				title: c.title,
+				icon: c.icon,
+				date: c.date,
+				kind: c.kind,
+				memberId: null
+			})),
 		...(ferien
 			? [
 					{
@@ -78,8 +83,13 @@ export async function specialSources(familyId: string): Promise<SpecialSource[]>
 	];
 }
 
-export async function upcomingFor(family: Pick<Family, 'id' | 'timezone'>, horizonDays: number) {
-	return upcomingDays(await specialSources(family.id), todayFor(family), horizonDays);
+/** Ohne `viewer` alles (auch Geheimes) – nur für Code, der nichts anzeigt */
+export async function upcomingFor(
+	family: Pick<Family, 'id' | 'timezone'>,
+	horizonDays: number,
+	viewer?: Viewer
+) {
+	return upcomingDays(await specialSources(family.id, viewer), todayFor(family), horizonDays);
 }
 
 export function parseCountdownForm(form: FormData) {
@@ -95,7 +105,7 @@ export function parseCountdownForm(form: FormData) {
 
 export async function createCountdown(
 	familyId: string,
-	input: ReturnType<typeof parseCountdownForm>
+	input: ReturnType<typeof parseCountdownForm> & { hiddenFrom?: string[] }
 ) {
 	await db.insert(countdowns).values({ familyId, ...input });
 	publish(familyId, 'calendar');

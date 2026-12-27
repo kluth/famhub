@@ -2,11 +2,12 @@ import type { Actions, PageServerLoad } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { loadShopping, shoppingActions } from '#lib/server/shopping-actions.js';
 import { liveKey } from '#lib/live-topics.js';
+import { kioskViewer } from '#lib/server/secrets.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireDevice(event);
-	event.depends(liveKey('shopping'));
-	return loadShopping(family, event.params.list ?? null);
+	const { device, family } = requireDevice(event);
+	event.depends(liveKey('shopping'), liveKey('presence'));
+	return loadShopping(family, event.params.list ?? null, kioskViewer(device, family));
 };
 
 /**

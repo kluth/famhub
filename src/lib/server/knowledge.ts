@@ -3,6 +3,7 @@
  * nach den Rechten der Person gefiltert (siehe `knowledgeText`).
  */
 import { and, asc, desc, eq, gte, isNull, lte, max, sql } from 'drizzle-orm';
+import { forPerson } from '#lib/presence.js';
 import { db } from './db/index.js';
 import {
 	deadlines,
@@ -149,7 +150,8 @@ export async function familySnapshot(
 				name: shoppingItems.name,
 				quantity: shoppingItems.quantity,
 				store: shoppingItems.offerStore,
-				cents: shoppingItems.offerPriceCents
+				cents: shoppingItems.offerPriceCents,
+				hiddenFrom: shoppingItems.hiddenFrom
 			})
 			.from(shoppingItems)
 			.innerJoin(shoppingLists, eq(shoppingLists.id, shoppingItems.listId))
@@ -298,12 +300,14 @@ export async function familySnapshot(
 		meals: mealRows,
 		dishes: dishRows.map((d) => ({ ...d, ingredients: d.ingredients.join('\n') || null })),
 		pantry,
-		shopping: shopping.map((i) => ({
-			list: i.list,
-			name: i.name,
-			quantity: i.quantity,
-			offer: i.store && i.cents !== null ? `${i.store} ${euro(i.cents)}` : null
-		})),
+		shopping: shopping
+			.filter((i) => forPerson(i, access.viewerId))
+			.map((i) => ({
+				list: i.list,
+				name: i.name,
+				quantity: i.quantity,
+				offer: i.store && i.cents !== null ? `${i.store} ${euro(i.cents)}` : null
+			})),
 		medications: meds.map((m) => ({
 			person: name(m.memberId) ?? '?',
 			name: m.name,
@@ -314,13 +318,15 @@ export async function familySnapshot(
 			note: m.note
 		})),
 		deadlines: openDeadlines.map((d) => ({ title: d.title, due: d.due, who: name(d.memberId) })),
-		parcels: parcelRows.map((p) => ({
-			label: p.label ?? `${p.carrier} ${p.number.slice(-4)}`,
-			status: p.statusText ?? p.status,
-			expected: p.expectedFrom
-				? `${isoDay(p.expectedFrom, tz).slice(8, 10)}.${isoDay(p.expectedFrom, tz).slice(5, 7)}.`
-				: null
-		})),
+		parcels: parcelRows
+			.filter((p) => forPerson(p, access.viewerId))
+			.map((p) => ({
+				label: p.label ?? `${p.carrier} ${p.number.slice(-4)}`,
+				status: p.statusText ?? p.status,
+				expected: p.expectedFrom
+					? `${isoDay(p.expectedFrom, tz).slice(8, 10)}.${isoDay(p.expectedFrom, tz).slice(5, 7)}.`
+					: null
+			})),
 		waste: waste.map((w) => ({ day: w.date, label: w.label ?? w.type })),
 		wasteFeed: family.wasteIcalUrl
 			? { syncedAt: family.wasteSyncedAt, error: family.wasteError }

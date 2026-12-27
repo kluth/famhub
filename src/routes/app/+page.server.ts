@@ -61,13 +61,13 @@ export const load: PageServerLoad = async (event) => {
 			.select({ id: devices.id })
 			.from(devices)
 			.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt))),
-		listPosts(family.id, 3),
+		listPosts(family.id, 3, new Date(), memberViewer(member.id)),
 		getWeather(family.latitude, family.longitude, family.timezone),
 		eventsForDays(family, today, 2, memberViewer(member.id)),
 		choreBoard(family.id, today),
 		listLists(family.id),
 		listSubscriptions(user.id),
-		upcomingFor(family, 14),
+		upcomingFor(family, 14, memberViewer(member.id)),
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS)),
 		listTurns(family.id, today)

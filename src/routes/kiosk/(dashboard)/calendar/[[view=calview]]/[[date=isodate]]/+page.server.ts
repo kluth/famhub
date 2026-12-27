@@ -16,20 +16,20 @@ import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { monthGrid, weekDays } from '#lib/calendar/view.js';
 import { liveKey } from '#lib/live-topics.js';
-import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
+import { kioskViewer } from '#lib/server/secrets.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 import { schoolHolidaysFor } from '#lib/server/holidays.js';
 import { daysOff } from '#lib/holidays.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireDevice(event);
-	event.depends(liveKey('calendar'), liveKey('family'));
+	const { device, family } = requireDevice(event);
+	event.depends(liveKey('calendar'), liveKey('family'), liveKey('presence'));
 	const today = todayFor(family);
 	const view = event.params.view ?? 'week';
 	const date = event.params.date ?? today;
 	const days = view === 'week' ? weekDays(date) : monthGrid(date).flat();
 	const [events, calendars, pickups, school] = await Promise.all([
-		eventsForDays(family, days[0], days.length, KIOSK_VIEWER),
+		eventsForDays(family, days[0], days.length, kioskViewer(device, family)),
 		listCalendars(family.id),
 		pickupsBetween(family.id, days[0], days[days.length - 1]),
 		schoolHolidaysFor(family.state)
@@ -74,14 +74,14 @@ export const actions: Actions = {
 		try {
 			const { device, family, member } = await requireKioskMember(event);
 			assertKioskParent(device, member, 'Termine ändern nur Eltern.');
-			const found = await getEvent(family.id, raw(form, 'id'), KIOSK_VIEWER);
+			const found = await getEvent(family.id, raw(form, 'id'), kioskViewer(device, family));
 			if (!found) throw new FormError('Termin nicht gefunden.');
 			const ctx = await eventContext(family.id);
 			const input = parseEventForm(form, family.timezone, {
 				...ctx,
 				calendarIds: [found.calendar.id]
 			});
-			await updateEvent(family, found.event.id, input, KIOSK_VIEWER);
+			await updateEvent(family, found.event.id, input, kioskViewer(device, family));
 			return { updated: true };
 		} catch (e) {
 			return formFail(e);
@@ -93,7 +93,14 @@ export const actions: Actions = {
 		try {
 			const { device, family, member } = await requireKioskMember(event);
 			assertKioskParent(device, member, 'Termine löschen nur Eltern.');
-			await deleteEventLogged(family, raw(form, 'id'), KIOSK_VIEWER, member, 'tablet', device.id);
+			await deleteEventLogged(
+				family,
+				raw(form, 'id'),
+				kioskViewer(device, family),
+				member,
+				'tablet',
+				device.id
+			);
 			return { deleted: true };
 		} catch (e) {
 			return formFail(e);

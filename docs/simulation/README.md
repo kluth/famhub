@@ -113,6 +113,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - **Privates für ältere Kinder** (ab ca. 10): private Termine und Nachrichten, abspielen nur nach Erkennung (GF-20).
 - Gut sichtbare Kamera-Anzeige; „Was speicherst du?“ beantworten (W2-23, W1-16).
 
+> Stand: umgesetzt (SPEC Punkt 54). Offen: Die offene Hand als Geste für „Kamera aus“ kommt mit P5 (bis dahin Antippen der Kamera-Anzeige oder „Kamera aus“); bei mehreren Personen zeigt das Tablet „Am Tisch: …“ und meldet nur an, wer nah dran ist – eigene Spalten je Person gibt es nicht; Sprachnachrichten sind schon seit Punkt 46 nur für Empfänger abspielbar.
+
 ### P5 · Gesten, die nicht aus Versehen auslösen ★★★
 
 - Zählen nur mit Blick zum Tablet, in 0,5–2,5 m, Hand ≥ 0,7–1 s ruhig, Hand nicht am Ohr (GF-01, GF-03, W1-22).

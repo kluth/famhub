@@ -3,6 +3,7 @@
 	import FormError from '#lib/components/FormError.svelte';
 	import Note from '#lib/components/Note.svelte';
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
+	import SecretPicker from '#lib/components/SecretPicker.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -48,6 +49,7 @@
 				</label>
 			</div>
 		</details>
+		<SecretPicker members={data.members} me={data.me} allowPrivate={data.allowPrivate} />
 		<button class="btn-primary w-full sm:w-auto" disabled={photoBusy}>An die Pinnwand</button>
 	</form>
 </section>

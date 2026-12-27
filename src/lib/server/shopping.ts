@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm';
+import { canSee } from '#lib/presence.js';
+import type { Viewer } from '#lib/calendar/filters.js';
 import { db } from './db/index.js';
 import {
 	restockSnoozes,
@@ -84,6 +86,7 @@ export async function listItems(familyId: string, listId: string) {
 			offerPriceCents: shoppingItems.offerPriceCents,
 			offerPack: shoppingItems.offerPack,
 			offerValidTo: shoppingItems.offerValidTo,
+			hiddenFrom: shoppingItems.hiddenFrom,
 			createdAt: shoppingItems.createdAt
 		})
 		.from(shoppingItems)
@@ -92,14 +95,17 @@ export async function listItems(familyId: string, listId: string) {
 }
 
 /** Für die Kachel am Tablet: die ersten offenen Artikel aller Listen */
-export async function openPreview(familyId: string, limit = 4) {
+export async function openPreview(familyId: string, limit = 4, viewer?: Viewer) {
 	const rows = await db
-		.select({ name: shoppingItems.name })
+		.select({ name: shoppingItems.name, hiddenFrom: shoppingItems.hiddenFrom })
 		.from(shoppingItems)
 		.where(and(eq(shoppingItems.familyId, familyId), eq(shoppingItems.checked, false)))
 		.orderBy(asc(shoppingItems.createdAt))
-		.limit(limit);
-	return rows.map((r) => r.name);
+		.limit(viewer ? limit + 20 : limit);
+	return rows
+		.filter((r) => !viewer || canSee(r, viewer))
+		.slice(0, limit)
+		.map((r) => r.name);
 }
 
 /** Vorschläge: häufig gekaufte Artikel, die nicht schon offen auf der Liste stehen. */
@@ -415,7 +421,13 @@ export async function dropOffer(familyId: string, itemId: string) {
 export async function updateItem(
 	familyId: string,
 	itemId: string,
-	input: { name: string; quantity: string | null; category: string; price?: number | null }
+	input: {
+		name: string;
+		quantity: string | null;
+		category: string;
+		price?: number | null;
+		hiddenFrom?: string[];
+	}
 ) {
 	const item = await getItem(familyId, itemId);
 	if (!item) return false;
@@ -425,7 +437,12 @@ export async function updateItem(
 	const quantity = input.quantity?.trim().slice(0, 30) || null;
 	await db
 		.update(shoppingItems)
-		.set({ name, quantity, category: input.category })
+		.set({
+			name,
+			quantity,
+			category: input.category,
+			...(input.hiddenFrom ? { hiddenFrom: input.hiddenFrom } : {})
+		})
 		.where(eq(shoppingItems.id, item.id));
 	await learn(familyId, name, input.category, false);
 	if (input.price !== undefined) await setOwnPrice(familyId, name, input.price, quantity);

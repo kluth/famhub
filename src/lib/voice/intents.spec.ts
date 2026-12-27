@@ -468,3 +468,36 @@ describe('Überraschungen', () => {
 		});
 	});
 });
+
+describe('Anwesenheit (P4)', () => {
+	const p = (t: string) => parseUtterance(t, ctx).intent;
+	it('Besuch und Party mit Endzeit', () => {
+		expect(p('Wir haben Besuch')).toMatchObject({ kind: 'company', mode: 'visitors', on: true });
+		expect(p('Wir haben Besuch bis 18 Uhr 30')).toMatchObject({
+			kind: 'company',
+			mode: 'visitors',
+			on: true,
+			time: '18:30'
+		});
+		expect(p('Party bis 23 Uhr')).toMatchObject({ kind: 'company', mode: 'party', time: '23:00' });
+		expect(p('Besuch für zwei Stunden')).toMatchObject({ kind: 'company', hours: 2 });
+		expect(p('Der Besuch ist weg')).toMatchObject({ kind: 'company', mode: 'visitors', on: false });
+		expect(p('Party vorbei')).toMatchObject({ kind: 'company', mode: 'party', on: false });
+		// Oma ist ein Name, kein Besuchsmodus
+		expect(p('Oma kommt zu Besuch').kind).not.toBe('company');
+	});
+	it('Kamera aus, wieder an', () => {
+		expect(p('Kamera aus')).toEqual({ kind: 'camera', off: true, minutes: 60 });
+		expect(p('Mikro aus für 2 Stunden')).toEqual({ kind: 'camera', off: true, minutes: 120 });
+		expect(p('Kamera wieder an')).toMatchObject({ kind: 'camera', off: false });
+	});
+	it('„Was speicherst du?“', () => {
+		for (const t of ['Was speicherst du?', 'Was speicherst du über uns', 'Nimmst du uns auf?'])
+			expect(p(t)).toEqual({ kind: 'privacy' });
+	});
+	it('„Das war Emma“ bucht um, „Das war falsch“ nimmt zurück', () => {
+		expect(p('Das war Emma')).toEqual({ kind: 'speaker.fix', memberId: 'emma' });
+		expect(p('Nein, das war Paul!')).toEqual({ kind: 'speaker.fix', memberId: 'paul' });
+		expect(p('Das war falsch')).toEqual({ kind: 'undo' });
+	});
+});

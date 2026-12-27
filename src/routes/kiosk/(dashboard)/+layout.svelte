@@ -36,6 +36,9 @@
 	import { brightnessFor, dayPhase } from '#lib/daypart.js';
 	import { inWindow, type MorningView } from '#lib/morning.js';
 	import { localTime } from '#lib/time.js';
+	import { EMPTY_PRESENCE, PresenceTracker, type Presence } from '#lib/presence.js';
+	import PartyPopper from '@lucide/svelte/icons/party-popper';
+	import CameraOff from '@lucide/svelte/icons/camera-off';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
 	import TimerDisc from '#lib/components/TimerDisc.svelte';
 	import QuickFab from '#lib/components/QuickFab.svelte';
@@ -179,7 +182,10 @@
 	let lastActivity = Date.now();
 	let lastPing = Date.now();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-	let voiceControl = $state<{ announce: (text: string) => Promise<boolean> }>();
+	let voiceControl = $state<{
+		announce: (text: string) => Promise<boolean>;
+		ask: (text: string) => Promise<void>;
+	}>();
 	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
 	let timer = $state<{
 		/** Endzeit liegt auf dem Server (überlebt Neuladen; bei Ausfall klingeln die Handys) */
@@ -532,6 +538,59 @@
 	 * 3 Stunden) eine Begrüßung – freundlich oder frech, je nach Einstellung. Rückgabe: wie lange
 	 * die Kamera danach Ruhe gibt.
 	 */
+	// ---------------------------------------------------------------------------
+	// Wer ist im Raum? (P4) Die Kamera meldet alle paar Sekunden die Gesichter; der Server sagt,
+	// wer wer ist, das Tablet beruhigt das gegen Flackern und meldet Änderungen zurück.
+	const tracker = new PresenceTracker();
+	let room = $state<Presence>(EMPTY_PRESENCE);
+	let roomSent = '';
+	let roomSentAt = 0;
+	async function faces(list: { embedding: number[]; near: boolean }[]) {
+		let ids: (string | null)[] = [];
+		if (list.length) {
+			const res = await fetch('/kiosk/presence', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ faces: list.map((f) => ({ vector: f.embedding, near: f.near })) })
+			}).catch(() => null);
+			if (!res?.ok) return;
+			ids = ((await res.json()) as { ids: (string | null)[] }).ids;
+		}
+		room = tracker.update(
+			list.map((f, i) => ({ memberId: ids[i] ?? null, near: f.near })),
+			Date.now()
+		);
+		const key = JSON.stringify([room.members, room.strangers]);
+		if (key === roomSent && Date.now() - roomSentAt < 60_000) return;
+		roomSent = key;
+		roomSentAt = Date.now();
+		void fetch('/kiosk/presence', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ state: { ids: room.members, strangers: room.strangers } })
+		}).catch(() => {});
+	}
+	const party = $derived(data.company?.mode === 'party');
+	/** Besuch angesagt oder Unbekannte im Raum: keine Namen, Medizin, Punkte, Abwesenheiten, Nachrichten */
+	const visitors = $derived(!party && (data.visitors || room.strangers));
+	const cameraOff = $derived(
+		!!data.cameraOffUntil && new Date(data.cameraOffUntil).getTime() > now.getTime()
+	);
+	const roomNames = $derived(
+		room.members
+			.map((id) => data.members.find((m) => m.id === id)?.displayName)
+			.filter((n): n is string => !!n)
+	);
+	async function camera(minutes: number) {
+		await fetch('/kiosk/presence', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ cameraOff: minutes })
+		}).catch(() => {});
+		if (minutes > 0) room = EMPTY_PRESENCE;
+		await invalidateAll();
+	}
+
 	async function seen(vectors: number[][]): Promise<number> {
 		const res = await fetch('/kiosk/greeting/seen', {
 			method: 'POST',
@@ -869,6 +928,32 @@
 									</span>
 								</span>
 							{/if}
+							{#if party}
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full bg-tile-pink/25 px-3 py-0.5 text-base"
+									data-testid="kiosk-company"
+									data-mode="party"
+								>
+									<PartyPopper class="size-4" aria-hidden="true" />Party bis {data.company
+										?.untilLabel}
+								</span>
+							{:else if visitors}
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-0.5 text-base"
+									data-testid="kiosk-company"
+									data-mode="visitors"
+								>
+									Besuch{data.company?.mode === 'visitors' ? ` bis ${data.company.untilLabel}` : ''} ·
+									Privates ist ausgeblendet
+								</span>
+							{:else if roomNames.length >= 2}
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-0.5 text-base"
+									data-testid="kiosk-room"
+								>
+									Am Tisch: {roomNames.join(', ')}
+								</span>
+							{/if}
 							{#if data.connections}
 								<span
 									class="inline-flex items-center gap-1.5 text-base text-warn"
@@ -886,7 +971,11 @@
 			</header>
 
 			<main class="flex min-h-0 grow flex-col">
-				{@render children()}
+				{#if party}
+					{@render partyScreen()}
+				{:else}
+					{@render children()}
+				{/if}
 			</main>
 
 			<footer class="flex h-24 shrink-0 items-center gap-3 rounded-[1.75rem] bg-surface pr-3 pl-5">
@@ -900,11 +989,25 @@
 						></span>
 						{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
 					</p>
-					{#if data.face.watch && data.voice.enabled}
+					{#if cameraOff}
+						<button
+							type="button"
+							class="flex items-center gap-1.5 rounded-full border border-warn/60 px-3 py-1 text-sm text-warn"
+							onclick={() => void camera(0)}
+							data-testid="camera-on"
+						>
+							<CameraOff class="size-4" aria-hidden="true" />
+							Aus bis {localTime(new Date(data.cameraOffUntil!), data.family.timezone)}
+							<span class="sr-only">– Kamera und Mikro wieder einschalten</span>
+						</button>
+					{:else if data.face.watch && data.voice.enabled}
 						<FaceWatch
-							paused={!!scanFor || !!faceEnroll || night}
+							paused={!!scanFor || !!faceEnroll || night || party}
 							onseen={seen}
 							onpresence={() => void morningHello()}
+							onfaces={faces}
+							group={room.members.length >= 2}
+							onoff={() => void camera(60)}
 						/>
 					{/if}
 				</div>
@@ -951,8 +1054,9 @@
 							data-testid="member-{member.displayName}"
 						>
 							<Avatar {member} size="md" />
-							<span class="max-w-32 truncate">{member.displayName}</span>
-							{#if data.points[member.id] !== undefined}
+							<!-- Bei Besuch keine Namen und keine Punkte -->
+							<span class={visitors ? 'sr-only' : 'max-w-32 truncate'}>{member.displayName}</span>
+							{#if data.points[member.id] !== undefined && !visitors}
 								<span
 									class="font-black tabular-nums {member.id === activeMember?.id
 										? 'text-canvas'
@@ -974,7 +1078,7 @@
 						<LogOut class="size-5" aria-hidden="true" />Abmelden
 					</button>
 				{/if}
-				{#if data.voice.enabled}
+				{#if data.voice.enabled && !cameraOff}
 					<VoiceControl
 						bind:this={voiceControl}
 						ontimer={(seconds: number, label: string, id?: string) =>
@@ -1187,6 +1291,51 @@
 		/>
 	{/if}
 </div>
+
+{#snippet partyScreen()}
+	<!-- Party: Kamera aus, nur Uhr, Timer, Ablauf und Witze -->
+	<section
+		class="flex grow flex-col items-center justify-center gap-10 rounded-[1.75rem] bg-surface p-10"
+		data-testid="party"
+		aria-label="Party"
+	>
+		<p class="text-[9rem] leading-none font-black tabular-nums" aria-hidden="true">{clock}</p>
+		<p class="flex items-center gap-3 text-3xl font-extrabold text-muted">
+			<PartyPopper class="size-9" aria-hidden="true" /> Party bis {data.company?.untilLabel}
+		</p>
+		<div class="flex flex-wrap justify-center gap-4">
+			{#each [5, 10, 15] as minutes (minutes)}
+				<button
+					type="button"
+					class="h-20 rounded-full bg-raised px-8 text-2xl font-extrabold active:scale-95"
+					onclick={() =>
+						voiceControl
+							? void voiceControl.ask(`Timer ${minutes} Minuten`)
+							: startTimer(minutes * 60, 'Timer', null, Date.now() + minutes * 60_000)}
+				>
+					⏱ {minutes} Min
+				</button>
+			{/each}
+			{#if voiceControl}
+				<button
+					type="button"
+					class="h-20 rounded-full bg-raised px-8 text-2xl font-extrabold active:scale-95"
+					onclick={() => void voiceControl?.ask('Was steht heute an?')}
+				>
+					📅 Ablauf
+				</button>
+				<button
+					type="button"
+					class="h-20 rounded-full bg-tile-yellow px-8 text-2xl font-extrabold text-on-tile active:scale-95"
+					onclick={() => void voiceControl?.ask('Erzähl einen Witz')}
+					data-testid="party-joke"
+				>
+					😄 Witz!
+				</button>
+			{/if}
+		</div>
+	</section>
+{/snippet}
 
 <style>
 	/*

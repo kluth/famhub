@@ -16,7 +16,7 @@ import { getWeather } from '#lib/server/weather.js';
 import { choreBoard, listRewards } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { eventsForDays } from '#lib/server/calendar.js';
-import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
+import { kioskViewer } from '#lib/server/secrets.js';
 import { mealsOn } from '#lib/server/meals.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 import { addDays } from '#lib/chores/schedule.js';
@@ -74,21 +74,21 @@ import {
 } from '#lib/server/together.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireDevice(event);
+	const { device, family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
 	event.depends(liveKey('meals'), liveKey('morning'), liveKey('turns'), liveKey('shopping'));
-	event.depends(liveKey('travel'), liveKey('health'), liveKey('together'));
+	event.depends(liveKey('travel'), liveKey('health'), liveKey('together'), liveKey('presence'));
 	// Schnellzugriff (?show=evening): frisch laden, damit auch „gerade vorbei“ stimmt
 	void event.url.searchParams.get('show');
 	const today = todayFor(family);
 	const [posts, weather, board, events, todayMeals, pickups, shopping] = await Promise.all([
-		listPosts(family.id, 24),
+		listPosts(family.id, 24, new Date(), kioskViewer(device, family)),
 		getWeather(family.latitude, family.longitude, family.timezone),
 		choreBoard(family.id, today),
-		eventsForDays(family, today, 2, KIOSK_VIEWER),
+		eventsForDays(family, today, 2, kioskViewer(device, family)),
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS)),
-		openPreview(family.id)
+		openPreview(family.id, 4, kioskViewer(device, family))
 	]);
 	const [morning, people, plan, changes, school, holidayFree, jar, turnList, pantry, absent] =
 		await Promise.all([
@@ -108,7 +108,7 @@ export const load: PageServerLoad = async (event) => {
 		listUntisLinks(family.id),
 		lessonsBetween(family.id, today, tomorrow),
 		listStops(family.id),
-		listParcels(family.id)
+		listParcels(family.id, kioskViewer(device, family))
 	]);
 	const sitter = babysitterActive(family.babysitterUntil);
 	const [meds, forecast, done, vacc, contacts] = await Promise.all([

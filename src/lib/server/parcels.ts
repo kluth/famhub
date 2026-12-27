@@ -5,6 +5,8 @@
  * nutzbare Schnittstelle – dort gibt es einen Link und „Ist da“ zum Abhaken.
  */
 import { and, asc, eq, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { canSee } from '#lib/presence.js';
+import type { Viewer } from '#lib/calendar/filters.js';
 import { DHL_API_URL } from '$app/env/private';
 import { db } from './db/index.js';
 import { families, members, parcels, type Parcel } from './db/schema.js';
@@ -60,12 +62,14 @@ async function dhlTrack(key: string, number: string): Promise<TrackResult | null
 	return parseDhl(await res.json());
 }
 
-export function listParcels(familyId: string) {
-	return db
+/** Ohne `viewer` alle (Abfrage beim Dienst); sonst ohne die, die vor ihm geheim sind */
+export async function listParcels(familyId: string, viewer?: Viewer) {
+	const rows = await db
 		.select()
 		.from(parcels)
 		.where(eq(parcels.familyId, familyId))
 		.orderBy(asc(parcels.createdAt));
+	return viewer ? rows.filter((p) => canSee(p, viewer)) : rows;
 }
 
 export type ParcelInput = {
@@ -96,7 +100,11 @@ export function parseParcelForm(form: FormData): ParcelInput {
 	};
 }
 
-export async function addParcel(familyId: string, addedBy: string | null, input: ParcelInput) {
+export async function addParcel(
+	familyId: string,
+	addedBy: string | null,
+	input: ParcelInput & { hiddenFrom?: string[] }
+) {
 	if (input.memberId) {
 		const [m] = await db
 			.select({ id: members.id })

@@ -1,4 +1,5 @@
 import { fail } from '@sveltejs/kit';
+import { companyMode, companyUntil, setCompany } from '#lib/server/company.js';
 import { and, eq } from 'drizzle-orm';
 import {
 	disguised,
@@ -7,7 +8,7 @@ import {
 	recognitionSummary
 } from '#lib/server/biometrics.js';
 import { noteText, parseLevel } from '#lib/biometrics.js';
-import { endOfLocalDay } from '#lib/time.js';
+import { endOfLocalDay, localTime } from '#lib/time.js';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { families, members, users, type Family } from '#lib/server/db/schema.js';
@@ -132,6 +133,13 @@ export const load: PageServerLoad = async (event) => {
 					disguiseUntil: disguised(family) ? family.disguiseUntil!.toISOString() : null,
 					health: await recognitionView(family)
 				}
+			: null,
+		/** Besuch oder Party am Tablet (P4) */
+		company: parent
+			? (() => {
+					const c = companyMode(family);
+					return c ? { mode: c.mode, until: localTime(c.until, family.timezone) } : null;
+				})()
 			: null,
 		/** KI über ein Abo (offizielle Programme der Anbieter); Anmeldungen verlassen den Server nie */
 		subscriptions: parent
@@ -312,6 +320,32 @@ export const actions: Actions = {
 			saved: on
 				? 'Verkleidungstag bis heute Abend: Das Gesicht meldet niemanden an.'
 				: 'Verkleidungstag beendet.'
+		};
+	},
+
+	/** „Wir haben Besuch“ / Party: bis zu einer Uhrzeit (heute oder nachts) */
+	company: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const mode = form.get('mode');
+		if (mode === 'end') {
+			await setCompany(family, 'visitors', null);
+			await setCompany(family, 'party', null);
+			return { saved: 'Besuch und Party beendet – das Tablet zeigt wieder alles.' };
+		}
+		if (mode !== 'visitors' && mode !== 'party') return fail(400, { error: 'Unbekannte Art.' });
+		const time = form.get('until');
+		const until = companyUntil(mode, family, {
+			time: typeof time === 'string' && /^\d{2}:\d{2}$/.test(time) ? time : null
+		});
+		await setCompany(family, mode === 'party' ? 'visitors' : 'party', null);
+		await setCompany(family, mode, until);
+		const at = localTime(until, family.timezone);
+		return {
+			saved:
+				mode === 'party'
+					? `Party bis ${at}: Kamera aus, das Tablet zeigt nur Uhr, Timer, Ablauf und Witze.`
+					: `Besuch bis ${at}: keine Namen, Medizin, Punkte, Abwesenheiten und Nachrichten am Tablet.`
 		};
 	},
 

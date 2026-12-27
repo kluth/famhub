@@ -11,11 +11,24 @@ import {
 	setPinned
 } from '#lib/server/posts.js';
 import { formFail, raw } from '#lib/server/validation.js';
+import { memberViewer } from '#lib/calendar/filters.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { publicMember } from '#lib/server/public.js';
+import { mayKeepPrivate, parseSecret } from '#lib/server/secrets.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('posts'));
-	return { posts: await listPosts(family.id, 50, new Date(), member.id) };
+	const [posts, familyMembers] = await Promise.all([
+		listPosts(family.id, 50, new Date(), memberViewer(member.id)),
+		listFamilyMembers(family.id)
+	]);
+	return {
+		posts,
+		me: member.id,
+		members: familyMembers.map(publicMember),
+		allowPrivate: mayKeepPrivate(member, family)
+	};
 };
 
 export const actions: Actions = {
@@ -25,7 +38,15 @@ export const actions: Actions = {
 		try {
 			const photo = await readPostPhoto(form);
 			const input = parsePostForm(form, family.timezone, new Date(), !!photo);
-			await createPost({ familyId: family.id, authorMemberId: member.id, ...input, photo });
+			const memberIds = (await listFamilyMembers(family.id)).map((m) => m.id);
+			const secret = parseSecret(form, { me: member, memberIds, family, allowPrivate: true });
+			await createPost({
+				familyId: family.id,
+				authorMemberId: member.id,
+				...input,
+				...secret,
+				photo
+			});
 			return { created: true };
 		} catch (e) {
 			return formFail(e);

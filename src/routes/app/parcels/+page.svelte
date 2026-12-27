@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SecretPicker from '#lib/components/SecretPicker.svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import type { SubmitFunction } from '$app/forms';
@@ -132,6 +133,7 @@
 			</label>
 		</div>
 		{#if at === 'add'}{@render feedback(['number'])}{/if}
+		<SecretPicker members={data.people} me={data.me} />
 		<button class="btn-primary w-full sm:w-auto sm:self-start">Hinzufügen</button>
 	</form>
 </section>

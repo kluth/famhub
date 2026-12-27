@@ -17,6 +17,9 @@
 		createdAt: Date;
 		author: { displayName: string; avatar: string; color: string } | null;
 		photo?: { width: number; height: number } | null;
+		/** Geheim vor jemandem bzw. nur für die schreibende Person */
+		secret?: boolean;
+		private?: boolean;
 	};
 
 	let {
@@ -90,6 +93,11 @@
 		>
 			<Pin class="size-4" aria-hidden="true" /><span class="sr-only">Angeheftet</span>
 		</span>
+	{/if}
+	{#if post.private || post.secret}
+		<p class="text-sm font-semibold" data-testid="note-secret">
+			{post.private ? '🔒 Nur für dich' : '🤫 Geheim'}
+		</p>
 	{/if}
 	{#if post.showAt}
 		<p class="text-sm font-semibold" data-testid="note-scheduled">

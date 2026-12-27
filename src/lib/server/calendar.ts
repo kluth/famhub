@@ -9,6 +9,7 @@ import { pushSoon } from './calendar-sync.js';
 import { FormError, raw } from './validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { startOfLocalDay, zonedToUtc } from '#lib/time.js';
+import { canSee } from '#lib/presence.js';
 import {
 	filterApplies,
 	isVisible,
@@ -78,8 +79,8 @@ export async function listEvents(familyId: string, from: Date, to: Date, viewer?
 	]);
 	return rows.flatMap(({ ownerId, ...event }) => {
 		const target = { title: event.title, ownerId };
-		if (viewer && !isVisible(target, filters, viewer)) return [];
-		return [{ ...event, onlyFor: privateOwner(target, filters) }];
+		if (viewer && (!isVisible(target, filters, viewer) || !canSee(event, viewer))) return [];
+		return [{ ...event, onlyFor: event.privateTo ?? privateOwner(target, filters) }];
 	});
 }
 
@@ -107,6 +108,8 @@ function queryEvents(familyId: string, from: Date, to: Date) {
 			startAt: events.startAt,
 			endAt: events.endAt,
 			memberIds: events.memberIds,
+			hiddenFrom: events.hiddenFrom,
+			privateTo: events.privateTo,
 			recurring: events.recurring,
 			pending: events.dirty,
 			calendarColor: calendars.color,
@@ -144,6 +147,7 @@ export async function getEvent(familyId: string, id: string, viewer?: Viewer) {
 	if (viewer) {
 		const filters = await listFilters(familyId);
 		if (!isVisible({ title: row.event.title, ownerId: row.ownerId }, filters, viewer)) return null;
+		if (!canSee(row.event, viewer)) return null;
 	}
 	return { event: row.event, calendar: row.calendar };
 }
@@ -159,6 +163,10 @@ export type EventInput = {
 	startAt: Date;
 	endAt: Date;
 	memberIds: string[];
+	/** Geheim vor diesen Personen */
+	hiddenFrom?: string[];
+	/** Nur für diese Person */
+	privateTo?: string | null;
 };
 
 /** Formular → Termin. Uhrzeiten gelten in der Zeitzone der Familie. */

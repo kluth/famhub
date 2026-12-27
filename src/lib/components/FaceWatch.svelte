@@ -8,24 +8,36 @@
 	import Camera from '@lucide/svelte/icons/camera';
 	import CameraOff from '@lucide/svelte/icons/camera-off';
 	import { cameraError } from '#lib/camera.js';
-	import { loadFaceEngine } from '#lib/face/engine.js';
+	import { detectFaces, loadFaceEngine } from '#lib/face/engine.js';
 	import { checkShot } from '#lib/face/quality.js';
+	import { isNear } from '#lib/presence.js';
 
 	let {
 		paused,
 		onseen,
-		onpresence
+		onpresence,
+		onfaces,
+		group = false,
+		onoff
 	}: {
 		paused: boolean;
 		/** Merkmale prüfen lassen; liefert, wie lange danach Ruhe ist (ms) */
 		onseen: (vectors: number[][]) => Promise<number>;
 		/** Irgendjemand ist vor der Kamera (z. B. Bildschirmschoner beenden) */
 		onpresence?: () => void;
+		/** Alle Gesichter im Bild, etwa alle 3 Sekunden (auch leer) – für „Wer ist im Raum?“ */
+		onfaces?: (faces: { embedding: number[]; near: boolean }[]) => void;
+		/** Mehrere im Raum: nur wer nah dran ist, wird persönlich erkannt und angemeldet */
+		group?: boolean;
+		/** Antippen schaltet Kamera und Mikro aus */
+		onoff?: () => void;
 	} = $props();
 
 	const PROBES = 3;
 	/** Wie oft ohne Gesicht nachgeschaut wird */
 	const IDLE_MS = 900;
+	/** So oft geht die Anwesenheit an den Server */
+	const PRESENCE_MS = 3000;
 	/** Nach einem Fehler (Kamera belegt, keine Erlaubnis) später erneut versuchen */
 	const RETRY_MS = 60_000;
 
@@ -69,17 +81,31 @@
 					const engine = await loadFaceEngine();
 					phase = 'watching';
 					let shots: number[][] = [];
+					/** Bis dahin keine Anmeldung (nach einer Begrüßung), Anwesenheit läuft weiter */
+					let quietUntil = 0;
+					let reportedAt = 0;
 					while (!stopped) {
-						const shot = video ? await engine.detect(video).catch(() => null) : null;
+						const faces = video ? await detectFaces(engine, video).catch(() => []) : [];
 						if (stopped) return;
+						const now = Date.now();
+						if (onfaces && now - reportedAt >= PRESENCE_MS) {
+							reportedAt = now;
+							onfaces(
+								faces.map((f) => ({ embedding: f.embedding, near: isNear(f.box[2], f.width) }))
+							);
+						}
+						const shot = faces[0];
 						if (!shot) {
 							shots = [];
 							await sleep(IDLE_MS);
 							continue;
 						}
 						onpresence?.();
-						if (!checkShot(shot).ok) {
-							await sleep(300);
+						// Am Tisch: nur wer nah ans Tablet kommt, bekommt seine eigene Ansicht
+						const personal = !group || isNear(shot.box[2], shot.width);
+						if (now < quietUntil || !personal || !checkShot(shot).ok) {
+							shots = [];
+							await sleep(now < quietUntil ? PRESENCE_MS : 300);
 							continue;
 						}
 						shots.push(shot.embedding);
@@ -89,7 +115,7 @@
 						}
 						const pause = await onseen(shots).catch(() => 30_000);
 						shots = [];
-						await sleep(pause);
+						quietUntil = Date.now() + pause;
 					}
 				} catch (e) {
 					release();
@@ -109,8 +135,9 @@
 	});
 </script>
 
-<!-- Klein und unscheinbar, aber sichtbar: Alle sollen wissen, dass die Kamera an ist -->
-<span
+<!-- Klein, aber gut sichtbar: Alle sollen wissen, dass die Kamera an ist. Antippen schaltet sie aus. -->
+<button
+	type="button"
 	class="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm {phase ===
 	'error'
 		? 'text-warn'
@@ -118,6 +145,8 @@
 	title={phase === 'error' ? problem : 'Die Kamera erkennt, wer vorbeikommt, und sagt Hallo.'}
 	data-testid="face-watch"
 	data-state={paused || hidden ? 'paused' : phase}
+	disabled={!onoff}
+	onclick={() => onoff?.()}
 >
 	{#if phase === 'error' || paused}
 		<CameraOff class="size-4" aria-hidden="true" />
@@ -128,10 +157,12 @@
 		{phase === 'error' ? 'Kamera aus' : paused ? 'Kamera pausiert' : 'Kamera an'}<span
 			class="sr-only"
 		>
-			: {phase === 'error' ? problem : 'erkennt, wer vorbeikommt'}
+			: {phase === 'error' ? problem : 'erkennt, wer vorbeikommt'}{onoff
+				? ' – antippen: Kamera und Mikro eine Stunde aus'
+				: ''}
 		</span>
 	</span>
-</span>
+</button>
 <!-- Das Videobild selbst bleibt unsichtbar; ganz ausgeblendet liefern manche Browser keine Bilder -->
 <video
 	bind:this={video}

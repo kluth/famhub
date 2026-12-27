@@ -1,4 +1,7 @@
 import { error, type RequestEvent } from '@sveltejs/kit';
+import { canSee } from '#lib/presence.js';
+import type { Viewer } from '#lib/calendar/filters.js';
+import { listFamilyMembers } from './families.js';
 import { FormError, formFail, raw } from './validation.js';
 import * as shopping from './shopping.js';
 import type { Family } from './db/schema.js';
@@ -41,6 +44,18 @@ function listForm(form: FormData) {
 export { LIST_ICONS };
 
 /** Gemeinsame Formular-Aktionen für App und Tablet. */
+/** „Geheim vor …“ aus dem Bearbeiten-Dialog (nie vor sich selbst) */
+async function secretFor(a: ShoppingActor, form: FormData) {
+	const ids = new Set((await listFamilyMembers(a.familyId)).map((m) => m.id));
+	return [
+		...new Set(
+			form
+				.getAll('hiddenFrom')
+				.filter((v): v is string => typeof v === 'string' && ids.has(v) && v !== a.memberId)
+		)
+	];
+}
+
 export function shoppingActions(
 	actor: (event: RequestEvent) => Promise<ShoppingActor> | ShoppingActor
 ) {
@@ -96,7 +111,8 @@ export function shoppingActions(
 					name: raw(form, 'name'),
 					quantity: raw(form, 'quantity'),
 					category: raw(form, 'category'),
-					price
+					price,
+					...(form.has('secretShown') && a.memberId ? { hiddenFrom: await secretFor(a, form) } : {})
 				});
 				if (!ok) throw new FormError('Artikel nicht gefunden.');
 				if (form.has('aliases')) {
@@ -223,7 +239,11 @@ export function shoppingActions(
 /** Lädt Listen, gewählte Liste, Artikel und Vorschläge. */
 type ShoppingFamily = Pick<Family, 'id' | 'timezone' | 'offersZip' | 'offersRetailers'>;
 
-export async function loadShopping(family: ShoppingFamily, selected: string | null) {
+export async function loadShopping(
+	family: ShoppingFamily,
+	selected: string | null,
+	viewer: Viewer
+) {
 	const familyId = family.id;
 	const lists = await shopping.listLists(familyId);
 	const current =
@@ -231,13 +251,15 @@ export async function loadShopping(family: ShoppingFamily, selected: string | nu
 		(await shopping.getList(familyId, lists[0].id));
 	if (!current) error(404, 'Liste nicht gefunden.');
 	const today = todayFor(family);
-	const [items, suggestions, restock, pantry, picnic] = await Promise.all([
+	const [allItems, suggestions, restock, pantry, picnic] = await Promise.all([
 		shopping.listItems(familyId, current.id),
 		shopping.suggestions(familyId, current.id),
 		shopping.restockSuggestions(familyId, family.timezone),
 		listPantry(familyId),
 		getPicnicAccount(familyId)
 	]);
+	// „Geheim vor …“: wer es nicht sehen soll, bekommt den Artikel gar nicht erst
+	const items = allItems.filter((i) => canSee(i, viewer));
 	const restockKeys = new Set(restock.map((r) => r.key));
 	const picnicReady = !!picnic && !picnic.pending2fa && !picnic.lastError;
 	// Andere Namen für die Suche bei Picnic: zeigen und fehlende im Hintergrund ergänzen

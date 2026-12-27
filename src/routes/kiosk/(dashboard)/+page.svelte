@@ -93,13 +93,16 @@
 	 */
 	const tiles = $derived.by(() => {
 		const list: { key: TileKey; shape?: TileShape }[] = [{ key: 'focus', shape: 'wide' }];
-		if (shows('board')) list.push({ key: 'board', shape: 'tall' });
+		// Besuch: keine Nachrichten, Punkte, Abwesenheiten (Familie) und Medizin
+		const company = data.visitors;
+		if (shows('board') && !company) list.push({ key: 'board', shape: 'tall' });
 		if (eventsShown) list.push({ key: 'events' });
 		list.push({ key: 'chores' }, { key: 'shopping' }, { key: 'meals' });
 		if (myTurns.length) list.push({ key: 'turns' });
 		if (shows('weather')) list.push({ key: 'weather' });
-		list.push({ key: 'rewards' }, { key: 'family' }, { key: 'garden' });
-		if (data.health) list.push({ key: 'health' });
+		if (!company) list.push({ key: 'rewards' }, { key: 'family' });
+		list.push({ key: 'garden' });
+		if (data.health && !company) list.push({ key: 'health' });
 		if (data.travel.school) list.push({ key: 'school' });
 		if (data.travel.unterwegs) list.push({ key: 'unterwegs' });
 		return list;
@@ -341,14 +344,15 @@
 		school: data.school,
 		departures: data.departures,
 		parcels: data.parcels,
-		doses: data.doses,
-		discreet: !ctx.activeMember && !data.babysitter,
+		// Besuch: keine Medizin, keine Sprachnachrichten
+		doses: data.visitors ? [] : data.doses,
+		discreet: data.visitors || (!ctx.activeMember && !data.babysitter),
 		uv: data.uv,
 		pollen: data.pollen,
 		checkups: data.checkups,
 		vaccines: data.vaccines,
 		polls: data.polls,
-		voice: data.voice,
+		voice: data.visitors ? null : data.voice,
 		outing: data.outing,
 		memory: data.memory
 	});

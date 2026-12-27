@@ -581,6 +581,49 @@
 		</section>
 	{/if}
 
+	{#if data.company !== undefined && data.signin}
+		<section class="scroll-mt-20 space-y-3 card" id="besuch" data-testid="company-settings">
+			<h3 class="text-lg font-bold">Besuch &amp; Party am Tablet</h3>
+			<p class="text-sm text-muted">
+				<strong>Besuch:</strong> keine Namen, Medizin, Punkte, Abwesenheiten und Nachrichten am
+				Tablet. <strong>Party:</strong> Kamera aus, nur Uhr, Timer, Ablauf und Witze. Am Tablet geht das
+				auch mit „Wir haben Besuch“ oder „Party bis 23 Uhr“. Kommen Unbekannte vor die Kamera, blendet
+				das Tablet Privates von selbst aus.
+			</p>
+			{#if data.company}
+				<p class="text-sm" data-testid="company-on">
+					{data.company.mode === 'party' ? 'Party' : 'Besuch'} bis {data.company.until}.
+				</p>
+			{/if}
+			<form
+				method="POST"
+				action="?/company"
+				{@attach enhanced(keep('company'))}
+				class="flex flex-wrap items-end gap-3"
+			>
+				<label class="flex flex-col gap-1 text-sm">
+					<span>Art</span>
+					<select name="mode" class="input" data-testid="company-mode">
+						<option value="visitors">Besuch</option>
+						<option value="party">Party</option>
+					</select>
+				</label>
+				<label class="flex flex-col gap-1 text-sm">
+					<span>Bis (Uhrzeit, leer = 3 Std. / Party bis 1 Uhr)</span>
+					<input type="time" name="until" class="input" />
+				</label>
+				<button class="btn-secondary">Starten</button>
+			</form>
+			{#if data.company}
+				<form method="POST" action="?/company" {@attach enhanced(keep('company'))}>
+					<input type="hidden" name="mode" value="end" />
+					<button class="btn-secondary" data-testid="company-end">Beenden</button>
+				</form>
+			{/if}
+			{@render feedback('company')}
+		</section>
+	{/if}
+
 	<section class="card">
 		<form method="POST" action="?/voice" {@attach enhanced(keep('voice'))} class="space-y-4">
 			<h3 class="text-lg font-bold">Sprachsteuerung am Tablet</h3>

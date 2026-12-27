@@ -13,8 +13,13 @@ export type FilterScope = (typeof FILTER_SCOPES)[number];
 
 export type CalendarFilter = { memberId: string; pattern: string; scope: FilterScope };
 
-/** Wer schaut? Das Tablet oder ein bestimmtes Familienmitglied in der App. */
-export type Viewer = { kind: 'kiosk' } | { kind: 'member'; memberId: string };
+/**
+ * Wer schaut? Das Tablet oder ein bestimmtes Familienmitglied in der App. Am Tablet zählt für
+ * „Geheim vor …“ und Privates, wer angemeldet ist und wer im Raum steht (ohne Angabe: niemand).
+ */
+export type Viewer =
+	| { kind: 'kiosk'; activeId?: string | null; present?: readonly string[]; strangers?: boolean }
+	| { kind: 'member'; memberId: string };
 
 /** Was die Regeln von einem Termin brauchen */
 export type FilterTarget = {

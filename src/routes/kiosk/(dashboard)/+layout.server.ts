@@ -20,7 +20,9 @@ import { babysitterActive } from '#lib/health.js';
 import { eveningPlansFor, togetherFlags } from '#lib/server/together.js';
 import { morningFor } from '#lib/server/morning.js';
 import { eventsForDays } from '#lib/server/calendar.js';
-import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
+import { kioskViewer } from '#lib/server/secrets.js';
+import { companyMode } from '#lib/server/company.js';
+import { localTime } from '#lib/time.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -36,7 +38,8 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('travel'),
 		liveKey('health'),
 		liveKey('together'),
-		liveKey('morning')
+		liveKey('morning'),
+		liveKey('presence')
 	);
 	const today = todayFor(family);
 	const [
@@ -58,7 +61,7 @@ export const load: LayoutServerLoad = async (event) => {
 		listLists(family.id),
 		choreBoard(family.id, today),
 		balances(family.id),
-		upcomingFor(family, 30),
+		upcomingFor(family, 30, kioskViewer(device, family)),
 		photoCount(family.id),
 		readyMembers(family, 'face'),
 		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([]),
@@ -68,7 +71,7 @@ export const load: LayoutServerLoad = async (event) => {
 	]);
 	// Schnellzugriff: Fenster für Morgen und Abend (welche gerade dran sind, rechnet das Tablet)
 	const [morning, evening, meds] = await Promise.all([
-		eventsForDays(family, today, 1, KIOSK_VIEWER).then((events) =>
+		eventsForDays(family, today, 1, kioskViewer(device, family)).then((events) =>
 			morningFor(family, today, events, null)
 		),
 		eveningPlansFor(family),
@@ -81,8 +84,26 @@ export const load: LayoutServerLoad = async (event) => {
 	// Verbindungswächter: kleiner Punkt in der Kopfzeile, wenn etwas gestört ist
 	const connections = statusText(await connectionIssues(family).catch(() => []));
 
+	const now = new Date();
+	const company = companyMode(family, now);
+	const viewer = kioskViewer(device, family, now);
 	return {
 		device: { id: device.id, name: device.name },
+		/** Besuch oder Party (P4) */
+		company: company && {
+			mode: company.mode,
+			until: company.until.toISOString(),
+			untilLabel: localTime(company.until, family.timezone)
+		},
+		/** Kamera und Mikro aus bis … */
+		cameraOffUntil:
+			device.cameraOffUntil && device.cameraOffUntil > now
+				? device.cameraOffUntil.toISOString()
+				: null,
+		/** Wer gerade im Raum ist (laut Kamera) */
+		present: viewer.kind === 'kiosk' ? (viewer.present ?? []) : [],
+		/** Besuch oder Unbekannte im Raum: Privates ausblenden */
+		visitors: company?.mode !== 'party' && viewer.kind === 'kiosk' && !!viewer.strangers,
 		connections,
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),

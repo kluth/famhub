@@ -16,7 +16,11 @@ import { balances, choreBoard, completeChore, type BoardChore } from '../chores.
 import { addItem, listItems, listLists } from '../shopping.js';
 import { mealsOn } from '../meals.js';
 import { eventsForDays } from '../calendar.js';
-import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
+import type { Viewer } from '#lib/calendar/filters.js';
+import { canSee } from '#lib/presence.js';
+import { kioskViewer } from '../secrets.js';
+import { companyUntil, setCompany } from '../company.js';
+import { privacyText, setCameraOff } from '../presence.js';
 import { pickupsBetween } from '../waste.js';
 import { listCountdowns, specialSources } from '../special-days.js';
 import { getWeather } from '../weather.js';
@@ -115,6 +119,8 @@ type Ctx = {
 	activeMember: Member | null;
 	/** Wie die angemeldete Person am Tablet erkannt wurde (pin, face, …) */
 	activeVia: string | null;
+	/** Wer vor dem Tablet steht – für „Geheim vor …“ in Antworten */
+	viewer: Viewer;
 	/** An der Stimme erkannt (nur wenn eingelernt und sicher) */
 	voiceSpeaker: Member | null;
 	deviceId: string;
@@ -137,7 +143,9 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listLists(family.id),
-		listCountdowns(family.id),
+		listCountdowns(family.id).then((list) =>
+			list.filter((c) => canSee(c, kioskViewer(device, family)))
+		),
 		getKioskMember(device),
 		aiAccess(family),
 		listTurns(family.id, today)
@@ -150,6 +158,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		lists,
 		activeMember,
 		activeVia: device.activeMemberVia ?? null,
+		viewer: kioskViewer(device, family),
 		voiceSpeaker: null,
 		deviceId: device.id,
 		ai,
@@ -232,6 +241,10 @@ async function record(
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
+	'company',
+	'camera',
+	'privacy',
+	'speaker.fix',
 	'advent',
 	'hunt',
 	'wichtel',
@@ -254,6 +267,17 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'rules',
 	'tally',
 	'undo'
+]);
+/** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
+const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
+	'points',
+	'absence',
+	'absence.end',
+	'tally',
+	'gifts.missing',
+	'wichtel',
+	'ask',
+	'jar'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -419,6 +443,12 @@ async function runIntent(
 	const askSpeaker = () =>
 		reply('Wer bist du? Sag bitte deinen Namen.', { pending: { need: 'speaker', intent } });
 
+	// Besuch oder Party: nichts Persönliches laut sagen (Punkte, Abwesenheiten, Strichliste, Wissen)
+	const company = ctx.viewer.kind === 'kiosk' && ctx.viewer.strangers;
+	if (company && COMPANY_QUIET.has(intent.kind)) {
+		return reply('Gerade ist Besuch da – das sage ich lieber später oder in der App.');
+	}
+
 	switch (intent.kind) {
 		case 'help': {
 			const child = ctx.members.find((m) => m.role === 'child')?.displayName ?? 'Emma';
@@ -484,7 +514,7 @@ async function runIntent(
 
 		case 'agenda': {
 			const date = addDays(today, intent.day);
-			const events = await eventsForDays(family, date, 1, KIOSK_VIEWER);
+			const events = await eventsForDays(family, date, 1, ctx.viewer);
 			const when = dayWords(intent.day, today);
 			const When = when.charAt(0).toUpperCase() + when.slice(1);
 			if (events.length === 0) return reply(`${When} steht nichts im Kalender.`);
@@ -590,6 +620,7 @@ async function runIntent(
 				const undoId = await record(ctx, doer, 'chores', `${chore.title} abgehakt`, {
 					type: 'chore.undo',
 					completionId: result.completionId,
+					choreId: chore.id,
 					day: today
 				});
 				return reply(
@@ -653,7 +684,9 @@ async function runIntent(
 		case 'shopping.read': {
 			const list = ctx.lists.find((l) => l.id === intent.listId) ?? ctx.lists[0];
 			if (!list) return reply('Es gibt noch keine Einkaufsliste.');
-			const open = (await listItems(family.id, list.id)).filter((i) => !i.checked);
+			const open = (await listItems(family.id, list.id)).filter(
+				(i) => !i.checked && canSee(i, ctx.viewer)
+			);
 			if (open.length === 0) return reply(`Auf der Liste ${list.name} steht gerade nichts.`);
 			const names = open.slice(0, 6).map((i) => (i.quantity ? `${i.quantity} ${i.name}` : i.name));
 			const more = open.length > 6 ? ` und ${open.length - 6} weitere Sachen` : '';
@@ -867,6 +900,76 @@ async function runIntent(
 				throw e;
 			}
 			return reply(`Okay, zurückgenommen: ${last.summary}.`);
+		}
+
+		case 'company': {
+			const who = speaker ?? ctx.activeMember;
+			const parent =
+				who?.role === 'parent' &&
+				mayActByVoice(who, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia);
+			const label = intent.mode === 'party' ? 'Party' : 'Besuch';
+			if (!intent.on) {
+				// Wieder alles zeigen: nur Eltern (sonst sieht der Besuch gleich alles)
+				if (!parent) return reply(`${label} beenden können nur Mama oder Papa.`);
+				await setCompany(family, intent.mode, null);
+				return reply(
+					intent.mode === 'party'
+						? 'Party vorbei. Die Kamera ist wieder an.'
+						: 'Okay, der Besuch ist weg. Ich zeige wieder alles.'
+				);
+			}
+			const until = companyUntil(intent.mode, family, { time: intent.time, hours: intent.hours });
+			await setCompany(family, intent.mode, until);
+			const at = timeWords(localTime(until, family.timezone));
+			return reply(
+				intent.mode === 'party'
+					? `Party! Die Kamera ist aus, ich zeige nur Uhr, Timer, Ablauf und Witze – bis ${at}.`
+					: `Okay, Besuchsmodus bis ${at}. Ich zeige keine Namen, Medizin, Punkte, Abwesenheiten und Nachrichten.`
+			);
+		}
+
+		case 'camera': {
+			await setCameraOff(ctx.deviceId, family.id, intent.off ? intent.minutes : 0);
+			if (!intent.off) return reply('Die Kamera ist wieder an.');
+			const hours = intent.minutes / 60;
+			return reply(
+				`Kamera und Mikro sind ${hours === 1 ? 'eine Stunde' : `${String(hours).replace('.', ',')} Stunden`} aus. Zum Einschalten unten auf „Kamera aus“ tippen.`
+			);
+		}
+
+		case 'privacy':
+			return reply(privacyText(family, { ai: !!ctx.ai }));
+
+		case 'speaker.fix': {
+			const target = nameOf(ctx, intent.memberId);
+			if (!target) return reply('Wen meinst du?', { understood: false });
+			const last = await lastVoiceChange(family.id, ctx.deviceId);
+			const undo = last?.undo;
+			if (!last || undo?.type !== 'chore.undo' || !undo.choreId) {
+				return reply(`Okay, ${target.displayName}. Beim nächsten Mal achte ich auf deine Stimme.`);
+			}
+			if (last.memberId === target.id) {
+				return reply(`Das steht schon bei ${target.displayName}.`);
+			}
+			try {
+				await undoChange(family, last.id, null);
+				const result = await completeChore({
+					familyId: family.id,
+					choreId: undo.choreId,
+					actor: target,
+					date: undo.day
+				});
+				await record(ctx, target, 'chores', `${last.summary} (umgebucht)`, {
+					type: 'chore.undo',
+					completionId: result.completionId,
+					choreId: undo.choreId,
+					day: undo.day
+				});
+			} catch (e) {
+				if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+				throw e;
+			}
+			return reply(`Okay, umgebucht: Das zählt jetzt für ${target.displayName}.`);
 		}
 
 		case 'unknown':

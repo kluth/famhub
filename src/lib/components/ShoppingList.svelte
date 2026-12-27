@@ -10,6 +10,7 @@
 	import { groupItems } from '#lib/shopping/group.js';
 	import { pwa } from '#lib/pwa/client.svelte.js';
 	import { applyPending, PENDING_PREFIX, type ShopItem } from '#lib/pwa/outbox.js';
+	import SecretPicker from './SecretPicker.svelte';
 	import { formatCents, validUntil } from '#lib/shopping/offers.js';
 	import { rhythmText } from '#lib/shopping/restock.js';
 	import { itemKey } from '#lib/shopping/parse.js';
@@ -45,6 +46,7 @@
 		offers = null,
 		picnicPrices = null,
 		aliases = null,
+		secret = null,
 		submit: makeSubmit
 	}: {
 		list: { id: string; categoryOrder: string[] };
@@ -58,6 +60,11 @@
 		prices?: Record<string, Price>;
 		total?: ReturnType<typeof priceTotal> | null;
 		offers?: { enabled: boolean; loading: boolean; today: string } | null;
+		/** In der App: „Geheim vor …“ im Bearbeiten-Dialog */
+		secret?: {
+			me: string;
+			members: { id: string; displayName: string; avatar: string; color: string }[];
+		} | null;
 		/** Picnic verbunden: Preise kommen von dort (Standard), Angebote stehen extra */
 		picnicPrices?: { enabled: boolean; loading: boolean } | null;
 		/** Andere Namen je Artikel (Schlüssel: itemKey) – nur mit Picnic oder Angeboten, sonst null */
@@ -276,6 +283,9 @@
 						{item.name}
 						{#if item.quantity}
 							<span class="text-muted">· {item.quantity}</span>
+						{/if}
+						{#if item.hiddenFrom?.length}
+							<span class="text-sm text-warn" data-testid="item-secret">· geheim</span>
 						{/if}
 					</span>
 				</button>
@@ -587,6 +597,14 @@
 				</div>
 			{:else if editPrice?.offer}
 				{@render offerBox(editPrice.offer)}
+			{/if}
+			{#if secret}
+				<input type="hidden" name="secretShown" value="1" />
+				<SecretPicker
+					members={secret.members}
+					me={secret.me}
+					hiddenFrom={editItem.hiddenFrom ?? []}
+				/>
 			{/if}
 			<fieldset>
 				<legend class="label">Kategorie (wird für nächstes Mal gemerkt)</legend>

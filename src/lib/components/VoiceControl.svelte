@@ -34,6 +34,11 @@
 		clean: () => onclean?.()
 	});
 
+	/** Wie gesprochen: z. B. „Erzähl einen Witz“ vom Party-Bildschirm */
+	export function ask(text: string) {
+		return voice.sendText(text);
+	}
+
 	/** Von außen etwas ansagen lassen (Morgen-Ansage, Timer abgelaufen) */
 	export function announce(text: string) {
 		return voice.announce(text);

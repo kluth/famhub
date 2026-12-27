@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhanced } from '#lib/forms.js';
+	import SecretPicker from '#lib/components/SecretPicker.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import {
 		COUNTDOWN_ICONS,
@@ -158,6 +159,7 @@
 					{/each}
 				</div>
 			</fieldset>
+			<SecretPicker members={data.members} me={data.me} />
 			<button class="btn-primary w-full sm:w-auto">Speichern</button>
 		</form>
 	</section>

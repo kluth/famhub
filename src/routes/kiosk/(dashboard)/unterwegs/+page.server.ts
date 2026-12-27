@@ -5,11 +5,15 @@ import { listParcels } from '#lib/server/parcels.js';
 import { todayFor } from '#lib/server/today.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { liveKey } from '#lib/live-topics.js';
+import { kioskViewer } from '#lib/server/secrets.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireDevice(event);
-	event.depends(liveKey('travel'));
-	const [stops, parcels] = await Promise.all([listStops(family.id), listParcels(family.id)]);
+	const { device, family } = requireDevice(event);
+	event.depends(liveKey('travel'), liveKey('presence'));
+	const [stops, parcels] = await Promise.all([
+		listStops(family.id),
+		listParcels(family.id, kioskViewer(device, family))
+	]);
 	const today = todayFor(family);
 	return {
 		today,

@@ -296,6 +296,7 @@
 		offers={data.offers}
 		picnicPrices={data.picnicPrices}
 		aliases={data.aliases}
+		secret={data.secret}
 		{submit}
 	/>
 </section>

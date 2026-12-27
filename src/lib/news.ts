@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Geheim vor …, Besuch und Party',
+		text: 'Termine, Countdowns, Einkauf, Pakete und Notizen lassen sich vor einzelnen Personen verbergen – das Tablet zeigt sie nur, wenn ausschließlich Eingeweihte davorstehen. Unter Einstellungen → Besuch & Party (oder „Wir haben Besuch“) blendet das Tablet Privates aus; bei der Party ist die Kamera aus. „Kamera aus“ und „Was speicherst du?“ versteht es auch.',
+		href: '/app/settings#besuch'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Gäste: Oma, Opa und die Babysitterin',
 		text: 'Unter Mitglieder → Gäste legt ihr Besuch mit Enddatum an. Per QR-Code kommt FamHub auf ihr Handy – mit Einkauf, Kalender, Medizin, Abendroutine und Bringen & Abholen, aber ohne Geld, Fristen oder Einstellungen. Am Ende ist alles gelöscht. Außerdem: Am Gesicht allein ändert das Tablet nichts für Eltern.',
 		href: '/app/members'

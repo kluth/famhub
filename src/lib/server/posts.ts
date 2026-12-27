@@ -1,4 +1,6 @@
 import { and, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm';
+import { canSee } from '#lib/presence.js';
+import type { Viewer } from '#lib/calendar/filters.js';
 import { db } from './db/index.js';
 import { members, postPhotos, posts, type Member, type NoteColor } from './db/schema.js';
 import { publish } from './events.js';
@@ -80,15 +82,16 @@ export async function readPostPhoto(form: FormData): Promise<PostPhotoInput | nu
 const photoLimiter = new RateLimiter(60, 60 * 60_000);
 
 /**
- * Pinnwand: zeitversetzte Nachrichten sieht vor ihrem Termin nur, wer sie geschrieben hat
- * (`viewerId`) – am Tablet niemand.
+ * Pinnwand: zeitversetzte Nachrichten sieht vor ihrem Termin nur, wer sie geschrieben hat – am
+ * Tablet niemand. „Geheim vor …“ und „Nur für mich“ gelten wie überall (`canSee`).
  */
 export async function listPosts(
 	familyId: string,
 	limit = 50,
 	now = new Date(),
-	viewerId: string | null = null
+	viewer: Viewer = { kind: 'kiosk' }
 ) {
+	const viewerId = viewer.kind === 'member' ? viewer.memberId : null;
 	const rows = await db
 		.select({
 			post: posts,
@@ -115,20 +118,25 @@ export async function listPosts(
 			)
 		)
 		.orderBy(desc(posts.pinned), desc(posts.createdAt))
-		.limit(limit);
+		.limit(limit + 20);
 
-	return rows.map(({ post, author, photo }) => ({
-		id: post.id,
-		text: post.text,
-		color: post.color,
-		pinned: post.pinned,
-		expiresAt: post.expiresAt,
-		/** Noch nicht sichtbar: erscheint dann (nur für die Person, die sie geschrieben hat) */
-		showAt: post.showAt && post.showAt > now ? post.showAt : null,
-		createdAt: post.createdAt,
-		author: author?.id ? author : null,
-		photo: photo?.postId ? { width: photo.width, height: photo.height } : null
-	}));
+	return rows
+		.filter(({ post }) => canSee(post, viewer))
+		.slice(0, limit)
+		.map(({ post, author, photo }) => ({
+			id: post.id,
+			text: post.text,
+			color: post.color,
+			pinned: post.pinned,
+			expiresAt: post.expiresAt,
+			/** Noch nicht sichtbar: erscheint dann (nur für die Person, die sie geschrieben hat) */
+			showAt: post.showAt && post.showAt > now ? post.showAt : null,
+			createdAt: post.createdAt,
+			author: author?.id ? author : null,
+			photo: photo?.postId ? { width: photo.width, height: photo.height } : null,
+			secret: post.hiddenFrom.length > 0,
+			private: !!post.privateTo
+		}));
 }
 
 export type PublicPost = Awaited<ReturnType<typeof listPosts>>[number];
@@ -141,6 +149,8 @@ export async function createPost(input: {
 	expiresAt: Date | null;
 	showAt?: Date | null;
 	photo?: PostPhotoInput | null;
+	hiddenFrom?: string[];
+	privateTo?: string | null;
 }) {
 	const { photo, ...values } = input;
 	if (photo && !photoLimiter.consume(input.familyId)) {
@@ -170,6 +180,15 @@ export async function createPost(input: {
 }
 
 async function announcePost(post: typeof posts.$inferSelect, hasPhoto: boolean) {
+	// Privates kündigt niemand an; Geheimes nicht denen, vor denen es geheim ist
+	if (post.privateTo) return;
+	const hidden = new Set(post.hiddenFrom);
+	const audience = hidden.size
+		? (await db.select({ id: members.id }).from(members).where(eq(members.familyId, post.familyId)))
+				.map((m) => m.id)
+				.filter((id) => !hidden.has(id) && id !== post.authorMemberId)
+		: undefined;
+	if (audience && audience.length === 0) return;
 	const [author] = post.authorMemberId
 		? await db
 				.select({ displayName: members.displayName })
@@ -177,7 +196,11 @@ async function announcePost(post: typeof posts.$inferSelect, hasPhoto: boolean) 
 				.where(eq(members.id, post.authorMemberId))
 		: [];
 	notify(
-		{ familyId: post.familyId, exceptMemberId: post.authorMemberId ?? undefined },
+		{
+			familyId: post.familyId,
+			exceptMemberId: post.authorMemberId ?? undefined,
+			memberIds: audience
+		},
 		{
 			kind: 'board',
 			title: `📌 ${author?.displayName ?? 'Pinnwand'}`,

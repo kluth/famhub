@@ -10,7 +10,7 @@ export type ChangeChannel = 'voice' | 'tablet' | 'app';
 /** So wird eine Änderung zurückgenommen */
 export type ChangeUndo =
 	| { type: 'shopping.remove'; itemIds: string[] }
-	| { type: 'chore.undo'; completionId: string; day: string }
+	| { type: 'chore.undo'; completionId: string; day: string; choreId?: string }
 	| { type: 'absence.remove'; absenceId: string }
 	| { type: 'rule.drop'; ruleId: string }
 	| { type: 'tally.remove'; tallyId: string }

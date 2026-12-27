@@ -98,6 +98,20 @@ export type VoiceIntent =
 	| { kind: 'hunt' }
 	/** Wichteln: eigenes Los (nur angemeldet) */
 	| { kind: 'wichtel' }
+	/** „Wir haben Besuch“, „Party bis 23 Uhr“, „Besuch ist weg“ */
+	| {
+			kind: 'company';
+			mode: 'visitors' | 'party';
+			on: boolean;
+			time: string | null;
+			hours: number | null;
+	  }
+	/** „Kamera aus“ (1 Stunde), „Kamera an“ */
+	| { kind: 'camera'; off: boolean; minutes: number }
+	/** „Was speicherst du?“ */
+	| { kind: 'privacy' }
+	/** „Das war Ben“: die letzte Aktion gehört jemand anderem */
+	| { kind: 'speaker.fix'; memberId: string }
 	/** Geschenk-Planer: was noch fehlt (nur Eltern) */
 	| { kind: 'gifts.missing' }
 	/** Strichliste: „Ben hatte ein Eis“ */
@@ -429,6 +443,25 @@ const TIMER_UNITS: Record<string, number> = {
 	minuetchen: 60,
 	stunde: 3600
 };
+/** Zahlwörter für Stunden und Uhrzeiten („bis elf“, „zwei Stunden“) */
+const SMALL_NUMBERS: Record<string, number> = {
+	ein: 1,
+	eine: 1,
+	einer: 1,
+	eins: 1,
+	zwei: 2,
+	drei: 3,
+	vier: 4,
+	fuenf: 5,
+	sechs: 6,
+	sieben: 7,
+	acht: 8,
+	neun: 9,
+	zehn: 10,
+	elf: 11,
+	zwoelf: 12,
+	mitternacht: 24
+};
 const TIMER_NUMBERS: Record<string, number> = {
 	elf: 11,
 	zwoelf: 12,
@@ -628,6 +661,66 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		/(was hast du (gerade )?gesagt|sag (das )?(bitte )?(noch ?mal|noch einmal)|wiederhol)/.test(s)
 	)
 		return result({ kind: 'repeat' });
+	// Datenschutz: „Was speicherst du?“, „Was nimmst du auf?“, „Filmst du mich?“
+	if (
+		/(was|welche daten) (speicherst|nimmst|sammelst|merkst) du|speicherst du (bilder|fotos|videos|aufnahmen|was|etwas)|nimmst du (mich |uns )?auf|filmst du|hoerst du (immer|staendig|die ganze zeit)|was weisst du ueber (mich|uns)/.test(
+			s
+		)
+	)
+		return result({ kind: 'privacy' });
+	// „Das war Ben“ / „Das war nicht ich, das war Lina“
+	if (mentions.length && /^(nein )?(das war (nicht ich|ich nicht) )?das war [a-z]/.test(s)) {
+		const last = mentions[mentions.length - 1];
+		if (last.idx + last.len === w.length) {
+			return { ...result({ kind: 'speaker.fix', memberId: last.id }), speakerId: null };
+		}
+	}
+	// Kamera und Mikro: „Kamera aus“, „Kamera für zwei Stunden aus“, „Kamera an“
+	if (
+		has('kamera', 'mikro', 'mikrofon') &&
+		has('aus', 'ausschalten', 'abschalten', 'an', 'einschalten')
+	) {
+		const off = has('aus', 'ausschalten', 'abschalten');
+		const hourAt = w.findIndex((x) => x === 'stunde' || x === 'stunden');
+		const hours = hourAt > 0 ? (SMALL_NUMBERS[w[hourAt - 1]] ?? Number(w[hourAt - 1])) : 1;
+		return result({ kind: 'camera', off, minutes: off ? Math.round((hours || 1) * 60) : 0 });
+	}
+	// Besuch und Party
+	{
+		const party = has('party', 'partymodus', 'feier', 'fete');
+		const visitors = has('besuch', 'gaeste', 'besuchsmodus', 'gaestemodus') && !has('oma', 'opa');
+		if (party || visitors) {
+			const off =
+				has('vorbei', 'ende', 'beendet', 'weg', 'gegangen', 'aus', 'fertig', 'beenden') &&
+				!has('bis');
+			const hourAt = w.findIndex((x) => x === 'stunde' || x === 'stunden');
+			const hours =
+				hourAt > 0 ? (SMALL_NUMBERS[w[hourAt - 1]] ?? (Number(w[hourAt - 1]) || null)) : null;
+			const bis = w.indexOf('bis');
+			let time: string | null = null;
+			if (bis >= 0) {
+				const h = Number(w[bis + 1]) || SMALL_NUMBERS[w[bis + 1]];
+				const m = w[bis + 2] === 'uhr' ? Number(w[bis + 3]) || 0 : 0;
+				if (h >= 0 && h <= 24)
+					time = `${String(h % 24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+			}
+			if (
+				party ||
+				off ||
+				hours !== null ||
+				time !== null ||
+				has('haben', 'kommt', 'kommen', 'ist', 'sind', 'da', 'modus', 'an', 'besuchsmodus')
+			) {
+				return result({
+					kind: 'company',
+					mode: party ? 'party' : 'visitors',
+					on: !off,
+					time,
+					hours
+				});
+			}
+		}
+	}
 	if (
 		has('hilfe') ||
 		hasPhrase(w, 'was kannst du') ||

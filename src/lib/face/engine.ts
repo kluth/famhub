@@ -21,6 +21,15 @@ export type FaceShot = {
 
 export interface FaceEngine {
 	detect(video: HTMLVideoElement): Promise<FaceShot | null>;
+	/** Alle Gesichter im Bild, das größte zuerst (für „Wer ist im Raum?“) */
+	detectAll?(video: HTMLVideoElement): Promise<FaceShot[]>;
+}
+
+/** Alle Gesichter – auch mit einem Ersatz, der nur `detect` kann */
+export async function detectFaces(engine: FaceEngine, video: HTMLVideoElement) {
+	if (engine.detectAll) return engine.detectAll(video);
+	const one = await engine.detect(video);
+	return one ? [one] : [];
 }
 
 declare global {
@@ -38,7 +47,7 @@ const CONFIG: Partial<Config> = {
 	filter: { enabled: false },
 	face: {
 		enabled: true,
-		detector: { rotation: true, maxDetected: 1, minConfidence: 0.5, return: false },
+		detector: { rotation: true, maxDetected: 4, minConfidence: 0.5, return: false },
 		mesh: { enabled: true },
 		iris: { enabled: false },
 		emotion: { enabled: false },
@@ -71,21 +80,26 @@ export async function loadFaceEngine(): Promise<FaceEngine> {
 		throw e;
 	});
 	const h = await human;
-	return {
-		async detect(video) {
-			if (!video.videoWidth) return null;
-			const result = await h.detect(video);
-			const face = result.face[0];
-			if (!face?.embedding?.length) return null;
-			return {
-				embedding: Array.from(face.embedding),
+	async function all(video: HTMLVideoElement): Promise<FaceShot[]> {
+		if (!video.videoWidth) return [];
+		const result = await h.detect(video);
+		return result.face
+			.filter((face) => face.embedding?.length)
+			.map((face) => ({
+				embedding: Array.from(face.embedding!),
 				box: face.box,
 				score: face.score ?? 0,
 				width: video.videoWidth,
 				height: video.videoHeight,
 				real: face.real ?? 0,
 				live: face.live ?? 0
-			};
+			}))
+			.sort((a, b) => b.box[2] - a.box[2]);
+	}
+	return {
+		detectAll: all,
+		async detect(video) {
+			return (await all(video))[0] ?? null;
 		}
 	};
 }

@@ -41,6 +41,8 @@ export type ShopItem = {
 	offerStore?: string | null;
 	offerPriceCents?: number | null;
 	offerValidTo?: string | null;
+	/** Geheim vor diesen Personen */
+	hiddenFrom?: string[];
 	/** Noch nicht beim Server angekommen */
 	pending?: boolean;
 };
