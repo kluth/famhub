@@ -20,6 +20,7 @@ import type { Viewer } from '#lib/calendar/filters.js';
 import { canSee } from '#lib/presence.js';
 import { kioskViewer } from '../secrets.js';
 import { companyUntil, setCompany } from '../company.js';
+import { dislikedAnswers } from '../ratings.js';
 import { privacyText, setCameraOff } from '../presence.js';
 import { pickupsBetween } from '../waste.js';
 import { listCountdowns, specialSources } from '../special-days.js';
@@ -728,12 +729,17 @@ async function runIntent(
 
 		case 'joke': {
 			const recent = recentJokes(family.id);
+			const flops = await dislikedAnswers(family.id);
 			let joke: string | null = null;
 			if (ctx.ai) {
-				const raw = await aiText(ctx.ai, JOKE_SYSTEM, jokePrompt(listenerOf(ctx, speaker), recent));
+				const raw = await aiText(
+					ctx.ai,
+					JOKE_SYSTEM,
+					jokePrompt(listenerOf(ctx, speaker), recent, flops)
+				);
 				joke = raw ? cleanSpoken(raw, MAX_JOKE) : null;
 			}
-			joke ??= builtinJoke(recent);
+			joke ??= builtinJoke(recent, Math.random, flops);
 			rememberJoke(family.id, joke);
 			return reply(joke);
 		}

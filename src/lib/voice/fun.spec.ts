@@ -18,6 +18,11 @@ describe('Witze ohne KI', () => {
 		const recent = JOKES.slice(0, JOKES.length - 1);
 		expect(builtinJoke(recent, () => 0)).toBe(JOKES.at(-1));
 	});
+	it('erzählt keinen Witz, der mit Daumen runter bewertet wurde', () => {
+		expect(builtinJoke([], () => 0, [JOKES[0]])).toBe(JOKES[1]);
+		expect(jokePrompt(null, [], ['Flop-Witz'])).toContain('Kam nicht gut an');
+		expect(jokePrompt(null, [], ['Flop-Witz'])).toContain('- Flop-Witz');
+	});
 	it('fängt von vorn an, wenn alle erzählt sind', () => {
 		expect(JOKES).toContain(builtinJoke([...JOKES], () => 0.5));
 	});

@@ -17,12 +17,23 @@ export type FaceShot = {
 	real?: number;
 	/** Liveness: lebendig (0–1) */
 	live?: number;
+	/** Kopf zur Seite gedreht (Bogenmaß, 0 = schaut her) */
+	yaw?: number;
+};
+
+/** Eine Hand im Bild: 21 Punkte (x, y) und Rahmen in Pixeln */
+export type HandShot = {
+	keypoints: [number, number][];
+	box: [number, number, number, number];
+	score: number;
 };
 
 export interface FaceEngine {
 	detect(video: HTMLVideoElement): Promise<FaceShot | null>;
 	/** Alle Gesichter im Bild, das größte zuerst (für „Wer ist im Raum?“) */
 	detectAll?(video: HTMLVideoElement): Promise<FaceShot[]>;
+	/** Hände (für Gesten); lädt das Handmodell erst beim ersten Aufruf */
+	detectHands?(video: HTMLVideoElement): Promise<HandShot[]>;
 }
 
 /** Alle Gesichter – auch mit einem Ersatz, der nur `detect` kann */
@@ -59,7 +70,16 @@ const CONFIG: Partial<Config> = {
 		gear: { enabled: false }
 	},
 	body: { enabled: false },
-	hand: { enabled: false },
+	// Hände nur auf Abruf (detectHands): sonst kostet jedes Bild doppelt
+	hand: {
+		enabled: false,
+		rotation: true,
+		maxDetected: 2,
+		minConfidence: 0.6,
+		landmarks: true,
+		detector: { modelPath: 'handtrack.json' },
+		skeleton: { modelPath: 'handlandmark-lite.json' }
+	},
 	object: { enabled: false },
 	gesture: { enabled: false },
 	segmentation: { enabled: false }
@@ -92,7 +112,8 @@ export async function loadFaceEngine(): Promise<FaceEngine> {
 				width: video.videoWidth,
 				height: video.videoHeight,
 				real: face.real ?? 0,
-				live: face.live ?? 0
+				live: face.live ?? 0,
+				yaw: face.rotation?.angle.yaw
 			}))
 			.sort((a, b) => b.box[2] - a.box[2]);
 	}
@@ -100,6 +121,20 @@ export async function loadFaceEngine(): Promise<FaceEngine> {
 		detectAll: all,
 		async detect(video) {
 			return (await all(video))[0] ?? null;
+		},
+		async detectHands(video) {
+			if (!video.videoWidth) return [];
+			const result = await h.detect(video, {
+				face: { enabled: false },
+				hand: { ...CONFIG.hand, enabled: true }
+			});
+			return result.hand
+				.filter((hand) => hand.keypoints.length >= 21)
+				.map((hand) => ({
+					keypoints: hand.keypoints.map((p): [number, number] => [p[0], p[1]]),
+					box: hand.box,
+					score: hand.score
+				}));
 		}
 	};
 }

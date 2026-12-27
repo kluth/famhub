@@ -37,6 +37,8 @@
 	import { inWindow, type MorningView } from '#lib/morning.js';
 	import { localTime } from '#lib/time.js';
 	import { EMPTY_PRESENCE, PresenceTracker, type Presence } from '#lib/presence.js';
+	import type { GestureEvent, GestureKind } from '#lib/gestures.js';
+	import { ageOn } from '#lib/start-view.js';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import CameraOff from '@lucide/svelte/icons/camera-off';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
@@ -185,6 +187,8 @@
 	let voiceControl = $state<{
 		announce: (text: string) => Promise<boolean>;
 		ask: (text: string) => Promise<void>;
+		asking: () => boolean;
+		gesture: (kind: GestureKind) => unknown;
 	}>();
 	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
 	let timer = $state<{
@@ -581,6 +585,51 @@
 			.map((id) => data.members.find((m) => m.id === id)?.displayName)
 			.filter((n): n is string => !!n)
 	);
+	// ---------------------------------------------------------------------------
+	// Gesten (P5): Daumen beantworten Rückfragen oder bewerten, offene Hand = Kamera aus,
+	// Hand ans Ohr = nochmal, Wischen = zurück
+	let gestureHold = $state<{ kind: GestureKind; share: number } | null>(null);
+	let gestureNote = $state<string | null>(null);
+	let noteTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Kleine Kinder: ein Nein per Daumen muss bestätigt werden */
+	let confirmNoUntil = 0;
+	const GESTURE_HINT: Record<GestureKind, string> = {
+		yes: '👍',
+		no: '👎',
+		stop: '✋',
+		repeat: '👂',
+		back: '👈'
+	};
+	function note(text: string) {
+		gestureNote = text;
+		clearTimeout(noteTimer);
+		noteTimer = setTimeout(() => (gestureNote = null), 4000);
+	}
+	function holding(progress: { kind: GestureKind; share: number } | null) {
+		gestureHold = progress;
+	}
+	function onGesture(e: GestureEvent) {
+		onActivity();
+		if (e.kind === 'paused') return note('Gesten sind kurz aus – ihr spielt wohl gerade 😄');
+		if (e.kind === 'stop') {
+			note('Kamera und Mikro sind eine Stunde aus.');
+			return void camera(60);
+		}
+		const me = data.members.find((m) => m.id === activeMember?.id);
+		const kid =
+			me?.role === 'child' ? ageOn(me.birthday, localDate(new Date(), data.family.timezone)) : null;
+		if (e.kind === 'no' && kid !== null && kid < 6 && voiceControl?.asking()) {
+			if (Date.now() > confirmNoUntil) {
+				confirmNoUntil = Date.now() + 8000;
+				return note('Wirklich nein? Dann nochmal Daumen runter.');
+			}
+		}
+		confirmNoUntil = 0;
+		const done = voiceControl?.gesture(e.kind);
+		if (!done && (e.kind === 'yes' || e.kind === 'no'))
+			note('Gerade gibt es nichts zu beantworten.');
+	}
+
 	async function camera(minutes: number) {
 		await fetch('/kiosk/presence', {
 			method: 'POST',
@@ -1008,7 +1057,35 @@
 							onfaces={faces}
 							group={room.members.length >= 2}
 							onoff={() => void camera(60)}
+							gestures={data.face.gestures}
+							ongesture={onGesture}
+							onholding={holding}
 						/>
+						{#if gestureNote}
+							<p class="text-sm font-bold" role="status" data-testid="gesture-note">
+								{gestureNote}
+							</p>
+						{:else if gestureHold}
+							<!-- Geste wird erkannt: der Ring füllt sich, solange die Hand still ist -->
+							<p
+								class="flex items-center gap-1.5 text-sm font-bold"
+								data-testid="gesture-hint"
+								data-kind={gestureHold.kind}
+							>
+								<span
+									class="relative flex size-7 items-center justify-center rounded-full"
+									style="background: conic-gradient(var(--color-tile-green) {Math.round(
+										gestureHold.share * 360
+									)}deg, transparent 0)"
+									aria-hidden="true"
+								>
+									<span class="flex size-5 items-center justify-center rounded-full bg-surface">
+										{GESTURE_HINT[gestureHold.kind]}
+									</span>
+								</span>
+								halten …
+							</p>
+						{/if}
 					{/if}
 				</div>
 				<div class="flex min-w-0 grow items-center gap-2.5 overflow-x-auto py-1">

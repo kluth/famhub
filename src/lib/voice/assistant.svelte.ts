@@ -86,6 +86,10 @@ export class VoiceAssistant {
 	/** Die letzte Antwort hat etwas geändert – so lässt es sich zurücknehmen */
 	undoId = $state<string | null>(null);
 	overlay = $state(false);
+	/** Eine Rückfrage ist offen (Ja/Nein, Name …) – für den Ring und die Daumen */
+	asking = $state(false);
+	/** Wann die letzte Antwort kam (für Daumen hoch/runter als Bewertung) */
+	repliedAt = $state(0);
 	level = $state(0);
 	/** Womit zuletzt gesprochen wurde – für Tests und die Fehlersuche am Tablet */
 	spokenVia: 'server' | 'fully' | 'browser' | 'none' | null = null;
@@ -208,10 +212,45 @@ export class VoiceAssistant {
 		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
 	}
 
+	/**
+	 * Antwort per Geste (Daumen, Hand ans Ohr, Wischen): eine laufende Aufnahme zählt nicht,
+	 * stattdessen geht der Text wie gesprochen an den Server.
+	 */
+	async gesture(text: string) {
+		clearTimeout(this.closeTimer);
+		if (this.mode === 'recording') {
+			this.recorded = [];
+			this.backToListening();
+		}
+		this.asking = false;
+		await this.sendText(text);
+	}
+
+	/** Daumen hoch/runter zur letzten Antwort */
+	async rate(value: 1 | -1) {
+		if (!this.reply) return;
+		const subject = this.transcript;
+		const answer = this.reply;
+		try {
+			const res = await fetch('/kiosk/voice/rate', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ subject, answer, value })
+			});
+			if (!res.ok) return;
+			this.rated = value;
+		} catch {
+			// Bewertung ist nicht wichtig genug für eine Fehlermeldung
+		}
+	}
+	/** Gerade bewertet (zeigt 👍/👎 auf der Antwortkarte) */
+	rated = $state<1 | -1 | null>(null);
+
 	close() {
 		this.overlay = false;
 		this.undoId = null;
 		this.pending = null;
+		this.asking = false;
 		this.followUp = false;
 		if (this.mode === 'recording') this.backToListening();
 	}
@@ -330,6 +369,7 @@ export class VoiceAssistant {
 		this.overlay = true;
 		this.transcript = '';
 		this.reply = '';
+		this.rated = null;
 		this.pending = null;
 		this.followUp = false;
 		if (!this.config.server) return void this.browserRecognition();
@@ -412,8 +452,11 @@ export class VoiceAssistant {
 		}
 		this.transcript = reply.transcript || this.transcript;
 		this.reply = reply.say;
+		this.rated = null;
 		this.undoId = reply.undoId ?? null;
 		this.pending = reply.pending ?? null;
+		this.asking = !!this.pending;
+		this.repliedAt = Date.now();
 		this.hooks.changed();
 		if (reply.navigate) this.hooks.navigate(reply.navigate);
 		if (reply.timer) {

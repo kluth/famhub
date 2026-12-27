@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { companyMode, companyUntil, setCompany } from '#lib/server/company.js';
+import { recentRatings } from '#lib/server/ratings.js';
 import { and, eq } from 'drizzle-orm';
 import {
 	disguised,
@@ -121,6 +122,7 @@ export const load: PageServerLoad = async (event) => {
 					greet: family.greetOnFace,
 					greetStyle: family.greetStyle,
 					watch: family.faceWatch,
+					gestures: family.gestures,
 					voiceOn: family.voiceEnabled,
 					ai:
 						!!family.voiceAiKey ||
@@ -131,6 +133,7 @@ export const load: PageServerLoad = async (event) => {
 						teaseOk: m.teaseOk
 					})),
 					disguiseUntil: disguised(family) ? family.disguiseUntil!.toISOString() : null,
+					ratings: await ratingsView(family.id),
 					health: await recognitionView(family)
 				}
 			: null,
@@ -177,6 +180,16 @@ export const load: PageServerLoad = async (event) => {
 			: null
 	};
 };
+
+async function ratingsView(familyId: string) {
+	const members = new Map((await listFamilyMembers(familyId)).map((m) => [m.id, m.displayName]));
+	return (await recentRatings(familyId)).map((r) => ({
+		subject: r.subject.slice(0, 80),
+		answer: r.answer.slice(0, 160),
+		value: r.value,
+		who: r.memberId ? (members.get(r.memberId) ?? null) : null
+	}));
+}
 
 function aiStatusView(st: Awaited<ReturnType<typeof aiStatus>>, provider: string) {
 	const tokenEnd = provider === 'claude' && st.claudeTokenAt ? tokenExpiry(st.claudeTokenAt) : null;
@@ -356,6 +369,7 @@ export const actions: Actions = {
 		const voiceIdLevel = parseLevel(form.get('voiceIdLevel'));
 		const greetOnFace = form.get('greetOnFace') === 'on';
 		const faceWatch = form.get('faceWatch') === 'on';
+		const gestures = form.get('gestures') === 'on';
 		const style = form.get('greetStyle');
 		const greetStyle = isGreetStyle(style) ? style : 'nice';
 		const teased = new Set(form.getAll('teaseOk').map(String));
@@ -363,7 +377,7 @@ export const actions: Actions = {
 		await db.transaction(async (tx) => {
 			await tx
 				.update(families)
-				.set({ faceLevel, voiceIdLevel, greetOnFace, faceWatch, greetStyle })
+				.set({ faceLevel, voiceIdLevel, greetOnFace, faceWatch, gestures, greetStyle })
 				.where(eq(families.id, family.id));
 			for (const m of people) {
 				const teaseOk = teased.has(m.id);

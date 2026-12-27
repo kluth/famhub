@@ -114,7 +114,10 @@ export const load: LayoutServerLoad = async (event) => {
 		face: {
 			members: faceMembers,
 			/** Kamera bleibt an und begrüßt, wen sie erkennt (braucht Sprache und Begrüßung) */
-			watch: family.faceWatch && family.voiceEnabled && family.greetOnFace && faceMembers.length > 0
+			watch:
+				family.faceWatch && family.voiceEnabled && family.greetOnFace && faceMembers.length > 0,
+			/** Gesten vor der Kamera (Daumen, offene Hand, Hand ans Ohr, Wischen) */
+			gestures: family.gestures
 		},
 		voiceId: { members: voiceMembers },
 		/** Vom Handy angestoßen: Gesicht/Stimme einer Person hier einlernen */

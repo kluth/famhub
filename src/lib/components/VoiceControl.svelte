@@ -7,6 +7,9 @@
 	import X from '@lucide/svelte/icons/x';
 	import { VoiceAssistant, type VoiceConfig } from '#lib/voice/assistant.svelte.js';
 	import { VOICE_WAKE_WORDS, type KioskPage } from '#lib/voice/intents.js';
+	import { gestureAction, type GestureKind } from '#lib/gestures.js';
+	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
 
 	let {
 		config,
@@ -37,6 +40,24 @@
 	/** Wie gesprochen: z. B. „Erzähl einen Witz“ vom Party-Bildschirm */
 	export function ask(text: string) {
 		return voice.sendText(text);
+	}
+
+	/** Wie lange die letzte Antwort mit dem Daumen bewertet werden kann */
+	const RATE_MS = 2 * 60_000;
+
+	/** Ist gerade eine Rückfrage offen? */
+	export function asking() {
+		return voice.asking;
+	}
+
+	/** Geste vor der Kamera: beantwortet eine Rückfrage oder bewertet die letzte Antwort */
+	export function gesture(kind: GestureKind) {
+		const answer = !!voice.reply && Date.now() - voice.repliedAt < RATE_MS;
+		const action = gestureAction(kind, { question: voice.asking, answer });
+		if (!action || 'camera' in action) return action;
+		if ('say' in action) void voice.gesture(action.say);
+		else void voice.rate(action.rate);
+		return action;
 	}
 
 	/** Von außen etwas ansagen lassen (Morgen-Ansage, Timer abgelaufen) */
@@ -185,6 +206,52 @@
 					>
 						{voice.reply}
 					</p>
+					{#if voice.asking}
+						{#key voice.repliedAt}
+							<!-- Rückfrage: Ring zählt 8 Sekunden; Daumen hoch/runter vor der Kamera oder antippen -->
+							<div class="flex items-center gap-4" data-testid="voice-question">
+								<svg class="size-16 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+									<circle
+										cx="18"
+										cy="18"
+										r="15"
+										fill="none"
+										stroke="white"
+										stroke-opacity="0.4"
+										stroke-width="4"
+									/>
+									<circle
+										cx="18"
+										cy="18"
+										r="15"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="4"
+										stroke-dasharray="94.2"
+										class="question-ring"
+									/>
+								</svg>
+								<button
+									type="button"
+									class="flex h-16 items-center gap-2 rounded-[1.5rem] bg-white/55 px-6 text-2xl font-black active:scale-[0.98]"
+									onclick={() => void voice.gesture('Ja')}
+								>
+									<ThumbsUp class="size-8" aria-hidden="true" />Ja
+								</button>
+								<button
+									type="button"
+									class="flex h-16 items-center gap-2 rounded-[1.5rem] bg-white/55 px-6 text-2xl font-black active:scale-[0.98]"
+									onclick={() => void voice.gesture('Nein')}
+								>
+									<ThumbsDown class="size-8" aria-hidden="true" />Nein
+								</button>
+							</div>
+						{/key}
+					{:else if voice.rated}
+						<p class="text-2xl font-black" data-testid="voice-rated">
+							{voice.rated === 1 ? '👍 Gemerkt: gefällt euch' : '👎 Gemerkt: lieber nicht'}
+						</p>
+					{/if}
 					{#if voice.undoId}
 						<button
 							type="button"
@@ -219,3 +286,23 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	/* 8 Sekunden für eine Antwort, sichtbar als Ring */
+	.question-ring {
+		animation: question-ring 8s linear forwards;
+	}
+	@keyframes question-ring {
+		from {
+			stroke-dashoffset: 0;
+		}
+		to {
+			stroke-dashoffset: 94.2;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.question-ring {
+			animation: none;
+		}
+	}
+</style>

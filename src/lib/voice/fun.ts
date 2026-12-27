@@ -34,8 +34,12 @@ function pick<T>(items: T[], random: Random): T {
 }
 
 /** Ein Witz, der nicht unter den zuletzt erzählten ist */
-export function builtinJoke(recent: string[], random: Random = Math.random): string {
-	const fresh = JOKES.filter((j) => !recent.includes(j));
+export function builtinJoke(
+	recent: string[],
+	random: Random = Math.random,
+	disliked: readonly string[] = []
+): string {
+	const fresh = JOKES.filter((j) => !recent.includes(j) && !disliked.includes(j));
 	return pick(fresh.length ? fresh : JOKES, random);
 }
 
@@ -92,11 +96,19 @@ export const JOKE_SYSTEM = `Du bist die witzige Stimme des Familien-Tablets in d
 - Nicht einer der Witze, die schon erzählt wurden.
 ${SPOKEN}`;
 
-export function jokePrompt(listener: Listener | null, recent: string[]): string {
+export function jokePrompt(
+	listener: Listener | null,
+	recent: string[],
+	disliked: readonly string[] = []
+): string {
 	const said = recent.length
 		? `\nSchon erzählt (bitte einen anderen):\n${recent.map((r) => `- ${r}`).join('\n')}`
 		: '';
-	return `${who(listener).replace('fragt', 'zuhört')}${said}`;
+	// Mit Daumen runter bewertet: diese Art Witz lieber nicht
+	const flop = disliked.length
+		? `\nKam nicht gut an (so etwas lieber nicht):\n${disliked.map((r) => `- ${r}`).join('\n')}`
+		: '';
+	return `${who(listener).replace('fragt', 'zuhört')}${said}${flop}`;
 }
 
 export const STORY_SYSTEM = `Du erzählst am Familien-Tablet eine Gute-Nacht-Geschichte, die laut vorgelesen wird.

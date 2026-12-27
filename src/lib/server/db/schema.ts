@@ -137,6 +137,8 @@ export const families = pgTable('families', {
 	greetStyle: text('greet_style').notNull().default('nice'),
 	/** Kamera am Tablet bleibt an und erkennt, wer vorbeikommt (dann Begrüßung ohne Antippen) */
 	faceWatch: boolean('face_watch').notNull().default(false),
+	/** Gesten vor dem Tablet (nur mit „Kamera bleibt an“) */
+	gestures: boolean('gestures').notNull().default(true),
 	/** Verkleidungstag: bis dahin meldet das Gesicht niemanden an und begrüßt niemanden */
 	disguiseUntil: tstz('disguise_until'),
 	/** „Wir haben Besuch“: bis dahin keine Namen, Medizin, Geld, Abwesenheiten, Nachrichten */
@@ -1876,6 +1878,25 @@ export const ruleTallies = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('rule_tallies_family_day_idx').on(t.familyId, t.day)]
+);
+
+/** Daumen hoch/runter am Tablet zu einer Antwort (Witz, Geschichte, Vorschlag) */
+export const ratings = pgTable(
+	'ratings',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Was gefragt wurde */
+		subject: text('subject').notNull(),
+		/** Was das Tablet geantwortet hat */
+		answer: text('answer').notNull(),
+		value: integer('value').notNull(),
+		createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [index('ratings_family_idx').on(t.familyId, t.createdAt)]
 );
 
 /** Änderungsprotokoll: wer, wie sicher erkannt, welcher Weg, vorher/nachher, rückgängig */

@@ -507,6 +507,37 @@
 						zeigt „Kamera an“, dass sie läuft. Braucht die Sprachsteuerung und „Begrüßen“. In Fully
 						Kiosk die eigene Bewegungserkennung ausschalten, falls die Kamera sonst belegt ist.
 					</p>
+					<label class="flex items-center gap-3 pt-2">
+						<input
+							type="checkbox"
+							name="gestures"
+							class="size-5 rounded"
+							checked={data.signin.gestures}
+							data-testid="gestures-on"
+						/>
+						<span>Gesten erkennen</span>
+					</label>
+					<p class="text-sm text-muted">
+						Mit „Kamera bleibt an“: 👍/👎 beantwortet Rückfragen (sonst bewertet es die letzte
+						Antwort, z. B. einen Witz), offene Hand 2 Sekunden = Kamera und Mikro eine Stunde aus,
+						Hand ans Ohr = nochmal, mit offener Hand nach links wischen = zurück. Zählt nur, wer zum
+						Tablet schaut und höchstens 2,5 m entfernt steht; die Hand muss kurz stillhalten. Wer
+						mit Gesten spielt, hat 30 Sekunden Pause.
+					</p>
+					{#if data.signin.ratings.length}
+						<details class="pt-1" data-testid="ratings">
+							<summary class="cursor-pointer text-sm font-semibold">Zuletzt bewertet</summary>
+							<ul class="mt-2 space-y-1 text-sm">
+								{#each data.signin.ratings as r, i (i)}
+									<li>
+										{r.value > 0 ? '👍' : '👎'}
+										<span class="text-muted">{r.who ? `${r.who}: ` : ''}„{r.subject}“ →</span>
+										{r.answer}
+									</li>
+								{/each}
+							</ul>
+						</details>
+					{/if}
 				</div>
 				{@render feedback('signin')}
 				<button class="btn-primary">Speichern</button>

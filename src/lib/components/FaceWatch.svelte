@@ -11,6 +11,7 @@
 	import { detectFaces, loadFaceEngine } from '#lib/face/engine.js';
 	import { checkShot } from '#lib/face/quality.js';
 	import { isNear } from '#lib/presence.js';
+	import { GestureGate, faceCounts, type GestureEvent, type GestureKind } from '#lib/gestures.js';
 
 	let {
 		paused,
@@ -18,7 +19,10 @@
 		onpresence,
 		onfaces,
 		group = false,
-		onoff
+		onoff,
+		gestures = false,
+		ongesture,
+		onholding
 	}: {
 		paused: boolean;
 		/** Merkmale prüfen lassen; liefert, wie lange danach Ruhe ist (ms) */
@@ -31,6 +35,11 @@
 		group?: boolean;
 		/** Antippen schaltet Kamera und Mikro aus */
 		onoff?: () => void;
+		/** Gesten erkennen (nur, wenn jemand in Reichweite herschaut) */
+		gestures?: boolean;
+		ongesture?: (event: GestureEvent) => void;
+		/** Gerade gehaltene Geste und wie weit (0–1), für den Ring; null = keine */
+		onholding?: (progress: { kind: GestureKind; share: number } | null) => void;
 	} = $props();
 
 	const PROBES = 3;
@@ -38,6 +47,8 @@
 	const IDLE_MS = 900;
 	/** So oft geht die Anwesenheit an den Server */
 	const PRESENCE_MS = 3000;
+	/** Mit Gesten: so oft schauen, solange jemand herschaut */
+	const GESTURE_MS = 200;
 	/** Nach einem Fehler (Kamera belegt, keine Erlaubnis) später erneut versuchen */
 	const RETRY_MS = 60_000;
 
@@ -46,7 +57,7 @@
 	let problem = $state('');
 	let hidden = $state(false);
 
-	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 	$effect(() => {
 		const update = () => (hidden = document.visibilityState === 'hidden');
@@ -84,6 +95,8 @@
 					/** Bis dahin keine Anmeldung (nach einer Begrüßung), Anwesenheit läuft weiter */
 					let quietUntil = 0;
 					let reportedAt = 0;
+					const gate = new GestureGate();
+					let holding = false;
 					while (!stopped) {
 						const faces = video ? await detectFaces(engine, video).catch(() => []) : [];
 						if (stopped) return;
@@ -94,6 +107,32 @@
 								faces.map((f) => ({ embedding: f.embedding, near: isNear(f.box[2], f.width) }))
 							);
 						}
+						// Gesten nur, wenn jemand in Reichweite herschaut – sonst kostet das Handmodell nur Strom
+						const watching =
+							gestures &&
+							!!engine.detectHands &&
+							!!video &&
+							faces.some((f) => faceCounts(f, f.width));
+						if (watching && video && engine.detectHands) {
+							const hands = await engine.detectHands(video).catch(() => []);
+							if (stopped) return;
+							const result = gate.update(
+								{
+									faces: faces.map((f) => ({ box: f.box, yaw: f.yaw })),
+									hands,
+									width: faces[0].width,
+									height: faces[0].height
+								},
+								Date.now()
+							);
+							holding = !!result.progress;
+							onholding?.(result.progress);
+							if (result.event) ongesture?.(result.event);
+						} else if (holding) {
+							holding = false;
+							onholding?.(null);
+						}
+						const sleep = (ms: number) => wait(watching ? Math.min(ms, GESTURE_MS) : ms);
 						const shot = faces[0];
 						if (!shot) {
 							shots = [];
@@ -123,7 +162,7 @@
 					phase = 'error';
 					problem =
 						e instanceof DOMException ? cameraError(e) : 'Die Gesichtserkennung lädt nicht.';
-					await sleep(RETRY_MS);
+					await wait(RETRY_MS);
 				}
 			}
 		}

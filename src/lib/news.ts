@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Gesten: Daumen, Hand, Wischen',
+		text: 'Mit „Kamera bleibt an“ versteht das Tablet jetzt Gesten: 👍/👎 beantwortet Rückfragen oder bewertet die letzte Antwort (schlechte Witze kommen nicht wieder), offene Hand 2 Sekunden schaltet Kamera und Mikro für eine Stunde aus, Hand ans Ohr heißt „nochmal“, Wischen nach links „zurück“. Es zählt nur, wer herschaut – abschalten unter Einstellungen → Anmeldung.',
+		href: '/app/settings#anmeldung'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Geheim vor …, Besuch und Party',
 		text: 'Termine, Countdowns, Einkauf, Pakete und Notizen lassen sich vor einzelnen Personen verbergen – das Tablet zeigt sie nur, wenn ausschließlich Eingeweihte davorstehen. Unter Einstellungen → Besuch & Party (oder „Wir haben Besuch“) blendet das Tablet Privates aus; bei der Party ist die Kamera aus. „Kamera aus“ und „Was speicherst du?“ versteht es auch.',
 		href: '/app/settings#besuch'

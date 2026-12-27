@@ -101,7 +101,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - **Backup-Wächter**: Speicher, Alter des Backups, externes verschlüsseltes Backup mit Wiederherstellungstest, Export je Familie (GF-33).
 - Bericht nach einem Ausfall; Timer serverseitig mit Endzeit (GF-18).
 
-> Stand: umgesetzt (SPEC Punkt 51); Tablet-Selbsttest und Backup-Wächter schon mit P22 (SPEC Punkte 47, 48). Offen: Wischen nach links als Geste für „Zurück!“ kommt mit P5; Änderungen in der App selbst (außer Termine löschen) stehen noch nicht im Protokoll.
+> Stand: umgesetzt (SPEC Punkt 51); Tablet-Selbsttest und Backup-Wächter schon mit P22 (SPEC Punkte 47, 48). Wischen nach links als Geste für „Zurück!“ kam mit P5 (SPEC Punkt 55). Offen: Änderungen in der App selbst (außer Termine löschen) stehen noch nicht im Protokoll.
 
 ### P4 · Wer ist im Raum? Privatsphäre nach Anwesenheit ★★★
 
@@ -113,7 +113,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - **Privates für ältere Kinder** (ab ca. 10): private Termine und Nachrichten, abspielen nur nach Erkennung (GF-20).
 - Gut sichtbare Kamera-Anzeige; „Was speicherst du?“ beantworten (W2-23, W1-16).
 
-> Stand: umgesetzt (SPEC Punkt 54). Offen: Die offene Hand als Geste für „Kamera aus“ kommt mit P5 (bis dahin Antippen der Kamera-Anzeige oder „Kamera aus“); bei mehreren Personen zeigt das Tablet „Am Tisch: …“ und meldet nur an, wer nah dran ist – eigene Spalten je Person gibt es nicht; Sprachnachrichten sind schon seit Punkt 46 nur für Empfänger abspielbar.
+> Stand: umgesetzt (SPEC Punkt 54), die offene Hand für „Kamera aus“ mit P5 (Punkt 55). Offen: bei mehreren Personen zeigt das Tablet „Am Tisch: …“ und meldet nur an, wer nah dran ist – eigene Spalten je Person gibt es nicht; Sprachnachrichten sind schon seit Punkt 46 nur für Empfänger abspielbar.
 
 ### P5 · Gesten, die nicht aus Versehen auslösen ★★★
 
@@ -123,6 +123,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Daumen ohne offene Frage = Bewertung des Gezeigten („weniger davon“) (W3-22, W1-25).
 - Bild-Rückfragen für Nichtleser, „Hand ans Ohr“ = nochmal; ein Nein von Kleinen führt zur Nachfrage (GF-26).
 - Spielen mit Gesten erkennen → kurze Pause für diese Person (W4-22, W2-20).
+
+> Stand: umgesetzt (SPEC Punkt 55). Offen: „Kinder bestätigen nur Eigenes“ ist angenähert – es zählt nur die Hand der nächsten (größten) Person; wer das ist, erkennt das Tablet nicht für jede Geste einzeln. Die Spiel-Pause gilt fürs ganze Tablet, nicht nur für die spielende Person. Daumen bewerten nur Antworten der Sprachsteuerung (Witze, Geschichten, Vorschläge), keine Fotos oder Kacheln.
 
 ### P6 · Rollen: Oma, Babysitterin, Gäste ★★★
 
