@@ -11,7 +11,7 @@ import {
 	writableCalendarIds
 } from '#lib/server/calendar.js';
 import { listFamilyMembers } from '#lib/server/families.js';
-import { requireKioskMember } from '#lib/server/kiosk.js';
+import { assertKioskParent, requireKioskMember } from '#lib/server/kiosk.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { monthGrid, weekDays } from '#lib/calendar/view.js';
@@ -72,8 +72,8 @@ export const actions: Actions = {
 	update: async (event) => {
 		const form = await event.request.formData();
 		try {
-			const { family, member } = await requireKioskMember(event);
-			if (member.role !== 'parent') throw new FormError('Termine ändern nur Eltern.');
+			const { device, family, member } = await requireKioskMember(event);
+			assertKioskParent(device, member, 'Termine ändern nur Eltern.');
 			const found = await getEvent(family.id, raw(form, 'id'), KIOSK_VIEWER);
 			if (!found) throw new FormError('Termin nicht gefunden.');
 			const ctx = await eventContext(family.id);
@@ -91,9 +91,8 @@ export const actions: Actions = {
 	delete: async (event) => {
 		const form = await event.request.formData();
 		try {
-			const { family, member } = await requireKioskMember(event);
-			if (member.role !== 'parent') throw new FormError('Termine löschen nur Eltern.');
-			const { device } = requireDevice(event);
+			const { device, family, member } = await requireKioskMember(event);
+			assertKioskParent(device, member, 'Termine löschen nur Eltern.');
 			await deleteEventLogged(family, raw(form, 'id'), KIOSK_VIEWER, member, 'tablet', device.id);
 			return { deleted: true };
 		} catch (e) {

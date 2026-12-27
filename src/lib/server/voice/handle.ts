@@ -113,6 +113,8 @@ type Ctx = {
 	lists: { id: string; name: string }[];
 	voice: VoiceContext;
 	activeMember: Member | null;
+	/** Wie die angemeldete Person am Tablet erkannt wurde (pin, face, …) */
+	activeVia: string | null;
 	/** An der Stimme erkannt (nur wenn eingelernt und sicher) */
 	voiceSpeaker: Member | null;
 	deviceId: string;
@@ -147,6 +149,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		board,
 		lists,
 		activeMember,
+		activeVia: device.activeMemberVia ?? null,
 		voiceSpeaker: null,
 		deviceId: device.id,
 		ai,
@@ -189,9 +192,11 @@ export function sttTerms(ctx: Ctx): string[] {
 export function mayActByVoice(
 	member: Member,
 	active: Member | null,
-	recognized: Member | null = null
+	recognized: Member | null = null,
+	activeVia: string | null = null
 ): boolean {
-	if (active?.id === member.id) return true;
+	// Eltern nur mit dem Gesicht erkannt: zählt erst mit der eigenen Stimme (s. unten)
+	if (active?.id === member.id && !(member.role === 'parent' && activeVia === 'face')) return true;
 	// An der eigenen Stimme erkannt – zählt wie angemeldet
 	if (recognized?.id === member.id) return true;
 	if (member.voiceByName) return true;
@@ -565,7 +570,7 @@ async function runIntent(
 			if (!doer) return askSpeaker();
 			const chore = candidates[0];
 			if (!chore) return reply('Die Aufgabe gibt es heute nicht.', { understood: false });
-			if (!mayActByVoice(doer, ctx.activeMember, ctx.voiceSpeaker)) {
+			if (!mayActByVoice(doer, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)) {
 				return reply(
 					`${doer.displayName}, dafür musst du dich bitte erst unten auf deinem Bild anmelden.`
 				);
@@ -786,7 +791,11 @@ async function runIntent(
 			return reply(`Psst, ${me.displayName}: Du beschenkst ${to.displayName}.`);
 		}
 		case 'gifts.missing': {
-			if (ctx.activeMember?.role !== 'parent') {
+			const parent = ctx.voiceSpeaker?.role === 'parent' ? ctx.voiceSpeaker : ctx.activeMember;
+			if (!parent || !mayActByVoice(parent, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)) {
+				return reply('Das verrate ich nur angemeldeten Eltern.');
+			}
+			if (parent.role !== 'parent') {
 				return reply('Das verrate ich nur angemeldeten Eltern.');
 			}
 			const people = ctx.members;
@@ -915,7 +924,7 @@ function mayPlan(ctx: Ctx, speaker: Member | null): speaker is Member {
 	return (
 		!!speaker &&
 		speaker.role === 'parent' &&
-		mayActByVoice(speaker, ctx.activeMember, ctx.voiceSpeaker)
+		mayActByVoice(speaker, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)
 	);
 }
 
@@ -1077,7 +1086,9 @@ function parentActing(ctx: Ctx, speaker: Member | null): Member | null {
 	return (
 		candidates.find(
 			(m): m is Member =>
-				!!m && m.role === 'parent' && mayActByVoice(m, ctx.activeMember, ctx.voiceSpeaker)
+				!!m &&
+				m.role === 'parent' &&
+				mayActByVoice(m, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)
 		) ?? null
 	);
 }

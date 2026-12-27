@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Gäste: Oma, Opa und die Babysitterin',
+		text: 'Unter Mitglieder → Gäste legt ihr Besuch mit Enddatum an. Per QR-Code kommt FamHub auf ihr Handy – mit Einkauf, Kalender, Medizin, Abendroutine und Bringen & Abholen, aber ohne Geld, Fristen oder Einstellungen. Am Ende ist alles gelöscht. Außerdem: Am Gesicht allein ändert das Tablet nichts für Eltern.',
+		href: '/app/members'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Überraschungen: Geschenke, Adventskalender, Wichteln',
 		text: 'Unter Mehr → Überraschungen plant ihr Geschenke (auch für Oma), füllt den Adventskalender je Kind, lost Wichtel aus und legt eine Schatzsuche an. Verwandte bekommen einen Wunschzettel-Link ohne Konto. Je Kind stellt ihr ein, ob es noch ans Christkind glaubt – das Tablet verrät nichts. Pinnwand-Nachrichten lassen sich für später planen.',
 		href: '/app/ueberraschungen'

@@ -114,7 +114,7 @@ export async function answerSignIn(
 		.returning({ deviceId: signInRequests.deviceId, familyId: signInRequests.familyId });
 	if (!row) return false;
 	if (approve) {
-		await setKioskMember(row.deviceId, memberId);
+		await setKioskMember(row.deviceId, memberId, 'phone');
 		publish(row.familyId, 'family');
 	}
 	return true;

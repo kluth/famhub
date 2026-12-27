@@ -26,9 +26,9 @@
 	};
 	let { slots, doses, asNeeded, members, only = null, open = false }: Props = $props();
 
-	/** Medizin haken nur Eltern ab (oder die Babysitterin); sonst erst anmelden lassen */
+	/** Medizin haken nur Eltern oder Gäste ab (oder die Babysitterin); sonst erst anmelden lassen */
 	function gate(e: MouseEvent) {
-		if (open || ctx.activeMember?.role === 'parent') return;
+		if (open || ctx.activeMember?.role === 'parent' || ctx.activeMember?.role === 'guest') return;
 		e.preventDefault();
 		const form = (e.currentTarget as HTMLButtonElement).form;
 		if (ctx.activeMember) {
@@ -36,7 +36,8 @@
 			return;
 		}
 		ctx.withMember(() => {
-			if (ctx.activeMember?.role === 'parent') form?.requestSubmit();
+			if (ctx.activeMember?.role === 'parent' || ctx.activeMember?.role === 'guest')
+				form?.requestSubmit();
 			else ctx.notify('Medizin hakt nur Mama oder Papa ab.');
 		}, 'Mama oder Papa: bitte unten aufs Bild tippen 👇');
 	}

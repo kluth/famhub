@@ -26,7 +26,7 @@ export const POST: RequestHandler = async (event) => {
 	const member = await getKioskMember(device);
 	const allowed =
 		babysitterActive(family.babysitterUntil) ||
-		(!!member && (member.id === memberId || member.role === 'parent'));
+		(!!member && (member.id === memberId || member.role === 'parent' || member.role === 'guest'));
 	if (!allowed) error(403, 'Bitte zuerst unten auf dein Bild tippen.');
 	const { children } = await eveningFor(family, new Date(), EVENING_GRACE_MINUTES);
 	if (!children.some((c) => c.memberId === memberId)) {

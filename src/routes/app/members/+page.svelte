@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { roleLabel } from '#lib/roles.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { enhanced } from '#lib/forms.js';
@@ -43,7 +44,7 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{m.displayName}{m.id === data.member?.id ? ' (du)' : ''}</p>
 						<p class={['text-sm', m.role === 'parent' && !m.hasPin ? 'text-warn' : 'text-muted']}>
-							{m.role === 'parent' ? 'Elternteil' : 'Kind'} · {pinHint(m)}
+							{roleLabel(m.role)} · {pinHint(m)}
 						</p>
 					</div>
 					<ChevronRight class="size-5 shrink-0 text-subtle" aria-hidden="true" />
@@ -117,6 +118,91 @@
 				</div>
 			</form>
 		{/if}
+	</section>
+
+	<section class="space-y-4 card" aria-labelledby="guests-heading" data-testid="guests">
+		<h2 id="guests-heading" class="text-lg font-bold">Gäste: Oma, Opa, Babysitterin</h2>
+		<p class="text-sm text-muted">
+			Gäste dürfen bis zum gewählten Tag mitmachen: Kalender lesen, Einkaufsliste, Timer, Medizin
+			und Abendroutine abhaken, Bringen und Abholen übernehmen, Sprachnachrichten. Geld, Fristen,
+			Briefe und Einstellungen bleiben zu. Am Ende löscht FamHub Gesicht, Stimme und Handy-Zugang.
+		</p>
+		{#if form && 'guestSaved' in form}
+			<p class="alert-success" role="status">{form.guestSaved}</p>
+		{/if}
+		{#if data.guests.length}
+			<ul class="space-y-3">
+				{#each data.guests as g (g.id)}
+					<li class="rounded-control border border-line p-3" data-testid="guest">
+						<p class="font-semibold">
+							<span aria-hidden="true">{g.avatar}</span>
+							{g.name}
+							<span class="font-normal text-muted">
+								{g.active ? `· bis ${g.until}` : `· beendet (${g.until})`}{g.onPhone
+									? ' · mit Handy'
+									: ''}
+							</span>
+						</p>
+						{#if g.active}
+							<div class="mt-2 flex flex-wrap items-end gap-2">
+								<form method="POST" action="?/guestQr" {@attach enhanced()}>
+									<input type="hidden" name="id" value={g.id} />
+									<button class="btn-secondary">QR-Code fürs Handy</button>
+								</form>
+								<form
+									method="POST"
+									action="?/extendGuest"
+									{@attach enhanced()}
+									class="flex items-end gap-2"
+								>
+									<input type="hidden" name="id" value={g.id} />
+									<label class="flex flex-col gap-1 text-sm">
+										Bis
+										<input type="date" name="until" class="input" value={g.untilDay} required />
+									</label>
+									<button class="btn-secondary">Ändern</button>
+								</form>
+								<form method="POST" action="?/endGuest" {@attach enhanced()}>
+									<input type="hidden" name="id" value={g.id} />
+									<button class="btn-secondary">Jetzt beenden</button>
+								</form>
+							</div>
+							{#if form && 'guestQr' in form && form.guestQr?.id === g.id}
+								<div class="mt-3 space-y-2" data-testid="guest-qr">
+									<div class="w-48 rounded-control bg-white p-2">
+										<!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG vom Server, nur aus der URL erzeugt -->
+										{@html form.guestQr.svg}
+									</div>
+									<p class="text-sm text-muted">
+										Mit der Handy-Kamera abscannen – der Link gilt einmal und bis zum Ende des
+										Besuchs.
+									</p>
+									<CopyLink url={form.guestQr.url} />
+								</div>
+							{/if}
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<form
+			method="POST"
+			action="?/addGuest"
+			{@attach enhanced()}
+			class="flex flex-wrap items-end gap-3"
+		>
+			<input type="hidden" name="avatar" value={data.suggested.avatar} />
+			<input type="hidden" name="color" value={data.suggested.color} />
+			<label class="flex flex-col gap-1 text-sm">
+				Name des Gastes
+				<input name="displayName" class="input" required maxlength="40" placeholder="Oma Hilde" />
+			</label>
+			<label class="flex flex-col gap-1 text-sm">
+				Bis wann?
+				<input type="date" name="until" class="input" required />
+			</label>
+			<button class="btn-primary">Gast anlegen</button>
+		</form>
 	</section>
 
 	<section class="space-y-4 card">

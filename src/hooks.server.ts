@@ -1,3 +1,5 @@
+import { error, redirect } from '@sveltejs/kit';
+import { guestActive, guestMayOpen } from '#lib/roles.js';
 import { startCalendarSync } from '#lib/server/calendar-sync.js';
 import { startPush } from '#lib/server/push/index.js';
 import { startReminders } from '#lib/server/reminders.js';
@@ -74,9 +76,15 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 				secureCookies(event.url)
 			);
 			const active = await resolveActiveFamily(result.session, result.user);
-			if (active) {
+			if (active && guestActive(active.member, new Date())) {
 				event.locals.family = active.family;
 				event.locals.member = active.member;
+				// Gäste: nur die freigegebenen Bereiche der App
+				const path = event.url.pathname;
+				if (active.member.role === 'guest' && path.startsWith('/app') && !guestMayOpen(path)) {
+					if (event.request.method !== 'GET') error(403, 'Für Gäste nicht freigeschaltet.');
+					redirect(303, '/app');
+				}
 			}
 		} else {
 			event.cookies.delete(SESSION_COOKIE, { path: '/', secure: secureCookies(event.url) });

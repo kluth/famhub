@@ -75,7 +75,15 @@ export const POST: RequestHandler = async (event) => {
 		}
 		const recognized = await getFamilyMember(family.id, result.memberId);
 		if (!recognized) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
-		await setKioskMember(device.id, recognized.id);
+		// Stimme und Gesicht derselben Person: zählt wie PIN
+		const before = await getKioskMember(device);
+		const via =
+			before?.id === recognized.id &&
+			((kind === 'voice' && device.activeMemberVia === 'face') ||
+				(kind === 'face' && device.activeMemberVia === 'voice'))
+				? 'face+voice'
+				: kind;
+		await setKioskMember(device.id, recognized.id, via);
 		if (kind === 'face') noteFaceSignIn(device.id, recognized.id);
 		return json({ ok: true, memberId: recognized.id, name: recognized.displayName });
 	}
@@ -90,7 +98,7 @@ export const POST: RequestHandler = async (event) => {
 				{ status: 400 }
 			);
 		}
-		await setKioskMember(device.id, member.id);
+		await setKioskMember(device.id, member.id, 'tap');
 		return json({ ok: true });
 	}
 
@@ -108,7 +116,7 @@ export const POST: RequestHandler = async (event) => {
 				: 'Falsche PIN.';
 		return json({ ok: false, error: message }, { status: 400 });
 	}
-	await setKioskMember(device.id, member.id);
+	await setKioskMember(device.id, member.id, 'pin');
 	return json({ ok: true });
 };
 

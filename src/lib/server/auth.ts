@@ -1,3 +1,4 @@
+import { guestActive, parentMayAct, type SignInVia } from '#lib/roles.js';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
@@ -174,15 +175,21 @@ export async function getKioskMember(device: Device): Promise<Member | null> {
 		.select()
 		.from(members)
 		.where(and(eq(members.id, device.activeMemberId), eq(members.familyId, device.familyId)));
-	return member ?? null;
+	if (!member || !guestActive(member, new Date())) return null;
+	return member;
 }
 
-export async function setKioskMember(deviceId: string, memberId: string | null) {
+export async function setKioskMember(
+	deviceId: string,
+	memberId: string | null,
+	via: SignInVia = 'tap'
+) {
 	await db
 		.update(devices)
 		.set({
 			activeMemberId: memberId,
-			activeMemberExpiresAt: memberId ? new Date(Date.now() + KIOSK_MEMBER_TTL_MS) : null
+			activeMemberExpiresAt: memberId ? new Date(Date.now() + KIOSK_MEMBER_TTL_MS) : null,
+			activeMemberVia: memberId ? via : null
 		})
 		.where(eq(devices.id, deviceId));
 }
@@ -245,6 +252,14 @@ export function requireFamilyMember(event: RequestEvent) {
 	const { family, member } = event.locals;
 	if (!family || !member) redirect(303, '/app/no-family');
 	return { ...auth, family, member };
+}
+
+/**
+ * Elternaktion am Tablet: angemeldetes Elternteil, aber nicht nur am Gesicht erkannt.
+ * Liefert null, wenn es nicht reicht (Grund in `FACE_ONLY_TEXT` bzw. „Nur Eltern“).
+ */
+export function kioskParent(device: Device, member: Member | null): Member | null {
+	return member && parentMayAct(member, device.activeMemberVia) ? member : null;
 }
 
 export function requireParent(event: RequestEvent) {

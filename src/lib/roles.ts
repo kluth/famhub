@@ -1,0 +1,59 @@
+/**
+ * Rollen und Anmeldearten: was Gäste dürfen und warum Eltern am Tablet mehr als ein Gesicht
+ * brauchen. Läuft im Browser und auf dem Server.
+ */
+
+/** Wie jemand am Tablet angemeldet ist */
+export type SignInVia = 'pin' | 'tap' | 'face' | 'voice' | 'face+voice' | 'phone';
+export const SIGN_IN_VIA: SignInVia[] = ['pin', 'tap', 'face', 'voice', 'face+voice', 'phone'];
+export const isSignInVia = (v: unknown): v is SignInVia =>
+	typeof v === 'string' && (SIGN_IN_VIA as string[]).includes(v);
+
+type RoleLike = { role: 'parent' | 'child' | 'guest' };
+
+/**
+ * Elternaktionen am Tablet: nie mit dem Gesicht allein – ein Foto der Mama reicht sonst. PIN,
+ * Handy, Stimme oder Gesicht plus Stimme genügen.
+ */
+export function parentMayAct(member: RoleLike | null | undefined, via: string | null | undefined) {
+	return !!member && member.role === 'parent' && via !== 'face';
+}
+
+export const FACE_ONLY_TEXT =
+	'Am Gesicht allein ändere ich nichts für Eltern – bitte PIN eingeben oder kurz etwas sagen.';
+
+/** Höchstens so lange gilt ein Gastzugang am Stück */
+export const MAX_GUEST_DAYS = 90;
+
+/** Gast noch gültig? (Ohne Ablaufdatum: kein Gast) */
+export function guestActive(member: { role: string; guestUntil?: Date | null }, now: Date) {
+	return member.role !== 'guest' || (!!member.guestUntil && member.guestUntil > now);
+}
+
+/**
+ * Was Gäste in der App öffnen dürfen: Übersicht, Kalender lesen, Einkauf, Pinnwand, Bringen &
+ * Abholen, Abendroutine, Medizin, Sprachnachrichten. Alles andere (Geld, Fristen, Briefe,
+ * Mitglieder, Einstellungen …) bleibt zu.
+ */
+const GUEST_PATHS = [
+	'/app/calendar',
+	'/app/shopping',
+	'/app/board',
+	'/app/escort',
+	'/app/evening',
+	'/app/health',
+	'/app/messages',
+	'/app/notifications',
+	'/app/more',
+	'/app/no-family'
+];
+
+export function guestMayOpen(path: string) {
+	if (path === '/app' || path === '/app/') return true;
+	if (path.startsWith('/app/calendar/papierkorb')) return false;
+	if (path.startsWith('/app/health/babysitter')) return false;
+	return GUEST_PATHS.some((p) => path === p || path.startsWith(p + '/'));
+}
+
+export const roleLabel = (role: string) =>
+	role === 'parent' ? 'Elternteil' : role === 'guest' ? 'Gast' : 'Kind';

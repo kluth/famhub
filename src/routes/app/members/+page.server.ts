@@ -1,3 +1,4 @@
+import { addGuest, endGuestNow, extendGuest, guestLink, listGuests } from '#lib/server/guests.js';
 import { ALL_BELIEFS } from '#lib/surprises.js';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
@@ -13,8 +14,26 @@ import { publish } from '#lib/server/events.js';
 import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('members'));
+	const now = new Date();
+	const guests =
+		member.role === 'parent'
+			? (await listGuests(family.id, now)).map((g) => ({
+					id: g.id,
+					name: g.displayName,
+					avatar: g.avatar,
+					until: g.guestUntil
+						? new Intl.DateTimeFormat('de-DE', {
+								dateStyle: 'medium',
+								timeZone: family.timezone
+							}).format(g.guestUntil)
+						: '',
+					untilDay: g.guestUntil ? g.guestUntil.toISOString().slice(0, 10) : '',
+					active: !!g.guestUntil && g.guestUntil > now,
+					onPhone: !!g.userId
+				}))
+			: [];
 	const [familyMembers, openInvites] = await Promise.all([
 		listFamilyMembers(family.id),
 		db
@@ -32,6 +51,7 @@ export const load: PageServerLoad = async (event) => {
 	]);
 	return {
 		members: familyMembers.map(publicMember),
+		guests,
 		invites: openInvites,
 		suggested: suggestProfile(familyMembers)
 	};
@@ -62,6 +82,47 @@ export const actions: Actions = {
 			});
 			publish(family.id, 'members');
 			return { added: displayName };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	addGuest: async (event) => {
+		const { family } = requireParent(event);
+		try {
+			const guest = await addGuest(family, await event.request.formData());
+			return { added: guest.displayName, guestId: guest.id };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	guestQr: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const link = await guestLink(family.id, raw(form, 'id'), event.url.origin);
+			return { guestQr: { id: raw(form, 'id'), ...link } };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	extendGuest: async (event) => {
+		const { family } = requireParent(event);
+		try {
+			await extendGuest(family, await event.request.formData());
+			return { guestSaved: 'Verlängert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	endGuest: async (event) => {
+		const { family } = requireParent(event);
+		try {
+			await endGuestNow(family.id, await event.request.formData());
+			return { guestSaved: 'Gastzugang beendet – Gesicht, Stimme und Handy-Zugang sind gelöscht.' };
 		} catch (e) {
 			return formFail(e);
 		}

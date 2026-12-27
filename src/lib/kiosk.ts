@@ -7,7 +7,7 @@ export type KioskMember = {
 	displayName: string;
 	avatar: string;
 	color: string;
-	role: 'parent' | 'child';
+	role: 'parent' | 'child' | 'guest';
 	hasPin: boolean;
 };
 

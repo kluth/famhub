@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { roleLabel } from '#lib/roles.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import ScanFace from '@lucide/svelte/icons/scan-face';
 	import { deserialize } from '$app/forms';
@@ -63,7 +64,7 @@
 	<Avatar member={preview} size="lg" />
 	<div>
 		<h1 class="text-2xl font-bold">{data.target.displayName}</h1>
-		<p class="text-muted">{data.target.role === 'parent' ? 'Elternteil' : 'Kind'}</p>
+		<p class="text-muted">{roleLabel(data.target.role)}</p>
 	</div>
 </div>
 
@@ -242,7 +243,7 @@
 				</label>
 			{/each}
 		</div>
-		<button class="btn-secondary">Speichern</button>
+		<button class="btn-secondary">Kinderglaube speichern</button>
 	</form>
 {/if}
 

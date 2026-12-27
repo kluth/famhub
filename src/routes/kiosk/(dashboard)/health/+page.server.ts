@@ -1,3 +1,4 @@
+import { FACE_ONLY_TEXT, parentMayAct } from '#lib/roles.js';
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
@@ -50,11 +51,16 @@ export const load: PageServerLoad = async (event) => {
  * Babysitter-Modus. Kinder sollen keine Dosis abhaken, an die dann alle glauben.
  */
 async function caregiver(event: RequestEvent) {
-	const { family, member, mismatch } = await kioskActor(event);
+	const { device, family, member, mismatch } = await kioskActor(event);
 	if (mismatch) throw new FormError(OTHER_MEMBER);
-	if (member?.role === 'parent') return { family, member };
+	if (member?.role === 'parent') {
+		if (!parentMayAct(member, device.activeMemberVia)) throw new FormError(FACE_ONLY_TEXT);
+		return { family, member };
+	}
+	// Oma oder Babysitterin als Gast: darf Medizin abhaken (steht im Verlauf mit Namen)
+	if (member?.role === 'guest') return { family, member };
 	if (!member && babysitterActive(family.babysitterUntil)) return { family, member: null };
-	throw new FormError('Medizin hakt nur Mama oder Papa ab – bitte unten aufs Bild tippen.');
+	throw new FormError('Medizin haken nur Eltern oder Gäste ab – bitte unten aufs Bild tippen.');
 }
 
 export const actions: Actions = {

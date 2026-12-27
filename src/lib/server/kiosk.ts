@@ -1,3 +1,4 @@
+import { FACE_ONLY_TEXT, parentMayAct } from '#lib/roles.js';
 import type { RequestEvent } from '@sveltejs/kit';
 import { KIOSK_AS } from '#lib/kiosk.js';
 import type { Device, Family, Member } from './db/schema.js';
@@ -38,4 +39,13 @@ export async function requireKioskMember(
 	if (mismatch) throw new FormError(OTHER_MEMBER);
 	if (!member) throw new FormError('Bitte zuerst unten auf dein Bild tippen und anmelden.');
 	return { device, family, member };
+}
+
+/**
+ * Elternaktion am Tablet: wirft mit Text, wenn es kein Elternteil ist – oder eins, das nur am
+ * Gesicht erkannt wurde (dann PIN oder Stimme).
+ */
+export function assertKioskParent(device: Device, member: Member, notParent: string) {
+	if (member.role !== 'parent') throw new FormError(notParent);
+	if (!parentMayAct(member, device.activeMemberVia)) throw new FormError(FACE_ONLY_TEXT);
 }

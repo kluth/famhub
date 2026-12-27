@@ -127,8 +127,11 @@ export const actions: Actions = {
 		}
 	},
 	change: async (event) => {
-		const { family, member } = requireParent(event);
+		const { family, member } = requireFamilyMember(event);
 		const form = await event.request.formData();
+		// Gäste (Oma, Babysitterin) dürfen nur übernehmen – planen bleibt bei den Eltern
+		const guestTakes = member.role === 'guest' && raw(form, 'action') === 'take';
+		if (member.role !== 'parent' && !guestTakes) return fail(403, { error: 'Nur für Eltern.' });
 		try {
 			await changeEscort(family, member, form);
 			const action = raw(form, 'action');

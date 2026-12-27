@@ -27,7 +27,8 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
-export const memberRole = pgEnum('member_role', ['parent', 'child']);
+/** guest: Großeltern, Babysitterin, Besuch – mit Ablaufdatum (`guest_until`) */
+export const memberRole = pgEnum('member_role', ['parent', 'child', 'guest']);
 export const inviteKind = pgEnum('invite_kind', ['family', 'member']);
 export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green']);
 export const calendarFilterScope = pgEnum('calendar_filter_scope', ['private', 'kiosk']);
@@ -224,6 +225,10 @@ export const members = pgTable(
 			.default(sql`'{}'::text[]`),
 		/** Link für Verwandte ohne Konto: Wunschzettel ansehen und reservieren */
 		wishToken: text('wish_token').unique(),
+		/** Gast: Zugang endet hier – danach werden Merkmale und Konto gelöscht */
+		guestUntil: tstz('guest_until'),
+		/** Gast: Link für das eigene Handy (QR), Hash; gilt einmal */
+		guestTokenHash: text('guest_token_hash').unique(),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -267,6 +272,8 @@ export const devices = pgTable(
 			onDelete: 'set null'
 		}),
 		activeMemberExpiresAt: tstz('active_member_expires_at'),
+		/** Wie angemeldet: pin, tap, face, voice, phone – Eltern nur mit Gesicht dürfen nichts ändern */
+		activeMemberVia: text('active_member_via'),
 		lastSeenAt: tstz('last_seen_at'),
 		/** Zuletzt gemeldeter Zustand: Akku, Selbsttest, Browser (siehe #lib/device-health) */
 		status: jsonb('status').$type<DeviceStatus>(),

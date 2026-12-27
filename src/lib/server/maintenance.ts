@@ -16,6 +16,7 @@ import { sendRuleReviews } from './rules.js';
 import { pruneChanges } from './changes.js';
 import { checkConnections } from './connections.js';
 import { pruneTimers, pushMissedTimers } from './timers.js';
+import { expireGuests } from './guests.js';
 import { pruneTrash } from './calendar.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -62,6 +63,7 @@ export function startMaintenance() {
 		pruneChanges().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		pruneTrash().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		pruneTimers().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		expireGuests().catch((e) => console.error('Gäste aufräumen fehlgeschlagen', e));
 		checkConnections().catch((e) => console.error('Verbindungswächter fehlgeschlagen', e));
 		checkOps();
 	}, HOUR);

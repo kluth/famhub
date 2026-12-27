@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import { db } from './db';
 import { families, invites, members, users, type Invite, type User } from './db/schema';
 import { generateToken, hashSecret, hashToken } from './crypto';
@@ -140,8 +140,13 @@ export async function listFamilyMembers(familyId: string) {
 	return db
 		.select()
 		.from(members)
-		.where(eq(members.familyId, familyId))
+		.where(and(eq(members.familyId, familyId), currentMember()))
 		.orderBy(asc(members.role), asc(members.createdAt));
+}
+
+/** Gäste zählen nur bis zu ihrem Ablauf als Mitglied */
+function currentMember() {
+	return or(ne(members.role, 'guest'), gt(members.guestUntil, new Date()))!;
 }
 
 /** Mitglied einer bestimmten Familie laden – schützt vor Zugriffen über Familiengrenzen. */
@@ -150,6 +155,6 @@ export async function getFamilyMember(familyId: string, memberId: string) {
 	const [member] = await db
 		.select()
 		.from(members)
-		.where(and(eq(members.id, memberId), eq(members.familyId, familyId)));
+		.where(and(eq(members.id, memberId), eq(members.familyId, familyId), currentMember()));
 	return member ?? null;
 }

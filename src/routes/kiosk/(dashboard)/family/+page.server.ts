@@ -1,3 +1,4 @@
+import { FACE_ONLY_TEXT, parentMayAct } from '#lib/roles.js';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
@@ -97,8 +98,13 @@ export const load: PageServerLoad = async (event) => {
 
 /** Wer handelt – null, wenn niemand oder inzwischen jemand anderes angemeldet ist */
 async function actor(event: Parameters<Actions[string]>[0]) {
-	const { family, member, mismatch } = await kioskActor(event);
-	return { family, member, error: mismatch ? OTHER_MEMBER : 'Bitte erst antippen, wer du bist.' };
+	const { device, family, member, mismatch } = await kioskActor(event);
+	return {
+		device,
+		family,
+		member,
+		error: mismatch ? OTHER_MEMBER : 'Bitte erst antippen, wer du bist.'
+	};
 }
 
 export const actions: Actions = {
@@ -131,9 +137,10 @@ export const actions: Actions = {
 	},
 	/** Fällt aus: Kind, Grund, bis zu wie vielen Tagen ab heute (nur Eltern) */
 	absence: async (event) => {
-		const { family, member, error } = await actor(event);
+		const { device, family, member, error } = await actor(event);
 		if (!member) return fail(401, { error });
 		if (member.role !== 'parent') return fail(403, { error: PARENTS_ONLY });
+		if (!parentMayAct(member, device.activeMemberVia)) return fail(403, { error: FACE_ONLY_TEXT });
 		const form = await event.request.formData();
 		const reason = raw(form, 'reason');
 		const to = Number(raw(form, 'to'));
@@ -149,9 +156,10 @@ export const actions: Actions = {
 	},
 	/** Wieder da */
 	present: async (event) => {
-		const { family, member, error } = await actor(event);
+		const { device, family, member, error } = await actor(event);
 		if (!member) return fail(401, { error });
 		if (member.role !== 'parent') return fail(403, { error: PARENTS_ONLY });
+		if (!parentMayAct(member, device.activeMemberVia)) return fail(403, { error: FACE_ONLY_TEXT });
 		const form = await event.request.formData();
 		await endAbsence(family, raw(form, 'memberId'));
 		return { present: true };

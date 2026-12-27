@@ -129,6 +129,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Erkennung mit „unbekannt“ unter der Schwelle statt Verwechslung Oma ↔ Mama (GF-05).
 - Elternaktionen nie mit Gesicht allein: Stimme plus Gesicht, Lebenderkennung (GF-34, W4-04).
 
+> Stand: umgesetzt (SPEC Punkt 53). Offen: Stimme anlernen geht für Gäste über die bestehende Einlern-Seite, nicht als eigener 10-Sekunden-Ablauf; App-Aktionen von Gästen stehen nur im Protokoll, soweit sie per Sprache passieren.
+
 ### P7 · Abwesenheit und Krankheit wirken überall ★★★
 
 - Rotation, „Wer ist dran?“, Aufgaben und Garten überspringen bzw. frieren ein; Einspringer bekommen einen Bonus (W1-21, W2-18, W4-23).

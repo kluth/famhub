@@ -21,6 +21,8 @@
 
 	let { data, form }: PageProps = $props();
 	const isParent = $derived(data.member?.role === 'parent');
+	/** Gäste dürfen übernehmen, aber nicht planen */
+	const isGuest = $derived(data.member?.role === 'guest');
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
 	const shown = $derived(
 		data.days.filter((d) => d.entries.length > 0 || d.off || d.absent.length > 0)
@@ -341,7 +343,7 @@
 				{/if}
 			</span>
 		</span>
-		{#if isParent}
+		{#if isParent || isGuest}
 			<form
 				method="POST"
 				action="?/change"
@@ -360,10 +362,12 @@
 						🙋 Ich übernehme
 					</button>
 				{/if}
-				{#if entry.escortId === data.me}
+				{#if entry.escortId === data.me && isParent}
 					<button class="btn-secondary px-3" name="action" value="cant">Ich kann nicht</button>
 				{/if}
 			</form>
+		{/if}
+		{#if isParent}
 			<details class="col-span-2 col-start-2">
 				<summary
 					class="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent"
@@ -392,6 +396,8 @@
 					{/if}
 				</form>
 			</details>
+		{/if}
+		{#if isParent || isGuest}
 			{#if at === keyOf(entry)}<div class="col-span-2 col-start-2 pb-1">
 					{@render feedback()}
 				</div>{/if}

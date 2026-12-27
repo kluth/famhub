@@ -157,7 +157,7 @@ export type WishLike = {
 	reservedName?: string | null;
 };
 
-export type Viewer = { id: string; role: 'parent' | 'child' } | null;
+export type Viewer = { id: string; role: 'parent' | 'child' | 'guest' } | null;
 
 /**
  * Was eine Person von einem Wunsch sehen darf: auf dem eigenen Zettel nie, ob jemand etwas
@@ -332,7 +332,7 @@ export type EveningChild = {
  */
 export function voicePlayableBy(
 	m: { fromMemberId: string | null; fromDevice: boolean; toMemberId: string | null },
-	viewer: { id: string; role: 'parent' | 'child' } | null
+	viewer: { id: string; role: 'parent' | 'child' | 'guest' } | null
 ) {
 	if (m.fromDevice) {
 		if (!viewer) return false;
