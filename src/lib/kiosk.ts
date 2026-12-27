@@ -24,7 +24,14 @@ export interface KioskContext {
 	notify(text: string): void;
 	/** Die Startseite meldet, welche große Ansicht sie gerade zeigt (für den Schnellzugriff) */
 	showing(board: QuickKey | null): void;
+	/** Von der Kamera erkannt und begrüßt (nicht angemeldet): die Startseite zeigt die Karte */
+	readonly recognized: string | null;
+	clearRecognized(): void;
+	/** Die Startseite meldet ihr Blättern (Knopf unten rechts in der Leiste) */
+	pager(pager: KioskPager | null): void;
 }
+
+export type KioskPager = { label: string; next: () => void };
 
 const KEY = Symbol('kiosk');
 

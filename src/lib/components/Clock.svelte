@@ -1,20 +1,23 @@
 <script lang="ts">
-	let { timezone, now }: { timezone: string; now: Date } = $props();
+	let {
+		timezone,
+		now,
+		large = false
+	}: {
+		timezone: string;
+		now: Date;
+		/** Startseite: groß wie im Kachel-Entwurf */ large?: boolean;
+	} = $props();
 
 	const timeFmt = $derived(
 		new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: timezone })
 	);
-	const dateFmt = $derived(
-		new Intl.DateTimeFormat('de-DE', {
-			weekday: 'long',
-			day: 'numeric',
-			month: 'long',
-			timeZone: timezone
-		})
-	);
 </script>
 
-<div class="text-right">
-	<p class="text-7xl leading-none font-light tracking-tight tabular-nums">{timeFmt.format(now)}</p>
-	<p class="mt-2 text-xl whitespace-nowrap text-muted">{dateFmt.format(now)}</p>
-</div>
+<p
+	class="shrink-0 leading-none font-extrabold tracking-tight tabular-nums {large
+		? 'text-[4.75rem]'
+		: 'text-6xl'}"
+>
+	{timeFmt.format(now)}
+</p>

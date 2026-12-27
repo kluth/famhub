@@ -1,5 +1,16 @@
 <script lang="ts">
+	import Bus from '@lucide/svelte/icons/bus';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import Gift from '@lucide/svelte/icons/gift';
+	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Pin from '@lucide/svelte/icons/pin';
+	import Repeat from '@lucide/svelte/icons/repeat';
+	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+	import Sprout from '@lucide/svelte/icons/sprout';
+	import UsersRound from '@lucide/svelte/icons/users-round';
+	import Utensils from '@lucide/svelte/icons/utensils';
 	import Plus from '@lucide/svelte/icons/plus';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -21,9 +32,13 @@
 	import NoteComposer from '#lib/components/NoteComposer.svelte';
 	import WeatherCard from '#lib/components/WeatherCard.svelte';
 	import FocusBoard from '#lib/components/FocusBoard.svelte';
+	import KioskTile from '#lib/components/KioskTile.svelte';
+	import WelcomeCard from '#lib/components/WelcomeCard.svelte';
+	import { paginate, TILE_BG, type TileColor, type TileShape } from '#lib/tiles.js';
 	import MorningBoard from '#lib/components/MorningBoard.svelte';
 	import EveningBoard from '#lib/components/EveningBoard.svelte';
 	import BabysitterBoard from '#lib/components/BabysitterBoard.svelte';
+	import { tick } from 'svelte';
 	import { goto, invalidate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { inWindow } from '#lib/morning.js';
@@ -57,7 +72,134 @@
 	const myEvents = $derived(visibleEvents(data.events, view));
 	const myTurns = $derived(visibleTurns(data.turns, view));
 	const eventsShown = $derived(shows('events') || shows('familyEvents'));
-	const leftColumn = $derived(shows('weather') || eventsShown || myTurns.length > 0);
+	type TileKey =
+		| 'focus'
+		| 'board'
+		| 'events'
+		| 'chores'
+		| 'shopping'
+		| 'meals'
+		| 'turns'
+		| 'weather'
+		| 'rewards'
+		| 'family'
+		| 'garden'
+		| 'health'
+		| 'school'
+		| 'unterwegs';
+	/**
+	 * Kacheln in fester Reihenfolge: das Wichtigste gerade (breit), die Pinnwand (hoch), dann was
+	 * heute zählt, dann die übrigen Bereiche. Geblättert wird in Seiten zu sechs Feldern.
+	 */
+	const tiles = $derived.by(() => {
+		const list: { key: TileKey; shape?: TileShape }[] = [{ key: 'focus', shape: 'wide' }];
+		if (shows('board')) list.push({ key: 'board', shape: 'tall' });
+		if (eventsShown) list.push({ key: 'events' });
+		list.push({ key: 'chores' }, { key: 'shopping' }, { key: 'meals' });
+		if (myTurns.length) list.push({ key: 'turns' });
+		if (shows('weather')) list.push({ key: 'weather' });
+		list.push({ key: 'rewards' }, { key: 'family' }, { key: 'garden' });
+		if (data.health) list.push({ key: 'health' });
+		if (data.travel.school) list.push({ key: 'school' });
+		if (data.travel.unterwegs) list.push({ key: 'unterwegs' });
+		return list;
+	});
+	const pages = $derived(paginate(tiles));
+	/** Die Seite folgt ihrer ersten Kachel: Anmelden für eine Aktion lässt sie stehen */
+	let anchor = $state<TileKey | null>(null);
+	const current = $derived.by(() => {
+		if (!anchor) return 0;
+		const found = pages.findIndex((p) => p.some((t) => t.key === anchor));
+		return Math.max(0, found);
+	});
+	// Abmelden (auch von selbst) beginnt wieder auf der ersten Seite
+	$effect(() => {
+		if (!view.memberId) anchor = null;
+	});
+	function flip(step: number) {
+		if (pages.length < 2) return;
+		const next = (current + step + pages.length) % pages.length;
+		anchor = next === 0 ? null : pages[next][0].key;
+	}
+	$effect(() => {
+		ctx.pager(
+			board || pages.length < 2
+				? null
+				: {
+						label: `Seite ${current + 1}/${pages.length}`,
+						next: () => flip(1)
+					}
+		);
+		return () => ctx.pager(null);
+	});
+	/** Wischen nach links/rechts blättert */
+	let swipeX: number | null = null;
+	function swipeStart(e: PointerEvent) {
+		swipeX = e.clientX;
+	}
+	function swipeEnd(e: PointerEvent) {
+		if (swipeX === null) return;
+		const dx = e.clientX - swipeX;
+		swipeX = null;
+		if (Math.abs(dx) > 120) flip(dx < 0 ? 1 : -1);
+	}
+
+	/** Erkannt: Karte der Person, die die Kamera gerade begrüßt hat */
+	const WELCOME_MS = 30_000;
+	const WELCOME_COLORS: TileColor[] = ['yellow', 'orange', 'green', 'blue', 'pink', 'purple'];
+	const welcomeMember = $derived(
+		ctx.recognized ? (data.members.find((m) => m.id === ctx.recognized) ?? null) : null
+	);
+	// `board` steht weiter unten; erst beim Auswerten gebraucht
+	const welcomeShown = $derived.by(() => !!welcomeMember && !board);
+	$effect(() => {
+		if (!welcomeShown) return;
+		const timer = setTimeout(() => ctx.clearRecognized(), WELCOME_MS);
+		return () => clearTimeout(timer);
+	});
+	const welcomeChores = $derived(
+		welcomeMember
+			? [
+					...data.openChores.filter((c) => c.memberId === welcomeMember.id),
+					...data.openChores.filter((c) => c.memberId === null)
+				]
+			: []
+	);
+	// Kinder sammeln Sterne, auch wenn es noch keine gibt
+	const welcomePoints = $derived(
+		welcomeMember
+			? (data.points[welcomeMember.id] ?? (welcomeMember.role === 'child' ? 0 : null))
+			: null
+	);
+	const welcomeNext = $derived(data.rewards.find((r) => r.cost > (welcomePoints ?? 0)) ?? null);
+	const welcomeHint = $derived.by(() => {
+		if (!welcomeMember) return null;
+		const { hero } = focus(personalize(focusInput, startView(welcomeMember, data.today)));
+		if (hero.tone === 'calm') return null;
+		return [hero.eyebrow, hero.title, hero.detail].filter(Boolean).join(' · ');
+	});
+	let doneForm: HTMLFormElement | undefined = $state();
+	let doneChoreId = $state('');
+	function welcomeDone(chore: { choreId: string }) {
+		const name = welcomeMember?.displayName ?? '';
+		doneChoreId = chore.choreId;
+		ctx.withMember(
+			() => void tick().then(() => doneForm?.requestSubmit()),
+			`${name}, tippe unten auf dein Bild 👇`
+		);
+	}
+
+	const choresOpen = $derived(data.chores.open.reduce((sum, o) => sum + o.count, 0));
+	const choresSub = $derived(
+		choresOpen === 0
+			? data.chores.total
+				? 'Alles erledigt ✓'
+				: 'Heute nichts zu tun'
+			: data.chores.open
+					.filter((o) => o.count > 0)
+					.map((o) => `${memberOf(o.memberId)?.displayName ?? 'Wer mag'} ${o.count}`)
+					.join(' · ')
+	);
 	const eventsByDay = $derived(
 		groupByDay(myEvents, [data.today, addDays(data.today, 1)], data.family.timezone)
 	);
@@ -144,51 +286,46 @@
 		return () => clearInterval(reload);
 	});
 
+	/** Alles, woraus „das Wichtigste gerade“ berechnet wird – für die Familie und für einzelne */
+	const focusInput = $derived<Parameters<typeof personalize>[0]>({
+		now,
+		timeZone: data.family.timezone,
+		today: data.today,
+		tomorrow: addDays(data.today, 1),
+		members: data.members,
+		events: data.events,
+		waste: data.waste && {
+			when: data.waste.when,
+			icons: data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join(''),
+			label: data.waste.pickups.map(pickupLabel).join(', ')
+		},
+		pickups: data.pickupsToday,
+		meal: data.meal,
+		special: data.special.map((d) => ({
+			key: d.key,
+			icon: d.icon,
+			title: specialTitle(d),
+			days: d.days
+		})),
+		chores: data.chores,
+		jar: data.jar,
+		delivery: data.delivery,
+		pantry: data.pantry,
+		school: data.school,
+		departures: data.departures,
+		parcels: data.parcels,
+		doses: data.doses,
+		uv: data.uv,
+		pollen: data.pollen,
+		checkups: data.checkups,
+		vaccines: data.vaccines,
+		polls: data.polls,
+		voice: data.voice,
+		outing: data.outing,
+		memory: data.memory
+	});
 	/** Das Wichtigste gerade – groß in der Mitte, dahinter bis zu drei weitere */
-	const focusedAll = $derived(
-		focus(
-			personalize(
-				{
-					now,
-					timeZone: data.family.timezone,
-					today: data.today,
-					tomorrow: addDays(data.today, 1),
-					members: data.members,
-					events: data.events,
-					waste: data.waste && {
-						when: data.waste.when,
-						icons: data.waste.pickups.map((p) => WASTE_TYPES[p.type].icon).join(''),
-						label: data.waste.pickups.map(pickupLabel).join(', ')
-					},
-					pickups: data.pickupsToday,
-					meal: data.meal,
-					special: data.special.map((d) => ({
-						key: d.key,
-						icon: d.icon,
-						title: specialTitle(d),
-						days: d.days
-					})),
-					chores: data.chores,
-					jar: data.jar,
-					delivery: data.delivery,
-					pantry: data.pantry,
-					school: data.school,
-					departures: data.departures,
-					parcels: data.parcels,
-					doses: data.doses,
-					uv: data.uv,
-					pollen: data.pollen,
-					checkups: data.checkups,
-					vaccines: data.vaccines,
-					polls: data.polls,
-					voice: data.voice,
-					outing: data.outing,
-					memory: data.memory
-				},
-				view
-			)
-		)
-	);
+	const focusedAll = $derived(focus(personalize(focusInput, view)));
 	const focused = $derived({
 		hero: simplify(focusedAll.hero, view),
 		more: focusedAll.more.map((i) => simplify(i, view))
@@ -256,100 +393,201 @@
 	/>
 {:else}
 	<div
-		class="grid min-h-0 grow grid-rows-[minmax(0,1fr)] gap-5 {leftColumn
-			? 'grid-cols-[21rem_minmax(0,1fr)]'
-			: 'grid-cols-1'}"
+		class="flex min-h-0 grow flex-col"
 		data-testid="start"
 		data-view={view.memberId ?? 'family'}
+		onpointerdown={swipeStart}
+		onpointerup={swipeEnd}
+		role="presentation"
 	>
-		{#if leftColumn}
-			<section
-				class="flex min-h-0 flex-col gap-3 overflow-y-auto rounded-card border border-line bg-surface p-5"
-				aria-labelledby="today-heading"
-			>
-				<h2 id="today-heading" class="sr-only">Heute</h2>
-				{#if shows('weather')}
-					<WeatherCard
-						weather={data.weather}
-						locationName={data.family.locationName}
-						variant="kiosk"
-						simple={!shows('details')}
-					/>
-				{/if}
-				{#if eventsShown}
-					<a href="/kiosk/calendar" class="block shrink-0" data-testid="today-events">
-						{#each [data.today, addDays(data.today, 1)] as day (day)}
-							{@render dayEvents(day, eventsByDay.get(day) ?? [])}
-						{/each}
-					</a>
-				{/if}
-				{#if myTurns.length}
-					<section
-						class="mt-auto shrink-0 rounded-control border border-line bg-raised px-3 py-2"
-						aria-labelledby="turns-heading"
-						data-testid="turns"
-					>
-						<h3 id="turns-heading" class="text-sm font-bold text-accent">🙋 Wer ist dran?</h3>
-						<ul class="divide-y divide-line">
-							{#each myTurns.slice(0, 3) as turn (turn.id)}
-								{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
-							{/each}
-						</ul>
-					</section>
-				{/if}
-			</section>
-		{/if}
-
-		<div class="flex min-h-0 flex-col gap-5">
-			<FocusBoard hero={focused.hero} more={focused.more} members={data.members} />
-
-			{#if shows('board')}
-				<section
-					class="flex min-h-0 grow flex-col rounded-card border border-line bg-surface p-4"
-					aria-labelledby="board-heading"
-				>
-					<div class="mb-3 flex items-center justify-between">
-						<h2 id="board-heading" class="flex items-center gap-2.5 text-xl font-bold">
-							<StickyNote class="size-5 text-accent" aria-hidden="true" />Pinnwand
-						</h2>
-						<button
-							type="button"
-							class="btn-secondary min-h-12 px-5 text-lg"
-							onclick={startCompose}
-							aria-label="Neue Notiz"
-						>
-							<Plus class="size-5" aria-hidden="true" />Notiz
-						</button>
-					</div>
-					{#if data.posts.length === 0}
-						<p class="m-auto text-lg text-muted">Noch keine Nachrichten – schreib die erste!</p>
-					{:else}
-						<div class="grid min-h-0 grid-cols-3 content-start gap-3 overflow-y-auto p-1">
-							{#each data.posts as post (post.id)}
-								<Note
-									{post}
-									timezone={data.family.timezone}
-									compact
-									onclick={() => (openPostId = post.id)}
-								/>
-							{/each}
-						</div>
-					{/if}
-				</section>
-			{/if}
+		<div
+			class="grid min-h-0 grow grid-flow-dense grid-cols-3 grid-rows-2 gap-4"
+			data-testid="tiles"
+			data-page={current + 1}
+		>
+			{#each pages[current] ?? [] as t (t.key)}
+				{@render tile(t.key)}
+			{/each}
 		</div>
 	</div>
 {/if}
+
+{#snippet tile(key: TileKey)}
+	{#if key === 'focus'}
+		<FocusBoard hero={focused.hero} more={focused.more} members={data.members} />
+	{:else if key === 'board'}
+		<section class="tile row-span-2 gap-3 {TILE_BG.yellow}" aria-labelledby="board-heading">
+			<div class="flex shrink-0 items-center gap-3">
+				<span class="tile-icon size-11">
+					<StickyNote class="size-6" strokeWidth={2} aria-hidden="true" />
+				</span>
+				<h2 id="board-heading" class="min-w-0 grow text-2xl font-black">Pinnwand</h2>
+				<button
+					type="button"
+					class="flex min-h-12 items-center gap-1.5 rounded-full bg-on-tile px-4 text-lg font-black text-white active:scale-95"
+					onclick={startCompose}
+					aria-label="Neue Notiz"
+				>
+					<Plus class="size-5" aria-hidden="true" />Notiz
+				</button>
+			</div>
+			{#if data.posts.length === 0}
+				<p class="m-auto text-center text-xl font-bold text-muted">
+					Noch keine Nachrichten – schreib die erste!
+				</p>
+			{:else}
+				<div class="flex min-h-0 flex-col gap-2.5 overflow-y-auto p-0.5">
+					{#each data.posts as post (post.id)}
+						<Note
+							{post}
+							timezone={data.family.timezone}
+							compact
+							onclick={() => (openPostId = post.id)}
+						/>
+					{/each}
+				</div>
+			{/if}
+		</section>
+	{:else if key === 'events'}
+		<KioskTile
+			color="orange"
+			icon={CalendarDays}
+			title="Termine"
+			href="/kiosk/calendar"
+			testid="today-events"
+		>
+			<span class="flex min-h-0 flex-col overflow-hidden">
+				{#each [data.today, addDays(data.today, 1)] as day (day)}
+					{@render dayEvents(day, eventsByDay.get(day) ?? [])}
+				{/each}
+			</span>
+		</KioskTile>
+	{:else if key === 'chores'}
+		<KioskTile
+			color="green"
+			icon={ListChecks}
+			title="Aufgaben"
+			sub={choresSub}
+			badge={choresOpen || null}
+			href="/kiosk/chores"
+			testid="tile-chores"
+			badgeTestid="badge-chores"
+		/>
+	{:else if key === 'shopping'}
+		<KioskTile
+			color="blue"
+			icon={ShoppingCart}
+			title="Einkauf"
+			sub={data.shopping.length ? data.shopping.join(', ') : 'Die Liste ist leer.'}
+			badge={data.badges.shopping || null}
+			href="/kiosk/shopping"
+			testid="tile-shopping"
+			badgeTestid="badge-shopping"
+		/>
+	{:else if key === 'meals'}
+		<KioskTile
+			color="pink"
+			icon={Utensils}
+			title={data.meal?.title ?? 'Essen'}
+			area={data.meal ? 'Essen' : undefined}
+			sub={data.meal
+				? data.meal.slot === 'lunch'
+					? 'Heute Mittag'
+					: 'Heute Abend'
+				: 'Noch nichts geplant'}
+			href="/kiosk/meals"
+			testid="tile-meals"
+		/>
+	{:else if key === 'turns'}
+		<KioskTile color="purple" icon={Repeat} title="Wer ist dran?">
+			<ul class="flex min-h-0 flex-col gap-1.5 overflow-hidden" data-testid="turns">
+				{#each myTurns.slice(0, 3) as turn (turn.id)}
+					{@render turnRow(turn, memberOf(turn.current), memberOf(turn.next))}
+				{/each}
+			</ul>
+		</KioskTile>
+	{:else if key === 'weather'}
+		<section class="tile justify-center {TILE_BG.blue}" aria-label="Wetter">
+			<WeatherCard
+				weather={data.weather}
+				locationName={data.family.locationName}
+				variant="kiosk"
+				simple={!shows('details')}
+			/>
+		</section>
+	{:else if key === 'rewards'}
+		<KioskTile
+			color="purple"
+			icon={Gift}
+			title="Belohnungen"
+			sub={data.jar ? `${data.jar.icon} ${data.jar.title}` : 'Sterne einlösen'}
+			href="/kiosk/rewards"
+			testid="tile-rewards"
+		/>
+	{:else if key === 'family'}
+		<KioskTile
+			color="pink"
+			icon={UsersRound}
+			title="Familie"
+			sub="Abstimmen, Wünsche, Ausflüge"
+			badge={data.badges.family || null}
+			href="/kiosk/family"
+			testid="tile-family"
+			badgeTestid="badge-family"
+		/>
+	{:else if key === 'garden'}
+		<KioskTile
+			color="green"
+			icon={Sprout}
+			title="Garten"
+			sub="Gewohnheiten wachsen lassen"
+			href="/kiosk/garden"
+			testid="tile-garden"
+		/>
+	{:else if key === 'health'}
+		<KioskTile
+			color="orange"
+			icon={HeartPulse}
+			title="Gesundheit"
+			sub="Pollen, Medizin, Vorsorge"
+			href="/kiosk/health"
+			testid="tile-health"
+		/>
+	{:else if key === 'school'}
+		<KioskTile
+			color="blue"
+			icon={GraduationCap}
+			title="Schule"
+			sub="Stundenplan"
+			href="/kiosk/school"
+			testid="tile-school"
+		/>
+	{:else if key === 'unterwegs'}
+		<KioskTile
+			color="yellow"
+			icon={Bus}
+			title="Unterwegs"
+			sub={data.departures.length
+				? `Abfahrten ab ${data.departures[0].name}`
+				: 'Abfahrten & Pakete'}
+			href="/kiosk/unterwegs"
+			testid="tile-unterwegs"
+		/>
+	{/if}
+{/snippet}
 
 {#snippet turnRow(
 	turn: (typeof data.turns)[number],
 	current: ReturnType<typeof memberOf>,
 	next: ReturnType<typeof memberOf>
 )}
-	<li class="flex items-center gap-2 py-1.5" data-testid="turn">
+	<li
+		class="flex items-center gap-2 rounded-[1.1rem] bg-white/45 py-1 pr-1 pl-2.5"
+		data-testid="turn"
+	>
 		<span class="text-2xl" aria-hidden="true">{turn.icon}</span>
 		<span class="min-w-0 grow">
-			<span class="block text-sm leading-tight text-muted">{turn.title}</span>
+			<span class="block truncate text-sm leading-tight font-bold text-muted">{turn.title}</span>
 			<span class="flex items-center gap-1.5 text-lg font-bold">
 				{#if current}<Avatar member={current} size="sm" />{/if}
 				<span data-testid="turn-current">{current?.displayName ?? '–'}</span>
@@ -359,7 +597,7 @@
 			<form method="POST" action="?/undoTurn" {@attach enhanced(kioskSubmit(ctx))}>
 				<input type="hidden" name="id" value={turn.id} />
 				<button
-					class="btn-ghost min-h-12 px-3"
+					class="flex min-h-11 items-center rounded-full px-2.5 active:bg-white/60"
 					aria-label="{turn.title}: zurücknehmen"
 					title="Zurücknehmen"
 				>
@@ -372,7 +610,7 @@
 				<input type="hidden" name="id" value={turn.id} />
 				<input type="hidden" name="expect" value={turn.current ?? ''} />
 				<button
-					class="btn-secondary min-h-12 px-3"
+					class="flex min-h-11 items-center gap-1 rounded-full bg-on-tile px-3.5 font-black text-white active:scale-95"
 					aria-label="{turn.title}: weiter zu {next.displayName}"
 				>
 					Weiter <span aria-hidden="true">→</span>
@@ -383,24 +621,24 @@
 {/snippet}
 
 {#snippet dayEvents(day: string, list: typeof data.events)}
-	<p class="mt-3 mb-1.5 eyebrow">{day === data.today ? 'Heute' : 'Morgen'}</p>
+	<span class="mt-1 block text-sm font-black text-muted uppercase">
+		{day === data.today ? 'Heute' : 'Morgen'}
+	</span>
 	{#if list.length === 0}
-		<p class="text-muted">{day === data.today ? 'Keine Termine.' : 'Nichts geplant.'}</p>
+		<span class="block text-lg font-bold">
+			{day === data.today ? 'Keine Termine.' : 'Nichts geplant.'}
+		</span>
 	{:else}
-		<ul class="space-y-1.5">
-			{#each list.slice(0, day === data.today ? 5 : 3) as e (e.id)}
-				<li class="flex items-center gap-2">
-					<span
-						class="size-3 shrink-0 rounded-full"
-						style="background: {eventColor(e, data.members)}"
-					></span>
-					<span class="w-28 shrink-0 text-sm whitespace-nowrap text-muted tabular-nums">
-						{timeLabel(e, day, data.family.timezone)}
-					</span>
-					<span class="min-w-0 text-lg break-words hyphens-auto">{e.title}</span>
-				</li>
-			{/each}
-		</ul>
+		{#each list.slice(0, day === data.today ? 3 : 1) as e (e.id)}
+			<span class="flex items-baseline gap-2 text-lg leading-snug font-bold">
+				<span
+					class="size-2.5 shrink-0 translate-y-[-0.1rem] rounded-full ring-1 ring-on-tile/40"
+					style="background: {eventColor(e, data.members)}"
+				></span>
+				<span class="shrink-0 tabular-nums">{timeLabel(e, day, data.family.timezone)}</span>
+				<span class="min-w-0 truncate">{e.title}</span>
+			</span>
+		{/each}
 	{/if}
 {/snippet}
 
@@ -480,4 +718,32 @@
 			</div>
 		</div>
 	</div>
+{/if}
+
+{#if welcomeShown && welcomeMember}
+	<WelcomeCard
+		member={welcomeMember}
+		color={WELCOME_COLORS[data.members.indexOf(welcomeMember) % WELCOME_COLORS.length]}
+		points={welcomePoints}
+		next={welcomeNext}
+		chores={welcomeChores}
+		hint={welcomeHint}
+		ondone={welcomeDone}
+		onclose={() => ctx.clearRecognized()}
+	/>
+	<form
+		method="POST"
+		action="/kiosk/chores?/complete"
+		class="hidden"
+		bind:this={doneForm}
+		{@attach enhanced(
+			kioskSubmit(ctx, (result) => {
+				ctx.notify(`Super! +${Number(result?.completed ?? 0)} ★`);
+				ctx.clearRecognized();
+			})
+		)}
+	>
+		<input type="hidden" name="choreId" value={doneChoreId} />
+		<input type="hidden" name="forMemberId" value={welcomeMember.id} />
+	</form>
 {/if}

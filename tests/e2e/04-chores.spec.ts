@@ -6,7 +6,8 @@ import {
 	focusItem,
 	gotoReady,
 	newPage,
-	pairTablet
+	pairTablet,
+	openArea
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -74,10 +75,7 @@ test('Kind hakt am Tablet ab und bekommt Punkte – live in der App', async () =
 	await expect(focusItem(tablet, 'chores')).toContainText('Lina 1 · Tom 1 · Wer mag 1');
 	await expect(tablet.getByTestId('badge-chores')).toHaveText('3');
 
-	await tablet
-		.getByRole('navigation', { name: 'Bereiche' })
-		.getByRole('link', { name: /Aufgaben/ })
-		.click();
+	await openArea(tablet, /Aufgaben/);
 	const lina = tablet.getByRole('region', { name: 'Aufgaben von Lina' });
 	await lina.getByRole('button', { name: 'Zähne putzen' }).click();
 	await expect(tablet.getByText('Lina, tippe unten auf dein Bild')).toBeVisible();
@@ -89,7 +87,7 @@ test('Kind hakt am Tablet ab und bekommt Punkte – live in der App', async () =
 		lina.getByRole('button', { name: /^Zähne putzen, \d+ Punkte, erledigt von Lina$/ })
 	).toBeVisible();
 	await expect(lina).toContainText('⭐ 5');
-	await expect(tablet.getByTestId('footer-points-Lina')).toHaveText('⭐ 5');
+	await expect(tablet.getByTestId('footer-points-Lina')).toHaveText('★ 5');
 	await expect(tablet.getByTestId('badge-chores')).toHaveText('2');
 
 	await parent.goto('/app/chores');
@@ -151,10 +149,7 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 		await expect(parent.getByRole('group').filter({ hasText: title })).toBeVisible();
 	}
 
-	await tablet
-		.getByRole('navigation', { name: 'Bereiche' })
-		.getByRole('link', { name: /Belohnung/ })
-		.click();
+	await openArea(tablet, /Belohnung/);
 	await expect(tablet.getByTestId('my-points')).toHaveText('2');
 	// Einlösen fragt jedes Mal, wer es ist
 	const ask = tablet.getByText('Wer möchte etwas einlösen?');

@@ -7,7 +7,8 @@ import {
 	enterPin,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	showTile
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -58,10 +59,10 @@ test('Tablet zeigt Wetter, Wetter-API wird dank Cache nur einmal gefragt', async
 	await setOwnPin(parent, 'Papa', '2468');
 	await pairTablet(parent, tablet);
 
-	const weather = tablet.getByTestId('weather');
+	await expect(tablet.getByText('Noch keine Nachrichten – schreib die erste!')).toBeVisible();
+	const weather = await showTile(tablet, tablet.getByTestId('weather'));
 	await expect(weather).toContainText('3°');
 	await expect(weather).toContainText(/Höchstens\s*4°.*tiefstens\s*0°/);
-	await expect(tablet.getByText('Noch keine Nachrichten – schreib die erste!')).toBeVisible();
 
 	await tablet.reload();
 	await parent.reload();

@@ -66,31 +66,28 @@
 
 <button
 	type="button"
-	class="flex w-28 flex-col items-center gap-1 rounded-card px-2 py-2 text-sm font-semibold transition-transform active:scale-95 {voice.status ===
+	class="flex h-16 max-w-52 shrink-0 items-center gap-2 rounded-full pr-4 pl-2 text-base leading-tight font-extrabold transition-transform active:scale-95 {voice.status ===
 	'error'
 		? 'bg-danger-soft text-danger'
 		: voice.status === 'needs-tap'
 			? 'bg-warn-soft text-warn'
-			: 'bg-raised text-fg ring-1 ring-line'}"
+			: 'bg-fg text-canvas'}"
 	onclick={() => voice.trigger()}
 	title={voice.message ?? `Sag „${wakeLabel}“ oder tippe hier`}
 	data-testid="voice-mic"
 	data-status={voice.status}
 >
 	<span
-		class="relative flex size-12 items-center justify-center rounded-full border {voice.status ===
-		'listening'
-			? 'border-accent/60 bg-accent-soft text-accent'
-			: busy
-				? 'border-accent bg-accent text-on-accent'
-				: voice.status === 'error'
-					? 'border-danger/40 bg-danger-soft text-danger'
-					: 'border-line bg-raised text-muted'}"
+		class="relative flex size-12 shrink-0 items-center justify-center rounded-full {busy
+			? 'bg-tile-green text-on-tile'
+			: voice.status === 'error'
+				? 'bg-danger/25'
+				: 'bg-canvas text-fg'}"
 		aria-hidden="true"
 	>
-		{#if voice.status === 'listening'}
+		{#if voice.status === 'listening' || voice.status === 'recording'}
 			<span
-				class="absolute inset-0 rounded-full bg-accent/30 transition-transform duration-100"
+				class="absolute inset-0 rounded-full bg-tile-green/50 transition-transform duration-100"
 				style="transform: scale({1 + voice.level * 0.6})"
 			></span>
 		{/if}
@@ -98,12 +95,11 @@
 			{#if voice.status === 'error'}<MicOff class="size-6" />{:else}<Mic class="size-6" />{/if}
 		</span>
 	</span>
-	<span class="w-full text-center leading-tight break-words hyphens-auto">
-		{STATUS_TEXT[voice.status]}
-	</span>
+	<span class="min-w-0 break-words hyphens-auto">{STATUS_TEXT[voice.status]}</span>
 </button>
 
 {#if voice.overlay}
+	<!-- Gespräch: die Frage als Sprechblase, die Antwort als große Kachel -->
 	<div
 		class="scrim z-[70] p-10"
 		role="presentation"
@@ -112,58 +108,95 @@
 		}}
 	>
 		<div
-			class="relative flex w-full max-w-3xl flex-col items-center gap-6 panel px-10 py-12 text-center"
+			class="flex w-full max-w-[62.5rem] flex-col gap-4"
 			role="dialog"
 			aria-modal="true"
 			aria-label="Sprachsteuerung"
 			data-testid="voice-overlay"
 		>
-			<button
-				type="button"
-				class="absolute top-4 right-4 flex size-14 items-center justify-center rounded-full text-muted active:bg-raised"
-				onclick={() => voice.close()}
-				aria-label="Schließen"
-			>
-				<X class="size-7" aria-hidden="true" />
-			</button>
-			<div class="relative flex size-32 items-center justify-center" aria-hidden="true">
-				{#if voice.status === 'recording'}
-					<span
-						class="absolute inset-0 rounded-full bg-accent/30 transition-transform duration-100"
-						style="transform: scale({1 + voice.level})"
-					></span>
-				{:else if voice.status === 'thinking'}
-					<span class="absolute inset-0 animate-ping rounded-full bg-accent/20"></span>
-				{/if}
-				<span
-					class="relative flex size-28 items-center justify-center rounded-full {voice.status ===
-					'recording'
-						? 'bg-accent text-on-accent'
-						: 'border border-accent/50 bg-accent-soft text-accent'}"
-				>
-					{#if voice.status === 'speaking'}<MessageCircle
-							class="size-12"
-						/>{:else if voice.status === 'thinking'}<LoaderCircle
-							class="size-12 animate-spin"
-						/>{:else}<Mic class="size-12" />{/if}
-				</span>
-			</div>
-
-			{#if voice.status === 'recording' && !voice.reply}
-				<p class="text-3xl font-bold text-accent">Ich höre zu …</p>
-			{:else if voice.status === 'recording'}
-				<p class="text-2xl font-semibold text-accent">Ich höre zu …</p>
-			{/if}
 			{#if voice.transcript}
-				<p class="text-2xl text-muted italic" data-testid="voice-transcript">
+				<p
+					class="max-w-[80%] self-end rounded-[1.75rem] bg-raised px-6 py-3 text-2xl font-extrabold text-fg"
+					data-testid="voice-transcript"
+				>
 					„{voice.transcript}“
 				</p>
 			{/if}
-			{#if voice.reply}
-				<p class="text-3xl leading-snug font-bold text-fg" data-testid="voice-reply">
-					{voice.reply}
-				</p>
-			{/if}
+			<section
+				class="tile min-h-[26rem] gap-6 rounded-[2.5rem] p-10 {voice.reply
+					? 'bg-tile-pink'
+					: 'bg-tile-green'}"
+				aria-live="polite"
+			>
+				<div class="flex items-center gap-4">
+					<span
+						class="relative flex size-16 shrink-0 items-center justify-center"
+						aria-hidden="true"
+					>
+						{#if voice.status === 'recording'}
+							<span
+								class="absolute inset-0 rounded-full bg-white/60 transition-transform duration-100"
+								style="transform: scale({1 + voice.level})"
+							></span>
+						{:else if voice.status === 'thinking'}
+							<span class="absolute inset-0 animate-ping rounded-full bg-white/40"></span>
+						{/if}
+						<span
+							class="relative flex size-16 items-center justify-center rounded-full bg-on-tile text-white"
+						>
+							{#if voice.status === 'speaking'}<MessageCircle
+									class="size-8"
+								/>{:else if voice.status === 'thinking'}<LoaderCircle
+									class="size-8 animate-spin"
+								/>{:else}<Mic class="size-8" />{/if}
+						</span>
+					</span>
+					<p class="grow text-2xl font-black text-muted">
+						{#if voice.status === 'recording'}
+							Ich höre zu …
+						{:else if voice.status === 'thinking'}
+							Moment …
+						{:else if voice.reply}
+							Antwort
+						{/if}
+					</p>
+					<button
+						type="button"
+						class="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/50 active:bg-white/80"
+						onclick={() => voice.close()}
+						aria-label="Schließen"
+					>
+						<X class="size-7" aria-hidden="true" />
+					</button>
+				</div>
+				{#if voice.reply}
+					<p
+						class="text-[2.6rem] leading-[1.15] font-black [overflow-wrap:anywhere]"
+						data-testid="voice-reply"
+					>
+						{voice.reply}
+					</p>
+				{:else if voice.status === 'recording'}
+					<p class="m-auto text-center text-4xl font-black">Sag einfach, was du brauchst.</p>
+				{/if}
+				<div class="mt-auto flex gap-4">
+					<button
+						type="button"
+						class="flex h-20 grow items-center justify-center gap-3 rounded-[1.75rem] bg-on-tile text-2xl font-black text-white active:scale-[0.98] disabled:opacity-50"
+						disabled={voice.status !== 'listening'}
+						onclick={() => voice.trigger()}
+					>
+						<Mic class="size-8" aria-hidden="true" />Noch was fragen
+					</button>
+					<button
+						type="button"
+						class="flex h-20 grow items-center justify-center gap-3 rounded-[1.75rem] bg-white/55 text-2xl font-black active:scale-[0.98]"
+						onclick={() => voice.close()}
+					>
+						Fertig
+					</button>
+				</div>
+			</section>
 		</div>
 	</div>
 {/if}

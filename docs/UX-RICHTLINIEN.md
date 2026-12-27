@@ -63,6 +63,7 @@ Daraus ergeben sich am Tablet diese Mindestgrößen für die FamHub-Schrift [Abl
   - Die Feldstudie fand: In der Küche platziert, ergänzten Kinder selbst Einträge, unter anderem als Zeichnungen.
 - **G6** Pro Ansicht gibt es **eine primäre Information oder Aufgabe**. Das senkt die kognitive Last und hält den Inhalt aus der Ferne lesbar. [Quelle: [Google, Interactive Canvas Design Guidelines (Smart Displays)](https://developers.google.com/assistant/interactivecanvas/design)]
   - Für FamHub heißt das: Die Fokus-Karte ist das einzige dominante Element. Alles andere ist sichtbar kleiner. [Ableitung]
+  - Im Design „Kacheln“ ist „Im Blick“ deshalb die einzige breite Kachel und steht immer oben links auf Seite 1. Höchstens sechs Felder je Seite halten die Dichte niedrig (G7). [Ableitung]
 - **G7** Smart Displays sind Oberflächen mit **geringer Informationsdichte**: weniger Metadatenfelder pro Karte, Klarheit vor Reichtum. [Quelle: [Amazon, Alexa+ Design Guide: Visual Foundations](https://developer.amazon.com/docs/alexaplus/add-ons/mcp-addon-visual-foundations.html)]
 
 **Schriftgrößen am Tablet**

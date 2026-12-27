@@ -91,6 +91,17 @@ export async function listItems(familyId: string, listId: string) {
 		.orderBy(asc(shoppingItems.createdAt));
 }
 
+/** Für die Kachel am Tablet: die ersten offenen Artikel aller Listen */
+export async function openPreview(familyId: string, limit = 4) {
+	const rows = await db
+		.select({ name: shoppingItems.name })
+		.from(shoppingItems)
+		.where(and(eq(shoppingItems.familyId, familyId), eq(shoppingItems.checked, false)))
+		.orderBy(asc(shoppingItems.createdAt))
+		.limit(limit);
+	return rows.map((r) => r.name);
+}
+
 /** Vorschläge: häufig gekaufte Artikel, die nicht schon offen auf der Liste stehen. */
 export async function suggestions(familyId: string, listId: string, limit = 40) {
 	const open = await db

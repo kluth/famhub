@@ -13,7 +13,7 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 
 | Bereich      | Tablet (Kiosk)                                                   | Handy/PC (App)                                         |
 | ------------ | ---------------------------------------------------------------- | ------------------------------------------------------ |
-| Start        | Uhr, Wetter, Termine heute/morgen, Aufgaben, Notizen             | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
+| Start        | Bunte Kacheln: Im Blick, Pinnwand, Termine, Aufgaben, Einkauf …  | Übersicht: Termine, offene Aufgaben, Einkauf, Pinnwand |
 | Kalender     | Woche und Monat, Farbe pro Person                                | Terminliste, Google-Konten verbinden                   |
 | Aufgaben     | Abhaken mit Bildern, Konfetti, Punkte                            | Aufgaben, Belohnungen und Punkte verwalten             |
 | Einkauf      | Listen nach Gängen, „Wieder fällig“, Vorrat, Picnic-Lieferung    | Live beim Einkaufen, Picnic-Warenkorb, Vorrat scannen  |
@@ -36,6 +36,15 @@ Die Anforderungen stehen in [`docs/SPEC.md`](docs/SPEC.md).
 | ![Aufgaben](docs/screenshots/kiosk-aufgaben.png) | ![Einkauf](docs/screenshots/kiosk-einkauf.png) | ![Übersicht am Handy](docs/screenshots/app-handy.png) |
 
 ## Stand
+
+### Meilenstein 33 – Neues Tablet-Design „Kacheln“ ✅
+
+- **Die Familie hat gewählt**: Das Tablet zeigt jetzt große, bunte Kacheln auf dunklem Violett. Jede Kachel ist ein Bereich und öffnet ihn mit einem Tipp – Termine, Aufgaben, Einkauf, Essen, Belohnungen, Familie und mehr. Was nicht auf die erste Seite passt, kommt mit „Seite 1/2 ›“ unten rechts oder per Wischen.
+- **Seite 1** zeigt, was gerade zählt: „Im Blick“ groß, daneben die Pinnwand, die Termine von heute und morgen und die offenen Aufgaben.
+- **Unten** stehen alle aus der Familie mit ihren Sternen. Antippen meldet an, „Abmelden“ meldet ab. Daneben das Mikrofon und der Schnellzugriff.
+- **Erkannt**: Wenn die Kamera jemanden begrüßt, erscheint dessen Karte – „Hi Ben!“, die Sterne, was noch fehlt bis zur nächsten Belohnung, die eigenen Aufgaben und das Wichtigste für heute. „Fertig!“ hakt die Aufgabe ab (nach dem Antippen des eigenen Bilds), „Noch nicht“ schließt, „Weiter“ zeigt die nächste.
+- **Antworten** der Sprachsteuerung kommen als große farbige Karte, die Frage steht als Sprechblase darüber.
+- Abends werden die Farben wärmer, nachts bleibt das Tablet wie bisher abgedunkelt.
 
 ### Meilenstein 32 – Essensvorschläge für die Woche ✅
 

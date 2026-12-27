@@ -66,7 +66,7 @@ test('Layout am Tablet', async ({ browser }) => {
 		await tablet.waitForTimeout(1500);
 		await check(`${size.name}-start-timer`);
 		// Timer lebt im Tablet: ohne Neuladen weiter
-		await tablet.locator('nav a[href="/kiosk/chores"]').click();
+		await tablet.getByTestId('tile-chores').click();
 		await tablet.waitForURL('**/kiosk/chores');
 		await check(`${size.name}-aufgaben-timer`);
 		// Nach ein paar Sekunden klappt der Timer von selbst in den Schnellzugriff

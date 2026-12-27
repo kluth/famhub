@@ -25,6 +25,8 @@
 	import FaceWatch from '#lib/components/FaceWatch.svelte';
 	import VoiceScan from '#lib/components/VoiceScan.svelte';
 	import AudioLines from '@lucide/svelte/icons/audio-lines';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { AREA_TILE, TILE_BG } from '#lib/tiles.js';
 	import Screensaver from '#lib/components/Screensaver.svelte';
 	import { saverDue, type SaverData } from '#lib/screensaver.js';
 	import { brightnessFor, dayPhase } from '#lib/daypart.js';
@@ -41,6 +43,7 @@
 		kioskSettled,
 		setKioskContext,
 		type KioskMember,
+		type KioskPager,
 		type SessionResult
 	} from '#lib/kiosk.js';
 	import { LiveConnection } from '#lib/live.svelte.js';
@@ -104,6 +107,11 @@
 
 	/** Welche große Ansicht die Startseite gerade zeigt (die fehlt dann im Schnellzugriff) */
 	let showing = $state<QuickKey | null>(null);
+	/** Blättern der Startseite (Knopf ganz rechts in der Leiste) */
+	let pager = $state<KioskPager | null>(null);
+	/** Von der Kamera erkannt und gerade begrüßt */
+	let recognized = $state<string | null>(null);
+	const onStart = $derived(page.url.pathname === '/kiosk');
 	/** Schnellzugriff unten rechts: was gerade oder vor kurzem dran ist */
 	const quick = $derived.by(() => {
 		const name = (id: string) => data.members.find((m) => m.id === id)?.displayName ?? '';
@@ -216,6 +224,14 @@
 		}
 	});
 	const greeting = $derived(greetingFor(hourIn(now, data.family.timezone)));
+	const dateLabel = $derived(
+		new Intl.DateTimeFormat('de-DE', {
+			weekday: 'long',
+			day: 'numeric',
+			month: 'long',
+			timeZone: data.family.timezone
+		}).format(now)
+	);
 	/** Hat die angemeldete Person heute Geburtstag? */
 	const birthdayToday = $derived(
 		!!activeMember &&
@@ -257,6 +273,15 @@
 		notify,
 		showing(board) {
 			showing = board;
+		},
+		pager(p) {
+			pager = p;
+		},
+		get recognized() {
+			return recognized;
+		},
+		clearRecognized() {
+			recognized = null;
 		}
 	});
 
@@ -426,14 +451,16 @@
 			body: JSON.stringify({ face: vectors })
 		});
 		if (!res.ok) return res.status === 429 ? 120_000 : 30_000;
-		const { say, name, off } = (await res.json()) as {
+		const { say, name, memberId, off } = (await res.json()) as {
 			say: string | null;
 			name: string | null;
+			memberId?: string;
 			off?: boolean;
 		};
 		if (off) return 5 * 60_000;
 		if (say && voiceControl) {
 			wake();
+			if (memberId && !activeMember) recognized = memberId;
 			await voiceControl.announce(say);
 			return 60_000;
 		}
@@ -657,53 +684,73 @@
 		oncontextmenu={(e) => e.preventDefault()}
 		role="presentation"
 	>
-		<nav
-			class="flex w-28 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 {denseNav
-				? 'gap-0.5 py-2'
-				: compactNav
-					? 'gap-1 py-3'
-					: 'gap-2 py-5'}"
-			aria-label="Bereiche"
-		>
-			{#each NAV as item (item.href)}
-				<a
-					href={item.href}
-					class="relative flex flex-col items-center rounded-card font-bold transition-colors active:scale-95 {denseNav
-						? 'gap-0.5 py-1.5 text-xs'
-						: compactNav
-							? 'gap-1 py-2 text-sm'
-							: 'gap-1.5 py-3 text-sm'} {isCurrent(item.href)
-						? 'bg-accent-soft text-accent'
-						: 'text-muted active:bg-raised'}"
-					aria-current={isCurrent(item.href) ? 'page' : undefined}
-				>
-					{#if isCurrent(item.href)}<span
-							class="absolute top-3 bottom-3 -left-3 w-1 rounded-r-full bg-accent"
-							aria-hidden="true"
-						></span>{/if}
-					<item.icon
-						class={denseNav ? 'size-6' : compactNav ? 'size-7' : 'size-8'}
-						strokeWidth={isCurrent(item.href) ? 2.25 : 1.75}
-						aria-hidden="true"
-					/>
-					{item.label}
-					{#if item.badge && data.badges[item.badge] > 0}
+		{#if !onStart}
+			<!-- Unterseiten: Bereiche als kleine Kacheln in ihrer Farbe; auf der Startseite sind es die großen -->
+			<nav
+				class="flex w-28 shrink-0 flex-col overflow-y-auto py-4 pr-1 pl-3 {denseNav
+					? 'gap-0.5'
+					: compactNav
+						? 'gap-1'
+						: 'gap-2'}"
+				aria-label="Bereiche"
+			>
+				{#each NAV as item (item.href)}
+					<a
+						href={item.href}
+						class="relative flex flex-col items-center rounded-[1.25rem] font-extrabold transition-transform active:scale-95 {denseNav
+							? 'gap-0.5 py-1 text-xs'
+							: compactNav
+								? 'gap-1 py-1.5 text-sm'
+								: 'gap-1.5 py-2 text-sm'} {isCurrent(item.href)
+							? 'bg-surface text-fg'
+							: 'text-muted active:bg-surface'}"
+						aria-current={isCurrent(item.href) ? 'page' : undefined}
+					>
 						<span
-							class="absolute top-1.5 right-2 min-w-6 rounded-full bg-danger px-1.5 text-center text-xs leading-6 font-bold text-on-accent tabular-nums"
-							data-testid="badge-{item.badge}"
+							class="flex items-center justify-center rounded-[0.9rem] text-on-tile {TILE_BG[
+								AREA_TILE[item.href] ?? 'purple'
+							]} {denseNav ? 'size-9' : compactNav ? 'size-10' : 'size-12'}"
 						>
-							{data.badges[item.badge]}
+							<item.icon
+								class={denseNav ? 'size-5' : 'size-6'}
+								strokeWidth={2.25}
+								aria-hidden="true"
+							/>
 						</span>
-					{/if}
-				</a>
-			{/each}
-		</nav>
+						{item.label}
+						{#if item.badge && data.badges[item.badge] > 0}
+							<span
+								class="absolute top-0.5 right-1.5 min-w-6 rounded-full bg-on-tile px-1.5 text-center text-xs leading-6 font-black text-white tabular-nums ring-2 ring-canvas"
+								data-testid="badge-{item.badge}"
+							>
+								{data.badges[item.badge]}
+							</span>
+						{/if}
+					</a>
+				{/each}
+			</nav>
+		{/if}
 
-		<div class="flex min-w-0 grow flex-col gap-5 p-6 pb-4">
-			<header class="flex items-start justify-between gap-4">
-				<div class="shrink-0">
-					<p class="flex items-center gap-2 text-lg font-semibold text-muted">
-						{data.family.name}
+		<div class="flex min-w-0 grow flex-col gap-5 {onStart ? 'px-10 pt-7 pb-6' : 'py-5 pr-6 pl-3'}">
+			<header class="flex shrink-0 items-center justify-between gap-6">
+				<div class="min-w-0">
+					<h1
+						class="leading-none font-black whitespace-nowrap {onStart
+							? 'text-[3.25rem]'
+							: 'text-4xl'}"
+					>
+						{#if birthdayToday && activeMember}
+							Alles Gute, {activeMember.displayName}! <span aria-hidden="true">🎂</span>
+						{:else}
+							{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
+						{/if}
+					</h1>
+					<p
+						class="mt-2 flex items-center gap-2 font-bold text-muted {onStart
+							? 'text-[1.4rem]'
+							: 'text-lg'}"
+					>
+						<span class="whitespace-nowrap">{data.family.name} · {dateLabel}</span>
 						<span role="status" class="contents">
 							{#if offlineShown}
 								<span
@@ -722,38 +769,25 @@
 							{/if}
 						</span>
 					</p>
-					<h1
-						class="mt-1 font-bold whitespace-nowrap {page.url.pathname === '/kiosk'
-							? 'text-5xl'
-							: 'text-3xl'}"
-					>
-						{#if birthdayToday && activeMember}
-							Alles Gute, {activeMember.displayName}! <span aria-hidden="true">🎂</span>
-						{:else}
-							{greeting}{activeMember ? `, ${activeMember.displayName}` : ''}!
-						{/if}
-					</h1>
 				</div>
-				<div class="flex shrink-0 items-start gap-4">
-					{#if data.voice.enabled}
-						<VoiceControl
-							bind:this={voiceControl}
-							ontimer={(seconds: number, label: string) => {
-								timerHidden = false;
-								timer = {
-									total: seconds,
-									endsAt: Date.now() + seconds * 1000,
-									label,
-									rang: false,
-									foldAt: seconds > 20 ? Date.now() + TIMER_FOLD_MS : null
-								};
-							}}
-							config={data.voice}
-							onnavigate={(target: string) => void goto(target)}
-							onactivity={wake}
-							onchanged={() => void invalidateAll()}
-						/>
-					{/if}
+				<Clock timezone={data.family.timezone} {now} large={onStart} />
+			</header>
+
+			<main class="flex min-h-0 grow flex-col">
+				{@render children()}
+			</main>
+
+			<footer class="flex h-24 shrink-0 items-center gap-3 rounded-[1.75rem] bg-surface pr-3 pl-5">
+				<div class="flex w-32 shrink-0 flex-col items-start gap-1.5">
+					<p class="flex items-center gap-2 text-lg leading-tight font-extrabold text-muted">
+						<span
+							class="size-3 shrink-0 rounded-full {activeMember
+								? 'bg-tile-green'
+								: 'bg-line-strong'}"
+							aria-hidden="true"
+						></span>
+						{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
+					</p>
 					{#if data.face.watch && data.voice.enabled}
 						<FaceWatch
 							paused={!!scanFor || !!faceEnroll || night}
@@ -761,86 +795,101 @@
 							onpresence={() => void morningHello()}
 						/>
 					{/if}
-					<Clock timezone={data.family.timezone} {now} />
 				</div>
-			</header>
-
-			<main class="flex min-h-0 grow flex-col">
-				{@render children()}
-			</main>
-
-			<footer
-				class="flex items-center gap-4 rounded-card border border-line bg-surface px-5 py-2.5"
-			>
-				<p class="w-28 shrink-0 text-lg font-semibold text-muted">
-					{activeMember ? 'Angemeldet:' : 'Wer bist du?'}
-				</p>
-				<div class="flex grow gap-4 overflow-x-auto">
+				<div class="flex min-w-0 grow items-center gap-2.5 overflow-x-auto py-1">
 					{#if !activeMember && data.face.members.length}
 						<button
 							type="button"
-							class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
+							class="flex h-16 shrink-0 items-center gap-2 rounded-full bg-raised pr-4 pl-2 text-lg font-extrabold transition-transform active:scale-95"
 							onclick={() => (scanFor = { kind: 'face', memberId: null })}
 							data-testid="face-login"
 						>
 							<span
-								class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+								class="flex size-12 items-center justify-center rounded-full bg-tile-green text-on-tile"
 							>
 								<ScanFace class="size-7" aria-hidden="true" />
 							</span>
-							<span class="text-base leading-tight font-semibold">Gesicht</span>
+							Gesicht
 						</button>
 					{/if}
 					{#if !activeMember && data.voiceId.members.length}
 						<button
 							type="button"
-							class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95"
+							class="flex h-16 shrink-0 items-center gap-2 rounded-full bg-raised pr-4 pl-2 text-lg font-extrabold transition-transform active:scale-95"
 							onclick={() => (scanFor = { kind: 'voice', memberId: null })}
 							data-testid="voice-login"
 						>
 							<span
-								class="flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent ring-2 ring-accent/60"
+								class="flex size-12 items-center justify-center rounded-full bg-tile-blue text-on-tile"
 							>
 								<AudioLines class="size-7" aria-hidden="true" />
 							</span>
-							<span class="text-base leading-tight font-semibold">Stimme</span>
+							Stimme
 						</button>
 					{/if}
 					{#each data.members as member (member.id)}
 						<button
 							type="button"
-							class="flex w-28 shrink-0 flex-col items-center gap-1 rounded-card p-1.5 transition-transform active:scale-95 {member.id ===
+							class="flex h-16 shrink-0 items-center gap-2 rounded-full pr-4 pl-2 text-lg font-extrabold transition-transform active:scale-95 {member.id ===
 							activeMember?.id
-								? 'bg-accent-soft ring-1 ring-accent/50'
-								: ''}"
+								? 'bg-fg text-canvas'
+								: 'bg-raised'}"
 							aria-pressed={member.id === activeMember?.id}
 							onclick={() => void selectMember(member)}
 							data-testid="member-{member.displayName}"
 						>
-							<span class="relative">
-								<Avatar {member} size="md" />
-								{#if data.points[member.id] !== undefined}
-									<span
-										class="absolute -right-4 -bottom-1 rounded-full border border-line bg-canvas px-1.5 text-sm font-bold text-star tabular-nums"
-										data-testid="footer-points-{member.displayName}"
-									>
-										⭐ {data.points[member.id]}
-									</span>
-								{/if}
-							</span>
-							<span class="w-full text-base leading-tight font-semibold break-words hyphens-auto">
-								{member.displayName}
-							</span>
+							<Avatar {member} size="md" />
+							<span class="max-w-32 truncate">{member.displayName}</span>
+							{#if data.points[member.id] !== undefined}
+								<span
+									class="font-black tabular-nums {member.id === activeMember?.id
+										? 'text-canvas'
+										: 'text-star'}"
+									data-testid="footer-points-{member.displayName}"
+								>
+									★ {data.points[member.id]}
+								</span>
+							{/if}
 						</button>
 					{/each}
 				</div>
 				{#if activeMember}
 					<button
 						type="button"
-						class="btn-secondary min-h-14 shrink-0 px-5 text-lg"
+						class="flex h-16 shrink-0 items-center gap-2 rounded-full bg-raised px-5 text-lg font-extrabold active:scale-95"
 						onclick={() => void signOut()}
 					>
 						<LogOut class="size-5" aria-hidden="true" />Abmelden
+					</button>
+				{/if}
+				{#if data.voice.enabled}
+					<VoiceControl
+						bind:this={voiceControl}
+						ontimer={(seconds: number, label: string) => {
+							timerHidden = false;
+							timer = {
+								total: seconds,
+								endsAt: Date.now() + seconds * 1000,
+								label,
+								rang: false,
+								foldAt: seconds > 20 ? Date.now() + TIMER_FOLD_MS : null
+							};
+						}}
+						config={data.voice}
+						onnavigate={(target: string) => void goto(target)}
+						onactivity={wake}
+						onchanged={() => void invalidateAll()}
+					/>
+				{/if}
+				{#if pager}
+					<button
+						type="button"
+						class="flex h-16 shrink-0 items-center gap-1 rounded-full bg-raised pr-3 pl-5 text-lg font-black whitespace-nowrap active:scale-95"
+						onclick={pager.next}
+						aria-label="{pager.label}, weiterblättern"
+						data-testid="tile-pager"
+					>
+						{pager.label}<ChevronRight class="size-6" aria-hidden="true" />
 					</button>
 				{/if}
 				<QuickFab items={quick} onopen={(key) => key === 'timer' && (timerHidden = false)} />
@@ -982,30 +1031,69 @@
 
 <style>
 	/*
-	 * Abend (ab 3 Stunden vor der frühesten Schlafenszeit, Richtlinien D5/TZ11): wärmere,
-	 * ruhigere Flächen; Akzente und Hinweise Sand/Pfirsich statt Salbei, Blau und Cyan.
-	 * Kontraste geprüft: Text ≥ 4,5:1 auf allen Flächen.
+	 * Kacheln (vom Familienrat gewählt): tiefes Violett, kräftige Pastell-Kacheln, runde Schrift.
+	 * Kontraste geprüft: Text ≥ 4,5:1 auf allen Flächen, Ränder und Bedienelemente ≥ 3:1.
+	 */
+	.kiosk {
+		--color-canvas: #1d1a2b;
+		--color-surface: #2a2640;
+		--color-raised: #3a3556;
+		--color-overlay: #454066;
+		--color-line: #3d3759;
+		--color-line-strong: #8e87b8;
+		--color-fg: #f7f5ff;
+		--color-muted: #c3bde0;
+		--color-subtle: #b3acd8;
+		--color-accent: #7ee0a8;
+		--color-accent-strong: #a6ecc4;
+		--color-on-accent: #1d1a2b;
+		--color-accent-soft: #233a33;
+		--color-danger: #ff9a9a;
+		--color-danger-soft: #3a2232;
+		--color-warn: #ffe17a;
+		--color-warn-soft: #3a3326;
+		--color-success: #7ee0a8;
+		--color-success-soft: #22352f;
+		--color-info: #8fc2ff;
+		--color-info-soft: #23294a;
+		--color-star: #ffd45e;
+		--color-note-yellow: #ffe17a;
+		--color-note-yellow-soft: #3a3326;
+		--color-note-pink: #ff9db5;
+		--color-note-pink-soft: #3a2232;
+		--color-note-blue: #8fc2ff;
+		--color-note-blue-soft: #23294a;
+		--color-note-green: #7ee0a8;
+		--color-note-green-soft: #22352f;
+		font-family: var(--font-round);
+	}
+
+	/*
+	 * Abend (ab 3 Stunden vor der frühesten Schlafenszeit, Richtlinien D5/TZ11): wärmeres, ruhigeres
+	 * Pflaume statt Violett; Akzente Sand/Pfirsich statt Grün und Blau, Kacheln ohne kaltes Blau.
 	 */
 	.kiosk[data-phase='evening'] {
-		--color-canvas: #15130f;
-		--color-surface: #1c1915;
-		--color-raised: #26221c;
-		--color-overlay: #2e2922;
-		--color-line: #332d25;
-		--color-line-strong: #81786a;
-		--color-fg: #e6dfd1;
-		--color-muted: #bcb09d;
-		--color-subtle: #a09482;
-		--color-accent: #e2bb86;
-		--color-accent-strong: #ecd0a8;
-		--color-on-accent: #1a140c;
-		--color-accent-soft: #2e2519;
-		--color-info: #eaa98a;
-		--color-info-soft: #30221b;
-		--color-note-blue: #d9a9c9;
-		--color-note-blue-soft: #2b1f26;
-		--color-bin-paper: #d9a9c9;
-		--color-bin-paper-soft: #2b1f26;
+		--color-canvas: #211a24;
+		--color-surface: #2e2531;
+		--color-raised: #3d3240;
+		--color-overlay: #4a3d4d;
+		--color-line: #43374a;
+		--color-line-strong: #9a8aa0;
+		--color-fg: #f6eee8;
+		--color-muted: #d2c3c6;
+		--color-subtle: #bfaeb4;
+		--color-accent: #ffc58a;
+		--color-accent-strong: #ffd7ad;
+		--color-on-accent: #211a24;
+		--color-accent-soft: #3d2f2a;
+		--color-info: #ffb39a;
+		--color-info-soft: #3d2b2b;
+		--color-note-blue: #e8b0d8;
+		--color-note-blue-soft: #3a2636;
+		--color-bin-paper: #e8b0d8;
+		--color-bin-paper-soft: #3a2636;
+		--color-tile-blue: #e8b0d8;
+		--color-tile-green: #c9d98a;
 	}
 
 	/*

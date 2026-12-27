@@ -12,7 +12,7 @@ import {
 	setPinned
 } from '#lib/server/posts.js';
 import { getWeather } from '#lib/server/weather.js';
-import { choreBoard } from '#lib/server/chores.js';
+import { choreBoard, listRewards } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { eventsForDays } from '#lib/server/calendar.js';
 import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
@@ -38,6 +38,7 @@ import { escortDay } from '#lib/escort.js';
 import { openJar } from '#lib/server/jar.js';
 import { listTurns, moveTurn, undoTurn } from '#lib/server/turns.js';
 import { pantryOverview } from '#lib/server/pantry.js';
+import { openPreview } from '#lib/server/shopping.js';
 import { picnicDelivery } from '#lib/server/picnic.js';
 import { PANTRY_SOON_DAYS, daysLeft } from '#lib/pantry.js';
 import { lessonsBetween, listUntisLinks } from '#lib/server/untis.js';
@@ -79,13 +80,14 @@ export const load: PageServerLoad = async (event) => {
 	// Schnellzugriff (?show=evening): frisch laden, damit auch „gerade vorbei“ stimmt
 	void event.url.searchParams.get('show');
 	const today = todayFor(family);
-	const [posts, weather, board, events, todayMeals, pickups] = await Promise.all([
+	const [posts, weather, board, events, todayMeals, pickups, shopping] = await Promise.all([
 		listPosts(family.id, 24),
 		getWeather(family.latitude, family.longitude, family.timezone),
 		choreBoard(family.id, today),
 		eventsForDays(family, today, 2, KIOSK_VIEWER),
 		mealsOn(family.id, today),
-		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS))
+		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS)),
+		openPreview(family.id)
 	]);
 	const [morning, people, plan, changes, school, holidayFree, jar, turnList, pantry, absent] =
 		await Promise.all([
@@ -170,8 +172,27 @@ export const load: PageServerLoad = async (event) => {
 			if (!slot.done) open.set(slot.memberId, (open.get(slot.memberId) ?? 0) + 1);
 		}
 	}
+	// Für die Karte „Erkannt“: offene Aufgaben je Person (eigene zuerst, dann „wer mag“)
+	const openChores = board.flatMap((c) =>
+		c.slots
+			.filter((slot) => !slot.done)
+			.map((slot) => ({
+				choreId: c.id,
+				title: c.title,
+				icon: c.icon,
+				points: c.points,
+				memberId: slot.memberId
+			}))
+	);
 	return {
 		today,
+		shopping,
+		openChores,
+		rewards: (await listRewards(family.id)).map((r) => ({
+			title: r.title,
+			icon: r.icon,
+			cost: r.cost
+		})),
 		events,
 		waste: pickupHint(pickups, today),
 		meal: nextMeal(todayMeals, currentSlot(hourIn(new Date(), family.timezone))),

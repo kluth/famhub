@@ -101,6 +101,10 @@ test('Screenshots', async ({ browser }) => {
 		await tablet.goto(path);
 		await shoot(tablet, name, false);
 	}
+	// Kacheln: zweite Seite der Startseite
+	await tablet.goto('/kiosk');
+	await tablet.getByTestId('tile-pager').click();
+	await shoot(tablet, 'kiosk-start-2', false);
 	await tablet.goto('/kiosk/chores');
 	await tablet.getByRole('button', { name: /Ben/ }).first().click();
 	await expect(tablet.getByRole('dialog')).toBeVisible();

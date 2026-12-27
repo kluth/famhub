@@ -8,7 +8,8 @@ import {
 	createFamily,
 	focusItem,
 	newPage,
-	pairTablet
+	pairTablet,
+	openArea
 } from './helpers';
 import { UNTIS_LOGIN } from './mock-untis.mjs';
 import { DHL_KEY, DHL_NUMBER } from './mock-transit.mjs';
@@ -126,7 +127,7 @@ test('Stundenplan: Schule suchen, verbinden, Kind zuordnen, Ausfälle sehen', as
 
 	// Tablet: neuer Bereich „Schule“ mit Wochenraster
 	await tablet.goto('/kiosk');
-	await tablet.getByRole('link', { name: 'Schule' }).click();
+	await openArea(tablet, /Schule/);
 	await expect(tablet.getByRole('table', { name: 'Stundenplan' })).toBeVisible();
 	await expect(tablet.locator('[data-testid="lesson"][data-status="cancelled"]')).toHaveCount(5);
 	await axe(tablet);
@@ -168,7 +169,7 @@ test('Abfahrten: Haltestelle suchen, einstellen, auf dem Tablet sehen', async ()
 	await expect(focusItem(tablet, `departure:${stopId}`)).toContainText('Bus 42 → Schulzentrum');
 
 	// Bereich „Unterwegs“
-	await tablet.getByRole('link', { name: 'Unterwegs' }).click();
+	await openArea(tablet, /Unterwegs/);
 	await expect(tablet.getByTestId('departure-board')).toContainText('Schulbus');
 	await axe(tablet);
 
@@ -234,7 +235,7 @@ test('Pakete: Nummer erkennen, DHL-Schlüssel prüfen, Zustellung sehen', async 
 	await sql`delete from transit_stops where family_id = ${familyId}`;
 	await tablet.goto('/kiosk');
 	await expect(focusItem(tablet, 'parcels')).toContainText('Winterschuhe');
-	await tablet.getByRole('link', { name: 'Unterwegs' }).click();
+	await openArea(tablet, /Unterwegs/);
 	await expect(tablet.getByTestId('kiosk-parcel').first()).toContainText('Winterschuhe');
 	await expect(tablet.getByTestId('kiosk-parcel').first()).toContainText('In Zustellung');
 

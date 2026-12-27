@@ -7,7 +7,8 @@ import {
 	newPage,
 	pairTablet,
 	setOwnPin,
-	focusItem
+	focusItem,
+	openArea
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -111,7 +112,7 @@ test('Tablet zeigt, was es heute gibt, und den Wochenplan', async () => {
 		lunchTime ? 'Pfannkuchen' : 'Spaghetti Bolognese'
 	);
 	await tablet.screenshot({ path: 'test-results/kiosk-start-essen.png' });
-	await tablet.getByRole('link', { name: 'Essen' }).click();
+	await openArea(tablet, /Essen/);
 	await expect(tablet).toHaveURL(/\/kiosk\/meals$/);
 	await expect(tablet.getByTestId('kiosk-meal')).toHaveCount(14);
 	await expect(

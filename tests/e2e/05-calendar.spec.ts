@@ -7,7 +7,8 @@ import {
 	gotoReady,
 	loginAdmin,
 	newPage,
-	pairTablet
+	pairTablet,
+	openArea
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -85,10 +86,7 @@ test('Termin in der App anlegen – erscheint live auf dem Tablet', async () => 
 
 	await expect(tablet.getByTestId('today-events')).toContainText('Turnen', { timeout: 10_000 });
 
-	await tablet
-		.getByRole('navigation', { name: 'Bereiche' })
-		.getByRole('link', { name: /Kalender/ })
-		.click();
+	await openArea(tablet, /Termine/);
 	await expect(tablet).toHaveURL(/\/kiosk\/calendar$/);
 	// Morgen kann schon in der nächsten Woche liegen
 	await tablet.goto(`/kiosk/calendar/week/${TOMORROW}`);

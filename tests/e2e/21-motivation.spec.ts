@@ -10,7 +10,9 @@ import {
 	focusItem,
 	newPage,
 	pairTablet,
-	gotoReady
+	gotoReady,
+	openArea,
+	showTile
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -158,10 +160,7 @@ test('Gewohnheits-Garten: Zähneputzen wächst, blüht nach sechs Wochen und gib
 
 	// Kiosk: Garten zeigt die fast fertige Pflanze, heute noch zu gießen
 	await tablet.goto('/kiosk');
-	await tablet
-		.getByRole('navigation', { name: 'Bereiche' })
-		.getByRole('link', { name: /Garten/ })
-		.click();
+	await openArea(tablet, /Garten/);
 	await expect(tablet).toHaveURL(/\/kiosk\/garden$/);
 	const linaBed = tablet.getByRole('region', { name: 'Garten von Lina' });
 	await expect(
@@ -178,7 +177,7 @@ test('Gewohnheits-Garten: Zähneputzen wächst, blüht nach sechs Wochen und gib
 	await tablet.getByRole('button', { name: 'Schließen' }).click();
 	const bloom = await notice((p) => p.title.includes('Linas „Zähne putzen“ blüht!'));
 	expect(bloom.body).toBe('6 Wochen geschafft – das ist jetzt Gewohnheit. Ab sofort ohne Punkte.');
-	await expect(tablet.getByTestId('footer-points-Lina')).toHaveText('⭐ 5');
+	await expect(tablet.getByTestId('footer-points-Lina')).toHaveText('★ 5');
 
 	// Kachel zeigt jetzt Gewohnheit statt Punkten
 	await expect(
@@ -235,7 +234,7 @@ test('Familien-Glas: gemeinsames Ziel, Bonus, voll mit Feier und Mitteilung', as
 	const full = await notice((p) => p.title === '🍕 Das Familien-Glas ist voll!');
 	expect(full.body).toBe('Ihr habt es zusammen geschafft: Pizzaabend. Viel Spaß!');
 	expect(full.url).toBe('/app/chores/rewards');
-	await expect(tablet.getByTestId('footer-points-Tom')).toHaveText('⭐ 5');
+	await expect(tablet.getByTestId('footer-points-Tom')).toHaveText('★ 5');
 
 	await tablet.goto('/kiosk');
 	await expect(focusItem(tablet, 'jar')).toContainText('Familien-Glas voll!');
@@ -272,7 +271,7 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 
 	// Kiosk-Startseite: Tom ist dran → weiter → Lina
 	await tablet.goto('/kiosk');
-	const turns = tablet.getByTestId('turns');
+	const turns = await showTile(tablet, tablet.getByTestId('turns'));
 	await expect(turns.getByTestId('turn-current')).toHaveText('Tom');
 	await turns.getByRole('button', { name: 'Vorne sitzen: weiter zu Lina' }).click();
 	await expect(turns.getByTestId('turn-current')).toHaveText('Lina');
@@ -289,6 +288,7 @@ test('Wer ist dran: Reihenfolge anlegen, am Tablet weiterreichen und zurücknehm
 	});
 	expect(stale.ok()).toBe(true);
 	await tablet.reload();
+	await showTile(tablet, turns);
 	await expect(turns.getByTestId('turn-current')).toHaveText('Lina');
 
 	// Versehen: zurücknehmen

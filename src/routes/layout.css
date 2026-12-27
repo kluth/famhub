@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+@import '@fontsource-variable/nunito/wght.css';
 @plugin '@tailwindcss/forms';
 
 /*
@@ -73,6 +74,19 @@
 	--color-bin-other-soft: #262725;
 	/* Punkte/Sterne */
 	--color-star: #f0c35e;
+
+	/* Kacheln am Tablet: kräftige Pastellflächen mit dunkler Schrift (on-tile ≥ 9:1 auf allen) */
+	--color-tile-orange: #ffb36b;
+	--color-tile-green: #7ee0a8;
+	--color-tile-pink: #ff9db5;
+	--color-tile-blue: #8fc2ff;
+	--color-tile-yellow: #ffe17a;
+	--color-tile-purple: #c6a8ff;
+	--color-on-tile: #1d1a2b;
+
+	--font-round:
+		'Nunito Variable', ui-rounded, ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+		'Segoe UI Emoji', 'Noto Color Emoji';
 
 	/* Bildschirmschoner: Fotos zoomen langsam heran */
 	--animate-saver-zoom: saver-zoom 15s ease-out forwards;
@@ -263,6 +277,45 @@
 
 @utility panel {
 	@apply rounded-card border border-line bg-surface p-6 shadow-2xl shadow-black/60;
+}
+
+/*
+ * Kachel am Tablet: kräftige Pastellfläche. Alles darin – auch Bausteine, die sonst hell auf
+ * dunkel gezeichnet sind – wird dunkel auf hell (Text ≥ 5,5:1 auf allen Kachelfarben).
+ */
+@utility tile {
+	@apply relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.75rem] p-5 text-left font-round text-fg;
+	--color-fg: var(--color-on-tile);
+	--color-muted: #39344f;
+	--color-subtle: #39344f;
+	--color-line: rgb(29 26 43 / 0.18);
+	--color-line-strong: rgb(29 26 43 / 0.6);
+	--color-surface: rgb(255 255 255 / 0.4);
+	--color-raised: rgb(255 255 255 / 0.5);
+	--color-overlay: rgb(255 255 255 / 0.65);
+	--color-accent: var(--color-on-tile);
+	--color-accent-strong: #000;
+	--color-on-accent: #fff;
+	--color-accent-soft: rgb(255 255 255 / 0.5);
+	--color-danger: #8f1330;
+	--color-danger-soft: rgb(255 255 255 / 0.5);
+	--color-warn: #6b4a00;
+	--color-warn-soft: rgb(255 255 255 / 0.5);
+	--color-info: #17407d;
+	--color-info-soft: rgb(255 255 255 / 0.5);
+	--color-success: #155c33;
+	--color-success-soft: rgb(255 255 255 / 0.5);
+	--color-star: #6b4a00;
+	/* Zettel auf der Pinnwand-Kachel: hell, Rand in ihrer Farbe */
+	--color-note-yellow-soft: #fffbe8;
+	--color-note-pink-soft: #ffe8ee;
+	--color-note-blue-soft: #e6f0ff;
+	--color-note-green-soft: #e2f7ea;
+}
+
+/* Runde, helle Fläche für das Bild einer Kachel */
+@utility tile-icon {
+	@apply flex shrink-0 items-center justify-center rounded-[1.1rem] bg-white/55;
 }
 
 /* Sichere Ränder (Notch, Home-Leiste, abgerundete Ecken): Abstand plus Geräte-Einzug */

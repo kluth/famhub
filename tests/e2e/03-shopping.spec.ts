@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { TABLET, addChild, createFamily, newPage, pairTablet, showTile } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -80,7 +80,7 @@ test('Kategorie korrigieren wird gelernt', async () => {
 test('Tablet sieht Änderungen live und hakt ohne Anmeldung ab', async () => {
 	await addChild(parent, 'Paul');
 	await pairTablet(parent, tablet);
-	await expect(tablet.getByTestId('badge-shopping')).toHaveText('4');
+	await expect(await showTile(tablet, tablet.getByTestId('badge-shopping'))).toHaveText('4');
 
 	await tablet.getByRole('link', { name: /Einkauf/ }).click();
 	await expect(tablet).toHaveURL(/\/kiosk\/shopping$/);

@@ -162,6 +162,17 @@ test('Kamera bleibt an: Mia wird frech begrüßt, ohne angemeldet zu werden', as
 		.toContain(mia.say);
 	// Begrüßt, aber nicht angemeldet
 	await expect(tablet.getByTestId('member-Mia')).toHaveAttribute('aria-pressed', 'false');
+	// Erkannt: Mias Karte mit Sternen und Aufgaben; „Noch nicht“ schließt sie
+	const welcome = tablet.getByTestId('welcome');
+	await expect(welcome).toBeVisible({ timeout: 15_000 });
+	await expect(welcome.getByRole('heading', { name: 'Hi Mia!' })).toBeVisible();
+	await expect(tablet.getByTestId('voice-overlay')).toBeHidden({ timeout: 15_000 });
+	const { violations } = await new AxeBuilder({ page: tablet })
+		.include('[data-testid="welcome"]')
+		.analyze();
+	expect(violations).toEqual([]);
+	await welcome.getByRole('button', { name: 'Noch nicht' }).click();
+	await expect(welcome).toBeHidden();
 
 	// Gleich noch einmal erkannt: erkannt, aber keine zweite Begrüßung
 	const again = await tablet.request.post('/kiosk/greeting/seen', {
@@ -197,6 +208,9 @@ test('Tom wird freundlich begrüßt, Fremde gar nicht', async () => {
 
 test('Anmelde-Kamera pausiert die Wache, Ausschalten nimmt sie weg', async () => {
 	await expect(tablet.getByTestId('voice-overlay')).toBeHidden({ timeout: 15_000 });
+	// Toms Karte vom Begrüßen wegtippen
+	const welcome = tablet.getByTestId('welcome');
+	if (await welcome.isVisible()) await welcome.getByRole('button', { name: 'Noch nicht' }).click();
 	await tablet.getByTestId('face-login').click();
 	await expect(tablet.getByTestId('face-watch')).toHaveAttribute('data-state', 'paused');
 	await tablet.getByRole('button', { name: 'Schließen' }).first().click();

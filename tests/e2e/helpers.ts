@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 export const SETUP_TOKEN = 'e2e-setup-token';
 export const ADMIN = { name: 'Mama', email: 'mama@example.test', password: 'sehr-geheim-123' };
@@ -140,4 +140,30 @@ export async function kioskAt(browser: Browser, tablet: Page, hhmm: string): Pro
 export async function voiceReady(tablet: Page) {
 	await expect(tablet.getByTestId('voice-mic')).toBeVisible({ timeout: 10_000 });
 	await tablet.waitForFunction(() => 'famhubVoice' in window, null, { timeout: 10_000 });
+}
+
+/**
+ * Startseite am Tablet: blättert, bis `target` (eine Kachel oder etwas darin) zu sehen ist.
+ * Die Kacheln liegen auf mehreren Seiten; der Knopf unten rechts blättert weiter.
+ */
+export async function showTile(tablet: Page, target: Locator) {
+	const pager = tablet.getByTestId('tile-pager');
+	for (let i = 0; i < 4; i++) {
+		if (await target.isVisible()) return target;
+		if (!(await pager.isVisible())) break;
+		await pager.click();
+	}
+	await expect(target).toBeVisible();
+	return target;
+}
+
+/** Am Tablet einen Bereich öffnen: auf der Startseite über die Kachel, sonst über die Leiste */
+export async function openArea(tablet: Page, name: RegExp) {
+	const rail = tablet.getByRole('navigation', { name: 'Bereiche' });
+	if (await rail.isVisible()) {
+		await rail.getByRole('link', { name }).click();
+		return;
+	}
+	const tile = tablet.getByTestId('tiles').getByRole('link', { name }).first();
+	await (await showTile(tablet, tile)).click();
 }

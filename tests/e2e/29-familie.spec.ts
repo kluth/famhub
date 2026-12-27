@@ -10,7 +10,9 @@ import {
 	createFamily,
 	focusItem,
 	newPage,
-	pairTablet
+	pairTablet,
+	openArea,
+	showTile
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -135,8 +137,8 @@ test('Abstimmung: am Handy fragen, am Tablet abstimmen, Ergebnis als Mitteilung'
 	await tablet.goto('/kiosk');
 	await expect(focusItem(tablet, `poll:${pollId}`)).toContainText('Was essen wir am Samstag?');
 	await expect(focusItem(tablet, `poll:${pollId}`)).toContainText('Noch nicht: Lina, Ben');
-	await expect(tablet.getByTestId('badge-family')).toHaveText('1');
-	await focusItem(tablet, `poll:${pollId}`).click();
+	await expect(await showTile(tablet, tablet.getByTestId('badge-family'))).toHaveText('1');
+	await (await showTile(tablet, focusItem(tablet, `poll:${pollId}`))).click();
 	await expect(tablet).toHaveURL(/\/kiosk\/family\?tab=polls$/);
 	const kiosk = tablet.getByTestId('kiosk-poll');
 	await expect(kiosk).toContainText('Noch nicht abgestimmt: Lina, Ben');
@@ -207,7 +209,7 @@ test('Wunschzettel: Reservierung und Geschenkideen bleiben geheim', async () => 
 
 	// Lina angemeldet: eigener Zettel ohne Verrat, neuer Wunsch
 	await tablet.goto('/kiosk');
-	await tablet.getByRole('link', { name: 'Familie' }).click();
+	await openArea(tablet, /Familie/);
 	await tablet.getByRole('tab', { name: /Wünsche/ }).click();
 	await tablet.getByTestId('member-Lina').click();
 	const html = await tablet.content();
@@ -435,7 +437,7 @@ test('Abendroutine am Tablet und Aufsteh-Ampel', async () => {
 	await tablet.getByRole('button', { name: 'Übersicht' }).click();
 	await expect(tablet).toHaveURL(/\/kiosk$/);
 	await expect(tablet.getByTestId('start')).toBeVisible();
-	await tablet.getByRole('link', { name: 'Aufgaben' }).first().click();
+	await openArea(tablet, /Aufgaben/);
 	await expect(tablet).toHaveURL(/\/kiosk\/chores/);
 	await fab.click();
 	await tablet.getByTestId('quick-evening').click();

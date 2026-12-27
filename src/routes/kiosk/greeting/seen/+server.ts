@@ -14,7 +14,8 @@ const limiter = new RateLimiter(120, 15 * 60 * 1000);
 /**
  * „Kamera bleibt an“: Das Tablet hat jemanden vor der Kamera gesehen und schickt die Merkmale.
  * Erkannte Personen werden begrüßt (je Person höchstens alle 3 Stunden), angemeldet wird dabei
- * niemand. Antwort: `{ say, name }` zum Vorlesen, `{ say: null, name }` (erkannt, aber gerade
+ * niemand. Antwort: `{ say, name, memberId }` zum Vorlesen (das Tablet zeigt dazu die Karte der
+ * Person), `{ say: null, name }` (erkannt, aber gerade
  * schon begrüßt) oder `{ say: null, name: null }` (niemand Bekanntes).
  */
 export const POST: RequestHandler = async (event) => {
@@ -39,5 +40,5 @@ export const POST: RequestHandler = async (event) => {
 	}
 	const { text, by, tease } = await writeGreeting(family, member, now);
 	rememberSpoken(device.id, text);
-	return json({ say: text, name: member.displayName, by, tease });
+	return json({ say: text, name: member.displayName, memberId: member.id, by, tease });
 };

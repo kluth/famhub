@@ -9,7 +9,8 @@ import {
 	createFamily,
 	focusItem,
 	newPage,
-	pairTablet
+	pairTablet,
+	openArea
 } from './helpers';
 import { POLLEN_REGION } from './mock-dwd.mjs';
 
@@ -167,7 +168,7 @@ test('Medikament: eintragen, Erinnerung mit „Gegeben“, am Tablet abhaken', a
 	await quick.click();
 	await expect(tablet).toHaveURL(/\/kiosk\/health$/);
 	await tablet.goto('/kiosk');
-	await tablet.getByRole('link', { name: 'Gesundheit' }).click();
+	await openArea(tablet, /Gesundheit/);
 	const dose = tablet.getByTestId('kiosk-dose').filter({ hasText: soon });
 	await dose.getByRole('button', { name: `Amoxicillin ${soon}: gegeben` }).click();
 	await expect(dose).toContainText('Gegeben');
@@ -207,7 +208,7 @@ test('Pollen: Gebiet wählen, Allergie eintragen, Warnung am Tablet', async () =
 
 	await tablet.goto('/kiosk');
 	await expect(focusItem(tablet, 'pollen')).toContainText('Birke');
-	await tablet.getByRole('link', { name: 'Gesundheit' }).click();
+	await openArea(tablet, /Gesundheit/);
 	await expect(tablet.getByTestId('pollen-person')).toContainText('Birke stark');
 	await axe(tablet);
 });
