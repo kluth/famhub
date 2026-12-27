@@ -151,7 +151,13 @@ export async function showTile(tablet: Page, target: Locator) {
 	const tiles = tablet.getByTestId('tiles');
 	for (let i = 0; i < 4; i++) {
 		if (await target.isVisible()) return target;
-		if (!(await pager.isVisible())) break;
+		// Den Knopf setzt die Startseite erst, wenn sie im Browser läuft – kurz darauf warten
+		const paged = await pager.waitFor({ state: 'visible', timeout: 5000 }).then(
+			() => true,
+			() => false
+		);
+		if (await target.isVisible()) return target;
+		if (!paged) break;
 		// Erst weiterblättern, wenn die neue Seite wirklich da ist – sonst springt man drüber
 		const before = await tiles.getAttribute('data-page');
 		await pager.click();
