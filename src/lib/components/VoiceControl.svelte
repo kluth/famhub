@@ -12,13 +12,15 @@
 		onnavigate,
 		onactivity,
 		onchanged,
-		ontimer
+		ontimer,
+		onclean
 	}: {
 		config: VoiceConfig;
 		onnavigate: (page: KioskPage) => void;
 		onactivity: () => void;
 		onchanged: () => void;
 		ontimer?: (seconds: number, label: string) => void;
+		onclean?: () => void;
 	} = $props();
 
 	// Die Konfiguration ändert sich nur mit einem Neuladen; das Objekt wird einmal erzeugt
@@ -27,7 +29,8 @@
 		navigate: (p) => onnavigate(p),
 		activity: () => onactivity(),
 		changed: () => onchanged(),
-		timer: (seconds, label) => ontimer?.(seconds, label)
+		timer: (seconds, label) => ontimer?.(seconds, label),
+		clean: () => onclean?.()
 	});
 
 	/** Von außen etwas ansagen lassen (Morgen-Ansage, Timer abgelaufen) */

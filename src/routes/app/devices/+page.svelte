@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { CHECK_LABELS, DEVICE_CHECKS } from '#lib/device-health.js';
 	import Tablet from '@lucide/svelte/icons/tablet';
 	import { enhanced } from '#lib/forms.js';
 	import { page } from '$app/state';
@@ -106,6 +107,33 @@
 							{/if}
 							<span class="block">Gekoppelt {fmt.format(device.createdAt)}</span>
 						</p>
+						{#if device.battery || Object.keys(device.checks).length}
+							<p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm" data-testid="device-health">
+								{#if device.battery}
+									<span>
+										Akku {device.battery.level} %{device.battery.charging ? ' · lädt' : ''}
+									</span>
+								{/if}
+								{#each DEVICE_CHECKS as key (key)}
+									{#if device.checks[key] !== undefined}
+										<span class={device.checks[key] ? 'text-muted' : 'font-semibold text-danger'}>
+											{device.checks[key] ? '✓' : '✗'}
+											{CHECK_LABELS[key]}
+										</span>
+									{/if}
+								{/each}
+							</p>
+						{/if}
+						{#each device.warnings as w (w.key)}
+							<p
+								class="mt-2 rounded-control border p-2 text-sm {w.level === 'bad'
+									? 'border-danger/60 bg-danger-soft text-danger'
+									: 'border-warn/50 bg-warn-soft'}"
+								data-testid="device-warning"
+							>
+								{w.text}
+							</p>
+						{/each}
 					</div>
 					{#if isParent}
 						<form

@@ -21,6 +21,10 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Clock from '#lib/components/Clock.svelte';
 	import PinPad from '#lib/components/PinPad.svelte';
+	import PhoneConfirm from '#lib/components/PhoneConfirm.svelte';
+	import CleanMode from '#lib/components/CleanMode.svelte';
+	import SprayCan from '@lucide/svelte/icons/spray-can';
+	import { reportStatus } from '#lib/device-selftest.js';
 	import FaceScan from '#lib/components/FaceScan.svelte';
 	import FaceWatch from '#lib/components/FaceWatch.svelte';
 	import VoiceScan from '#lib/components/VoiceScan.svelte';
@@ -150,6 +154,10 @@
 	/** Das Gerät selbst hat kein Netz (WLAN) – dann liegt es nicht am Server */
 	let deviceOffline = $state(false);
 	let pinFor = $state<string | null>(null);
+	/** Anmelden per Bestätigung auf dem Handy */
+	let phoneFor = $state<string | null>(null);
+	/** Putz-Modus: 60 Sekunden kein Tippen */
+	let cleaning = $state(false);
 	/** Gesicht zeigen: offen; mit memberId nur für diese Person prüfen */
 	/** Anmelden per Gesicht oder Stimme (mit memberId: nur diese Person prüfen) */
 	let scanFor = $state<{ kind: 'face' | 'voice'; memberId: string | null } | null>(null);
@@ -216,6 +224,7 @@
 		deviceOffline || (offlineSince !== null && now.getTime() - offlineSince > OFFLINE_AFTER_MS)
 	);
 	const pinMember = $derived(data.members.find((m) => m.id === pinFor) ?? null);
+	const phoneMember = $derived(data.members.find((m) => m.id === phoneFor) ?? null);
 	const faceMember = $derived(data.members.find((m) => m.id === scanFor?.memberId) ?? null);
 	$effect(() => {
 		const request = data.enroll;
@@ -494,9 +503,23 @@
 		}
 	}
 
+	// Selbsttest und Akku: kurz nach dem Start und alle 10 Minuten an den Server
+	$effect(() => {
+		const first = setTimeout(() => void reportStatus(), 15_000);
+		const every = setInterval(() => void reportStatus(), 10 * 60_000);
+		return () => {
+			clearTimeout(first);
+			clearInterval(every);
+		};
+	});
+
 	$effect(() => {
 		const w = window as unknown as { famhubMotion?: () => void };
-		w.famhubMotion = () => void morningHello();
+		// Personen-Tor: Läuft die Kamera ohnehin (Kamera bleibt an), zählt nur ein Gesicht –
+		// keine Katze, kein Vorhang. Dann kommt die Morgen-Ansage über `onpresence`.
+		w.famhubMotion = () => {
+			if (!(data.face.watch && data.voice.enabled)) void morningHello();
+		};
 		// Fully Kiosk (Plus) meldet Bewegung vor der Kamera
 		fully()?.bind?.('onMotion', 'window.famhubMotion && window.famhubMotion()');
 		return () => delete w.famhubMotion;
@@ -877,6 +900,7 @@
 							};
 						}}
 						config={data.voice}
+						onclean={() => (cleaning = true)}
 						onnavigate={(target: string) => void goto(target)}
 						onactivity={wake}
 						onchanged={() => void invalidateAll()}
@@ -893,6 +917,15 @@
 						{pager.label}<ChevronRight class="size-6" aria-hidden="true" />
 					</button>
 				{/if}
+				<button
+					type="button"
+					class="flex size-16 shrink-0 items-center justify-center rounded-full bg-raised text-muted active:scale-95"
+					aria-label="Putz-Modus: 60 Sekunden nichts antippen"
+					data-testid="clean-button"
+					onclick={() => (cleaning = true)}
+				>
+					<SprayCan class="size-7" aria-hidden="true" />
+				</button>
 				<QuickFab items={quick} onopen={(key) => key === 'timer' && (timerHidden = false)} />
 			</footer>
 		</div>
@@ -1025,8 +1058,32 @@
 						pinAttempt++;
 					}
 				}}
+				onphone={pinMember.userId
+					? () => {
+							phoneFor = pinFor;
+							pinFor = null;
+						}
+					: undefined}
 			/>
 		{/key}
+	{/if}
+
+	{#if cleaning}
+		<CleanMode ondone={() => (cleaning = false)} />
+	{/if}
+
+	{#if phoneMember}
+		<PhoneConfirm
+			member={phoneMember}
+			onapproved={() => {
+				phoneFor = null;
+				void signedIn();
+			}}
+			onclose={() => {
+				phoneFor = null;
+				afterSignIn = null;
+			}}
+		/>
 	{/if}
 </div>
 

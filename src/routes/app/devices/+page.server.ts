@@ -9,6 +9,7 @@ import { pairingLimiter } from '#lib/server/rate-limit.js';
 import { FormError, formFail, str, raw } from '#lib/server/validation.js';
 import { publish } from '#lib/server/events.js';
 import { liveKey } from '#lib/live-topics.js';
+import { deviceOverview } from '#lib/server/device-health.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
@@ -23,7 +24,19 @@ export const load: PageServerLoad = async (event) => {
 		.from(devices)
 		.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt)))
 		.orderBy(desc(devices.createdAt));
-	return { devices: rows };
+	const health = await deviceOverview(family.id, family.timezone);
+	return {
+		devices: rows.map((d) => {
+			const h = health.find((x) => x.id === d.id);
+			return {
+				...d,
+				battery: h?.battery ?? null,
+				checks: h?.checks ?? {},
+				statusAt: h?.statusAt ?? null,
+				warnings: h?.warnings ?? []
+			};
+		})
+	};
 };
 
 export const actions: Actions = {

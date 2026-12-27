@@ -201,7 +201,7 @@ export const actions: Actions = {
 				and(eq(devices.id, deviceId), eq(devices.familyId, family.id), isNull(devices.revokedAt))
 			);
 		if (!tablet) return fail(400, { error: 'Bitte ein Tablet auswählen.' });
-		requestEnroll(tablet.id, target, kind);
+		requestEnroll(tablet.id, target, kind, Date.now(), form.get('fresh') === 'on');
 		publish(family.id, 'enroll');
 		return {
 			saved:

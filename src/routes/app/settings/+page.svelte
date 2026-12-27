@@ -13,6 +13,15 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	function dateText(iso: string, withTime = false) {
+		return new Date(iso).toLocaleString('de-DE', {
+			day: 'numeric',
+			month: 'numeric',
+			year: withTime ? undefined : 'numeric',
+			...(withTime ? { hour: '2-digit', minute: '2-digit' } : {})
+		});
+	}
 	const isParent = $derived(data.member?.role === 'parent');
 	// Mit Bereichs-Überschriften (Eltern) sind Karten eine Ebene tiefer
 	const cardHeading = $derived(isParent && data.family ? 'h3' : 'h2');
@@ -502,6 +511,73 @@
 				{@render feedback('signin')}
 				<button class="btn-primary">Speichern</button>
 			</form>
+			<div class="mt-6 space-y-4 border-t border-line pt-4" data-testid="recognition">
+				<h4 class="font-bold">Erkennung im Blick</h4>
+				<p class="text-sm text-muted">
+					Kinder verändern sich. Erkennt das Tablet jemanden sehr sicher, lernt es höchstens einmal
+					pro Woche ein neues Bild bzw. eine neue Aufnahme dazu. Wird jemand nur noch knapp erkannt,
+					steht es hier.
+				</p>
+				{#each data.signin.health.notes as note (note.text)}
+					<p
+						class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-warn/50 bg-warn-soft p-3 text-sm"
+						data-testid="recognition-note"
+					>
+						<span>{note.text}</span>
+						<a class="btn-secondary" href="/app/members/{note.memberId}#{note.kind}-heading">
+							Neu einlernen
+						</a>
+					</p>
+				{/each}
+				{#if data.signin.health.rows.length}
+					<table class="w-full text-left text-sm" data-testid="recognition-table">
+						<caption class="sr-only">Erkennung der letzten 30 Tage</caption>
+						<thead class="text-muted">
+							<tr>
+								<th scope="col" class="py-1 font-semibold">Wer</th>
+								<th scope="col" class="py-1 font-semibold">Versuche</th>
+								<th scope="col" class="py-1 font-semibold">erkannt</th>
+								<th scope="col" class="py-1 font-semibold">dazugelernt</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.signin.health.rows as row (row.name + row.kind)}
+								<tr class="border-t border-line">
+									<td class="py-1">{row.name} · {row.kind}</td>
+									<td class="py-1 tabular-nums">{row.tries}</td>
+									<td class="py-1 tabular-nums">{row.ok}</td>
+									<td class="py-1 tabular-nums">{row.learned}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				{:else}
+					<p class="text-sm text-muted">
+						In den letzten 30 Tagen hat sich niemand erkennen lassen.
+					</p>
+				{/if}
+				<form
+					method="POST"
+					action="?/disguise"
+					{@attach enhanced(keep('disguise'))}
+					class="space-y-2 rounded-control p-3 ring-1 ring-line"
+				>
+					<p class="font-semibold">Verkleidungstag</p>
+					<p class="text-sm text-muted">
+						Fasching oder Halloween: Bis heute Abend meldet das Gesicht niemanden an und begrüßt
+						niemanden – so wird kein verkleidetes Kind für Mama gehalten. PIN, Stimme und „Am Handy
+						bestätigen“ gehen weiter.
+					</p>
+					<input type="hidden" name="on" value={data.signin.disguiseUntil ? 'false' : 'true'} />
+					{#if data.signin.disguiseUntil}
+						<p class="text-sm" data-testid="disguise-on">Heute ist Verkleidungstag.</p>
+					{/if}
+					<button class="btn-secondary">
+						{data.signin.disguiseUntil ? 'Verkleidungstag beenden' : 'Heute ist Verkleidungstag'}
+					</button>
+					{@render feedback('disguise')}
+				</form>
+			</div>
 		</section>
 	{/if}
 
@@ -814,6 +890,88 @@
 					{@render subscription(item, data.subscriptions.device)}
 				{/each}
 			</div>
+		</section>
+	{/if}
+	{#if data.aiStatus}
+		<section class="scroll-mt-20 space-y-4 card" id="ki-status" data-testid="ai-usage">
+			<h3 class="text-lg font-bold">KI-Status</h3>
+			<p class="text-sm text-muted">Läuft über: {data.aiStatus.via}</p>
+			{#if data.aiStatus.modelProblem}
+				<p class="alert-error" data-testid="ai-model-problem">{data.aiStatus.modelProblem}</p>
+			{/if}
+			{#if data.aiStatus.capReached}
+				<p class="alert-error" data-testid="ai-cap-reached">
+					Die Grenze für diesen Monat ist erreicht. Bis zum Monatsende versteht das Tablet nur mit
+					Regeln.
+				</p>
+			{/if}
+			{#if data.aiStatus.tokenEnd}
+				<p class={data.aiStatus.tokenStage ? 'alert-error' : 'text-sm'} data-testid="ai-token-end">
+					{data.aiStatus.tokenStage === 'over'
+						? 'Claude-Token abgelaufen am'
+						: 'Claude-Token gilt bis'}
+					{dateText(data.aiStatus.tokenEnd)}{data.aiStatus.tokenStage &&
+					data.aiStatus.tokenStage !== 'over'
+						? ' – bitte bald neu anmelden.'
+						: ''}
+				</p>
+			{/if}
+			<dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+				<div>
+					<dt class="text-muted">Anfragen im Monat</dt>
+					<dd class="text-lg font-semibold" data-testid="ai-calls">{data.aiStatus.calls}</dd>
+				</div>
+				<div>
+					<dt class="text-muted">davon gescheitert</dt>
+					<dd class="text-lg font-semibold" data-testid="ai-failures">{data.aiStatus.failures}</dd>
+				</div>
+				{#if data.aiStatus.paid}
+					<div>
+						<dt class="text-muted">Kosten (ca.)</dt>
+						<dd class="text-lg font-semibold" data-testid="ai-cost">{data.aiStatus.cost}</dd>
+					</div>
+				{/if}
+				<div>
+					<dt class="text-muted">Zuletzt geklappt</dt>
+					<dd class="text-lg font-semibold">
+						{data.aiStatus.lastOkAt ? dateText(data.aiStatus.lastOkAt, true) : '–'}
+					</dd>
+				</div>
+			</dl>
+			{#if data.aiStatus.lastError}
+				<p class="text-sm" data-testid="ai-last-error">
+					Letzter Fehler{data.aiStatus.lastErrorAt
+						? ` (${dateText(data.aiStatus.lastErrorAt, true)})`
+						: ''}: {data.aiStatus.lastError}
+				</p>
+			{/if}
+			{#if data.aiStatus.paid}
+				<form
+					method="POST"
+					action="?/aiCap"
+					{@attach enhanced(keep('ai-cap'))}
+					class="flex flex-wrap items-end gap-3"
+				>
+					<div>
+						<label class="label" for="cap">Höchstens im Monat (Dollar)</label>
+						<input
+							class="input w-32"
+							id="cap"
+							name="cap"
+							inputmode="numeric"
+							value={data.aiStatus.capDollars ?? ''}
+							placeholder="keine Grenze"
+							aria-describedby="cap-hint"
+						/>
+					</div>
+					<button class="btn-secondary">Grenze speichern</button>
+					<p class="w-full text-xs text-muted" id="cap-hint">
+						Geschätzt nach den Listenpreisen von Anthropic. Ist die Grenze erreicht, gelten bis zum
+						Monatsende die Regeln.
+					</p>
+				</form>
+				{@render feedback('ai-cap')}
+			{/if}
 		</section>
 	{/if}
 {/if}

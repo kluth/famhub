@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
@@ -14,6 +14,9 @@ import {
 	saveOptions
 } from '#lib/server/google/admin.js';
 import { callbackUrl } from '../app/calendar/google/oauth-cookie.js';
+import { adminCandidates, opsState, setServerAdmin } from '#lib/server/ops.js';
+import { currentVersion, lastUpdate, listBackups, newestDailyBackup } from '#lib/server/update.js';
+import { opsLevel } from '#lib/ops.js';
 
 export const load: PageServerLoad = async (event) => {
 	requireServerAdmin(event);
@@ -43,10 +46,21 @@ export const load: PageServerLoad = async (event) => {
 		)
 		.orderBy(desc(invites.createdAt));
 
+	const ops = await opsState();
+	const daily = await newestDailyBackup();
 	return {
 		families: familyRows,
 		invites: openInvites,
-		google: await googleOverview(callbackUrl(event.url))
+		google: await googleOverview(callbackUrl(event.url)),
+		ops: {
+			level: opsLevel(ops),
+			items: ops.map(({ key, level, title, detail }) => ({ key, level, title, detail })),
+			version: currentVersion(),
+			update: await lastUpdate(),
+			backups: (await listBackups()).map((b) => ({ ...b, at: b.at.toISOString() })),
+			daily: daily && daily !== 'none' ? { name: daily.name, at: daily.at.toISOString() } : daily
+		},
+		admins: await adminCandidates()
 	};
 };
 
@@ -111,6 +125,26 @@ export const actions: Actions = {
 		requireServerAdmin(event);
 		await removeCredentials();
 		return { googleRemoved: true };
+	},
+
+	setAdmin: async (event) => {
+		const { user } = requireServerAdmin(event);
+		const form = await event.request.formData();
+		const id = raw(form, 'id');
+		const admin = raw(form, 'admin') === 'true';
+		const candidates = await adminCandidates();
+		const target = candidates.find((c) => c.id === id);
+		if (!target) return fail(404, { adminError: 'Konto nicht gefunden.' });
+		if (!(await setServerAdmin(id, admin))) {
+			return fail(400, { adminError: 'Der letzte Admin bleibt Admin.' });
+		}
+		// Eigene Rechte abgegeben: diese Seite ist ab jetzt zu
+		if (!admin && id === user.id) redirect(303, '/app');
+		return {
+			adminSaved: admin
+				? `${target.displayName} ist jetzt Server-Admin.`
+				: `${target.displayName} ist kein Server-Admin mehr.`
+		};
 	},
 
 	toggleFamily: async (event) => {

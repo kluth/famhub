@@ -183,6 +183,20 @@ export const variables = defineEnvVars({
 			'Nur für Tests: Ordner mit eigenen Programmen claude, codex und gemini statt der installierten',
 		schema: (value) => value || undefined
 	},
+	FAMHUB_VERSION: {
+		description: 'Version des Images (setzt der Build)',
+		schema: (value) => value || 'dev'
+	},
+	UPDATE_BACKUP_DIR: {
+		description:
+			'Ordner für die Sicherung vor jedem Update (Compose: eigenes Volume). Leer = ./backups/vor-updates',
+		schema: (value) => value || 'backups/vor-updates'
+	},
+	DAILY_BACKUP_DIR: {
+		description:
+			'Ordner der täglichen Sicherungen (Compose: ./backups, nur lesend) – für die Warnung bei alten Sicherungen',
+		schema: (value) => value || undefined
+	},
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den SQL-Migrationen (Standard: ./drizzle)',
 		schema: (value) => value || 'drizzle'

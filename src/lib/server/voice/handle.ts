@@ -89,6 +89,8 @@ export type VoiceReply = {
 	silent?: boolean;
 	/** Timer am Tablet starten */
 	timer?: { seconds: number; label: string };
+	/** Putz-Modus am Tablet */
+	clean?: boolean;
 };
 
 type Ctx = {
@@ -188,6 +190,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'time',
 	'date',
 	'timer',
+	'clean',
 	'ask',
 	'joke',
 	'story',
@@ -202,6 +205,7 @@ const FINAL = new Set<VoiceIntent['kind']>([
 	'unknown',
 	'navigate',
 	'timer',
+	'clean',
 	'story'
 ]);
 
@@ -381,6 +385,8 @@ async function runIntent(
 				timer: { seconds: intent.seconds, label: intent.label }
 			});
 		}
+		case 'clean':
+			return reply('Putz-Modus: Eine Minute lang darfst du abwischen.', { clean: true });
 		case 'time':
 			return reply(`Es ist ${timeWords(localTime(new Date(), family.timezone))}.`);
 		case 'date': {

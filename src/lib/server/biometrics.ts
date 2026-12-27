@@ -1,15 +1,22 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from './db';
-import { biometricSamples, type Family } from './db/schema';
+import { biometricSamples, recognitionLog, type Family } from './db/schema';
 import {
 	MAX_SAMPLES,
+	DRIFT_DAYS,
 	MIN_SAMPLES,
+	bestProbe,
 	identify,
+	recognitionNotes,
+	shouldRefresh,
 	limitsFor,
 	parseLevel,
 	type BiometricKind,
 	type MatchResult,
-	type Profile
+	type Profile,
+	type RecognitionEntry,
+	type RecognitionNote,
+	type SampleState
 } from '#lib/biometrics.js';
 
 /** Kennung der Modelle – passt ein gespeicherter Vektor nicht dazu, wird er ignoriert. */
@@ -120,14 +127,165 @@ export async function clearSamples(familyId: string, memberId: string, kind: Bio
 		);
 }
 
-/** Wer ist das? `only`: nur prüfen, ob es diese Person ist. */
+export type RecognitionSource = 'login' | 'watch' | 'speech';
+
+/** Verkleidungstag: das Gesicht meldet niemanden an und begrüßt niemanden */
+export function disguised(family: Pick<Family, 'disguiseUntil'>, now = new Date()): boolean {
+	return !!family.disguiseUntil && family.disguiseUntil > now;
+}
+
+/**
+ * Wer ist das? `only`: nur prüfen, ob es diese Person ist. Jeder Versuch mit einer
+ * (vermuteten) Person landet im Trefferprotokoll; ein sehr sicherer Treffer wird höchstens
+ * einmal pro Woche als neue Aufnahme gelernt – so wächst die Erkennung mit den Kindern mit.
+ */
 export async function recognize(
 	family: Family,
 	kind: BiometricKind,
 	probes: number[][],
-	only?: string
+	only?: string,
+	source: RecognitionSource = 'login'
 ): Promise<MatchResult> {
 	const limits = limitsFor(kind, levelOf(family, kind));
 	if (!limits) return { ok: false, reason: 'no-profiles', score: 0 };
-	return identify(probes, await profiles(family.id, kind), limits, only);
+	const all = await profiles(family.id, kind);
+	const result = identify(probes, all, limits, only);
+	const memberId = result.ok ? result.memberId : (result.candidate ?? null);
+	// Kamera-Dauerbetrieb: Fremde und leere Bilder nicht protokollieren
+	if (!memberId && source === 'watch') return result;
+	if (result.ok || result.reason === 'unsure' || result.reason === 'unknown') {
+		let learned = false;
+		try {
+			if (result.ok) {
+				const samples = all.find((p) => p.memberId === result.memberId)?.samples ?? [];
+				const now = new Date();
+				if (shouldRefresh(result, limits, await newestSample(result.memberId, kind), now)) {
+					const probe = bestProbe(probes, samples);
+					if (probe) learned = (await addSamples(family.id, result.memberId, kind, [probe])) > 0;
+				}
+			}
+			await db.insert(recognitionLog).values({
+				familyId: family.id,
+				memberId,
+				kind,
+				source,
+				outcome: result.ok ? 'ok' : result.reason,
+				score: Math.round(result.score * 1000) / 1000,
+				learned
+			});
+		} catch (e) {
+			console.warn('Trefferprotokoll nicht gespeichert', e);
+		}
+	}
+	return result;
+}
+
+async function newestSample(memberId: string, kind: BiometricKind): Promise<Date | null> {
+	const [row] = await db
+		.select({ at: biometricSamples.createdAt })
+		.from(biometricSamples)
+		.where(
+			and(
+				eq(biometricSamples.memberId, memberId),
+				eq(biometricSamples.kind, kind),
+				eq(biometricSamples.model, MODELS[kind])
+			)
+		)
+		.orderBy(desc(biometricSamples.createdAt))
+		.limit(1);
+	return row?.at ?? null;
+}
+
+/** Aufnahmen je Person und Art: aktuelle, veraltete (anderes Modell), jüngste */
+export async function sampleStates(familyId: string): Promise<SampleState[]> {
+	const rows = await db
+		.select({
+			memberId: biometricSamples.memberId,
+			kind: biometricSamples.kind,
+			model: biometricSamples.model,
+			count: sql<number>`count(*)::int`,
+			newest: sql<string>`max(${biometricSamples.createdAt})`
+		})
+		.from(biometricSamples)
+		.where(eq(biometricSamples.familyId, familyId))
+		.groupBy(biometricSamples.memberId, biometricSamples.kind, biometricSamples.model);
+	const out = new Map<string, SampleState>();
+	for (const r of rows) {
+		if (r.kind !== 'face' && r.kind !== 'voice') continue;
+		const key = `${r.memberId}:${r.kind}`;
+		const state = out.get(key) ?? {
+			memberId: r.memberId,
+			kind: r.kind,
+			count: 0,
+			outdated: 0,
+			newest: null
+		};
+		if (r.model === MODELS[r.kind]) {
+			state.count += r.count;
+			state.newest = new Date(r.newest);
+		} else {
+			state.outdated += r.count;
+		}
+		out.set(key, state);
+	}
+	return [...out.values()];
+}
+
+/** Treffer der letzten Wochen (für die Drift-Warnung) */
+async function recentHits(familyId: string, now: Date): Promise<RecognitionEntry[]> {
+	const since = new Date(now.getTime() - DRIFT_DAYS * 86_400_000);
+	const rows = await db
+		.select({
+			memberId: recognitionLog.memberId,
+			kind: recognitionLog.kind,
+			outcome: recognitionLog.outcome,
+			score: recognitionLog.score,
+			at: recognitionLog.createdAt
+		})
+		.from(recognitionLog)
+		.where(and(eq(recognitionLog.familyId, familyId), gte(recognitionLog.createdAt, since)));
+	return rows
+		.filter((r) => r.kind === 'face' || r.kind === 'voice')
+		.map((r) => ({
+			memberId: r.memberId,
+			kind: r.kind as BiometricKind,
+			ok: r.outcome === 'ok',
+			score: r.score,
+			at: r.at
+		}));
+}
+
+/** Hinweise „bitte neu einlernen“ für die Familie */
+export async function recognitionHealth(
+	family: Family,
+	now = new Date()
+): Promise<RecognitionNote[]> {
+	const [hits, states] = await Promise.all([recentHits(family.id, now), sampleStates(family.id)]);
+	return recognitionNotes(hits, states, (kind) => limitsFor(kind, levelOf(family, kind)), now);
+}
+
+/** Übersicht je Person: Versuche, erkannt, zuletzt gelernt (letzte 30 Tage) */
+export async function recognitionSummary(familyId: string, now = new Date()) {
+	const since = new Date(now.getTime() - DRIFT_DAYS * 86_400_000);
+	return db
+		.select({
+			memberId: recognitionLog.memberId,
+			kind: recognitionLog.kind,
+			tries: sql<number>`count(*)::int`,
+			ok: sql<number>`count(*) filter (where ${recognitionLog.outcome} = 'ok')::int`,
+			learned: sql<number>`count(*) filter (where ${recognitionLog.learned})::int`,
+			avg: sql<
+				number | null
+			>`round(avg(${recognitionLog.score}) filter (where ${recognitionLog.outcome} = 'ok')::numeric, 2)::float`
+		})
+		.from(recognitionLog)
+		.where(and(eq(recognitionLog.familyId, familyId), gte(recognitionLog.createdAt, since)))
+		.groupBy(recognitionLog.memberId, recognitionLog.kind);
+}
+
+/** Protokoll älter als 90 Tage löschen */
+export async function pruneRecognitionLog(now = new Date()) {
+	await db
+		.delete(recognitionLog)
+		.where(lt(recognitionLog.createdAt, new Date(now.getTime() - 90 * 86_400_000)));
 }

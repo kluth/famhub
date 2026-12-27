@@ -20,9 +20,13 @@ import {
 	validateSessionToken
 } from '#lib/server/auth.js';
 import { initSetupToken } from '#lib/server/setup.js';
+import { afterMigrations, backupBeforeMigrations } from '#lib/server/update.js';
 
 export const init: ServerInit = async () => {
+	// Vor dem Umbau der Datenbank sichern (nur wenn wirklich umgebaut wird)
+	const update = await backupBeforeMigrations();
 	await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
+	await afterMigrations(update).catch((e: unknown) => console.error('Update-Status', e));
 	await initSetupToken();
 	startMaintenance();
 	startCalendarSync();

@@ -57,6 +57,9 @@ export default defineConfig({
 				// Nachgebaute KI-Programme statt Claude Code, Codex und Gemini CLI (31-ki-abo)
 				AI_CLI_DIR: resolve('tests/e2e/fake-cli'),
 				AI_TOOLS_DIR: join(tmpdir(), `famhub-e2e-ai-${PORT}`),
+				// Sicherungsordner (38-betrieb legt dort Dateien ab)
+				UPDATE_BACKUP_DIR: join(tmpdir(), `famhub-e2e-backups-${PORT}`, 'vor-updates'),
+				DAILY_BACKUP_DIR: join(tmpdir(), `famhub-e2e-backups-${PORT}`, 'taeglich'),
 				SCHOOL_HOLIDAYS_API_URL: `http://localhost:${MOCK_PORT}/holidays`,
 				MEALDB_API_URL: `http://localhost:${MOCK_PORT}/mealdb`,
 				SPOONACULAR_API_URL: `http://localhost:${MOCK_PORT}/spoon`,

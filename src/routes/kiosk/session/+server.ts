@@ -9,7 +9,7 @@ import {
 import { getFamilyMember } from '#lib/server/families.js';
 import { checkMemberPin } from '#lib/server/pin.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
-import { recognize } from '#lib/server/biometrics.js';
+import { disguised, recognize } from '#lib/server/biometrics.js';
 import { forgetFaceSignIn, noteFaceSignIn } from '#lib/server/greeting.js';
 import { MAX_PROBES, noMatchText, parseVectors } from '#lib/biometrics.js';
 
@@ -51,6 +51,16 @@ export const POST: RequestHandler = async (event) => {
 			return json(
 				{ ok: false, error: 'Zu viele Versuche. Bitte später erneut versuchen.' },
 				{ status: 429 }
+			);
+		}
+		if (kind === 'face' && disguised(family)) {
+			return json(
+				{
+					ok: false,
+					error: 'Heute ist Verkleidungstag – bitte auf dein Bild tippen.',
+					reason: 'disguise'
+				},
+				{ status: 400 }
 			);
 		}
 		const probes = parseVectors(kind === 'face' ? body.face : body.voice, kind, MAX_PROBES);

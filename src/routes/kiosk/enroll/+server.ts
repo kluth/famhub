@@ -2,7 +2,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
 import { cancelEnroll, takeEnroll } from '#lib/server/enroll.js';
-import { addSamples } from '#lib/server/biometrics.js';
+import { addSamples, clearSamples } from '#lib/server/biometrics.js';
 import { getFamilyMember } from '#lib/server/families.js';
 import { MIN_SAMPLES, parseVectors } from '#lib/biometrics.js';
 import { publish } from '#lib/server/events.js';
@@ -26,6 +26,7 @@ export const POST: RequestHandler = async (event) => {
 	if (vectors.length < MIN_SAMPLES) {
 		return json({ ok: false, error: 'Zu wenige Aufnahmen.' }, { status: 400 });
 	}
+	if (request.fresh) await clearSamples(family.id, member.id, request.kind);
 	await addSamples(family.id, member.id, request.kind, vectors);
 	publish(family.id, 'members');
 	publish(family.id, 'enroll');

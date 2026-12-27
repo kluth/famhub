@@ -4,10 +4,10 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { and, desc, eq } from 'drizzle-orm';
-import { ANTHROPIC_API_URL } from '$app/env/private';
 import { db } from './db/index.js';
 import { letterScans, members, type Family, type Member } from './db/schema.js';
-import { aiConfig } from './voice/ai.js';
+import { aiConfig, createMessage } from './voice/ai.js';
+import { aiBudgetReached } from './ai/usage.js';
 import { createEvent, listCalendars, parseEventForm } from './calendar.js';
 import { addPackItem } from './morning.js';
 import { createDeadline } from './deadlines.js';
@@ -86,6 +86,11 @@ export async function readLetter(
 	member: Pick<Member, 'id'>,
 	pages: Page[]
 ): Promise<string> {
+	if (family.voiceAiKey && (await aiBudgetReached(family))) {
+		throw new FormError(
+			'Die KI-Grenze für diesen Monat ist erreicht (Einstellungen → Verstehen → KI-Status).'
+		);
+	}
 	const config = await aiConfig(family);
 	if (!config) {
 		throw new FormError(
@@ -102,20 +107,10 @@ export async function readLetter(
 		dayName(isoWeekday(today)),
 		people.filter((p) => p.role === 'child').map((p) => p.displayName)
 	);
-	const client = new Anthropic({
-		apiKey: config.key,
-		baseURL: ANTHROPIC_API_URL,
-		timeout: TIMEOUT_MS,
-		maxRetries: 1
-	});
 	let answer: unknown;
 	try {
-		const res = await client.beta.messages.create({
-			model: config.model,
+		const res = await createMessage(config, TIMEOUT_MS, {
 			max_tokens: 8000,
-			...(config.model.startsWith('claude-haiku')
-				? {}
-				: { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
 			system: LETTER_SYSTEM,
 			output_config: {
 				effort: 'medium',

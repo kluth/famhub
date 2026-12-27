@@ -41,7 +41,11 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000 \
     MIGRATIONS_DIR=/app/drizzle \
-    FAMHUB_VERSION=${VERSION}
+    FAMHUB_VERSION=${VERSION} \
+    UPDATE_BACKUP_DIR=/app/backups \
+    DAILY_BACKUP_DIR=/app/backups-daily
+# pg_dump für die Sicherung vor jedem Update (passend zu postgres:16)
+RUN apk add --no-cache postgresql16-client
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
 COPY --from=build /app/build ./build
@@ -58,7 +62,7 @@ RUN if [ -n "$IMAGE_REF" ]; then \
     fi
 # KI-Abos: die offiziellen Programme (Claude Code, Codex, Gemini CLI) installiert FamHub auf
 # Wunsch aus den Einstellungen hierher – nicht ins Image (zusammen über 500 MB)
-RUN mkdir -p /home/node/.famhub-tools && chown node:node /home/node/.famhub-tools
+RUN mkdir -p /home/node/.famhub-tools /app/backups && chown node:node /home/node/.famhub-tools /app/backups
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \

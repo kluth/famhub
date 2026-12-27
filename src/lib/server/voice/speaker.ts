@@ -67,7 +67,7 @@ export async function identifySpeaker(family: Family, audio: Blob): Promise<stri
 	if (levelOf(family, 'voice') === 'off' || !speakerModelReady()) return null;
 	try {
 		const vector = await embedWav(new Uint8Array(await audio.arrayBuffer()));
-		const result = await recognize(family, 'voice', [vector]);
+		const result = await recognize(family, 'voice', [vector], undefined, 'speech');
 		return result.ok ? result.memberId : null;
 	} catch (e) {
 		if (!(e instanceof SpeakerError)) console.warn('Stimmerkennung:', e);

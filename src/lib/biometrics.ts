@@ -101,7 +101,13 @@ export type Profile = { memberId: string; samples: number[][] };
 
 export type MatchResult =
 	| { ok: true; memberId: string; score: number; runnerUp: number }
-	| { ok: false; reason: 'no-profiles' | 'no-probe' | 'unsure' | 'unknown'; score: number };
+	| {
+			ok: false;
+			reason: 'no-profiles' | 'no-probe' | 'unsure' | 'unknown';
+			score: number;
+			/** Wer am ehesten gemeint war (für das Trefferprotokoll) */
+			candidate?: string;
+	  };
 
 /**
  * Wer ist das? Nur Personen mit genug Aufnahmen kommen in Frage. Mit `only` wird nur für
@@ -126,18 +132,20 @@ export function identify(
 	if (only !== undefined) {
 		const target = ranked.find((r) => r.memberId === only);
 		if (!target) return { ok: false, reason: 'no-profiles', score: 0 };
-		if (target.score < limits.min) return { ok: false, reason: 'unknown', score: target.score };
+		if (target.score < limits.min) {
+			return { ok: false, reason: 'unknown', score: target.score, candidate: only };
+		}
 		// Jemand anders passt (fast) genauso gut → lieber nachfragen
 		const rival = ranked.find((r) => r.memberId !== only)?.score ?? 0;
 		if (rival > target.score - limits.margin) {
-			return { ok: false, reason: 'unsure', score: target.score };
+			return { ok: false, reason: 'unsure', score: target.score, candidate: only };
 		}
 		return { ok: true, memberId: only, score: target.score, runnerUp: rival };
 	}
 
 	if (best.score < limits.min) return { ok: false, reason: 'unknown', score: best.score };
 	if (best.score - runnerUp < limits.margin) {
-		return { ok: false, reason: 'unsure', score: best.score };
+		return { ok: false, reason: 'unsure', score: best.score, candidate: best.memberId };
 	}
 	return { ok: true, memberId: best.memberId, score: best.score, runnerUp };
 }
@@ -164,5 +172,139 @@ export function noMatchText(
 			return `Ich bin mir nicht sicher, wer du bist. Tippe auf dein Bild.`;
 		case 'unknown':
 			return `Ich erkenne ${what} nicht. Tippe auf dein Bild.`;
+	}
+}
+
+/* ---------- Erkennung altert mit: Auffrischen und Drift ---------- */
+
+/** So viel über der Schwelle (und doppelter Abstand zur zweiten Person) gilt ein Treffer als sicher */
+export const REFRESH_GAP = 0.08;
+/** Höchstens so oft wird eine Person von selbst aufgefrischt */
+export const REFRESH_DAYS = 7;
+/** Ab so vielen Tagen ohne neue Aufnahme gelten die Aufnahmen als alt */
+export const STALE_DAYS = 180;
+/** Treffer, die für die Drift-Warnung zählen */
+export const DRIFT_WINDOW = 5;
+/** Liegt der Schnitt der letzten Treffer so knapp über der Schwelle, wird gewarnt */
+export const DRIFT_GAP = 0.04;
+/** Nur Treffer aus diesem Zeitraum zählen */
+export const DRIFT_DAYS = 30;
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Soll ein Treffer als neue Aufnahme gespeichert werden? Nur bei einem sehr sicheren Treffer –
+ * so wächst die Erkennung mit (Kindergesichter, Stimmbruch), lernt aber nicht auf eine heisere
+ * Stimme oder eine Verkleidung um.
+ */
+export function shouldRefresh(
+	result: MatchResult,
+	limits: { min: number; margin: number },
+	newestSample: Date | null,
+	now: Date
+): boolean {
+	if (!result.ok) return false;
+	if (result.score < limits.min + REFRESH_GAP) return false;
+	if (result.score - result.runnerUp < 2 * limits.margin) return false;
+	return !newestSample || now.getTime() - newestSample.getTime() >= REFRESH_DAYS * DAY;
+}
+
+/** Die Aufnahme, die am besten zu den gespeicherten passt (die wird gelernt) */
+export function bestProbe(
+	probes: readonly number[][],
+	samples: readonly number[][]
+): number[] | null {
+	let best: number[] | null = null;
+	let bestScore = -Infinity;
+	for (const p of probes) {
+		const score = personScore([p], samples);
+		if (score > bestScore) {
+			bestScore = score;
+			best = p;
+		}
+	}
+	return best;
+}
+
+export type RecognitionEntry = {
+	memberId: string | null;
+	kind: BiometricKind;
+	ok: boolean;
+	score: number;
+	at: Date;
+};
+
+export type SampleState = {
+	memberId: string;
+	kind: BiometricKind;
+	/** Aufnahmen zum aktuellen Modell */
+	count: number;
+	/** Aufnahmen eines alten Modells (passen nach einem Update nicht mehr) */
+	outdated: number;
+	newest: Date | null;
+};
+
+export type RecognitionNote = {
+	memberId: string;
+	kind: BiometricKind;
+	reason: 'weak' | 'stale' | 'outdated';
+	/** Schnitt der letzten Treffer (nur bei „weak“) */
+	score?: number;
+};
+
+/**
+ * Wo sollte neu eingelernt werden? „weak“: die letzten Treffer lagen knapp über der Schwelle,
+ * „stale“: die Aufnahmen sind älter als ein halbes Jahr, „outdated“: nach einem Modellwechsel
+ * passen die alten Aufnahmen nicht mehr.
+ */
+export function recognitionNotes(
+	entries: readonly RecognitionEntry[],
+	samples: readonly SampleState[],
+	limitsOf: (kind: BiometricKind) => { min: number; margin: number } | null,
+	now: Date
+): RecognitionNote[] {
+	const notes: RecognitionNote[] = [];
+	const since = now.getTime() - DRIFT_DAYS * DAY;
+	for (const s of samples) {
+		if (s.count < MIN_SAMPLES) {
+			if (s.outdated > 0) notes.push({ memberId: s.memberId, kind: s.kind, reason: 'outdated' });
+			continue;
+		}
+		const limits = limitsOf(s.kind);
+		const hits = entries
+			.filter(
+				(e) => e.ok && e.memberId === s.memberId && e.kind === s.kind && e.at.getTime() >= since
+			)
+			.sort((a, b) => b.at.getTime() - a.at.getTime())
+			.slice(0, DRIFT_WINDOW);
+		if (limits && hits.length >= DRIFT_WINDOW) {
+			const avg = hits.reduce((sum, e) => sum + e.score, 0) / hits.length;
+			if (avg < limits.min + DRIFT_GAP) {
+				notes.push({
+					memberId: s.memberId,
+					kind: s.kind,
+					reason: 'weak',
+					score: Math.round(avg * 100) / 100
+				});
+				continue;
+			}
+		}
+		if (s.newest && now.getTime() - s.newest.getTime() > STALE_DAYS * DAY) {
+			notes.push({ memberId: s.memberId, kind: s.kind, reason: 'stale' });
+		}
+	}
+	return notes;
+}
+
+/** Text für die Einstellungen */
+export function noteText(note: RecognitionNote, name: string): string {
+	const what = note.kind === 'face' ? 'Gesicht' : 'Stimme';
+	switch (note.reason) {
+		case 'weak':
+			return `${name}: ${what} wird nur noch knapp erkannt – bitte neu einlernen.`;
+		case 'stale':
+			return `${name}: Die Aufnahmen (${what}) sind über ein halbes Jahr alt – Kinder verändern sich, bitte auffrischen.`;
+		case 'outdated':
+			return `${name}: Nach einem Update passen die alten Aufnahmen (${what}) nicht mehr – bitte neu einlernen.`;
 	}
 }

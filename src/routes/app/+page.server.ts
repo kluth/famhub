@@ -1,7 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
-import { devices } from '#lib/server/db/schema.js';
+import { devices, users } from '#lib/server/db/schema.js';
 import { requireFamilyMember } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicMember } from '#lib/server/public.js';
@@ -22,6 +22,7 @@ import { addDays } from '#lib/chores/schedule.js';
 import { listTurns, moveTurn } from '#lib/server/turns.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { hourIn, isNightHour } from '#lib/time.js';
+import { unreadNews } from '#lib/news.js';
 
 /** Tageszeit der Familie: bestimmt, was auf der Übersicht oben steht */
 export type Phase = 'morgen' | 'tag' | 'abend' | 'nacht';
@@ -104,11 +105,18 @@ export const load: PageServerLoad = async (event) => {
 		meals: todayMeals,
 		waste: pickupHint(pickups, today),
 		pickupDays: upcomingPickupDays(pickups, today, 3),
-		turns
+		turns,
+		news: unreadNews(user.newsSeenAt)
 	};
 };
 
 export const actions: Actions = {
+	/** „Was ist neu?“ gelesen */
+	newsSeen: async (event) => {
+		const { user } = requireFamilyMember(event);
+		await db.update(users).set({ newsSeenAt: new Date() }).where(eq(users.id, user.id));
+		return { newsSeen: true };
+	},
 	/** „Wer ist dran?“: an die/den Nächsten weiterreichen */
 	turn: async (event) => {
 		const { family, member } = requireFamilyMember(event);

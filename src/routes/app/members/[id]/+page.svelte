@@ -391,6 +391,17 @@
 						</select>
 						<button class="btn-primary grow sm:grow-0">{t.remote}</button>
 					</div>
+					{#if t.count > 0}
+						<label class="mt-2 flex items-center gap-2 text-sm">
+							<input
+								type="checkbox"
+								name="fresh"
+								class="size-5 rounded"
+								data-testid="{kind}-fresh"
+							/>
+							Neu einlernen: alte Aufnahmen ersetzen (wenn es nur noch knapp klappt)
+						</label>
+					{/if}
 				</form>
 			{/if}
 			<div class="flex flex-wrap items-center gap-3">

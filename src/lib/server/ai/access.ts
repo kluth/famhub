@@ -9,6 +9,7 @@ import { families, type Family } from '../db/schema.js';
 import { decryptToken, encryptToken } from '../google/crypto.js';
 import { aiConfig, askClaude, askClaudeJson, writeWithClaude, type AiConfig } from '../voice/ai.js';
 import { askProgram } from './cli.js';
+import { recordAi } from './usage.js';
 import {
 	CLI_ERRORS,
 	isSubscription,
@@ -33,6 +34,7 @@ type AccessFamily = Pick<
 	| 'id'
 	| 'voiceAiKey'
 	| 'voiceAiModel'
+	| 'aiMonthlyCapCents'
 	| 'aiProvider'
 	| 'aiClaudeToken'
 	| 'aiCodexAuth'
@@ -53,7 +55,11 @@ export async function saveLogin(familyId: string, provider: AiSubscription, plai
 	const sealed = plain ? await encryptToken(plain) : null;
 	await db
 		.update(families)
-		.set({ [COLUMN[provider]]: sealed })
+		.set({
+			[COLUMN[provider]]: sealed,
+			// Das Claude-Token gilt ein Jahr ab Erstellung – erneuerte Anmeldedateien zählen nicht
+			...(provider === 'claude' ? { aiClaudeTokenAt: plain ? new Date() : null } : {})
+		})
 		.where(eq(families.id, familyId));
 }
 
@@ -117,9 +123,13 @@ async function fromProgram(
 		);
 		access.credential = result.credential;
 	}
-	if (result.outcome.ok) return result.outcome;
+	if (result.outcome.ok) {
+		await recordAi(access.familyId, { ok: true });
+		return result.outcome;
+	}
 	const { reason, detail } = result.outcome;
 	console.warn(`KI-Abo ${access.provider}: ${reason}`, detail);
+	await recordAi(access.familyId, { ok: false, error: CLI_ERRORS[reason] });
 	return { ok: false, message: CLI_ERRORS[reason] };
 }
 

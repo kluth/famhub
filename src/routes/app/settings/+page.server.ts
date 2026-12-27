@@ -1,6 +1,13 @@
+import { fail } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import { levelOf } from '#lib/server/biometrics.js';
-import { parseLevel } from '#lib/biometrics.js';
+import {
+	disguised,
+	levelOf,
+	recognitionHealth,
+	recognitionSummary
+} from '#lib/server/biometrics.js';
+import { noteText, parseLevel } from '#lib/biometrics.js';
+import { endOfLocalDay } from '#lib/time.js';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { families, members, users, type Family } from '#lib/server/db/schema.js';
@@ -36,6 +43,8 @@ import {
 	type AiSubscription
 } from '#lib/ai-access.js';
 import { checkSubscription, hasLogin, saveLogin } from '#lib/server/ai/access.js';
+import { aiStatus } from '#lib/server/ai/usage.js';
+import { expiryStage, formatUsd, tokenExpiry } from '#lib/ai-cost.js';
 import {
 	cancelDeviceLogin,
 	deviceLogin,
@@ -119,7 +128,9 @@ export const load: PageServerLoad = async (event) => {
 						id: m.id,
 						name: m.displayName,
 						teaseOk: m.teaseOk
-					}))
+					})),
+					disguiseUntil: disguised(family) ? family.disguiseUntil!.toISOString() : null,
+					health: await recognitionView(family)
 				}
 			: null,
 		/** KI über ein Abo (offizielle Programme der Anbieter); Anmeldungen verlassen den Server nie */
@@ -141,6 +152,13 @@ export const load: PageServerLoad = async (event) => {
 					device: deviceLogin(family.id)
 				}
 			: null,
+		/** KI-Status: Nutzung, Kosten, Grenze, letzter Fehler, Ablauf des Claude-Tokens */
+		aiStatus:
+			parent &&
+			(family.voiceAiKey ||
+				(isSubscription(family.aiProvider) && hasLogin(family, family.aiProvider)))
+				? aiStatusView(await aiStatus(family), family.aiProvider)
+				: null,
 		/** Freie Sätze verstehen (Claude); der Schlüssel selbst verlässt den Server nie */
 		understanding: parent
 			? {
@@ -152,7 +170,49 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+function aiStatusView(st: Awaited<ReturnType<typeof aiStatus>>, provider: string) {
+	const tokenEnd = provider === 'claude' && st.claudeTokenAt ? tokenExpiry(st.claudeTokenAt) : null;
+	return {
+		via: isSubscription(provider) ? subscriptionInfo(provider).label : 'Anthropic-Schlüssel',
+		paid: !isSubscription(provider),
+		calls: st.calls,
+		failures: st.failures,
+		cost: formatUsd(st.costMicros),
+		capDollars: st.capCents ? Math.round(st.capCents / 100) : null,
+		capReached: st.capReached,
+		lastOkAt: st.lastOkAt?.toISOString() ?? null,
+		lastError: st.lastError,
+		lastErrorAt: st.lastErrorAt?.toISOString() ?? null,
+		modelProblem: st.modelProblem,
+		tokenEnd: tokenEnd?.toISOString() ?? null,
+		tokenStage: tokenEnd ? expiryStage(tokenEnd, new Date()) : null
+	};
+}
+
 export const actions: Actions = {
+	/** Monatsgrenze für die KI-Kosten (ganze Dollar, leer = keine) */
+	aiCap: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const text = raw(form, 'cap').trim();
+		let cents: number | null = null;
+		if (text) {
+			const dollars = Number(text.replace(',', '.'));
+			if (!Number.isFinite(dollars) || dollars < 1 || dollars > 1000) {
+				return fail(400, {
+					error: 'Bitte eine Grenze zwischen 1 und 1000 Dollar eintragen – oder leer lassen.',
+					field: 'cap'
+				});
+			}
+			cents = Math.round(dollars) * 100;
+		}
+		await db.update(families).set({ aiMonthlyCapCents: cents }).where(eq(families.id, family.id));
+		return {
+			saved: cents
+				? `Grenze gespeichert: höchstens ${cents / 100} $ im Monat.`
+				: 'Ohne Grenze gespeichert.'
+		};
+	},
 	family: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();
@@ -239,6 +299,20 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	/** Verkleidungstag: heute erkennt das Gesicht niemanden (Fasching, Halloween) */
+	disguise: async (event) => {
+		const { family } = requireParent(event);
+		const on = (await event.request.formData()).get('on') === 'true';
+		const until = on ? endOfLocalDay(new Date(), family.timezone) : null;
+		await db.update(families).set({ disguiseUntil: until }).where(eq(families.id, family.id));
+		publish(family.id, 'family');
+		return {
+			saved: on
+				? 'Verkleidungstag bis heute Abend: Das Gesicht meldet niemanden an.'
+				: 'Verkleidungstag beendet.'
+		};
 	},
 
 	signin: async (event) => {
@@ -376,7 +450,13 @@ export const actions: Actions = {
 			}
 			await db
 				.update(families)
-				.set({ voiceFollowUp: followUp, voiceAiKey: sealed, voiceAiModel: model })
+				.set({
+					voiceFollowUp: followUp,
+					voiceAiKey: sealed,
+					voiceAiModel: model,
+					// Neues Modell oder neuer Schlüssel: alter Hinweis gilt nicht mehr
+					...(model !== family.voiceAiModel || newKey ? { aiModelProblem: null } : {})
+				})
 				.where(eq(families.id, family.id));
 			publish(family.id, 'family');
 			return {
@@ -583,3 +663,31 @@ export const actions: Actions = {
 		}
 	}
 };
+
+/** Erkennung im Blick: Hinweise „neu einlernen“ und Treffer der letzten 30 Tage je Person */
+async function recognitionView(family: Family) {
+	const [notes, summary, people] = await Promise.all([
+		recognitionHealth(family),
+		recognitionSummary(family.id),
+		listFamilyMembers(family.id)
+	]);
+	const name = (id: string | null) => people.find((p) => p.id === id)?.displayName ?? null;
+	return {
+		notes: notes.map((n) => ({
+			memberId: n.memberId,
+			kind: n.kind,
+			text: noteText(n, name(n.memberId) ?? 'Jemand')
+		})),
+		rows: summary
+			.filter((r) => r.memberId && name(r.memberId))
+			.map((r) => ({
+				name: name(r.memberId)!,
+				kind: r.kind === 'voice' ? 'Stimme' : 'Gesicht',
+				tries: r.tries,
+				ok: r.ok,
+				learned: r.learned,
+				avg: r.avg
+			}))
+			.sort((a, b) => a.name.localeCompare(b.name, 'de') || a.kind.localeCompare(b.kind))
+	};
+}

@@ -393,3 +393,20 @@ describe('Fällt aus', () => {
 		expect(intent('Emma hat Zähne geputzt').kind).toBe('chores.done');
 	});
 });
+
+describe('Putz-Modus', () => {
+	const ctx = {
+		today: '2026-12-27',
+		members: [],
+		chores: [],
+		lists: [],
+		specials: []
+	};
+	it('versteht den Putz-Modus, aber nicht Zähneputzen', () => {
+		expect(parseUtterance('Putzmodus', ctx).intent).toEqual({ kind: 'clean' });
+		expect(parseUtterance('Ich will den Bildschirm abwischen', ctx).intent).toEqual({
+			kind: 'clean'
+		});
+		expect(parseUtterance('Ich muss noch Zähne putzen', ctx).intent.kind).not.toBe('clean');
+	});
+});

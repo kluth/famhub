@@ -10,6 +10,8 @@ export type EnrollRequest = {
 	memberId: string;
 	name: string;
 	kind: BiometricKind;
+	/** Neu einlernen: alte Aufnahmen ersetzen statt ergänzen */
+	fresh: boolean;
 	expires: number;
 };
 
@@ -20,13 +22,15 @@ export function requestEnroll(
 	deviceId: string,
 	member: { id: string; displayName: string },
 	kind: BiometricKind,
-	now = Date.now()
+	now = Date.now(),
+	fresh = false
 ): EnrollRequest {
 	const request = {
 		token: randomUUID(),
 		memberId: member.id,
 		name: member.displayName,
 		kind,
+		fresh,
 		expires: now + TTL_MS
 	};
 	pending.set(deviceId, request);

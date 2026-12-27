@@ -35,6 +35,7 @@ type Reply = {
 	followUp?: boolean;
 	silent?: boolean;
 	timer?: { seconds: number; label: string };
+	clean?: boolean;
 };
 
 type Recognizer = {
@@ -115,6 +116,7 @@ export class VoiceAssistant {
 			activity: () => void;
 			changed: () => void;
 			timer?: (seconds: number, label: string) => void;
+			clean?: () => void;
 		}
 	) {}
 
@@ -387,6 +389,7 @@ export class VoiceAssistant {
 		this.hooks.changed();
 		if (reply.navigate) this.hooks.navigate(reply.navigate);
 		if (reply.timer) this.hooks.timer?.(reply.timer.seconds, reply.timer.label);
+		if (reply.clean) this.hooks.clean?.();
 		await this.speak(reply.say);
 		if (this.stopped) return;
 		if (this.pending && this.overlay) {

@@ -11,6 +11,7 @@
 
 	let { data, form }: PageProps = $props();
 	const fmt = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' });
+	const fmtTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 	const google = $derived(data.google);
 	const minutesLabel = (n: number) => (n === 1 ? '1 Minute' : `${n} Minuten`);
 	const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -41,6 +42,117 @@
 			</form>
 		</div>
 	</header>
+
+	<section
+		id="betrieb"
+		class="scroll-mt-6 space-y-4 card"
+		aria-labelledby="betrieb-titel"
+		data-testid="ops"
+		data-level={data.ops.level}
+	>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h2 id="betrieb-titel" class="text-lg font-bold">Betrieb</h2>
+			<a href="/admin/handbuch" class="btn-secondary">Notfall-Handbuch</a>
+		</div>
+		<p class="text-sm" data-testid="ops-summary">
+			<span
+				class={[
+					'mr-1 inline-block size-3 rounded-full',
+					data.ops.level === 'ok' && 'bg-success',
+					data.ops.level === 'warn' && 'bg-warn',
+					data.ops.level === 'bad' && 'bg-danger'
+				]}
+				aria-hidden="true"
+			></span>
+			{data.ops.level === 'ok'
+				? 'Alles in Ordnung.'
+				: data.ops.level === 'warn'
+					? 'Bitte ansehen.'
+					: 'Hier stimmt etwas nicht.'}
+			Version {data.ops.version}.
+		</p>
+		{#if data.ops.items.length}
+			<ul class="space-y-2">
+				{#each data.ops.items as item (item.key)}
+					<li
+						class={item.level === 'bad'
+							? 'alert-error'
+							: 'rounded-control border border-warn/60 bg-warn-soft px-4 py-3 text-sm text-fg'}
+						data-testid="ops-item"
+					>
+						<p class="font-semibold">{item.title}</p>
+						<p class="text-sm">{item.detail}</p>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<dl class="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+			<div>
+				<dt class="text-muted">Tägliche Sicherung</dt>
+				<dd data-testid="ops-daily">
+					{#if data.ops.daily === null}
+						nicht eingebunden
+					{:else if data.ops.daily === 'none'}
+						keine gefunden
+					{:else}
+						zuletzt {fmtTime.format(new Date(data.ops.daily.at))}
+					{/if}
+				</dd>
+			</div>
+			<div>
+				<dt class="text-muted">Letztes Update mit Umbau</dt>
+				<dd data-testid="ops-update">
+					{#if data.ops.update}
+						{fmtTime.format(new Date(data.ops.update.at))}: {data.ops.update.from ?? '?'} → {data
+							.ops.update.to}, {plural(data.ops.update.migrations.length, 'Änderung', 'Änderungen')}
+						{#if data.ops.update.backup}· gesichert{:else}· ohne Sicherung{/if}
+					{:else}
+						noch keins
+					{/if}
+				</dd>
+			</div>
+		</dl>
+		<details class="rounded-control ring-1 ring-line">
+			<summary class="flex min-h-11 cursor-pointer items-center gap-2 px-3 font-semibold">
+				<ChevronDown class="size-4" aria-hidden="true" />
+				Sicherungen vor Updates ({data.ops.backups.length})
+			</summary>
+			<div class="space-y-3 px-3 pb-3">
+				{#if data.ops.backups.length}
+					<ul class="divide-y divide-line" data-testid="update-backups">
+						{#each data.ops.backups as b (b.name)}
+							<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+								<span class="break-all">
+									{b.name} · {Math.max(1, Math.round(b.bytes / 1024))} KB
+								</span>
+								<a class="btn-secondary" href="/admin/sicherung/{b.name}" download>Herunterladen</a>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="text-sm text-muted">
+						Noch keine. FamHub legt eine an, bevor ein Update die Datenbank umbaut.
+					</p>
+				{/if}
+				<p class="text-sm font-semibold">Zurückrollen, falls ein Update Probleme macht:</p>
+				<ol class="list-decimal space-y-1 pl-5 text-sm">
+					<li>Sicherung oben herunterladen und in den FamHub-Ordner auf dem Server legen.</li>
+					<li>
+						Alte Version in <code>.env</code> eintragen:
+						<code>FAMHUB_IMAGE=ghcr.io/kluth/famhub:{data.ops.update?.from ?? 'VERSION'}</code>
+					</li>
+					<li>
+						Im FamHub-Ordner ausführen:
+						<CopyField
+							label="Befehl zum Zurückrollen"
+							testid="rollback-command"
+							value={`docker compose stop app && gunzip -c ${data.ops.backups[0]?.name ?? 'SICHERUNG.sql.gz'} | docker compose exec -T db psql -q -U famhub famhub && docker compose up -d app`}
+						/>
+					</li>
+				</ol>
+			</div>
+		</details>
+	</section>
 
 	<section class="space-y-4 card">
 		<h2 class="text-lg font-bold">Neue Familie einladen</h2>
@@ -112,6 +224,44 @@
 			</ul>
 		{/if}
 	</section>
+	<section
+		id="admins"
+		class="scroll-mt-6 space-y-3 card"
+		aria-labelledby="admins-titel"
+		data-testid="admins"
+	>
+		<h2 id="admins-titel" class="text-lg font-bold">Server-Admins</h2>
+		<p class="text-sm text-muted">
+			Admins sehen diese Seite, bekommen Betriebsmeldungen (z. B. fehlende Sicherung) und können im
+			Notfall alles einstellen. Am besten sind es zwei.
+		</p>
+		{#if form && 'adminError' in form}
+			<p class="alert-error" role="alert">{form.adminError}</p>
+		{/if}
+		{#if form && 'adminSaved' in form}
+			<p class="alert-success" role="status">{form.adminSaved}</p>
+		{/if}
+		<ul class="divide-y divide-line">
+			{#each data.admins as person (person.id)}
+				<li class="flex flex-wrap items-center justify-between gap-3 py-2" data-testid="admin-row">
+					<div class="min-w-0">
+						<p class="font-semibold">
+							{person.displayName}{person.isServerAdmin ? ' · Admin' : ''}
+						</p>
+						<p class="truncate text-sm text-muted">{person.email}</p>
+					</div>
+					<form method="POST" action="?/setAdmin" {@attach enhanced()}>
+						<input type="hidden" name="id" value={person.id} />
+						<input type="hidden" name="admin" value={person.isServerAdmin ? 'false' : 'true'} />
+						<button class={person.isServerAdmin ? 'btn-ghost' : 'btn-secondary'}>
+							{person.isServerAdmin ? 'Admin-Rechte entziehen' : 'Zum Admin machen'}
+						</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	</section>
+
 	<section id="google" class="scroll-mt-6 space-y-5 card" aria-labelledby="google-titel">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 id="google-titel" class="text-lg font-bold">Google Kalender</h2>

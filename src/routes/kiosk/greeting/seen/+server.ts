@@ -1,7 +1,7 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
-import { recognize } from '#lib/server/biometrics.js';
+import { disguised, recognize } from '#lib/server/biometrics.js';
 import { getFamilyMember } from '#lib/server/families.js';
 import { quietNow, takeTurn, writeGreeting } from '#lib/server/greeting.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
@@ -27,11 +27,13 @@ export const POST: RequestHandler = async (event) => {
 		return json({ say: null, name: null, off: true });
 	}
 	const now = new Date();
-	if (quietNow(family, now)) return json({ say: null, name: null, off: true });
+	if (quietNow(family, now) || disguised(family, now)) {
+		return json({ say: null, name: null, off: true });
+	}
 	const body = (await event.request.json().catch(() => ({}))) as { face?: unknown };
 	const probes = parseVectors(body.face, 'face', MAX_PROBES);
 	if (probes.length === 0) error(400, 'Keine Merkmale');
-	const result = await recognize(family, 'face', probes);
+	const result = await recognize(family, 'face', probes, undefined, 'watch');
 	if (!result.ok) return json({ say: null, name: null });
 	const member = await getFamilyMember(family.id, result.memberId);
 	if (!member) return json({ say: null, name: null });

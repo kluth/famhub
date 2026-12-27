@@ -593,19 +593,24 @@ gunzip -c backups/famhub-<datum>.sql.gz | docker compose exec -T db psql -v ON_E
 docker compose start app
 ```
 
+**Vor jedem Update** sichert FamHub die Datenbank selbst, sobald ein neues Image die Datenbank umbaut (Volume `update-backups`, die letzten fünf bleiben). Unter _Admin → Betrieb_ lassen sich diese Sicherungen herunterladen; dort steht auch der fertige Befehl zum Zurückrollen. Die Seite warnt, wenn die tägliche Sicherung fehlt oder älter als 36 Stunden ist, und schickt das als Mitteilung an alle Server-Admins.
+
+Zurück auf die alte Version: In `.env` `FAMHUB_IMAGE=ghcr.io/kluth/famhub:<alte-version>` eintragen, die Sicherung wie oben einspielen und `docker compose up -d app`.
+
+Unter _Admin → Notfall-Handbuch_ gibt es eine druckbare Seite mit allem, was jemand anderes im Notfall braucht. Lege außerdem unter _Admin → Server-Admins_ einen zweiten Admin fest.
+
 Im Dump steckt alles, was zum Wiederherstellen nötig ist: auch die VAPID-Schlüssel, der Google-Zugang des Servers und die verschlüsselten Google-Tokens samt Schlüssel.
 Behandle die Backups deshalb wie ein Passwort: Wer sie hat, kann auf die verbundenen Kalender zugreifen.
 
 ### Aktualisieren
 
 ```sh
-docker compose restart backup                        # Sicherheitskopie
 docker run --rm --pull always ghcr.io/kluth/famhub:latest cat /app/deploy/install.sh | bash
 ```
 
 Aus dem Quellcode: `git pull && docker compose up -d --build`.
 
-Neue Datenbank-Migrationen laufen beim Start der App automatisch.
+Neue Datenbank-Migrationen laufen beim Start der App automatisch, vorher sichert FamHub die Datenbank. Am besten abends oder am Wochenende aktualisieren, nicht morgens vor der Schule.
 
 **Automatisch aktualisieren:** Dieser Einzeiler richtet einen nächtlichen Job ein (4:17 Uhr). Er holt neue Images und startet nur die Dienste neu, die sich geändert haben:
 

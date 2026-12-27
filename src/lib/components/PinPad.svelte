@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import Delete from '@lucide/svelte/icons/delete';
+	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import X from '@lucide/svelte/icons/x';
 	import { kioskSession, type SessionResult } from '#lib/kiosk.js';
 	import Avatar from './Avatar.svelte';
@@ -10,13 +11,16 @@
 		error,
 		shake = false,
 		onclose,
-		onresult
+		onresult,
+		onphone
 	}: {
 		member: { id: string; displayName: string; avatar: string; color: string };
 		error?: string | null;
 		shake?: boolean;
 		onclose: () => void;
 		onresult: (result: SessionResult) => void;
+		/** Statt PIN auf dem eigenen Handy bestätigen (nur mit Konto) */
+		onphone?: () => void;
 	} = $props();
 
 	let pin = $state('');
@@ -94,13 +98,24 @@
 				</button>
 			</div>
 		</form>
-		<button
-			type="button"
-			class="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-card text-lg font-semibold text-muted active:bg-raised"
-			onclick={onclose}
-		>
-			<X class="size-6" aria-hidden="true" />Abbrechen
-		</button>
+		<div class="mt-3 grid gap-3 {onphone ? 'grid-cols-2' : ''}">
+			{#if onphone}
+				<button
+					type="button"
+					class="flex min-h-14 items-center justify-center gap-2 rounded-card border border-line text-lg font-semibold active:bg-raised"
+					onclick={onphone}
+				>
+					<Smartphone class="size-6" aria-hidden="true" />Am Handy
+				</button>
+			{/if}
+			<button
+				type="button"
+				class="flex min-h-14 items-center justify-center gap-2 rounded-card text-lg font-semibold text-muted active:bg-raised"
+				onclick={onclose}
+			>
+				<X class="size-6" aria-hidden="true" />Abbrechen
+			</button>
+		</div>
 	</div>
 </div>
 

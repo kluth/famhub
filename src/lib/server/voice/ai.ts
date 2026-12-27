@@ -5,11 +5,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ANTHROPIC_API_URL } from '$app/env/private';
 import { decryptToken } from '../google/crypto.js';
+import { aiBudgetReached, recordAi, setModelProblem } from '../ai/usage.js';
+import { fallbackModel } from '#lib/ai-cost.js';
 import {
 	AI_SCHEMA,
 	AI_SYSTEM,
 	isAiModel,
 	DEFAULT_AI_MODEL,
+	VOICE_AI_MODELS,
 	type VoiceAiModel
 } from '#lib/voice/ai.js';
 
@@ -18,21 +21,32 @@ const TIMEOUT_MS = 8000;
 
 export class AiError extends Error {}
 
-export type AiConfig = { key: string; model: VoiceAiModel };
+/** `familyId`: dann zählt FamHub Anfragen und Kosten mit (KI-Status) */
+export type AiConfig = { key: string; model: string; familyId?: string };
 
 function client(key: string, timeout = TIMEOUT_MS) {
 	return new Anthropic({ apiKey: key, baseURL: ANTHROPIC_API_URL, timeout, maxRetries: 0 });
 }
 
-/** Schlüssel der Familie entschlüsseln; null = KI aus (oder Schlüssel unlesbar) */
+/**
+ * Schlüssel der Familie entschlüsseln; null = KI aus (kein oder unlesbarer Schlüssel, oder die
+ * Monatsgrenze ist erreicht – dann gelten bis zum Monatsende die Regeln)
+ */
 export async function aiConfig(family: {
+	id: string;
 	voiceAiKey: string | null;
 	voiceAiModel: string;
+	aiMonthlyCapCents: number | null;
 }): Promise<AiConfig | null> {
 	if (!family.voiceAiKey) return null;
+	if (await aiBudgetReached(family)) return null;
 	try {
 		const key = await decryptToken(family.voiceAiKey);
-		return { key, model: isAiModel(family.voiceAiModel) ? family.voiceAiModel : DEFAULT_AI_MODEL };
+		return {
+			key,
+			familyId: family.id,
+			model: isAiModel(family.voiceAiModel) ? family.voiceAiModel : DEFAULT_AI_MODEL
+		};
 	} catch (e) {
 		console.warn('Sprachsteuerung: Anthropic-Schlüssel nicht lesbar', e);
 		return null;
@@ -59,10 +73,68 @@ export async function checkAiKey(key: string, model: VoiceAiModel): Promise<void
 }
 
 /** Modelle mit serverseitigem Ausweichmodell bei Ablehnungen (Haiku hat keins) */
-function withFallback(model: VoiceAiModel) {
+export function withFallback(model: string) {
 	return model.startsWith('claude-haiku')
 		? {}
 		: { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const };
+}
+
+function modelLabel(model: string) {
+	return VOICE_AI_MODELS.find((m) => m.value === model)?.label.split(' – ')[0] ?? model;
+}
+
+type CreateParams = Omit<
+	Parameters<ReturnType<typeof client>['beta']['messages']['create']>[0],
+	'model' | 'stream'
+>;
+
+/**
+ * Eine Anfrage an Claude, mit KI-Status: Kosten und Fehler werden gezählt. Gibt es das gewählte
+ * Modell nicht mehr, läuft die Anfrage einmal mit dem Ausweichmodell, und die Einstellungen
+ * zeigen einen Hinweis.
+ */
+export async function createMessage(
+	config: AiConfig,
+	timeout: number,
+	params: CreateParams,
+	retried = false
+) {
+	try {
+		const res = await client(config.key, timeout).beta.messages.create({
+			...params,
+			model: config.model,
+			...withFallback(config.model),
+			stream: false
+		});
+		if (config.familyId)
+			await recordAi(config.familyId, { ok: true, model: res.model, usage: res.usage });
+		return res;
+	} catch (e) {
+		if (
+			!retried &&
+			config.familyId &&
+			(e instanceof Anthropic.NotFoundError || e instanceof Anthropic.PermissionDeniedError)
+		) {
+			const other = fallbackModel(config.model);
+			await setModelProblem(
+				config.familyId,
+				`${modelLabel(config.model)} ist mit dem Schlüssel nicht nutzbar – FamHub nimmt solange ${modelLabel(other)}. Bitte unter „Verstehen“ ein anderes Modell wählen.`
+			);
+			return createMessage({ ...config, model: other }, timeout, params, true);
+		}
+		if (config.familyId && e instanceof Anthropic.APIError) {
+			await recordAi(config.familyId, { ok: false, error: apiErrorText(e) });
+		}
+		throw e;
+	}
+}
+
+function apiErrorText(e: { status?: number }): string {
+	if (e instanceof Anthropic.AuthenticationError) return 'Anthropic nimmt den Schlüssel nicht an.';
+	if (e instanceof Anthropic.RateLimitError) return 'Anthropic meldet: zu viele Anfragen.';
+	if (e instanceof Anthropic.NotFoundError || e instanceof Anthropic.PermissionDeniedError)
+		return 'Das Modell ist mit dem Schlüssel nicht nutzbar.';
+	return `Anthropic nicht erreichbar (${e.status ?? 'keine Antwort'}).`;
 }
 
 /**
@@ -77,10 +149,8 @@ export async function writeWithClaude(
 	maxTokens = 1000
 ): Promise<string | null> {
 	try {
-		const res = await client(config.key, timeout).beta.messages.create({
-			model: config.model,
+		const res = await createMessage(config, timeout, {
 			max_tokens: maxTokens,
-			...withFallback(config.model),
 			system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
 			output_config: { effort: 'low' },
 			messages: [{ role: 'user', content: prompt }]
@@ -118,10 +188,8 @@ export async function askClaudeJson(
 	maxTokens = 2000
 ): Promise<unknown> {
 	try {
-		const res = await client(config.key, timeout).beta.messages.create({
-			model: config.model,
+		const res = await createMessage(config, timeout, {
 			max_tokens: maxTokens,
-			...withFallback(config.model),
 			system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
 			output_config: { effort: 'low', format: { type: 'json_schema', schema } },
 			messages: [{ role: 'user', content: prompt }]

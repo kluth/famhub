@@ -20,6 +20,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 	import StickyNote from '@lucide/svelte/icons/sticky-note';
 	import Utensils from '@lucide/svelte/icons/utensils';
@@ -524,6 +525,32 @@
 	<h1 class="text-3xl font-bold">{greetingFor(data.hour)} {data.user.displayName}</h1>
 </header>
 <InstallCard dismissible />
+{#if data.news.length}
+	<section class="space-y-3 card" aria-labelledby="news-heading" data-testid="news">
+		<h2 id="news-heading" class="flex items-center gap-2 text-lg font-bold">
+			<Sparkles class="size-5 text-accent" aria-hidden="true" />Was ist neu?
+		</h2>
+		<ul class="space-y-3">
+			{#each data.news as n (n.title)}
+				<li>
+					<p class="font-semibold">{n.title}</p>
+					<p class="text-sm text-muted">{n.text}</p>
+					{#if n.href}
+						<a
+							class="inline-flex min-h-11 items-center text-sm font-semibold text-accent"
+							href={n.href}
+						>
+							Ansehen
+						</a>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+		<form method="POST" action="?/newsSeen" {@attach enhanced()}>
+			<button class="btn-secondary">Gelesen</button>
+		</form>
+	</section>
+{/if}
 
 <div class="grid items-start gap-4 md:grid-cols-2">
 	{#each order as key (key)}

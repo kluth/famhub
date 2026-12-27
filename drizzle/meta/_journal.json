@@ -246,6 +246,27 @@
       "when": 1798389768031,
       "tag": "0034_gift_parcels",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798390603208,
+      "tag": "0035_betrieb",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798391905695,
+      "tag": "0036_erkennung",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798392209093,
+      "tag": "0037_geraete",
+      "breakpoints": true
     }
   ]
 }

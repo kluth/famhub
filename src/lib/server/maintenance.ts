@@ -6,12 +6,17 @@ import { noticeLog, posts } from './db/schema.js';
 import { refreshWasteFeeds } from './waste.js';
 import { prunePurchases } from './shopping.js';
 import { cleanupTogether } from './together.js';
+import { sendAiNotices, sendOpsAlerts } from './ops.js';
+import { pruneRecognitionLog } from './biometrics.js';
+import { pruneSignInRequests } from './sign-in-requests.js';
+import { checkDevices } from './device-health.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
 const EXPIRED_POST_RETENTION_MS = 7 * 24 * HOUR;
 
 let timer: ReturnType<typeof setInterval> | null = null;
+let deviceTimer: ReturnType<typeof setInterval> | null = null;
 
 export async function cleanupExpiredPosts(now = new Date()) {
 	const cutoff = new Date(now.getTime() - EXPIRED_POST_RETENTION_MS);
@@ -25,6 +30,11 @@ export async function cleanupNoticeLog(now = new Date()) {
 		.where(lt(noticeLog.createdAt, new Date(now.getTime() - 60 * 24 * HOUR)));
 }
 
+function checkOps() {
+	sendOpsAlerts().catch((e) => console.error('Betriebsmeldungen fehlgeschlagen', e));
+	sendAiNotices().catch((e) => console.error('KI-Hinweise fehlgeschlagen', e));
+}
+
 /** Stündliche Aufräumarbeiten im Hintergrund. */
 export function startMaintenance() {
 	if (timer) return;
@@ -36,6 +46,16 @@ export function startMaintenance() {
 		cleanupOrga().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		prunePurchases().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		cleanupTogether().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		pruneRecognitionLog().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		pruneSignInRequests().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		checkOps();
 	}, HOUR);
 	timer.unref();
+	// Tablets: still oder Akku leer – öfter als stündlich, damit es morgens auffällt
+	deviceTimer = setInterval(() => {
+		checkDevices().catch((e) => console.error('Tablet-Prüfung fehlgeschlagen', e));
+	}, 10 * 60_000);
+	deviceTimer.unref();
+	// Kurz nach dem Start: z. B. eine gescheiterte Sicherung vor dem Update sofort melden
+	setTimeout(checkOps, 60_000).unref();
 }

@@ -77,6 +77,8 @@ export type VoiceIntent =
 	/** Freie Wissensfrage („Warum ist der Himmel blau?“) – beantwortet die KI kindgerecht */
 	| { kind: 'ask'; question: string }
 	| { kind: 'joke' }
+	/** Putz-Modus: 60 Sekunden kein Tippen */
+	| { kind: 'clean' }
 	/** Gute-Nacht-Geschichte, optional mit Thema („über einen Drachen“) */
 	| { kind: 'story'; topic: string | null }
 	/** „Ben ist heute krank“: Ausfall von–bis (Tage ab heute) */
@@ -611,6 +613,13 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	)
 		return result({ kind: 'help' });
 
+	// „Putzmodus“, „Ich will den Bildschirm abwischen“ – nicht „Zähne putzen“
+	if (
+		has('putzmodus', 'wischmodus') ||
+		(has('bildschirm', 'tablet', 'display') &&
+			has('putzen', 'abwischen', 'wischen', 'sauber', 'saubermachen'))
+	)
+		return result({ kind: 'clean' });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
 	if (

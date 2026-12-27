@@ -1,4 +1,5 @@
 import type { LetterProposal } from '#lib/letters.js';
+import type { DeviceStatus } from '#lib/device-health.js';
 import type { UntisPerson } from '#lib/school.js';
 import {
 	pgTable,
@@ -7,6 +8,7 @@ import {
 	text,
 	boolean,
 	integer,
+	bigint,
 	doublePrecision,
 	timestamp,
 	uniqueIndex,
@@ -48,6 +50,8 @@ export const users = pgTable('users', {
 	passwordHash: text('password_hash').notNull(),
 	displayName: text('display_name').notNull(),
 	isServerAdmin: boolean('is_server_admin').notNull().default(false),
+	/** Bis wann „Was ist neu?“ gelesen ist (neue Konten: ab Anlage) */
+	newsSeenAt: timestamp('news_seen_at', { withTimezone: true }).notNull().defaultNow(),
 	createdAt: createdAt()
 });
 
@@ -84,6 +88,16 @@ export const families = pgTable('families', {
 	aiProvider: text('ai_provider').notNull().default('api'),
 	/** Abo-Anmeldungen, verschlüsselt: Token aus `claude setup-token`, Codex-auth.json, Gemini-oauth_creds.json */
 	aiClaudeToken: text('ai_claude_token'),
+	/** Wann das Claude-Abo-Token gespeichert wurde (gilt ein Jahr) */
+	aiClaudeTokenAt: timestamp('ai_claude_token_at', { withTimezone: true }),
+	/** Obergrenze für die KI-Kosten (API-Schlüssel) je Monat in US-Cent; null = keine */
+	aiMonthlyCapCents: integer('ai_monthly_cap_cents'),
+	/** Letzte gelungene und letzte gescheiterte KI-Anfrage */
+	aiLastOkAt: timestamp('ai_last_ok_at', { withTimezone: true }),
+	aiLastError: text('ai_last_error'),
+	aiLastErrorAt: timestamp('ai_last_error_at', { withTimezone: true }),
+	/** Gewähltes Modell nicht mehr nutzbar: Hinweis, welches stattdessen lief */
+	aiModelProblem: text('ai_model_problem'),
 	aiCodexAuth: text('ai_codex_auth'),
 	aiGeminiAuth: text('ai_gemini_auth'),
 	/** Claude-Modell, eines aus VOICE_AI_MODELS */
@@ -119,6 +133,8 @@ export const families = pgTable('families', {
 	greetStyle: text('greet_style').notNull().default('nice'),
 	/** Kamera am Tablet bleibt an und erkennt, wer vorbeikommt (dann Begrüßung ohne Antippen) */
 	faceWatch: boolean('face_watch').notNull().default(false),
+	/** Verkleidungstag: bis dahin meldet das Gesicht niemanden an und begrüßt niemanden */
+	disguiseUntil: tstz('disguise_until'),
 	/** Punkte für jedes Bringen und Abholen (0: keine) */
 	escortPoints: integer('escort_points').notNull().default(5),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
@@ -240,6 +256,9 @@ export const devices = pgTable(
 		}),
 		activeMemberExpiresAt: tstz('active_member_expires_at'),
 		lastSeenAt: tstz('last_seen_at'),
+		/** Zuletzt gemeldeter Zustand: Akku, Selbsttest, Browser (siehe #lib/device-health) */
+		status: jsonb('status').$type<DeviceStatus>(),
+		statusAt: tstz('status_at'),
 		revokedAt: tstz('revoked_at'),
 		createdAt: createdAt()
 	},
@@ -1503,6 +1522,57 @@ export const biometricSamples = pgTable(
 	(t) => [index('biometric_samples_family_idx').on(t.familyId, t.kind)]
 );
 
+/**
+ * Trefferprotokoll der Erkennung (Gesicht/Stimme): nur Person, Ergebnis und Ähnlichkeit, keine
+ * Bilder. Zeigt, wenn jemand nur noch knapp erkannt wird. Bleibt 90 Tage.
+ */
+export const recognitionLog = pgTable(
+	'recognition_log',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Erkannt bzw. vermutet; null, wenn niemand in Frage kam */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
+		/** face | voice */
+		kind: text('kind').notNull(),
+		/** login | watch | speech */
+		source: text('source').notNull(),
+		/** ok | unsure | unknown */
+		outcome: text('outcome').notNull(),
+		score: real('score').notNull(),
+		/** Ein sicherer Treffer wurde als neue Aufnahme gelernt */
+		learned: boolean('learned').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [index('recognition_log_family_idx').on(t.familyId, t.createdAt)]
+);
+
+/** Anmeldung am Tablet per Bestätigung auf dem eigenen Handy (z. B. krank, heiser, Maske) */
+export const signInRequests = pgTable(
+	'sign_in_requests',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		deviceId: uuid('device_id')
+			.notNull()
+			.references(() => devices.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		expiresAt: tstz('expires_at').notNull(),
+		approvedAt: tstz('approved_at'),
+		declinedAt: tstz('declined_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('sign_in_requests_device_idx').on(t.deviceId)]
+);
+
+export type SignInRequest = typeof signInRequests.$inferSelect;
+
 export type Deadline = typeof deadlines.$inferSelect;
 export type HabitPlant = typeof habitPlants.$inferSelect;
 export type FamilyJar = typeof familyJars.$inferSelect;
@@ -1683,3 +1753,21 @@ export type Wish = typeof wishes.$inferSelect;
 export type GiftIdea = typeof giftIdeas.$inferSelect;
 export type VoiceMessage = typeof voiceMessages.$inferSelect;
 export type EveningPlan = typeof eveningPlans.$inferSelect;
+
+/** KI-Nutzung je Familie und Monat (UTC): Anfragen, Fehler, Tokens, Kosten in Millionstel-Dollar */
+export const aiUsage = pgTable(
+	'ai_usage',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** JJJJ-MM */
+		month: text('month').notNull(),
+		calls: integer('calls').notNull().default(0),
+		failures: integer('failures').notNull().default(0),
+		inputTokens: bigint('input_tokens', { mode: 'number' }).notNull().default(0),
+		outputTokens: bigint('output_tokens', { mode: 'number' }).notNull().default(0),
+		costMicros: bigint('cost_micros', { mode: 'number' }).notNull().default(0)
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.month] })]
+);
