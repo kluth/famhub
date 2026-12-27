@@ -18,6 +18,7 @@ import {
 	UPDATE_BACKUP_DIR
 } from '$app/env/private';
 import { db } from './db/index.js';
+import { forOlderServers } from './dump-compat.js';
 import { getSetting, setSetting } from './settings.js';
 
 /** So viele Sicherungen vor Updates bleiben liegen */
@@ -82,7 +83,12 @@ export async function dumpDatabase(file: string): Promise<number> {
 	});
 	const timer = setTimeout(() => child.kill('SIGKILL'), DUMP_TIMEOUT_MS);
 	try {
-		await pipeline(child.stdout, createGzip(), createWriteStream(file, { mode: 0o600 }));
+		await pipeline(
+			child.stdout,
+			forOlderServers(),
+			createGzip(),
+			createWriteStream(file, { mode: 0o600 })
+		);
 		const code = await exited;
 		if (code !== 0) throw new Error(stderr.trim() || `pg_dump endete mit ${code}`);
 		return (await stat(file)).size;

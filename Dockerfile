@@ -44,8 +44,9 @@ ENV NODE_ENV=production \
     FAMHUB_VERSION=${VERSION} \
     UPDATE_BACKUP_DIR=/app/backups \
     DAILY_BACKUP_DIR=/app/backups-daily
-# pg_dump für die Sicherung vor jedem Update (passend zu postgres:16)
-RUN apk add --no-cache postgresql16-client
+# pg_dump für die Sicherung vor jedem Update. Der Client des Basis-Images ist gleich
+# alt oder neuer als postgres:16 – ein neueres pg_dump sichert ältere Server problemlos.
+RUN apk add --no-cache postgresql-client && pg_dump --version
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/package.json ./
 COPY --from=build /app/build ./build
