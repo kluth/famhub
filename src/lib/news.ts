@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Familienregeln und ein Tablet, das Bescheid weiß',
+		text: 'Unter Mehr → Familienregeln schreibt ihr auf, was bei euch gilt. Das Tablet liest sie wörtlich vor („Welche Regeln gelten für Medien?“) und führt Strichlisten („Ben hatte ein Eis“). Fragen wie „Haben wir noch Mehl?“ beantwortet die KI jetzt aus euren Daten – mit Quelle.',
+		href: '/app/regeln'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Fotos: wer drauf ist, merken, Jahresrückblick',
 		text: 'Tippe ein Foto an: markiere, wer drauf ist, merke besondere Momente oder blende es aus. Wer auf einem Foto ist, kann „Bitte nicht zeigen“ sagen. Neu unter Mehr: der Jahresrückblick.',
 		href: '/app/photos'

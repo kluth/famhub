@@ -410,3 +410,39 @@ describe('Putz-Modus', () => {
 		expect(parseUtterance('Ich muss noch Zähne putzen', ctx).intent.kind).not.toBe('clean');
 	});
 });
+
+describe('Regelbuch per Sprache', () => {
+	it('neue Regel', () => {
+		expect(parseUtterance('Neue Regel: Süßes nur nach dem Mittagessen.', ctx).intent).toEqual({
+			kind: 'rule.add',
+			text: 'Süßes nur nach dem Mittagessen'
+		});
+		expect(parseUtterance('Ab jetzt gilt, dass Paul um acht ins Bett geht', ctx).intent).toEqual({
+			kind: 'rule.add',
+			text: 'Paul um acht ins Bett geht'
+		});
+	});
+
+	it('Regeln vorlesen', () => {
+		expect(parseUtterance('Welche Regeln gelten für Fernsehen?', ctx).intent).toEqual({
+			kind: 'rules',
+			topic: 'medien'
+		});
+		expect(parseUtterance('Lies die Familienregeln vor', ctx).intent).toEqual({
+			kind: 'rules',
+			topic: null
+		});
+	});
+
+	it('Strichliste – der Name ist nicht der Sprecher', () => {
+		const parsed = parseUtterance('Paul hatte ein Eis', ctx);
+		expect(parsed.intent).toEqual({ kind: 'tally', memberId: 'paul', label: 'Eis' });
+		expect(parsed.speakerId).toBeNull();
+		expect(parseUtterance('Emma hat einen Lolli gegessen', ctx).intent).toEqual({
+			kind: 'tally',
+			memberId: 'emma',
+			label: 'Lolli'
+		});
+		expect(parseUtterance('Emma hat Hausaufgaben gemacht', ctx).intent.kind).not.toBe('tally');
+	});
+});

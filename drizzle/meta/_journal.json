@@ -281,6 +281,13 @@
       "when": 1798393582997,
       "tag": "0039_push_quote",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798395034556,
+      "tag": "0040_regelbuch",
+      "breakpoints": true
     }
   ]
 }

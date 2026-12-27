@@ -1766,6 +1766,59 @@ export type VoiceMessage = typeof voiceMessages.$inferSelect;
 export type EveningPlan = typeof eveningPlans.$inferSelect;
 
 /** KI-Nutzung je Familie und Monat (UTC): Anfragen, Fehler, Tokens, Kosten in Millionstel-Dollar */
+/**
+ * Familien-Regelbuch: Süßes, Medien, Bettzeit, allein unterwegs, Gäste. Neue Regeln eines
+ * Elternteils gelten, sobald der andere den Daumen hebt (bei nur einem Elternteil sofort);
+ * Vorschläge von Kindern oder per Stimme warten auf die Eltern.
+ */
+export const familyRules = pgTable(
+	'family_rules',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		topic: text('topic').notNull(),
+		text: text('text').notNull(),
+		/** Für wen (leer: alle Kinder) */
+		memberIds: uuid('member_ids')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
+		authorId: uuid('author_id').references(() => members.id, { onDelete: 'set null' }),
+		/** active, proposed (wartet auf Daumen), retired */
+		status: text('status').notNull().default('active'),
+		/** Wer muss noch zustimmen (null: irgendein Elternteil) */
+		waitingFor: uuid('waiting_for').references(() => members.id, { onDelete: 'set null' }),
+		approvedBy: uuid('approved_by').references(() => members.id, { onDelete: 'set null' }),
+		/** JJJJ-MM-TT */
+		validFrom: text('valid_from'),
+		/** Wiedervorlage JJJJ-MM-TT */
+		reviewOn: text('review_on'),
+		createdAt: createdAt()
+	},
+	(t) => [index('family_rules_family_idx').on(t.familyId)]
+);
+
+/** Strichliste zu einer Regel („Ben hatte ein Eis“) */
+export const ruleTallies = pgTable(
+	'rule_tallies',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		label: text('label').notNull(),
+		day: text('day').notNull(),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('rule_tallies_family_day_idx').on(t.familyId, t.day)]
+);
+
 /** Mitteilungen je Mitglied, Art und Monat: wie viele kamen, wie viele wurden geöffnet */
 export const pushStats = pgTable(
 	'push_stats',

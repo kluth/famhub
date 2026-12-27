@@ -11,6 +11,7 @@ import { pruneRecognitionLog } from './biometrics.js';
 import { pruneSignInRequests } from './sign-in-requests.js';
 import { checkDevices } from './device-health.js';
 import { prunePhotos, yearReviewTick } from './memories.js';
+import { sendRuleReviews } from './rules.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
@@ -51,6 +52,7 @@ export function startMaintenance() {
 		pruneSignInRequests().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		prunePhotos().catch((e) => console.error('Fotos aufräumen fehlgeschlagen', e));
 		yearReviewTick().catch((e) => console.error('Jahresrückblick fehlgeschlagen', e));
+		sendRuleReviews().catch((e) => console.error('Regel-Wiedervorlage fehlgeschlagen', e));
 		checkOps();
 	}, HOUR);
 	timer.unref();

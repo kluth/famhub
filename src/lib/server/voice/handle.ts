@@ -1,6 +1,9 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { addRule, addTally, listRules } from '#lib/server/rules.js';
+import { guessTopic, topicLabel } from '#lib/rules.js';
+import { familyKnowledge } from '#lib/server/knowledge.js';
 import type { Device, Family, Member } from '../db/schema.js';
 import { getKioskMember } from '../auth.js';
 import { listFamilyMembers } from '../families.js';
@@ -196,7 +199,10 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'story',
 	'mealplan',
 	'absence',
-	'absence.end'
+	'absence.end',
+	'rule.add',
+	'rules',
+	'tally'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -574,10 +580,22 @@ async function runIntent(
 					'Solche Fragen kann ich nur mit KI beantworten. Eure Eltern können sie in der App einschalten.'
 				);
 			}
+			const who = speaker ?? ctx.activeMember;
+			const facts = await familyKnowledge(
+				family,
+				ctx.members,
+				ctx.board,
+				ctx.today,
+				who,
+				intent.question
+			).catch((e: unknown) => {
+				console.error('Familienwissen', e);
+				return '';
+			});
 			const raw = await aiText(
 				ctx.ai,
 				ASK_SYSTEM,
-				askPrompt(intent.question, listenerOf(ctx, speaker))
+				askPrompt(intent.question, listenerOf(ctx, speaker), facts)
 			);
 			const answer = raw ? cleanSpoken(raw, MAX_ANSWER) : null;
 			return answer
@@ -622,6 +640,59 @@ async function runIntent(
 		case 'absence':
 		case 'absence.end':
 			return absenceReply(ctx, intent, speaker, mentionedIds, reply);
+
+		case 'rule.add': {
+			// „Neue Regel …“ hat kein „ich“ – es zählt, wer am Tablet ist
+			speaker ??= ctx.voiceSpeaker ?? ctx.activeMember;
+			if (!speaker) return askSpeaker();
+			const topic = guessTopic(intent.text) ?? 'sonstiges';
+			const named = mentionedIds.filter((id) =>
+				ctx.members.some((m) => m.id === id && m.role === 'child')
+			);
+			const { conflicts } = await addRule(
+				family.id,
+				speaker,
+				{ topic, text: intent.text, memberIds: named, validFrom: null, reviewOn: null },
+				{ byVoice: true }
+			);
+			if (speaker.role !== 'parent') {
+				return reply('Dein Vorschlag ist notiert. Mama und Papa schauen ihn sich an.');
+			}
+			return reply(
+				conflicts.length
+					? `Notiert. Das widerspricht vielleicht der Regel: ${conflicts[0].text}. Ich frage nach, bevor sie gilt.`
+					: 'Notiert. Sie gilt, sobald jemand am Handy mit Daumen hoch bestätigt.'
+			);
+		}
+
+		case 'rules': {
+			const all = (await listRules(family.id)).filter(
+				(r) => r.status === 'active' && (!r.validFrom || r.validFrom <= today)
+			);
+			const pick = intent.topic ? all.filter((r) => r.topic === intent.topic) : all;
+			if (pick.length === 0) {
+				return reply(
+					intent.topic
+						? `Zum Thema ${topicLabel(intent.topic)} steht im Regelbuch nichts.`
+						: 'Im Regelbuch steht noch nichts. Mama und Papa können Regeln in der App aufschreiben.'
+				);
+			}
+			const said = pick.slice(0, 5).map((r) => {
+				const author = ctx.members.find((m) => m.id === r.authorId)?.displayName;
+				return `${topicLabel(r.topic)}: ${r.text.replace(/[.!\s]+$/, '')}${author ? `, sagt ${author}` : ''}.`;
+			});
+			const more = pick.length > 5 ? ` Und ${pick.length - 5} weitere in der App.` : '';
+			return reply(`${said.join(' ')}${more}`);
+		}
+
+		case 'tally': {
+			const child = ctx.members.find((m) => m.id === intent.memberId);
+			if (!child) return reply('Für wen soll ich das notieren?');
+			const n = await addTally(family.id, child.id, intent.label, today, speaker?.id ?? null);
+			return reply(
+				`Notiert: ${child.displayName}, ${intent.label}. Diese Woche ${n === 1 ? 'das erste Mal' : `${n} Mal`}.`
+			);
+		}
 
 		case 'unknown':
 			return reply(

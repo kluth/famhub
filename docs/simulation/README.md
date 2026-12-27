@@ -80,6 +80,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - „Ist morgen Schule/Feiertag?“, „Reicht das Mehl für 24 Muffins?“, „Wo ist Waschmittel am günstigsten?“
 - Befunde: W1-05, W1-06, W2-01, W3-06, W3-07, W3-15, GF-10, GF-13, GF-15, GF-16
 
+> Stand: umgesetzt (SPEC Punkt 50). Offen: Picnic-Lieferung, Untis, Abfahrten und Elternbriefe fließen noch nicht ein; „Wo ist Waschmittel am günstigsten?“ kennt nur die Angebote, die schon auf der Liste stehen.
+
 ### P2 · Fehlende Sprachbefehle ★★★
 
 - **Termin anlegen** mit Rückfrage und Konfliktprüfung; Kinder reichen nur Wünsche ein; Termine anderer Erwachsener als Anfrage (W1-12, W2-03, W3-11, GF-29).
@@ -253,6 +255,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Regeln (Süßes, Medien, Bettzeit, allein Bus/Rad, Gäste) per Sprache mit Eltern-Daumen, Autor, „gültig ab“, Wiedervorlage; Widersprüche zwischen den Eltern melden (AM-17, JA-16).
 - Tablet zitiert wörtlich mit Quelle – für Kinder, Oma und Babysitterin; Strichlisten per Sprache („Ben hatte ein Eis“) (JJ-10, ON-22).
 - Kinder schlagen Änderungen vor (W4-28). Grundlage für P1.
+
+> Stand: umgesetzt (SPEC Punkt 50).
 
 ### P20 · Gesundheit im Jahreslauf ★★
 

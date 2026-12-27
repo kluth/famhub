@@ -21,7 +21,11 @@ export const LIVE_TOPICS = [
 	/** Abstimmungen, Ausflüge, Wünsche, Sprachnachrichten, Abendroutine */
 	'together',
 	/** Einlernen von Gesicht/Stimme am Tablet */
-	'enroll'
+	'enroll',
+	/** Familien-Regelbuch und Strichliste */
+	'rules',
+	/** Änderungsprotokoll */
+	'log'
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 

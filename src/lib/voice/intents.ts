@@ -2,6 +2,7 @@
  * Versteht kurze deutsche Sätze von Kindern und Eltern am Tablet.
  * Bewusst regelbasiert: vorhersagbar, offline, schnell und testbar.
  */
+import { guessTopic, tallyLabel, type RuleTopic } from '../rules.js';
 import type { MealSlot } from '#lib/meals.js';
 import { classifyWaste, type WasteType } from '#lib/waste.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
@@ -85,6 +86,12 @@ export type VoiceIntent =
 	| { kind: 'absence'; reason: AbsenceReason; from: number; to: number }
 	/** „Ben ist wieder gesund“ */
 	| { kind: 'absence.end' }
+	/** „Neue Regel: Süßes nur nach dem Mittagessen“ – geht an die Eltern zum Daumen */
+	| { kind: 'rule.add'; text: string }
+	/** „Welche Regeln gelten für Medien?“ */
+	| { kind: 'rules'; topic: RuleTopic | null }
+	/** Strichliste: „Ben hatte ein Eis“ */
+	| { kind: 'tally'; memberId: string; label: string }
 	| { kind: 'unknown' };
 
 export type VoiceContext = {
@@ -620,6 +627,39 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			has('putzen', 'abwischen', 'wischen', 'sauber', 'saubermachen'))
 	)
 		return result({ kind: 'clean' });
+	// Regelbuch: „Neue Regel: …“, „Ab jetzt gilt: …“
+	const ruleStart = [
+		['neue', 'regel'],
+		['neue', 'familienregel'],
+		['ab', 'jetzt', 'gilt'],
+		['ab', 'sofort', 'gilt']
+	].find((p) => p.every((x, i) => w[i] === x));
+	if (ruleStart) {
+		const text = all
+			.slice(ruleStart.length)
+			.map((t) => t.raw)
+			.join(' ')
+			.replace(/^[\s:,-]*(dass\s+)?/i, '')
+			.trim();
+		if (text.length >= 3) return result({ kind: 'rule.add', text: text.slice(0, 300) });
+	}
+	// Strichliste: „Ben hatte ein Eis“, „Lina hat einen Lolli gegessen“ – der Name ist hier nicht der Sprecher
+	const first = mentions[0];
+	if (first && first.idx === 0) {
+		const verb = w[first.len];
+		const rest = all.slice(first.len + 1).map((t) => t.raw);
+		const participle = /^(gegessen|gehabt|bekommen|geschaut|geguckt|getrunken)$/i;
+		if (
+			rest.length &&
+			(verb === 'hatte' || (verb === 'hat' && participle.test(rest[rest.length - 1] ?? '')))
+		) {
+			const label = tallyLabel(rest.join(' '));
+			if (label)
+				return { ...result({ kind: 'tally', memberId: first.id, label }), speakerId: null };
+		}
+	}
+	if (has('regel', 'regeln', 'familienregeln', 'familienregel', 'regelbuch') && !has('neue'))
+		return result({ kind: 'rules', topic: guessTopic(all.map((t) => t.raw).join(' ')) });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
 	if (

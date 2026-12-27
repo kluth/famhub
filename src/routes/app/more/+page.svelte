@@ -12,6 +12,7 @@
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Images from '@lucide/svelte/icons/images';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Sunrise from '@lucide/svelte/icons/sunrise';
@@ -120,6 +121,13 @@
 					icon: Images,
 					hint: 'Diashow am Tablet, Fotos vom Handy',
 					keys: 'bilder google'
+				},
+				{
+					href: '/app/regeln',
+					label: 'Familienregeln',
+					icon: ScrollText,
+					hint: 'Süßes, Medien, Bettzeit – und die Strichliste',
+					keys: 'regel regeln regelbuch strichliste'
 				},
 				{
 					href: '/app/rueckblick',

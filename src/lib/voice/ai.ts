@@ -120,8 +120,10 @@ Absichten (intent):
 - shopping.add: etwas soll auf die Einkaufsliste, fehlt, ist alle oder muss gekauft werden
   (items, list_id = Liste oder null für die erste).
 - shopping.read: was auf der Liste steht, was eingekauft werden muss (list_id).
-- ask: eine Wissensfrage oder Neugierfrage an das Tablet, die nichts mit den Daten der Familie zu tun
-  hat („Warum ist der Himmel blau?“, „Wie viele Beine hat eine Spinne?“). Die App beantwortet sie.
+- ask: jede andere Frage – Wissens- und Neugierfragen („Warum ist der Himmel blau?“) und Fragen zu
+  Familiendaten, die keine Absicht oben abdeckt („Haben wir noch Mehl?“, „Wer holt Ben ab?“, „Wann
+  hatte Ben zuletzt Fiebersaft?“, „Ist morgen Schule?“, „Darf Lina fernsehen?“). Die App beantwortet
+  sie mit dem, was sie über die Familie weiß.
 - joke: einen Witz hören wollen. story: eine (Gute-Nacht-)Geschichte hören wollen (topic = Thema,
   wenn genannt, z. B. „ein Drache, der nicht fliegen kann“; sonst null).
 - unknown: nichts davon, unverständlich, Hintergrundgespräch oder Fernseher.
