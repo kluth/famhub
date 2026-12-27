@@ -289,7 +289,7 @@
 					</span>
 					<button
 						type="button"
-						class="shrink-0 rounded-full border px-3 py-1 font-semibold {TONES[
+						class="min-h-11 shrink-0 rounded-full border px-3 py-1 font-semibold {TONES[
 							expiryTone(item.expiresOn, today)
 						]} {large ? 'text-lg' : 'text-sm'}"
 						onclick={() => (editId = editId === item.id ? null : item.id)}

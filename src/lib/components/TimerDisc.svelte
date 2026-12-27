@@ -37,7 +37,7 @@
 	{#if onhide && remaining > 0}
 		<button
 			type="button"
-			class="absolute top-2 left-2 rounded-full p-2 text-muted active:bg-raised"
+			class="absolute top-1 left-1 flex size-12 items-center justify-center rounded-full text-muted active:bg-raised"
 			onclick={onhide}
 			aria-label="Timer verkleinern"
 		>
@@ -46,7 +46,7 @@
 	{/if}
 	<button
 		type="button"
-		class="absolute top-2 right-2 rounded-full p-2 text-muted active:bg-raised"
+		class="absolute top-1 right-1 flex size-12 items-center justify-center rounded-full text-muted active:bg-raised"
 		onclick={onclose}
 		aria-label="Timer beenden"
 	>

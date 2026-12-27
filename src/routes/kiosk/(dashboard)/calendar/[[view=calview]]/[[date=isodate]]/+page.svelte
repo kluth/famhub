@@ -186,7 +186,7 @@
 				>
 					<button
 						type="button"
-						class="mb-2 flex items-baseline gap-1.5 px-1 text-left"
+						class="mb-1 flex min-h-11 items-baseline gap-1.5 px-1 pt-1.5 text-left"
 						onclick={() => startNew(day)}
 					>
 						<span class="text-lg font-semibold {day === data.today ? 'text-accent' : 'text-muted'}">

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { enterPin, gotoReady, loginAdmin, newPage, pairTablet, TABLET } from '../e2e/helpers';
 import { sceneFamily, zoneForHour, type SceneKind } from './seed';
+import { audit, type Finding } from '../e2e/layout-audit';
 
 /**
  * Screenshot-Matrix: jede Ansicht in jedem Zustand und zu jeder Tageszeit.
@@ -21,7 +22,14 @@ const ONLY = process.env.SHOTS_ONLY ? new RegExp(process.env.SHOTS_ONLY) : null;
 const SCENES = process.env.SHOTS_SCENES?.split(',').map((s) => s.trim());
 const want = (scene: string) => !SCENES || SCENES.includes(scene);
 
-type Shot = { scene: string; name: string; file: string; url: string; note?: string };
+type Shot = {
+	scene: string;
+	name: string;
+	file: string;
+	url: string;
+	note?: string;
+	layout?: Finding[];
+};
 const index: Shot[] = [];
 
 async function shoot(
@@ -35,6 +43,8 @@ async function shoot(
 	await page.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
 	await page.waitForTimeout(400);
 	const file = `${scene}/${name}.png`;
+	// Am Tablet zusätzlich die Layout-Prüfung (Überlappen, Scrollen, Tippflächen)
+	const layout = page.viewportSize()?.width === 1280 ? await audit(page) : undefined;
 	await page.screenshot({
 		path: `${DIR}/${file}`,
 		fullPage: opts.full ?? true,
@@ -45,7 +55,8 @@ async function shoot(
 		name,
 		file,
 		url: new URL(page.url()).pathname + new URL(page.url()).search,
-		note: opts.note
+		note: opts.note,
+		layout
 	});
 	writeFileSync(`${DIR}/index.json`, JSON.stringify(index, null, '\t'));
 }

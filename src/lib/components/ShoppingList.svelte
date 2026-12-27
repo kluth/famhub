@@ -257,7 +257,7 @@
 				<input type="hidden" name="id" value={item.id} />
 				<input type="hidden" name="checked" value={String(!item.checked)} />
 				<button
-					class="flex grow items-center gap-3 text-left {sizes.text}"
+					class="flex min-h-11 grow items-center gap-3 text-left {sizes.text}"
 					aria-pressed={item.checked}
 					aria-label="{item.name}{item.quantity ? ` ${item.quantity}` : ''} {item.checked
 						? 'wieder auf die Liste'

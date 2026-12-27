@@ -25,7 +25,9 @@
 {#if items.length}
 	<button
 		type="button"
-		class="relative flex size-16 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-black/40 transition-transform active:scale-95"
+		class="relative flex size-16 shrink-0 items-center justify-center rounded-full bg-accent {open
+			? 'z-50'
+			: ''} text-on-accent shadow-lg shadow-black/40 transition-transform active:scale-95"
 		aria-label="Gerade wichtig: {items.length}"
 		aria-expanded={open}
 		aria-haspopup="dialog"
@@ -47,7 +49,7 @@
 {/if}
 
 {#if open && items.length}
-	<!-- Daneben tippen schließt -->
+	<!-- Daneben tippen schließt; der Knopf selbst (dann ein X) liegt darüber -->
 	<div class="fixed inset-0 z-40" role="presentation" onpointerdown={() => (open = false)}></div>
 	<div
 		class="fixed right-6 bottom-32 z-50 w-[26rem] space-y-2 panel p-3 shadow-2xl shadow-black/60"

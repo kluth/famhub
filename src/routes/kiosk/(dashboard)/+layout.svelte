@@ -162,7 +162,16 @@
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	let voiceControl = $state<{ announce: (text: string) => Promise<boolean> }>();
 	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
-	let timer = $state<{ total: number; endsAt: number; label: string; rang: boolean } | null>(null);
+	let timer = $state<{
+		total: number;
+		endsAt: number;
+		label: string;
+		rang: boolean;
+		/** Groß gezeigt seit; nach TIMER_FOLD_MS einmal von selbst in den Schnellzugriff */
+		foldAt: number | null;
+	} | null>(null);
+	/** Ein laufender Timer verdeckt sonst Aufgaben und Listen unten rechts */
+	const TIMER_FOLD_MS = 8000;
 	/** Timer verkleinert: läuft weiter, steht im Schnellzugriff */
 	let timerHidden = $state(false);
 	let morningTriedAt = 0;
@@ -328,6 +337,10 @@
 				})
 			) {
 				void loadSaver();
+			}
+			if (timer && !timer.rang && !timerHidden && timer.foldAt && t >= timer.foldAt) {
+				timer.foldAt = null;
+				timerHidden = true;
 			}
 			if (timer && !timer.rang && t >= timer.endsAt) {
 				timer.rang = true;
@@ -731,7 +744,8 @@
 									total: seconds,
 									endsAt: Date.now() + seconds * 1000,
 									label,
-									rang: false
+									rang: false,
+									foldAt: seconds > 20 ? Date.now() + TIMER_FOLD_MS : null
 								};
 							}}
 							config={data.voice}
