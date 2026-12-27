@@ -31,6 +31,23 @@
 		})}
 	>
 		<NoteComposer bind:this={composer} bind:busy={photoBusy} />
+		<details class="rounded-control border border-line p-3">
+			<summary class="cursor-pointer font-semibold">🎁 Später zeigen (Überraschung)</summary>
+			<p class="mt-2 text-sm text-muted">
+				Die Nachricht erscheint erst dann am Tablet und bei den anderen – bis dahin siehst nur du
+				sie.
+			</p>
+			<div class="mt-2 flex flex-wrap gap-3">
+				<label class="flex flex-col gap-1 text-sm">
+					Am
+					<input type="date" name="showOn" class="input" />
+				</label>
+				<label class="flex flex-col gap-1 text-sm">
+					Um
+					<input type="time" name="showTime" value="08:00" class="input" />
+				</label>
+			</div>
+		</details>
 		<button class="btn-primary w-full sm:w-auto" disabled={photoBusy}>An die Pinnwand</button>
 	</form>
 </section>

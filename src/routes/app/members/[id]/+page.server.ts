@@ -1,3 +1,4 @@
+import { BELIEFS, cleanBeliefs } from '#lib/surprises.js';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -83,6 +84,7 @@ export const load: PageServerLoad = async (event) => {
 		start: startSettings(target, todayFor(family)),
 		pinLocked: !!target.pinLockedUntil && target.pinLockedUntil > new Date(),
 		voiceByName: target.voiceByName,
+		beliefs: BELIEFS.map((b) => ({ ...b, on: target.beliefs.includes(b.key) })),
 		can: {
 			edit: isParent,
 			setPin: isParent && (isSelf || target.role === 'child'),
@@ -137,6 +139,17 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+
+	/** Kinderglaube: woran das Kind noch glaubt – Tablet und KI verraten es nie */
+	beliefs: async (event) => {
+		const { family } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const form = await event.request.formData();
+		const beliefs = cleanBeliefs(form.getAll('beliefs').map(String));
+		await db.update(members).set({ beliefs }).where(eq(members.id, target.id));
+		publish(family.id, 'members');
+		return { saved: 'Kinderglaube gespeichert.' };
 	},
 
 	voice: async (event) => {

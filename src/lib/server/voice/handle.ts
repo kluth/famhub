@@ -1,6 +1,8 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { adventDay, beliefNote, giftsMissingText, huntAnswerMatches } from '#lib/surprises.js';
+import { activeHunt, huntTurn, latestWichtel, listGifts, openAdventDoor } from '../surprises.js';
 import { startTimer } from '../timers.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
@@ -79,7 +81,9 @@ export type VoicePending =
 	| { need: 'speaker'; intent: VoiceIntent }
 	| { need: 'command'; speakerId: string }
 	/** Ja/Nein: Vorschläge eintragen bzw. Zutaten einkaufen (Einzelheiten merkt sich der Server) */
-	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' };
+	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' }
+	/** Schatzsuche läuft: der nächste Satz kann das Lösungswort sein */
+	| { need: 'hunt' };
 
 export type VoiceReply = {
 	transcript: string;
@@ -115,6 +119,15 @@ type Ctx = {
 	/** Claude als Sprachverständnis, falls ein Schlüssel eingetragen ist */
 	ai: AiAccess | null;
 };
+
+/** Wer woran glaubt (nur Kinder) – für Fragen und Geschichten */
+function beliefsOf(ctx: Ctx): string | null {
+	return beliefNote(
+		ctx.members
+			.filter((m) => m.role === 'child')
+			.map((m) => ({ name: m.displayName, beliefs: m.beliefs }))
+	);
+}
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
 	const today = todayFor(family);
@@ -214,6 +227,10 @@ async function record(
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
+	'advent',
+	'hunt',
+	'wichtel',
+	'gifts.missing',
 	'cancel',
 	'thanks',
 	'repeat',
@@ -294,6 +311,16 @@ export async function handleTranscript(
 		offers.delete(ctx.deviceId);
 	}
 
+	// Schatzsuche: das Lösungswort öffnet den nächsten Hinweis
+	if (pending?.need === 'hunt') {
+		const hunt = await activeHunt(ctx.family.id);
+		const step = hunt?.steps[hunt.solved];
+		if (step?.answer && huntAnswerMatches(transcript, step.answer)) {
+			const turn = (await huntTurn(ctx.family.id, transcript))!;
+			return reply(turn.say, turn.done ? {} : { pending: { need: 'hunt' } });
+		}
+	}
+
 	const memory = recall(ctx.deviceId);
 	const rules = parseUtterance(transcript, ctx.voice);
 	let parsed = withContext(rules, transcript, memory, ctx.voice);
@@ -317,6 +344,12 @@ export async function handleTranscript(
 
 	let intent = parsed.intent;
 	let speaker = nameOf(ctx, parsed.speakerId);
+
+	// Schatzsuche: falsches Wort – Hinweis nochmal, weiter zuhören
+	if (pending?.need === 'hunt' && intent.kind === 'unknown') {
+		const turn = await huntTurn(ctx.family.id, transcript);
+		if (turn && !turn.done) return reply(turn.say, { pending: { need: 'hunt' } });
+	}
 
 	if (pending?.need === 'speaker') {
 		const named = speaker ?? nameOf(ctx, parsed.mentionedIds[0]);
@@ -645,7 +678,7 @@ async function runIntent(
 			const raw = await aiText(
 				ctx.ai,
 				ASK_SYSTEM,
-				askPrompt(intent.question, listenerOf(ctx, speaker), facts)
+				askPrompt(intent.question, listenerOf(ctx, speaker), facts, beliefsOf(ctx))
 			);
 			const answer = raw ? cleanSpoken(raw, MAX_ANSWER) : null;
 			return answer
@@ -676,7 +709,7 @@ async function runIntent(
 			const raw = await aiText(
 				ctx.ai,
 				STORY_SYSTEM,
-				storyPrompt(listenerOf(ctx, speaker), intent.topic),
+				storyPrompt(listenerOf(ctx, speaker), intent.topic, beliefsOf(ctx)),
 				{ long: true }
 			);
 			const story = raw ? cleanSpoken(raw, MAX_STORY) : null;
@@ -722,6 +755,52 @@ async function runIntent(
 			);
 		}
 
+		case 'advent': {
+			const day = adventDay(ctx.today);
+			if (!day) {
+				return reply(
+					ctx.today.slice(5, 7) === '12'
+						? 'Der Adventskalender ist für dieses Jahr vorbei.'
+						: 'Der Adventskalender geht erst am 1. Dezember los.'
+				);
+			}
+			const kid = ctx.activeMember ?? ctx.voiceSpeaker;
+			if (!kid) return reply('Wessen Türchen? Melde dich bitte erst an.');
+			const text = await openAdventDoor(family.id, kid.id, Number(ctx.today.slice(0, 4)), day);
+			return text
+				? reply(`Türchen ${day} für ${kid.displayName}: ${text}`)
+				: reply(`Hinter Türchen ${day} ist für dich heute nichts – frag mal deine Eltern!`);
+		}
+		case 'hunt': {
+			const turn = await huntTurn(family.id, null);
+			if (!turn) return reply('Gerade läuft keine Schatzsuche.');
+			return reply(turn.say, turn.done ? {} : { pending: { need: 'hunt' } });
+		}
+		case 'wichtel': {
+			// Nur angemeldet: das Los ist geheim
+			const me = ctx.activeMember;
+			if (!me) return reply('Dein Los ist geheim – melde dich bitte erst an.');
+			const round = await latestWichtel(family.id);
+			const to = round ? nameOf(ctx, round.pairs[me.id]) : null;
+			if (!to) return reply('Du machst beim Wichteln gerade nicht mit.');
+			return reply(`Psst, ${me.displayName}: Du beschenkst ${to.displayName}.`);
+		}
+		case 'gifts.missing': {
+			if (ctx.activeMember?.role !== 'parent') {
+				return reply('Das verrate ich nur angemeldeten Eltern.');
+			}
+			const people = ctx.members;
+			const gifts = await listGifts(family.id);
+			return reply(
+				giftsMissingText(
+					gifts.map((g) => ({
+						for: people.find((p) => p.id === g.forMemberId)?.displayName ?? g.forName ?? '?',
+						title: g.title,
+						status: g.status
+					}))
+				)
+			);
+		}
 		case 'rules': {
 			const all = (await listRules(family.id)).filter(
 				(r) => r.status === 'active' && (!r.validFrom || r.validFrom <= today)

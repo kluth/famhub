@@ -454,3 +454,17 @@ describe('Zurück per Sprache', () => {
 		expect(parseUtterance('Zurück zur Übersicht', ctx).intent.kind).not.toBe('undo');
 	});
 });
+
+describe('Überraschungen', () => {
+	it('Adventskalender, Schatzsuche, Wichteln, Geschenke', () => {
+		expect(parseUtterance('Türchen öffnen', ctx).intent).toEqual({ kind: 'advent' });
+		expect(parseUtterance('Mach meinen Adventskalender auf', ctx).intent).toEqual({
+			kind: 'advent'
+		});
+		expect(parseUtterance('Schatzsuche!', ctx).intent).toEqual({ kind: 'hunt' });
+		expect(parseUtterance('Wen habe ich beim Wichteln?', ctx).intent).toEqual({ kind: 'wichtel' });
+		expect(parseUtterance('Was fehlt noch an Geschenken?', ctx).intent).toEqual({
+			kind: 'gifts.missing'
+		});
+	});
+});

@@ -240,6 +240,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Personenwechsel vor dem Tablet beendet die Sitzung sofort (DZ-02).
 - Adventskalender je Kind, Osterei-Versteckliste, Schatzsuche, Wichteln (ON-08, DZ-06, FM-24, AM-21, DZ-16).
 
+> Stand: umgesetzt (SPEC Punkt 52); „Geschenk für X“ an Paketen schon mit den Lücken (SPEC Punkt 46). Offen: „Geschenk für X“ an Aufgaben, Einkauf und Nachrichten, „Mitwisser“ und das sofortige Abmelden beim Personenwechsel hängen an der Anwesenheit (P4).
+
 ### P18 · Ältere Kinder: eigenes Handy, Würde, Kontrolle ★★★
 
 - **Kinderkonto aufs eigene Handy** per QR der Eltern: eigene Termine, Abholung, Wünsche, Nachricht, Push; widerrufbar (ON-16, DZ-25, JA-12).

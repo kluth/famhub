@@ -11,7 +11,7 @@
 			emergency: { label: string; phone: string }[];
 			poison: { name: string; phone: string } | null;
 			contacts: { id: string; kind: string; name: string; phone: string; note: string | null }[];
-			children: { id: string; notes: string | null; bedtime: string | null }[];
+			children: { id: string; notes: string | null; bedtime: string | null; beliefs: string[] }[];
 			note: string | null;
 		};
 		members: PublicMember[];
@@ -91,6 +91,11 @@
 							<p class="text-lg font-bold">{memberOf(c.id)?.displayName}</p>
 							{#if c.bedtime}<p>😴 Schlafen um <strong>{c.bedtime}</strong></p>{/if}
 							{#if c.notes}<p class="text-warn">⚠️ {c.notes}</p>{/if}
+							{#if c.beliefs.length}
+								<p data-testid="sitter-belief">
+									✨ Glaubt an {c.beliefs.join(', ')} – bitte nicht verraten
+								</p>
+							{/if}
 						</div>
 					</li>
 				{/each}

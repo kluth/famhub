@@ -1,3 +1,4 @@
+import { releaseScheduledPosts } from './posts.js';
 import { refreshStaleHolidays } from './holidays.js';
 import { cleanupOrga } from './orga-cleanup.js';
 import { and, isNotNull, lt } from 'drizzle-orm';
@@ -73,6 +74,7 @@ export function startMaintenance() {
 	// Timer, die ein ausgefallenes Tablet nicht klingeln lassen kann
 	minuteTimer = setInterval(() => {
 		pushMissedTimers().catch((e) => console.error('Timer-Prüfung fehlgeschlagen', e));
+		releaseScheduledPosts().catch((e) => console.error('Pinnwand fehlgeschlagen', e));
 	}, 60_000);
 	minuteTimer.unref();
 	// Kurz nach dem Start: z. B. eine gescheiterte Sicherung vor dem Update sofort melden

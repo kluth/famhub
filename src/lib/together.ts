@@ -153,6 +153,8 @@ export const MAX_GIFT_IDEAS = 50;
 export type WishLike = {
 	memberId: string;
 	reservedBy: string | null;
+	/** Reserviert über den Wunschzettel-Link (Verwandte ohne Konto) */
+	reservedName?: string | null;
 };
 
 export type Viewer = { id: string; role: 'parent' | 'child' } | null;
@@ -168,7 +170,8 @@ export function wishForViewer<T extends WishLike>(wish: T, viewer: Viewer) {
 	return {
 		...wish,
 		reservedBy: hide ? null : wish.reservedBy,
-		reserved: hide ? false : wish.reservedBy !== null,
+		reservedName: hide ? null : (wish.reservedName ?? null),
+		reserved: hide ? false : wish.reservedBy !== null || !!wish.reservedName,
 		mine
 	};
 }

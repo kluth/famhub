@@ -12,6 +12,8 @@
 		color: NoteColorName;
 		pinned: boolean;
 		expiresAt: Date | null;
+		/** Zeitversetzt: noch nicht für andere sichtbar */
+		showAt?: Date | null;
 		createdAt: Date;
 		author: { displayName: string; avatar: string; color: string } | null;
 		photo?: { width: number; height: number } | null;
@@ -88,6 +90,17 @@
 		>
 			<Pin class="size-4" aria-hidden="true" /><span class="sr-only">Angeheftet</span>
 		</span>
+	{/if}
+	{#if post.showAt}
+		<p class="text-sm font-semibold" data-testid="note-scheduled">
+			🎁 Überraschung – erscheint am {new Intl.DateTimeFormat('de-DE', {
+				day: 'numeric',
+				month: 'numeric',
+				hour: '2-digit',
+				minute: '2-digit',
+				timeZone: timezone
+			}).format(post.showAt)}
+		</p>
 	{/if}
 	{#if post.photo}
 		{@render photo(post.photo)}

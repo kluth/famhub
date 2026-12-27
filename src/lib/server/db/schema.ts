@@ -217,6 +217,13 @@ export const members = pgTable(
 		startTopics: text('start_topics').array(),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
 		voiceByName: boolean('voice_by_name').notNull().default(false),
+		/** Kinderglaube: woran das Kind (noch) glaubt – das Tablet verrät es nie */
+		beliefs: text('beliefs')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		/** Link für Verwandte ohne Konto: Wunschzettel ansehen und reservieren */
+		wishToken: text('wish_token').unique(),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -299,6 +306,10 @@ export const posts = pgTable(
 		color: noteColor('color').notNull().default('yellow'),
 		pinned: boolean('pinned').notNull().default(false),
 		expiresAt: tstz('expires_at'),
+		/** Zeitversetzte Überraschung: erst ab dann sichtbar (und dann die Mitteilung) */
+		showAt: tstz('show_at'),
+		/** Mitteilung zur zeitversetzten Nachricht verschickt */
+		announcedAt: tstz('announced_at'),
 		createdAt: createdAt()
 	},
 	(t) => [index('posts_family_idx').on(t.familyId, t.createdAt)]
@@ -1690,6 +1701,8 @@ export const wishes = pgTable(
 		/** Ganz oben auf dem Zettel */
 		favorite: boolean('favorite').notNull().default(false),
 		reservedBy: uuid('reserved_by').references(() => members.id, { onDelete: 'set null' }),
+		/** Reserviert über den Wunschzettel-Link (Name, den die Person angegeben hat) */
+		reservedName: text('reserved_name'),
 		reservedAt: tstz('reserved_at'),
 		createdAt: createdAt()
 	},
@@ -1847,6 +1860,93 @@ export const changeLog = pgTable(
 	},
 	(t) => [index('change_log_family_idx').on(t.familyId, t.at)]
 );
+
+/** Geschenk-Planer der Eltern – auch für Verwandte und Freunde ohne Konto */
+export const giftPlans = pgTable(
+	'gift_plans',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		forMemberId: uuid('for_member_id').references(() => members.id, { onDelete: 'cascade' }),
+		/** Für jemanden außerhalb der Familie */
+		forName: text('for_name'),
+		occasion: text('occasion').notNull().default(''),
+		title: text('title').notNull(),
+		budgetCents: integer('budget_cents'),
+		priceCents: integer('price_cents'),
+		/** idee, besorgt, verpackt, versteckt, verschenkt */
+		status: text('status').notNull().default('idee'),
+		/** Wo es versteckt ist */
+		hiddenAt: text('hidden_at'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('gift_plans_family_idx').on(t.familyId)]
+);
+
+/** Adventskalender je Kind: 24 Türchen, von den Eltern gefüllt */
+export const adventDoors = pgTable(
+	'advent_doors',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		day: integer('day').notNull(),
+		text: text('text').notNull(),
+		openedAt: tstz('opened_at')
+	},
+	(t) => [uniqueIndex('advent_doors_uq').on(t.memberId, t.year, t.day)]
+);
+
+/** Ostereier-Verstecke: damit keins bis zum Sommer liegen bleibt */
+export const eggSpots = pgTable(
+	'egg_spots',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		spot: text('spot').notNull(),
+		foundAt: tstz('found_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('egg_spots_family_idx').on(t.familyId, t.year)]
+);
+
+/** Wichteln: wer beschenkt wen – jede Person sieht nur ihr eigenes Los */
+export const wichtelRounds = pgTable('wichtel_rounds', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	title: text('title').notNull(),
+	budgetCents: integer('budget_cents'),
+	/** Geber → Beschenkte(r) */
+	pairs: jsonb('pairs').$type<Record<string, string>>().notNull(),
+	createdAt: createdAt()
+});
+
+/** Schatzsuche: Hinweise nacheinander, das Lösungswort öffnet den nächsten */
+export const treasureHunts = pgTable('treasure_hunts', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	title: text('title').notNull(),
+	steps: jsonb('steps').$type<{ clue: string; answer: string }[]>().notNull(),
+	/** Wie viele Hinweise schon gelöst sind; = Anzahl Schritte: gefunden */
+	solved: integer('solved').notNull().default(0),
+	active: boolean('active').notNull().default(false),
+	createdAt: createdAt()
+});
 
 /** Sprach-Timer mit Endzeit auf dem Server – überstehen Neuladen und Ausfall des Tablets */
 export const kioskTimers = pgTable(

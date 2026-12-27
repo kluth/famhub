@@ -224,7 +224,7 @@ test('Sprach-Timer: „Zwei Minuten Zähneputzen“', async () => {
 	});
 	const reply = (await res.json()) as { say: string; timer: unknown; followUp: boolean };
 	expect(reply.say).toBe("Okay! 2 Minuten Zähneputzen. Los geht's!");
-	expect(reply.timer).toEqual({ seconds: 120, label: 'Zähneputzen' });
+	expect(reply.timer).toMatchObject({ seconds: 120, label: 'Zähneputzen' });
 	expect(reply.followUp).toBe(false);
 
 	await tablet.goto('/kiosk');

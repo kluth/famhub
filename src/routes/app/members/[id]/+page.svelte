@@ -214,6 +214,38 @@
 	</section>
 {/if}
 
+{#if data.can.edit && data.target.role === 'child'}
+	<form
+		method="POST"
+		action="?/beliefs"
+		{@attach enhanced()}
+		class="space-y-3 card"
+		aria-labelledby="beliefs-heading"
+		data-testid="beliefs"
+	>
+		<h2 id="beliefs-heading" class="text-lg font-bold">Kinderglaube</h2>
+		<p class="text-sm text-muted">
+			Woran {data.target.displayName} noch glaubt, verrät das Tablet nie – auch nicht, wenn ein Erwachsener
+			fragt. Geschichten und der Babysitter-Hinweis halten sich daran.
+		</p>
+		<div class="flex flex-wrap gap-x-5 gap-y-2">
+			{#each data.beliefs as b (b.key)}
+				<label class="flex items-center gap-2">
+					<input
+						type="checkbox"
+						name="beliefs"
+						value={b.key}
+						checked={b.on}
+						class="size-5 rounded"
+					/>
+					{b.label}
+				</label>
+			{/each}
+		</div>
+		<button class="btn-secondary">Speichern</button>
+	</form>
+{/if}
+
 {#if data.can.edit}
 	<section class="space-y-3 card" aria-labelledby="start-heading" data-testid="start-settings">
 		<h2 id="start-heading" class="text-lg font-bold">Startseite am Tablet</h2>

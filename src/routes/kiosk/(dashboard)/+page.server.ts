@@ -1,3 +1,4 @@
+import { beliefLabel, cleanBeliefs } from '#lib/surprises.js';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireDevice, setKioskMember } from '#lib/server/auth.js';
@@ -276,7 +277,12 @@ export const load: PageServerLoad = async (event) => {
 					})),
 					children: people
 						.filter((p) => p.role === 'child')
-						.map((p) => ({ id: p.id, notes: p.healthNotes, bedtime: p.bedtime })),
+						.map((p) => ({
+							id: p.id,
+							notes: p.healthNotes,
+							bedtime: p.bedtime,
+							beliefs: cleanBeliefs(p.beliefs).map(beliefLabel)
+						})),
 					note: family.babysitterNote
 				}
 			: null,

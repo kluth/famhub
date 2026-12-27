@@ -13,9 +13,9 @@ import {
 import { formFail, raw } from '#lib/server/validation.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('posts'));
-	return { posts: await listPosts(family.id) };
+	return { posts: await listPosts(family.id, 50, new Date(), member.id) };
 };
 
 export const actions: Actions = {

@@ -128,7 +128,11 @@
 							{/if}
 							{#if !own && w.reserved}
 								<p class="text-sm font-semibold text-success" data-testid="reserved">
-									{w.mine ? 'Besorgst du' : `Besorgt ${nameOf(w.reservedBy)}`}
+									{w.mine
+										? 'Besorgst du'
+										: w.reservedName
+											? `Besorgt ${w.reservedName} (über den Link)`
+											: `Besorgt ${nameOf(w.reservedBy)}`}
 								</p>
 							{/if}
 						</div>

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Überraschungen: Geschenke, Adventskalender, Wichteln',
+		text: 'Unter Mehr → Überraschungen plant ihr Geschenke (auch für Oma), füllt den Adventskalender je Kind, lost Wichtel aus und legt eine Schatzsuche an. Verwandte bekommen einen Wunschzettel-Link ohne Konto. Je Kind stellt ihr ein, ob es noch ans Christkind glaubt – das Tablet verrät nichts. Pinnwand-Nachrichten lassen sich für später planen.',
+		href: '/app/ueberraschungen'
+	},
+	{
+		date: '2026-12-27',
 		title: '„Zurück!“, Änderungsprotokoll und Papierkorb',
 		text: 'Hat das Tablet etwas falsch verstanden, sagt „Zurück!“ – in den ersten 10 Minuten wird es zurückgenommen. Unter Mehr → Änderungsprotokoll seht ihr, wer was per Sprache geändert hat. Gelöschte Termine liegen 30 Tage im Papierkorb. Hakt eine Verbindung (Google, Picnic, Untis), meldet FamHub sich.',
 		href: '/app/protokoll'

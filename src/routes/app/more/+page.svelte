@@ -13,6 +13,7 @@
 	import Images from '@lucide/svelte/icons/images';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import History from '@lucide/svelte/icons/history';
+	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -108,6 +109,13 @@
 					icon: Gift,
 					hint: 'Wünsche und geheime Geschenkideen',
 					keys: 'geschenk weihnachten geburtstag'
+				},
+				{
+					href: '/app/ueberraschungen',
+					label: 'Überraschungen',
+					icon: PartyPopper,
+					hint: 'Geschenke, Adventskalender, Wichteln, Schatzsuche',
+					keys: 'geschenk planer advent wichteln ostern ostereier schatzsuche überraschung'
 				},
 				{
 					href: '/app/countdowns',

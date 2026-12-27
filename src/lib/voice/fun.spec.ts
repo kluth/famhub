@@ -96,5 +96,9 @@ describe('Kinderglaube', () => {
 		}
 		expect(BELIEF).toMatch(/Christkind/);
 		expect(BELIEF).toMatch(/Kinder mit/);
+		expect(askPrompt('Gibt es das Christkind?', null, '', 'Lina: Christkind')).toContain(
+			'<glaube>\nLina: Christkind\n</glaube>'
+		);
+		expect(storyPrompt(null, null, null)).not.toContain('<glaube>');
 	});
 });

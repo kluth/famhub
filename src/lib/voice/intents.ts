@@ -92,6 +92,14 @@ export type VoiceIntent =
 	| { kind: 'rule.add'; text: string }
 	/** „Welche Regeln gelten für Medien?“ */
 	| { kind: 'rules'; topic: RuleTopic | null }
+	/** Adventskalender: Türchen von heute öffnen (nur das angemeldete Kind) */
+	| { kind: 'advent' }
+	/** Schatzsuche: aktuellen Hinweis vorlesen */
+	| { kind: 'hunt' }
+	/** Wichteln: eigenes Los (nur angemeldet) */
+	| { kind: 'wichtel' }
+	/** Geschenk-Planer: was noch fehlt (nur Eltern) */
+	| { kind: 'gifts.missing' }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
 	| { kind: 'unknown' };
@@ -668,6 +676,12 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	}
 	if (has('regel', 'regeln', 'familienregeln', 'familienregel', 'regelbuch') && !has('neue'))
 		return result({ kind: 'rules', topic: guessTopic(all.map((t) => t.raw).join(' ')) });
+	if (has('tuerchen', 'adventskalender')) return result({ kind: 'advent' });
+	if (has('schatzsuche')) return result({ kind: 'hunt' });
+	if (has('wichtel', 'wichteln', 'gewichtelt', 'wichtelpartner'))
+		return result({ kind: 'wichtel' });
+	if (has('geschenke', 'geschenk', 'geschenken') && has('fehlt', 'fehlen', 'besorgen', 'besorgt'))
+		return result({ kind: 'gifts.missing' });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
 	if (

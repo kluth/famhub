@@ -51,6 +51,7 @@ export const load: PageServerLoad = async (event) => {
 				favorite: v.favorite,
 				reserved: v.reserved,
 				reservedBy: v.reservedBy,
+				reservedName: v.reservedName,
 				mine: v.mine
 			};
 		}),

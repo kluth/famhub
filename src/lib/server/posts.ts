@@ -1,11 +1,11 @@
-import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, isNull, lte, or } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { members, postPhotos, posts, type Member, type NoteColor } from './db/schema.js';
 import { publish } from './events.js';
 import { notify } from './notify.js';
 import { RateLimiter } from './rate-limit.js';
 import { FormError, raw, str } from './validation.js';
-import { endOfLocalDay } from '#lib/time.js';
+import { endOfLocalDay, zonedToUtc } from '#lib/time.js';
 import { NOTE_COLORS, POST_MAX_LENGTH, type ExpiryOption, EXPIRY_OPTIONS } from '#lib/notes.js';
 import { postPhotoProblem, postSummary, type PostPhotoInput } from '#lib/post-photo.js';
 import { sniffImage } from '#lib/photos.js';
@@ -41,7 +41,22 @@ export function parsePostForm(
 	if (!(NOTE_COLORS as readonly string[]).includes(color)) throw new FormError('Ungültige Farbe.');
 	const expiry = (raw(form, 'expiry') || 'none') as ExpiryOption;
 	if (!EXPIRY_OPTIONS.some((o) => o.value === expiry)) throw new FormError('Ungültige Ablaufzeit.');
-	return { text, color, expiresAt: computeExpiry(expiry, now, timeZone) };
+	// Zeitversetzte Überraschung: „erscheint am 9.5. um 8 Uhr“
+	const showOn = raw(form, 'showOn');
+	let showAt: Date | null = null;
+	if (showOn) {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(showOn)) throw new FormError('Ungültiges Datum.', 'showOn');
+		const time = raw(form, 'showTime') || '08:00';
+		if (!/^\d{2}:\d{2}$/.test(time)) throw new FormError('Ungültige Uhrzeit.', 'showTime');
+		showAt = zonedToUtc(showOn, time, timeZone);
+		if (showAt <= now) showAt = null;
+		else if (showAt.getTime() - now.getTime() > 400 * DAY) {
+			throw new FormError('Höchstens ein Jahr im Voraus.', 'showOn');
+		}
+	}
+	let expiresAt = computeExpiry(expiry, showAt ?? now, timeZone);
+	if (expiresAt && showAt && expiresAt <= showAt) expiresAt = null;
+	return { text, color, expiresAt, showAt };
 }
 
 /** Foto aus dem Formular (Felder photo, thumb, photoWidth, photoHeight) – oder `null`. */
@@ -64,7 +79,16 @@ export async function readPostPhoto(form: FormData): Promise<PostPhotoInput | nu
 /** Fotos je Familie und Stunde – genug für jeden Familienalltag */
 const photoLimiter = new RateLimiter(60, 60 * 60_000);
 
-export async function listPosts(familyId: string, limit = 50, now = new Date()) {
+/**
+ * Pinnwand: zeitversetzte Nachrichten sieht vor ihrem Termin nur, wer sie geschrieben hat
+ * (`viewerId`) – am Tablet niemand.
+ */
+export async function listPosts(
+	familyId: string,
+	limit = 50,
+	now = new Date(),
+	viewerId: string | null = null
+) {
 	const rows = await db
 		.select({
 			post: posts,
@@ -79,7 +103,17 @@ export async function listPosts(familyId: string, limit = 50, now = new Date()) 
 		.from(posts)
 		.leftJoin(members, eq(posts.authorMemberId, members.id))
 		.leftJoin(postPhotos, eq(postPhotos.postId, posts.id))
-		.where(and(eq(posts.familyId, familyId), or(isNull(posts.expiresAt), gt(posts.expiresAt, now))))
+		.where(
+			and(
+				eq(posts.familyId, familyId),
+				or(isNull(posts.expiresAt), gt(posts.expiresAt, now)),
+				or(
+					isNull(posts.showAt),
+					lte(posts.showAt, now),
+					viewerId ? eq(posts.authorMemberId, viewerId) : undefined
+				)
+			)
+		)
 		.orderBy(desc(posts.pinned), desc(posts.createdAt))
 		.limit(limit);
 
@@ -89,6 +123,8 @@ export async function listPosts(familyId: string, limit = 50, now = new Date()) 
 		color: post.color,
 		pinned: post.pinned,
 		expiresAt: post.expiresAt,
+		/** Noch nicht sichtbar: erscheint dann (nur für die Person, die sie geschrieben hat) */
+		showAt: post.showAt && post.showAt > now ? post.showAt : null,
 		createdAt: post.createdAt,
 		author: author?.id ? author : null,
 		photo: photo?.postId ? { width: photo.width, height: photo.height } : null
@@ -103,6 +139,7 @@ export async function createPost(input: {
 	text: string;
 	color: NoteColor;
 	expiresAt: Date | null;
+	showAt?: Date | null;
 	photo?: PostPhotoInput | null;
 }) {
 	const { photo, ...values } = input;
@@ -126,21 +163,46 @@ export async function createPost(input: {
 		return row;
 	});
 	publish(input.familyId, 'posts');
-	const [author] = await db
-		.select({ displayName: members.displayName })
-		.from(members)
-		.where(eq(members.id, input.authorMemberId));
+	// Zeitversetzt: die Mitteilung kommt erst, wenn die Nachricht erscheint
+	if (values.showAt) return post;
+	await announcePost(post, !!photo);
+	return post;
+}
+
+async function announcePost(post: typeof posts.$inferSelect, hasPhoto: boolean) {
+	const [author] = post.authorMemberId
+		? await db
+				.select({ displayName: members.displayName })
+				.from(members)
+				.where(eq(members.id, post.authorMemberId))
+		: [];
 	notify(
-		{ familyId: input.familyId, exceptMemberId: input.authorMemberId },
+		{ familyId: post.familyId, exceptMemberId: post.authorMemberId ?? undefined },
 		{
 			kind: 'board',
 			title: `📌 ${author?.displayName ?? 'Pinnwand'}`,
-			body: postSummary(input.text, !!photo),
+			body: postSummary(post.text, hasPhoto),
 			url: '/app/board',
 			tag: `post-${post.id}`
 		}
 	);
-	return post;
+}
+
+/** Minütlich: zeitversetzte Nachrichten, deren Termin da ist, erscheinen jetzt überall */
+export async function releaseScheduledPosts(now = new Date()) {
+	const due = await db
+		.update(posts)
+		.set({ announcedAt: now })
+		.where(and(isNotNull(posts.showAt), lte(posts.showAt, now), isNull(posts.announcedAt)))
+		.returning();
+	for (const post of due) {
+		publish(post.familyId, 'posts');
+		const [photo] = await db
+			.select({ id: postPhotos.postId })
+			.from(postPhotos)
+			.where(eq(postPhotos.postId, post.id));
+		await announcePost(post, !!photo);
+	}
 }
 
 function isUuid(value: string) {

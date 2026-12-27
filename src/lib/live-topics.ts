@@ -24,6 +24,7 @@ export const LIVE_TOPICS = [
 	'enroll',
 	/** Familien-Regelbuch und Strichliste */
 	'rules',
+	'gifts',
 	/** Änderungsprotokoll */
 	'log'
 ] as const;

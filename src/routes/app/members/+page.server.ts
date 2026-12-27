@@ -1,3 +1,4 @@
+import { ALL_BELIEFS } from '#lib/surprises.js';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
@@ -52,6 +53,8 @@ export const actions: Actions = {
 			await db.insert(members).values({
 				familyId: family.id,
 				role: 'child',
+				// Im Zweifel glaubt ein Kind noch – abwählen geht unter „Kinderglaube“
+				beliefs: ALL_BELIEFS,
 				displayName,
 				avatar,
 				color,

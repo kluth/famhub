@@ -58,6 +58,7 @@ function parsePending(value: unknown): VoicePending | null {
 		) {
 			return { need: 'confirm', action: p.action };
 		}
+		if (p.need === 'hunt') return { need: 'hunt' };
 		if (p.need === 'command' && typeof p.speakerId === 'string') {
 			return { need: 'command', speakerId: p.speakerId };
 		}
