@@ -103,6 +103,13 @@
 							{#if slot.done}
 								{@render doneBadge(slot.done)}
 							{:else if slot.memberId}
+								{#if slot.standInFor}
+									<span class="self-center text-sm text-muted" data-testid="stand-in">
+										für {memberOf(slot.standInFor)?.displayName} eingesprungen{slot.standInBonus
+											? ` ⭐+${slot.standInBonus}`
+											: ''}
+									</span>
+								{/if}
 								{@render doButton(chore.id, memberOf(slot.memberId))}
 							{:else}
 								{#each eligible(chore.id) as m (m.id)}

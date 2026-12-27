@@ -15,7 +15,8 @@ import { listFamilyMembers } from '../families.js';
 import { balances, choreBoard, completeChore, type BoardChore } from '../chores.js';
 import { addItem, listItems, listLists } from '../shopping.js';
 import { mealsOn } from '../meals.js';
-import { eventsForDays } from '../calendar.js';
+import { eventsForDays, skipEvent } from '../calendar.js';
+import { titleScore, tokenize } from '#lib/voice/text.js';
 import type { Viewer } from '#lib/calendar/filters.js';
 import { canSee } from '#lib/presence.js';
 import { kioskViewer } from '../secrets.js';
@@ -264,6 +265,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'mealplan',
 	'absence',
 	'absence.end',
+	'event.skip',
 	'rule.add',
 	'rules',
 	'tally',
@@ -274,6 +276,7 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'points',
 	'absence',
 	'absence.end',
+	'event.skip',
 	'tally',
 	'gifts.missing',
 	'wichtel',
@@ -550,8 +553,11 @@ async function runIntent(
 		case 'turn': {
 			const turns = await listTurns(family.id, ctx.today);
 			const name = (id: string | null) => ctx.members.find((m) => m.id === id)?.displayName ?? null;
-			const say = (t: (typeof turns)[number]) =>
-				turnSentence(t.title, name(t.current) ?? 'niemand', name(t.next));
+			const say = (t: (typeof turns)[number]) => {
+				const s = turnSentence(t.title, name(t.current) ?? 'niemand', name(t.next));
+				const away = t.skipped.map(name).filter(Boolean);
+				return away.length ? `${s} ${listJoin(away as string[])} fehlt heute.` : s;
+			};
 			const picked = turns.find((t) => t.id === intent.turnId);
 			if (picked) return reply(say(picked));
 			if (turns.length === 0)
@@ -767,6 +773,9 @@ async function runIntent(
 		case 'absence':
 		case 'absence.end':
 			return absenceReply(ctx, intent, speaker, mentionedIds, reply);
+
+		case 'event.skip':
+			return eventSkipReply(ctx, intent, speaker, mentionedIds, reply);
 
 		case 'rule.add': {
 			// „Neue Regel …“ hat kein „ich“ – es zählt, wer am Tablet ist
@@ -1199,6 +1208,48 @@ function parentActing(ctx: Ctx, speaker: Member | null): Member | null {
 				m.role === 'parent' &&
 				mayActByVoice(m, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)
 		) ?? null
+	);
+}
+
+/** „Lina geht heute nicht zum Schwimmen“: nur diese Person, nur dieser Termin */
+async function eventSkipReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'event.skip' }>,
+	speaker: Member | null,
+	mentionedIds: string[],
+	reply: Reply
+): Promise<VoiceReply> {
+	const person =
+		mentionedIds.map((id) => ctx.members.find((m) => m.id === id)).find(Boolean) ?? speaker;
+	if (!person) return reply('Wer denn? Sag es bitte mit Namen.');
+	const parent = parentActing(ctx, speaker);
+	if (!parent && speaker?.id !== person.id) {
+		return reply('Das sagen bitte Mama oder Papa – oder die Person selbst.');
+	}
+	const day = addDays(ctx.today, intent.day);
+	const spoken = tokenize(intent.title);
+	const found = (await eventsForDays(ctx.family, day, 1, ctx.viewer))
+		.filter((e) => e.memberIds.includes(person.id))
+		.map((e) => ({ e, score: titleScore(e.title, spoken) }))
+		.filter((x) => x.score > 0)
+		.sort((a, b) => b.score - a.score)[0]?.e;
+	const when = dayWords(intent.day, ctx.today);
+	if (!found) {
+		return reply(
+			`Ich finde ${when} keinen Termin „${intent.title}“ mit ${person.displayName}. Eintragen kannst du ihn im Kalender.`
+		);
+	}
+	await skipEvent({
+		familyId: ctx.family.id,
+		eventId: found.id,
+		memberId: person.id,
+		skip: !intent.back,
+		actorId: (parent ?? speaker)?.id ?? null
+	});
+	return reply(
+		intent.back
+			? `Okay, ${person.displayName} ist ${when} bei „${found.title}“ wieder dabei.`
+			: `Okay, ${person.displayName} fällt ${when} bei „${found.title}“ aus. Steht so im Kalender.`
 	);
 }
 

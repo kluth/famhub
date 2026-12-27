@@ -53,9 +53,16 @@ export type Growth = {
 
 /**
  * Jeder geschaffte Termin lässt die Pflanze wachsen, ein verpasster (vergangener) Termin
- * kostet einen Schritt. Heute zählt erst, wenn es geschafft ist.
+ * kostet einen Schritt. Heute zählt erst, wenn es geschafft ist. An Tagen in `paused`
+ * (krank, verreist) ruht die Pflanze: nichts wächst, nichts welkt.
  */
-export function growth(rule: HabitRule, since: string, today: string, done: Set<string>): Growth {
+export function growth(
+	rule: HabitRule,
+	since: string,
+	today: string,
+	done: Set<string>,
+	paused: ReadonlySet<string> = new Set()
+): Growth {
 	const target = bloomTarget(rule);
 	const start =
 		since > addDays(today, -MAX_HISTORY_DAYS) ? since : addDays(today, -MAX_HISTORY_DAYS);
@@ -64,6 +71,7 @@ export function growth(rule: HabitRule, since: string, today: string, done: Set<
 	let thirsty = false;
 	for (let day = start; day <= today; day = addDays(day, 1)) {
 		if (!occursOn(rule, day)) continue;
+		if (paused.has(day) && !done.has(day)) continue;
 		if (done.has(day)) {
 			value = Math.min(target, value + 1);
 			streak++;

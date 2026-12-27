@@ -88,6 +88,8 @@ export type VoiceIntent =
 	| { kind: 'absence'; reason: AbsenceReason; from: number; to: number }
 	/** „Ben ist wieder gesund“ */
 	| { kind: 'absence.end' }
+	/** „Lina geht heute nicht zum Schwimmen“ (back: „… geht doch zum Schwimmen“) */
+	| { kind: 'event.skip'; title: string; day: number; back: boolean }
 	/** „Neue Regel: Süßes nur nach dem Mittagessen“ – geht an die Eltern zum Daumen */
 	| { kind: 'rule.add'; text: string }
 	/** „Welche Regeln gelten für Medien?“ */
@@ -799,6 +801,9 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	// „Ben ist heute krank“, „Lina hat morgen frei“, „Ben ist wieder gesund“ (keine Fragen)
 	// Nur mit Person („Ben“, „ich“, „wir“) oder Kita/Schule – „Noch drei Tage bis zum Urlaub“
 	// ist ein Countdown
+	const skip = mentions.length > 0 || has('ich') ? parseEventSkip(w, all, ctx.today) : null;
+	if (skip) return result(skip);
+
 	const absence =
 		mentions.length > 0 || has('ich', 'wir', ...SCHOOL) ? parseAbsence(w, ctx.today) : null;
 	if (absence) return result(absence);
@@ -1040,6 +1045,36 @@ const SICK = new Set(['krank', 'fieber', 'erkaeltet', 'krankgeschrieben', 'gripp
 const SCHOOL = new Set(['kita', 'kindergarten', 'schule', 'hort', 'krippe', 'tagesmutter']);
 /** Fragen („Ist Ben krank?“) tragen nichts ein */
 const ASKING = new Set([...QUESTION_WORDS, 'ist', 'hat', 'sind', 'haben', 'bin', 'hast', 'bist']);
+
+const GOES = new Set(['geht', 'gehe', 'kommt', 'komme', 'faehrt', 'fahre', 'kann', 'will', 'darf']);
+const TO = new Set(['zum', 'zur', 'ins', 'beim', 'bei', 'zu']);
+const DAY_WORDS = new Set(['heute', 'morgen', 'uebermorgen']);
+
+/**
+ * Einzelner Termin fällt für eine Person aus: „Lina geht heute nicht zum Schwimmen“,
+ * „Ben fällt morgen beim Fußball aus“ – oder doch wieder: „Lina geht doch zum Schwimmen“.
+ * Schule und Kita sind ein ganzer Ausfall (siehe parseAbsence).
+ */
+function parseEventSkip(w: string[], all: Token[], today: string): VoiceIntent | null {
+	if (w.length < 4 || ASKING.has(w[0]) || w.some((x) => SCHOOL.has(x))) return null;
+	const go = w.findIndex((x) => GOES.has(x));
+	const falls = w.indexOf('faellt');
+	const not = w.indexOf('nicht');
+	const back = go >= 0 && w[go + 1] === 'doch';
+	const skip = (go >= 0 && not > go) || (falls >= 0 && w.at(-1) === 'aus');
+	if (!skip && !back) return null;
+	const start = Math.max(go, falls, not);
+	const at = w.findIndex((x, i) => i > start && TO.has(x));
+	if (at < 0) return null;
+	const tail = all
+		.slice(at + 1)
+		.filter((t, i, list) => !(i === list.length - 1 && t.norm === 'aus'))
+		.filter((t) => !DAY_WORDS.has(t.norm))
+		.map((t) => t.raw.replace(/[.!?,]+$/, ''));
+	const title = tail.join(' ').trim().slice(0, 60);
+	if (!title) return null;
+	return { kind: 'event.skip', title, day: mentionedDay(w, today) ?? 0, back: back && !skip };
+}
 
 /** Ausfall aus einem Satz – oder null */
 function parseAbsence(w: string[], today: string): VoiceIntent | null {

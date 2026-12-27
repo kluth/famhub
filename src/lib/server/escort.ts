@@ -238,7 +238,7 @@ export async function addAbsence(
 	const reason = raw(form, 'reason');
 	if (!UUID.test(childId)) throw new FormError('Bitte ein Kind wählen.', 'memberId');
 	const [child] = await db
-		.select({ id: members.id, role: members.role })
+		.select({ id: members.id, role: members.role, displayName: members.displayName })
 		.from(members)
 		.where(and(eq(members.id, childId), eq(members.familyId, family.id)));
 	if (!child || child.role !== 'child') throw new FormError('Bitte ein Kind wählen.', 'memberId');
@@ -267,6 +267,13 @@ export async function addAbsence(
 		})
 		.returning({ id: absences.id });
 	publish(family.id, 'morning');
+	if (reason === 'sick' && toDay >= today) {
+		// Krank-Kaskade: Bringen/Abholen absagen, Eltern informieren (nicht blockierend)
+		const from = fromDay > today ? fromDay : today;
+		void import('./sick.js')
+			.then((m) => m.sickCascade(family, child, from, toDay, actor.id))
+			.catch((e: unknown) => console.error('Krank-Kaskade', e));
+	}
 	return row.id;
 }
 
@@ -308,6 +315,11 @@ export async function endAbsence(family: Pick<Family, 'id' | 'timezone'>, childI
 	}
 	if (current.length) publish(family.id, 'morning');
 	return current.length > 0;
+}
+
+/** Wer fehlt an diesem Tag (eingetragener Ausfall)? */
+export async function absentOnDay(familyId: string, day: string): Promise<Set<string>> {
+	return new Set(absentOn(await listAbsences(familyId, day, day), day).keys());
 }
 
 /** Ausfall löschen („wieder da“) */

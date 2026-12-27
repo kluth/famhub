@@ -15,6 +15,7 @@
 		dayOfMonth,
 		eventColor,
 		eventMemberIds,
+		everyoneAway,
 		groupByDay,
 		monthLabel,
 		rangeLabel,
@@ -100,6 +101,12 @@
 	function shortTime(e: Event, day: string) {
 		if (running(e)) return 'jetzt';
 		return timeLabel(e, day, tz).split('–')[0];
+	}
+
+	function awayNote(e: Event) {
+		if (everyoneAway(e)) return 'Fällt aus';
+		const names = (e.away ?? []).map((id) => data.members.find((m) => m.id === id)?.displayName);
+		return `${names.filter(Boolean).join(', ')} fällt aus`;
 	}
 
 	function people(e: Event) {
@@ -234,9 +241,19 @@
 										</span>
 									{/if}
 								</span>
-								<span class="block text-lg leading-tight font-semibold break-words hyphens-auto">
+								<span
+									class={[
+										'block text-lg leading-tight font-semibold break-words hyphens-auto',
+										everyoneAway(e) && 'text-muted line-through'
+									]}
+								>
 									{e.title}
 								</span>
+								{#if e.away?.length}
+									<span class="block text-sm font-semibold text-warn" data-testid="event-away-note">
+										{awayNote(e)}
+									</span>
+								{/if}
 							</button>
 						{:else}
 							{#if day >= data.today}
@@ -341,7 +358,7 @@
 					: ''}"
 			>
 				<span class="size-3 shrink-0 rounded-full" style="background: {color(e)}"></span>
-				<span class="truncate">{e.title}</span>
+				<span class={['truncate', everyoneAway(e) && 'line-through']}>{e.title}</span>
 			</span>
 		{/each}
 	</button>
@@ -373,7 +390,10 @@
 						onclick={() => (openId = e.id)}
 					>
 						<span class="w-28 shrink-0 text-base text-muted">{timeLabel(e, openDay, tz)}</span>
-						<span class="grow font-semibold">{e.title}</span>
+						<span class="grow font-semibold">
+							<span class={[everyoneAway(e) && 'text-muted line-through']}>{e.title}</span>
+							{#if e.away?.length}<span class="block text-base text-warn">{awayNote(e)}</span>{/if}
+						</span>
 					</button>
 				{/each}
 			</div>

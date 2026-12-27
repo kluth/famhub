@@ -623,6 +623,11 @@
 			<span class="flex items-center gap-1.5 text-lg font-bold">
 				{#if current}<Avatar member={current} size="sm" />{/if}
 				<span data-testid="turn-current">{current?.displayName ?? '–'}</span>
+				{#if turn.skipped.length}
+					<span class="truncate text-sm font-normal text-muted" data-testid="turn-skipped">
+						statt {turn.skipped.map((id) => memberOf(id)?.displayName ?? '').join(', ')}
+					</span>
+				{/if}
 			</span>
 		</span>
 		{#if turn.canUndo}

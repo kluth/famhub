@@ -51,6 +51,14 @@ describe('Gewohnheits-Garten', () => {
 		expect(g.streak).toBe(3);
 	});
 
+	it('ruht an Fehltagen: kein Welken, die Serie reißt nicht', () => {
+		const done = days(MONDAY, 5);
+		done.delete(addDays(MONDAY, 2));
+		const g = growth(daily, MONDAY, addDays(MONDAY, 4), done, new Set([addDays(MONDAY, 2)]));
+		expect(g.growth).toBe(4);
+		expect(g.streak).toBe(4);
+	});
+
 	it('verliert durch verpasste Tage einen Schritt, aber nie unter null', () => {
 		const done = days(MONDAY, 5);
 		done.delete(addDays(MONDAY, 2));

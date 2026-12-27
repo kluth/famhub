@@ -23,6 +23,8 @@
 		memberId: string | null;
 		done: Done | null;
 		bloom?: string;
+		standInFor?: string | null;
+		standInBonus?: number;
 	};
 
 	let completeForm: HTMLFormElement | undefined = $state();
@@ -40,7 +42,14 @@
 		const shared: Tile[] = [];
 		for (const chore of data.board) {
 			for (const slot of chore.slots) {
-				const tile = { chore, memberId: slot.memberId, done: slot.done, bloom: slot.bloom };
+				const tile = {
+					chore,
+					memberId: slot.memberId,
+					done: slot.done,
+					bloom: slot.bloom,
+					standInFor: slot.standInFor,
+					standInBonus: slot.standInBonus
+				};
 				if (slot.memberId) {
 					(perMember[slot.memberId] ??= []).push(tile);
 				} else shared.push(tile);
@@ -246,6 +255,11 @@
 				<span class="text-lg font-semibold text-accent">{tile.bloom} Gewohnheit</span>
 			{:else if tile.chore.points}
 				<span class="text-lg font-bold text-star tabular-nums">⭐ {tile.chore.points}</span>
+			{/if}
+			{#if tile.standInFor}
+				<span class="block text-base font-semibold text-accent" data-testid="stand-in">
+					für {nameOf(tile.standInFor)}{tile.standInBonus ? ` · Bonus ⭐+${tile.standInBonus}` : ''}
+				</span>
 			{/if}
 		</span>
 		<span

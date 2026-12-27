@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-27',
+		title: 'Krank? FamHub denkt mit',
+		text: 'Wer krank oder verreist eingetragen ist, fehlt jetzt überall: „Wer ist dran?“ überspringt, Aufgaben übernimmt die/der Nächste mit Bonus, der Garten welkt nicht, Termine zeigen „fällt aus“. Bei Krankheit erfahren die Eingeteilten, dass Bringen/Abholen entfällt, und unter Bringen & Abholen gibt es Krankmeldung, Kontakte, „Wer bleibt zu Hause?“ und die Kinderkrankentage. Einzelne Termine absagen: „Lina geht heute nicht zum Schwimmen“.',
+		href: '/app/escort#krank'
+	},
+	{
+		date: '2026-12-27',
 		title: 'Gesten: Daumen, Hand, Wischen',
 		text: 'Mit „Kamera bleibt an“ versteht das Tablet jetzt Gesten: 👍/👎 beantwortet Rückfragen oder bewertet die letzte Antwort (schlechte Witze kommen nicht wieder), offene Hand 2 Sekunden schaltet Kamera und Mikro für eine Stunde aus, Hand ans Ohr heißt „nochmal“, Wischen nach links „zurück“. Es zählt nur, wer herschaut – abschalten unter Einstellungen → Anmeldung.',
 		href: '/app/settings#anmeldung'

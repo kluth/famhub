@@ -1,6 +1,15 @@
-import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { calendars, eventTrash, events, googleAccounts, type Family } from './db/schema.js';
+import {
+	absences,
+	calendars,
+	eventSkips,
+	eventTrash,
+	events,
+	families,
+	googleAccounts,
+	type Family
+} from './db/schema.js';
 import type { TrashedEvent } from '#lib/trash.js';
 import { TRASH_DAYS } from '#lib/changes.js';
 import { publish } from './events.js';
@@ -8,7 +17,7 @@ import { listFilters } from './calendar-filters.js';
 import { pushSoon } from './calendar-sync.js';
 import { FormError, raw } from './validation.js';
 import { addDays } from '#lib/chores/schedule.js';
-import { startOfLocalDay, zonedToUtc } from '#lib/time.js';
+import { localDate, startOfLocalDay, zonedToUtc } from '#lib/time.js';
 import { canSee } from '#lib/presence.js';
 import {
 	filterApplies,
@@ -77,11 +86,116 @@ export async function listEvents(familyId: string, from: Date, to: Date, viewer?
 		queryEvents(familyId, from, to),
 		listFilters(familyId)
 	]);
+	const away = await awayFor(familyId, rows, from, to);
 	return rows.flatMap(({ ownerId, ...event }) => {
 		const target = { title: event.title, ownerId };
 		if (viewer && (!isVisible(target, filters, viewer) || !canSee(event, viewer))) return [];
-		return [{ ...event, onlyFor: event.privateTo ?? privateOwner(target, filters) }];
+		return [
+			{
+				...event,
+				onlyFor: event.privateTo ?? privateOwner(target, filters),
+				away: away.get(event.id) ?? []
+			}
+		];
 	});
+}
+
+/**
+ * Wer fällt bei welchem Termin aus? Einzeln abgesagt („geht heute nicht zum Schwimmen“)
+ * oder an dem Tag krank/verreist eingetragen. Nur Beteiligte des Termins zählen.
+ */
+async function awayFor(
+	familyId: string,
+	rows: {
+		id: string;
+		memberIds: string[];
+		allDay: boolean;
+		startDate: string | null;
+		startAt: Date;
+	}[],
+	from: Date,
+	to: Date
+): Promise<Map<string, string[]>> {
+	const out = new Map<string, string[]>();
+	const withPeople = rows.filter((r) => r.memberIds.length);
+	if (withPeople.length === 0) return out;
+	const [fam] = await db
+		.select({ timezone: families.timezone })
+		.from(families)
+		.where(eq(families.id, familyId));
+	const tz = fam?.timezone ?? 'Europe/Berlin';
+	const [skips, away] = await Promise.all([
+		db
+			.select({ eventId: eventSkips.eventId, memberId: eventSkips.memberId })
+			.from(eventSkips)
+			.where(
+				and(
+					eq(eventSkips.familyId, familyId),
+					inArray(
+						eventSkips.eventId,
+						withPeople.map((r) => r.id)
+					)
+				)
+			),
+		db
+			.select({
+				memberId: absences.memberId,
+				fromDay: absences.fromDay,
+				toDay: absences.toDay
+			})
+			.from(absences)
+			.where(
+				and(
+					eq(absences.familyId, familyId),
+					lte(absences.fromDay, localDate(to, tz)),
+					gte(absences.toDay, localDate(new Date(from.getTime() - 86_400_000), tz))
+				)
+			)
+	]);
+	for (const r of withPeople) {
+		const day = r.allDay && r.startDate ? r.startDate : localDate(r.startAt, tz);
+		const ids = r.memberIds.filter(
+			(id) =>
+				skips.some((s) => s.eventId === r.id && s.memberId === id) ||
+				away.some((a) => a.memberId === id && a.fromDay <= day && a.toDay >= day)
+		);
+		if (ids.length) out.set(r.id, ids);
+	}
+	return out;
+}
+
+/** „Lina geht heute nicht zum Schwimmen“ – oder doch wieder (`skip` = false) */
+export async function skipEvent(opts: {
+	familyId: string;
+	eventId: string;
+	memberId: string;
+	skip: boolean;
+	actorId: string | null;
+}) {
+	const [row] = await db
+		.select({ memberIds: events.memberIds })
+		.from(events)
+		.where(and(eq(events.id, opts.eventId), eq(events.familyId, opts.familyId)));
+	if (!row) throw new FormError('Termin nicht gefunden.');
+	if (!row.memberIds.includes(opts.memberId)) {
+		throw new FormError('Diese Person ist bei dem Termin nicht eingetragen.');
+	}
+	if (opts.skip) {
+		await db
+			.insert(eventSkips)
+			.values({
+				eventId: opts.eventId,
+				memberId: opts.memberId,
+				familyId: opts.familyId,
+				createdBy: opts.actorId
+			})
+			.onConflictDoNothing();
+	} else {
+		await db
+			.delete(eventSkips)
+			.where(and(eq(eventSkips.eventId, opts.eventId), eq(eventSkips.memberId, opts.memberId)));
+	}
+	publish(opts.familyId, 'calendar');
 }
 
 /** Vorschau für Regeln: wie viele Termine der nächsten Wochen trifft jede, mit Beispielen? */
@@ -149,7 +263,19 @@ export async function getEvent(familyId: string, id: string, viewer?: Viewer) {
 		if (!isVisible({ title: row.event.title, ownerId: row.ownerId }, filters, viewer)) return null;
 		if (!canSee(row.event, viewer)) return null;
 	}
-	return { event: row.event, calendar: row.calendar };
+	const [away, skips] = await Promise.all([
+		awayFor(familyId, [row.event], row.event.startAt, row.event.endAt),
+		db
+			.select({ memberId: eventSkips.memberId })
+			.from(eventSkips)
+			.where(eq(eventSkips.eventId, row.event.id))
+	]);
+	return {
+		event: row.event,
+		calendar: row.calendar,
+		away: away.get(row.event.id) ?? [],
+		skipped: skips.map((s) => s.memberId)
+	};
 }
 
 export type EventInput = {

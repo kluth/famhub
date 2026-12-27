@@ -43,17 +43,48 @@ export function currentIndex(turn: TurnLike, today: string): number {
 	return (((turn.idx + days) % n) + n) % n;
 }
 
-export function whoseTurn(turn: TurnLike, today: string): { current: string; next: string } | null {
+/** Ab Position `from` die erste Person, die nicht fehlt (sonst `from` selbst) */
+function present(turn: TurnLike, from: number, absent: ReadonlySet<string>): number {
+	const n = turn.memberIds.length;
+	for (let k = 0; k < n; k++) {
+		const i = (from + k) % n;
+		if (!absent.has(turn.memberIds[i])) return i;
+	}
+	return from;
+}
+
+/**
+ * Wer ist dran, wer danach? Wer heute fehlt (krank, verreist), wird übersprungen und steht
+ * in `skipped` – die Reihenfolge selbst ändert sich dadurch nicht.
+ */
+export function whoseTurn(
+	turn: TurnLike,
+	today: string,
+	absent: ReadonlySet<string> = new Set()
+): { current: string; next: string; skipped: string[] } | null {
 	const i = currentIndex(turn, today);
 	if (i < 0) return null;
 	const n = turn.memberIds.length;
-	return { current: turn.memberIds[i], next: turn.memberIds[(i + 1) % n] };
+	const c = present(turn, i, absent);
+	const skipped: string[] = [];
+	for (let k = i; k !== c; k = (k + 1) % n) skipped.push(turn.memberIds[k]);
+	return {
+		current: turn.memberIds[c],
+		next: turn.memberIds[present(turn, (c + 1) % n, absent)],
+		skipped
+	};
 }
 
-/** Weiterreichen: die/der Nächste ist dran (ab heute) */
-export function advance(turn: TurnLike, today: string): { idx: number; changedOn: string } {
+/** Weiterreichen: die/der Nächste ist dran (ab heute); Fehlende werden übersprungen */
+export function advance(
+	turn: TurnLike,
+	today: string,
+	absent: ReadonlySet<string> = new Set()
+): { idx: number; changedOn: string } {
 	const i = currentIndex(turn, today);
-	return { idx: i < 0 ? 0 : (i + 1) % turn.memberIds.length, changedOn: today };
+	if (i < 0) return { idx: 0, changedOn: today };
+	const n = turn.memberIds.length;
+	return { idx: present(turn, (present(turn, i, absent) + 1) % n, absent), changedOn: today };
 }
 
 /** Jemand Bestimmtes ist dran */

@@ -2,6 +2,7 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { members, turns, type Member, type Turn } from './db/schema.js';
+import { absentOnDay } from './escort.js';
 import { publish } from './events.js';
 import { FormError, raw } from './validation.js';
 import {
@@ -29,11 +30,19 @@ export type TurnView = {
 	next: string | null;
 	/** Lässt sich „weiter“ noch zurücknehmen? */
 	canUndo: boolean;
+	/** Wäre dran, fehlt aber heute (krank, verreist) */
+	skipped: string[];
 };
 
-function toView(turn: Turn, existing: Set<string>, today: string, now: Date): TurnView {
+function toView(
+	turn: Turn,
+	existing: Set<string>,
+	today: string,
+	now: Date,
+	absent: ReadonlySet<string>
+): TurnView {
 	const t = pruneTurn(turn, existing, today);
-	const who = whoseTurn(t, today);
+	const who = whoseTurn(t, today, absent);
 	return {
 		id: t.id,
 		title: t.title,
@@ -42,7 +51,8 @@ function toView(turn: Turn, existing: Set<string>, today: string, now: Date): Tu
 		memberIds: t.memberIds,
 		current: who?.current ?? null,
 		next: who && who.next !== who.current ? who.next : null,
-		canUndo: t.prevIdx !== null && !!t.changedAt && now.getTime() - t.changedAt.getTime() < UNDO_MS
+		canUndo: t.prevIdx !== null && !!t.changedAt && now.getTime() - t.changedAt.getTime() < UNDO_MS,
+		skipped: who?.skipped ?? []
 	};
 }
 
@@ -55,15 +65,16 @@ async function memberIdsOf(familyId: string) {
 }
 
 export async function listTurns(familyId: string, today: string, now = new Date()) {
-	const [rows, existing] = await Promise.all([
+	const [rows, existing, absent] = await Promise.all([
 		db
 			.select()
 			.from(turns)
 			.where(eq(turns.familyId, familyId))
 			.orderBy(asc(turns.position), asc(turns.createdAt)),
-		memberIdsOf(familyId)
+		memberIdsOf(familyId),
+		absentOnDay(familyId, today)
 	]);
-	return rows.map((t) => toView(t, existing, today, now));
+	return rows.map((t) => toView(t, existing, today, now, absent));
 }
 
 async function getTurn(familyId: string, id: string) {
@@ -159,13 +170,14 @@ export async function moveTurn(opts: {
 	const raw0 = await getTurn(opts.familyId, opts.id);
 	if (!raw0) throw new FormError('Nicht gefunden.');
 	const turn = pruneTurn(raw0, await memberIdsOf(opts.familyId), opts.today);
-	const who = whoseTurn(turn, opts.today);
+	const absent = await absentOnDay(opts.familyId, opts.today);
+	const who = whoseTurn(turn, opts.today, absent);
 	if (!who) throw new FormError('Niemand in der Reihenfolge.');
 	if (opts.expect && opts.expect !== who.current) return who;
 	if (opts.allow && !opts.allow(who.current)) {
 		throw new FormError('Weiterreichen darf nur, wer gerade dran ist – oder Mama/Papa.');
 	}
-	const next = opts.to ? setTurn(turn, opts.to, opts.today) : advance(turn, opts.today);
+	const next = opts.to ? setTurn(turn, opts.to, opts.today) : advance(turn, opts.today, absent);
 	if (!next) throw new FormError('Diese Person ist nicht in der Reihenfolge.');
 	await db
 		.update(turns)
@@ -180,7 +192,7 @@ export async function moveTurn(opts: {
 		})
 		.where(eq(turns.id, turn.id));
 	publish(opts.familyId, 'turns');
-	return whoseTurn({ ...turn, ...next }, opts.today);
+	return whoseTurn({ ...turn, ...next }, opts.today, absent);
 }
 
 /** „Hoppla“: das letzte Weiterreichen zurücknehmen (nur kurz danach) */

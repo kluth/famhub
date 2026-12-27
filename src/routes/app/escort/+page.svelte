@@ -56,6 +56,14 @@
 
 	type Person = (typeof data.people)[number];
 
+	function sickLine(sick: NonNullable<typeof data.sick>, childId: string, name: string) {
+		const row = sick.days.find((d) => d.childId === childId);
+		const parts = Object.entries(row?.byCaregiver ?? {}).map(
+			([pid, n]) => `${person(pid)?.displayName}: ${n} von ${sick.limit}`
+		);
+		return `${name}: ${row?.total ?? 0} Tage krank${parts.length ? ` · ${parts.join(' · ')}` : ''}`;
+	}
+
 	function person(id: string | null): Person | null {
 		return id ? (data.people.find((p) => p.id === id) ?? null) : null;
 	}
@@ -218,6 +226,10 @@
 			</form>
 			{#if at === 'absence'}{@render feedback(['from', 'to'])}{/if}
 		</section>
+
+		{#if data.sick}
+			{@render sickHelp(data.sick)}
+		{/if}
 
 		<section class="space-y-3" aria-labelledby="plan-heading">
 			<h2 id="plan-heading" class="text-lg font-bold">Wochenplan</h2>
@@ -437,4 +449,214 @@
 	{#if form && 'saved' in form}
 		<p class="alert-success" role="status">{form.saved}</p>
 	{/if}
+{/snippet}
+
+{#snippet sickHelp(sick: NonNullable<typeof data.sick>)}
+	<section id="krank" class="space-y-4 card" aria-labelledby="sick-heading" data-testid="sick-help">
+		<h2 id="sick-heading" class="text-lg font-bold">🤒 Krank</h2>
+		{#each sick.current as s (s.absenceId)}
+			<div class="space-y-3 rounded-control p-3 ring-1 ring-line" data-testid="sick-current">
+				<p class="font-semibold">
+					{person(s.memberId)?.displayName} ·
+					{s.fromDay === s.toDay ? short(s.fromDay) : `${short(s.fromDay)} – ${short(s.toDay)}`}
+				</p>
+				{#if s.stayHome}
+					<p class="text-sm" data-testid="stay-home">
+						<strong>Wer bleibt zu Hause?</strong> Vorschlag: {s.stayHome.pick.name}. {s.stayHome
+							.why}
+					</p>
+				{/if}
+				<form
+					method="POST"
+					action="?/caregiver"
+					class="flex flex-wrap items-end gap-2"
+					{@attach enhanced(from('caregiver-' + s.absenceId, false))}
+				>
+					<input type="hidden" name="id" value={s.absenceId} />
+					<div>
+						<label class="label" for="care-{s.absenceId}">Zu Hause bleibt</label>
+						<select class="input" id="care-{s.absenceId}" name="caregiverId">
+							<option value="" selected={!s.caregiverId}>– noch offen –</option>
+							{#each data.people.filter((p) => p.role === 'parent') as p (p.id)}
+								<option value={p.id} selected={s.caregiverId === p.id}>{p.displayName}</option>
+							{/each}
+						</select>
+					</div>
+					<button class="btn-secondary">Vermerken</button>
+				</form>
+				{#if at === 'caregiver-' + s.absenceId}{@render feedback()}{/if}
+				<div class="space-y-2">
+					<p class="text-sm font-semibold">Krankmeldung</p>
+					{#if s.contacts.length}
+						<ul class="space-y-1 text-sm">
+							{#each s.contacts as c (c.id)}
+								<li class="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="sick-contact">
+									<span class="font-semibold">{c.name}</span>
+									<span class="text-muted">{c.label}</span>
+									{#if c.phone}<a class="text-accent underline" href="tel:{c.phone}">
+											{c.phone}
+										</a>{/if}
+									{#if c.email}
+										<a
+											class="text-accent underline"
+											href="mailto:{c.email}?subject={encodeURIComponent(
+												s.today.subject
+											)}&body={encodeURIComponent(s.today.body)}"
+											data-testid="sick-mail"
+										>
+											E-Mail schreiben
+										</a>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="text-sm text-muted">
+							Noch keine Kontakte für {person(s.memberId)?.displayName} – unten eintragen (Schule, Kita,
+							Hort, Verein), dann gibt es hier Anrufen und E-Mail mit fertigem Text.
+						</p>
+					{/if}
+					<details>
+						<summary class="cursor-pointer text-sm font-semibold text-accent">Text ansehen</summary>
+						<textarea class="mt-2 input h-32 text-sm" readonly aria-label="Krankmeldung"
+							>{s.today.body}</textarea
+						>
+					</details>
+					<details>
+						<summary class="cursor-pointer text-sm font-semibold text-accent">
+							Entschuldigung für danach
+						</summary>
+						<textarea
+							class="mt-2 input h-36 text-sm"
+							readonly
+							aria-label="Entschuldigung"
+							data-testid="sick-excuse">{s.excuse.body}</textarea
+						>
+					</details>
+				</div>
+			</div>
+		{:else}
+			<p class="text-sm text-muted">
+				Wird ein Kind krank eingetragen, sagt FamHub automatisch Bringen und Abholen ab, markiert
+				seine Termine als „fällt aus“ und hilft hier mit Krankmeldung und „Wer bleibt zu Hause?“.
+			</p>
+		{/each}
+
+		<div class="space-y-1" data-testid="sick-days">
+			<p class="text-sm font-semibold">Kinderkrankentage {sick.year}</p>
+			<ul class="text-sm">
+				{#each children as c (c.id)}
+					<li>{sickLine(sick, c.id, c.displayName)}</li>
+				{/each}
+			</ul>
+			<p class="text-xs text-muted">
+				Gezählt werden Werktage, an denen jemand zu Hause blieb. Wie viele Tage euch zustehen, sagt
+				eure Krankenkasse – unten einstellbar.
+			</p>
+		</div>
+
+		<details class="space-y-2" data-testid="child-contacts">
+			<summary class="cursor-pointer font-semibold">
+				Kontakte je Kind ({sick.contacts.length})
+			</summary>
+			{#if sick.contacts.length}
+				<ul class="divide-y divide-line">
+					{#each sick.contacts as c (c.id)}
+						<li class="flex items-center gap-3 py-2">
+							<span class="min-w-0 grow text-sm">
+								<span class="font-semibold">{c.name}</span>
+								<span class="text-muted">· {c.label} · {person(c.memberId)?.displayName}</span>
+								<span class="block text-muted">
+									{[c.phone, c.email].filter(Boolean).join(' · ')}
+								</span>
+							</span>
+							<form method="POST" action="?/removeContact" {@attach enhanced(from('contact'))}>
+								<input type="hidden" name="id" value={c.id} />
+								<button class="btn-secondary px-3" aria-label="{c.name} löschen">Löschen</button>
+							</form>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<form
+				method="POST"
+				action="?/contact"
+				class="grid gap-3 sm:grid-cols-2"
+				{@attach enhanced(from('contact'))}
+			>
+				<div>
+					<label class="label" for="contact-child">Kind</label>
+					<select class="input" id="contact-child" name="memberId">
+						{#each children as c (c.id)}<option value={c.id}>{c.displayName}</option>{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="contact-kind">Art</label>
+					<select class="input" id="contact-kind" name="kind">
+						{#each sick.kinds as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="contact-name">Name</label>
+					<input class="input" id="contact-name" name="name" placeholder="Grundschule am Park" />
+					{#if at === 'contact'}<FieldError {form} name="name" />{/if}
+				</div>
+				<div>
+					<label class="label" for="contact-phone">Telefon</label>
+					<input class="input" id="contact-phone" name="phone" type="tel" />
+					{#if at === 'contact'}<FieldError {form} name="phone" />{/if}
+				</div>
+				<div class="sm:col-span-2">
+					<label class="label" for="contact-email">E-Mail (für die Krankmeldung)</label>
+					<input class="input" id="contact-email" name="email" type="email" />
+					{#if at === 'contact'}<FieldError {form} name="email" />{/if}
+				</div>
+				<div class="sm:col-span-2">
+					<button class="btn-primary w-full sm:w-auto">Kontakt speichern</button>
+				</div>
+			</form>
+			{#if at === 'contact'}{@render feedback(['name', 'phone', 'email'])}{/if}
+		</details>
+
+		<form
+			method="POST"
+			action="?/sickSettings"
+			class="grid gap-3 sm:grid-cols-2"
+			{@attach enhanced(from('sickSettings', false))}
+			data-testid="sick-settings"
+		>
+			<div>
+				<label class="label" for="stand-in-bonus">Bonus fürs Einspringen (Punkte)</label>
+				<input
+					class="input"
+					id="stand-in-bonus"
+					name="standInBonus"
+					type="number"
+					min="0"
+					max="50"
+					value={sick.standInBonus}
+				/>
+				<p class="mt-1 text-xs text-muted">
+					Fehlt jemand bei einer Aufgabe mit Reihum, ist die/der Nächste dran und bekommt diese
+					Extrapunkte.
+				</p>
+			</div>
+			<div>
+				<label class="label" for="sick-limit">Kinderkrankentage je Kind und Elternteil</label>
+				<input
+					class="input"
+					id="sick-limit"
+					name="sickDayLimit"
+					type="number"
+					min="0"
+					max="100"
+					value={sick.limit}
+				/>
+			</div>
+			<div class="sm:col-span-2">
+				<button class="btn-secondary">Speichern</button>
+			</div>
+		</form>
+		{#if at === 'sickSettings'}{@render feedback(['standInBonus', 'sickDayLimit'])}{/if}
+	</section>
 {/snippet}

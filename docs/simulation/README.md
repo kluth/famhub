@@ -144,6 +144,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - „Wer bleibt morgen zu Hause?“ aus den Arbeitskalendern (nur frei/belegt), Zähler für Kinderkrankentage (W2-17).
 - **Ferienbetreuungsplan** je Kind und Tag mit Lücken-Warnung 7 Tage vorher und Anfrage-Link an Oma/Jule (W1-09).
 
+> Stand: Rotation, Aufgaben mit Einspringer-Bonus, ruhender Garten, Ausfall einzelner Termine (App und Sprache), Krank-Kaskade mit Krankmeldung, Kontakten je Kind, „Wer bleibt zu Hause?“ und Kinderkrankentagen umgesetzt (SPEC Punkt 56). Offen: Medizin bei Bedarf mit Mindestabstand und Tageshöchstmenge, Fieber-/Symptomprotokoll per Sprache, nachts Flüster-Antwort, Ferienbetreuungsplan. „Wer bleibt zu Hause?“ nutzt die Termine der Eltern in FamHub (frei/belegt), keine eigenen Arbeitskalender-Abos (die kommen mit P16). Die Krank-Kaskade sagt Termine nicht beim Verein ab, sondern markiert sie und nennt die Kontakte.
+
 ### P8 · Zeiten für Schule, Ferien, Feiertage ★★★
 
 - **Zeitprofile** Schule/Ferien/Krank für Aufsteh-Ampel, Schlafenszeit, Routinen und Nachtruhe, automatisch umgeschaltet; einmalige Ausnahme per Sprache mit Eltern-Daumen; Eingewöhnung zum Ferienende (W1-01, W2-04).

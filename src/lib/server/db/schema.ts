@@ -149,6 +149,10 @@ export const families = pgTable('families', {
 	photoKeepMonths: integer('photo_keep_months'),
 	/** Punkte für jedes Bringen und Abholen (0: keine) */
 	escortPoints: integer('escort_points').notNull().default(5),
+	/** Extrapunkte, wer für ein fehlendes Kind eine Aufgabe übernimmt */
+	standInBonus: integer('stand_in_bonus').notNull().default(2),
+	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
+	sickDayLimit: integer('sick_day_limit').notNull().default(15),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
@@ -727,10 +731,13 @@ export const healthContacts = pgTable(
 		familyId: uuid('family_id')
 			.notNull()
 			.references(() => families.id, { onDelete: 'cascade' }),
-		/** parent, doctor, family, other */
+		/** parent, doctor, family, other · für ein Kind: school, care, club */
 		kind: text('kind').notNull(),
 		name: text('name').notNull(),
 		phone: text('phone').notNull(),
+		email: text('email'),
+		/** Gehört zu einem Kind (Schule, Kita, Hort, Verein) */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
 		note: text('note'),
 		position: integer('position').notNull().default(0),
 		createdAt: createdAt()
@@ -1440,10 +1447,34 @@ export const absences = pgTable(
 		toDay: text('to_day').notNull(),
 		/** sick | vacation | closed | off */
 		reason: text('reason').notNull(),
+		/** Wer bleibt beim kranken Kind zu Hause (für die Kinderkrankentage) */
+		caregiverId: uuid('caregiver_id').references(() => members.id, { onDelete: 'set null' }),
 		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
 		createdAt: createdAt()
 	},
 	(t) => [index('absences_family_idx').on(t.familyId, t.toDay)]
+);
+
+/** „Lina geht heute nicht zum Schwimmen“: eine Person fällt bei einem Termin aus */
+export const eventSkips = pgTable(
+	'event_skips',
+	{
+		eventId: uuid('event_id')
+			.notNull()
+			.references(() => events.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [
+		primaryKey({ columns: [t.eventId, t.memberId] }),
+		index('event_skips_family_idx').on(t.familyId)
+	]
 );
 
 /** Mitbringsel für einen bestimmten Tag (z. B. aus einem Elternbrief) */

@@ -501,3 +501,28 @@ describe('Anwesenheit (P4)', () => {
 		expect(p('Das war falsch')).toEqual({ kind: 'undo' });
 	});
 });
+
+describe('Termin fällt aus (P7)', () => {
+	it('versteht „geht heute nicht zum Schwimmen“', () => {
+		expect(parse('Emma geht heute nicht zum Schwimmen').intent).toEqual({
+			kind: 'event.skip',
+			title: 'Schwimmen',
+			day: 0,
+			back: false
+		});
+		expect(parse('Paul fällt morgen beim Fußball aus').intent).toMatchObject({
+			kind: 'event.skip',
+			title: 'Fußball',
+			day: 1
+		});
+		expect(parse('Emma geht doch zum Schwimmen').intent).toMatchObject({
+			kind: 'event.skip',
+			back: true
+		});
+	});
+
+	it('lässt Schule, Kita und Fragen beim Ausfall', () => {
+		expect(parse('Emma geht heute nicht zur Schule').intent.kind).toBe('absence');
+		expect(parse('Geht Emma heute zum Schwimmen').intent.kind).not.toBe('event.skip');
+	});
+});

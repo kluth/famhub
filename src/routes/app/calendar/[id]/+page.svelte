@@ -3,9 +3,14 @@
 	import EventForm from '#lib/components/EventForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import SecretPicker from '#lib/components/SecretPicker.svelte';
+	import { enhanced } from '#lib/forms.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	const name = (id: string) => data.members.find((m) => m.id === id)?.displayName ?? '?';
+	const isParent = $derived(data.members.find((m) => m.id === data.me)?.role === 'parent');
+	const canSkip = (id: string) => isParent || id === data.me;
 </script>
 
 <svelte:head><title>{data.event.title} · FamHub</title></svelte:head>
@@ -24,6 +29,39 @@
 	<p class="rounded-control bg-warn-soft p-3 text-sm text-warn">
 		Teil einer Terminserie: Änderungen gelten nur für diesen einen Termin.
 	</p>
+{/if}
+
+{#if data.event.memberIds.length}
+	<section class="space-y-2 card" aria-labelledby="away-heading" data-testid="event-away">
+		<h2 id="away-heading" class="font-bold">Wer ist dabei?</h2>
+		{#if form && 'saved' in form && form.saved}<p class="text-ok text-sm" role="status">
+				{form.saved}
+			</p>{/if}
+		<ul class="divide-y divide-line">
+			{#each data.event.memberIds as id (id)}
+				<li class="flex min-h-11 items-center justify-between gap-3 py-1">
+					<span class={[data.event.away.includes(id) && 'text-muted line-through']}>
+						{name(id)}
+					</span>
+					{#if data.event.skipped.includes(id)}
+						<form method="POST" action="?/skip" {@attach enhanced()}>
+							<input type="hidden" name="memberId" value={id} />
+							<input type="hidden" name="skip" value="0" />
+							<button class="btn-secondary">Doch dabei</button>
+						</form>
+					{:else if data.event.away.includes(id)}
+						<span class="text-sm text-muted">fehlt (krank/verreist eingetragen)</span>
+					{:else if canSkip(id)}
+						<form method="POST" action="?/skip" {@attach enhanced()}>
+							<input type="hidden" name="memberId" value={id} />
+							<input type="hidden" name="skip" value="1" />
+							<button class="btn-secondary" aria-label="{name(id)} fällt aus">Fällt aus</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
 {/if}
 
 <form method="POST" action="?/update" class="space-y-4 card">

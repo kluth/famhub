@@ -12,7 +12,14 @@ export type ViewEvent = {
 	memberIds: string[];
 	calendarMemberId: string | null;
 	calendarColor: string;
+	/** Beteiligte, die ausfallen (abgesagt, krank, verreist) */
+	away?: string[];
 };
+
+/** Fallen alle Beteiligten aus, findet der Termin praktisch nicht statt */
+export function everyoneAway(e: Pick<ViewEvent, 'memberIds' | 'away'>): boolean {
+	return e.memberIds.length > 0 && e.memberIds.every((id) => e.away?.includes(id));
+}
 
 type MemberLike = { id: string; color: string };
 

@@ -3,7 +3,19 @@ import { eq } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { creditEscortsFor } from '#lib/server/bonus.js';
 import { db } from '#lib/server/db/index.js';
-import { families } from '#lib/server/db/schema.js';
+import { families, type Family } from '#lib/server/db/schema.js';
+import {
+	CHILD_CONTACT_KINDS,
+	addChildContact,
+	listChildContacts,
+	removeChildContact,
+	saveSickSettings,
+	setCaregiver,
+	sickDays,
+	stayHomeSuggestion,
+	type ChildContactKind
+} from '#lib/server/sick.js';
+import { excuseText } from '#lib/absence.js';
 import { publish } from '#lib/server/events.js';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import {
@@ -45,6 +57,7 @@ export const load: PageServerLoad = async (event) => {
 		listAbsences(family.id, addDays(today, -1), addDays(today, 400))
 	]);
 	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
+	const sick = member.role === 'parent' ? await sickHelp(family, member, away, today) : null;
 	const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i)).map((day) => {
 		const free = freeChildren(day, family.state, school, holidayFree, childIds, away);
 		return {
@@ -60,13 +73,15 @@ export const load: PageServerLoad = async (event) => {
 		escortPoints: family.escortPoints,
 		absences: away
 			.filter((a) => a.toDay >= today)
-			.map(({ id, memberId, fromDay, toDay, reason }) => ({
+			.map(({ id, memberId, fromDay, toDay, reason, caregiverId }) => ({
 				id,
 				memberId,
 				fromDay,
 				toDay,
-				reason
+				reason,
+				caregiverId
 			})),
+		sick,
 		people: people.map(publicMember),
 		plan: plan.map(({ memberId, weekday, kind, escortId, time }) => ({
 			memberId,
@@ -79,7 +94,107 @@ export const load: PageServerLoad = async (event) => {
 	};
 };
 
+/** Krank-Hilfe für Eltern: Krankmeldung, Kontakte, wer zu Hause bleibt, Kinderkrankentage */
+async function sickHelp(
+	family: Family,
+	member: { displayName: string },
+	away: Awaited<ReturnType<typeof listAbsences>>,
+	today: string
+) {
+	const year = Number(today.slice(0, 4));
+	const [contacts, days] = await Promise.all([
+		listChildContacts(family.id),
+		sickDays(family, year)
+	]);
+	const active = away.filter((a) => a.reason === 'sick' && a.toDay >= today);
+	const people = await listFamilyMembers(family.id);
+	const nameOf = (id: string) => people.find((p) => p.id === id)?.displayName ?? '';
+	const current = await Promise.all(
+		active.map(async (a) => {
+			const from = a.fromDay > today ? a.fromDay : today;
+			const kidContacts = contacts.filter((c) => c.memberId === a.memberId);
+			const letter = (kind: 'today' | 'excuse', toName?: string) =>
+				excuseText({
+					kind,
+					child: nameOf(a.memberId),
+					from: kind === 'today' ? from : a.fromDay,
+					to: kind === 'today' ? from : a.toDay,
+					toName,
+					signer: member.displayName
+				});
+			return {
+				absenceId: a.id,
+				memberId: a.memberId,
+				fromDay: a.fromDay,
+				toDay: a.toDay,
+				caregiverId: a.caregiverId,
+				stayHome: await stayHomeSuggestion(family, a.memberId, from),
+				today: letter('today'),
+				excuse: letter('excuse'),
+				contacts: kidContacts.map((c) => ({
+					...c,
+					label: CHILD_CONTACT_KINDS[c.kind as ChildContactKind]
+				}))
+			};
+		})
+	);
+	return {
+		current,
+		contacts: contacts.map((c) => ({
+			...c,
+			label: CHILD_CONTACT_KINDS[c.kind as ChildContactKind]
+		})),
+		days,
+		year,
+		limit: family.sickDayLimit,
+		standInBonus: family.standInBonus,
+		kinds: Object.entries(CHILD_CONTACT_KINDS).map(([value, label]) => ({ value, label }))
+	};
+}
+
 export const actions: Actions = {
+	caregiver: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await setCaregiver(family.id, raw(form, 'id'), raw(form, 'caregiverId'));
+			return { saved: 'Vermerkt – zählt für die Kinderkrankentage.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	contact: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await addChildContact(family.id, form);
+			return { saved: 'Kontakt gespeichert.' };
+		} catch (e) {
+			return formFail(e, {
+				memberId: raw(form, 'memberId'),
+				kind: raw(form, 'kind'),
+				name: raw(form, 'name'),
+				phone: raw(form, 'phone'),
+				email: raw(form, 'email')
+			});
+		}
+	},
+	removeContact: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await removeChildContact(family.id, raw(form, 'id'));
+		return { saved: 'Kontakt gelöscht.' };
+	},
+	sickSettings: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await saveSickSettings(family.id, form);
+			return { saved: 'Gespeichert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
 	points: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();

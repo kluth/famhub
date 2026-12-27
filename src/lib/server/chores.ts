@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	choreCompletions,
+	families,
 	chores,
 	habitPlants,
 	members,
@@ -15,7 +16,6 @@ import { publish } from './events.js';
 import { notify } from './notify.js';
 import { FormError, raw } from './validation.js';
 import {
-	assigneesFor,
 	canDo,
 	occursOn,
 	periodKey,
@@ -28,6 +28,8 @@ import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
 import { canBeHabit, flowerFor } from '#lib/motivation/garden.js';
 import { checkBloom, hasBloomed, undoBloom } from './garden.js';
 import { checkJar } from './jar.js';
+import { absentOnDay } from './escort.js';
+import { assigneeOn } from '#lib/absence.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
@@ -149,6 +151,9 @@ export type BoardSlot = {
 	done: { id: string; memberId: string; points: number } | null;
 	/** Geblühte Gewohnheit: Blume statt Punkte */
 	bloom?: string;
+	/** Springt ein für … (die eingeteilte Person fehlt heute), mit Extrapunkten */
+	standInFor?: string | null;
+	standInBonus?: number;
 };
 
 export type BoardChore = {
@@ -175,6 +180,7 @@ function rule(chore: Chore) {
 export async function choreBoard(familyId: string, date: string): Promise<BoardChore[]> {
 	const active = await listChores(familyId);
 	if (active.length === 0) return [];
+	const absent = await absentOnDay(familyId, date);
 	const keys = [date, `W${weekStart(date)}`, 'once'];
 	const completions = await db
 		.select()
@@ -201,6 +207,7 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			? flowerFor(choreId)
 			: undefined;
 
+	const bonus = absent.size ? await standInBonus(familyId) : 0;
 	const board: BoardChore[] = [];
 	for (const chore of active) {
 		const r = rule(chore);
@@ -215,16 +222,28 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			const c = done.find((d) => d.slot === slot);
 			return c ? { id: c.id, memberId: c.memberId, points: c.points } : null;
 		};
+		const who = assigneeOn(r, date, absent);
+		// Wer fehlt (krank, verreist), hat heute nichts zu tun – außer es ist schon erledigt
 		const slots: BoardSlot[] =
 			chore.assignment === 'each'
-				? chore.assigneeIds.map((id) => ({
-						memberId: id,
-						done: find(id),
-						bloom: chore.habit ? bloomFor(chore.id, id) : undefined
-					}))
-				: chore.assignment === 'rotating'
-					? [{ memberId: assigneesFor(r, date)[0] ?? null, done: find('all') }]
+				? chore.assigneeIds
+						.filter((id) => !absent.has(id) || find(id))
+						.map((id) => ({
+							memberId: id,
+							done: find(id),
+							bloom: chore.habit ? bloomFor(chore.id, id) : undefined
+						}))
+				: who
+					? [
+							{
+								memberId: who.memberId,
+								done: find('all'),
+								standInFor: who.standInFor,
+								standInBonus: who.standInFor ? bonus : undefined
+							}
+						]
 					: [{ memberId: null, done: find('all') }];
+		if (slots.length === 0) continue;
 		board.push({
 			id: chore.id,
 			title: chore.title,
@@ -264,9 +283,20 @@ export async function completeChore(opts: {
 
 	const r = rule(chore);
 	if (!occursOn(r, opts.date)) throw new FormError('Diese Aufgabe ist heute nicht dran.');
-	if (!canDo(r, opts.date, doerId)) throw new FormError('Heute ist jemand anderes dran.');
-	// Geblühte Gewohnheiten geben keine Punkte mehr
-	const points = chore.habit && (await hasBloomed(chore.id, doerId)) ? 0 : chore.points;
+	const absent = await absentOnDay(opts.familyId, opts.date);
+	const who = assigneeOn(r, opts.date, absent);
+	const standIn = who?.standInFor && who.memberId === doerId ? who.standInFor : null;
+	if (!standIn && !canDo(r, opts.date, doerId)) {
+		throw new FormError('Heute ist jemand anderes dran.');
+	}
+	if (who?.standInFor && who.memberId !== doerId && doerId === who.standInFor) {
+		throw new FormError('Du bist heute als fehlend eingetragen – jemand springt ein.');
+	}
+	// Geblühte Gewohnheiten geben keine Punkte mehr; Einspringer bekommen einen Bonus
+	const base = chore.habit && (await hasBloomed(chore.id, doerId)) ? 0 : chore.points;
+	const bonus = standIn ? await standInBonus(opts.familyId) : 0;
+	const points = base + bonus;
+	const standInName = standIn ? await memberName(standIn) : null;
 
 	const done = await db.transaction(async (tx) => {
 		const [completion] = await tx
@@ -289,7 +319,9 @@ export async function completeChore(opts: {
 				memberId: doerId,
 				delta: points,
 				kind: 'chore',
-				reason: `${chore.icon} ${chore.title}`,
+				reason: standInName
+					? `${chore.icon} ${chore.title} (für ${standInName} eingesprungen)`
+					: `${chore.icon} ${chore.title}`,
 				byMemberId: opts.actor.id
 			});
 		}
@@ -299,7 +331,23 @@ export async function completeChore(opts: {
 	const bloomed = chore.habit ? await checkBloom(opts.familyId, chore.id, doerId, opts.date) : null;
 	const jarFull = await checkJar(opts.familyId);
 	publish(opts.familyId, 'chores');
-	return { points, memberId: doerId, bloomed, jarFull, completionId: done.id };
+	return { points, bonus, memberId: doerId, bloomed, jarFull, completionId: done.id };
+}
+
+async function standInBonus(familyId: string) {
+	const [row] = await db
+		.select({ bonus: families.standInBonus })
+		.from(families)
+		.where(eq(families.id, familyId));
+	return row?.bonus ?? 0;
+}
+
+async function memberName(id: string) {
+	const [row] = await db
+		.select({ name: members.displayName })
+		.from(members)
+		.where(eq(members.id, id));
+	return row?.name ?? null;
 }
 
 /** Rückgängig nur am selben Tag, durch die Person selbst oder Eltern. */

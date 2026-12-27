@@ -3,7 +3,13 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Avatar from './Avatar.svelte';
-	import { eventColor, eventMemberIds, timeLabel, type ViewEvent } from '#lib/calendar/view.js';
+	import {
+		eventColor,
+		eventMemberIds,
+		everyoneAway,
+		timeLabel,
+		type ViewEvent
+	} from '#lib/calendar/view.js';
 
 	let {
 		event,
@@ -27,6 +33,10 @@
 	} = $props();
 
 	const color = $derived(eventColor(event, members));
+	const off = $derived(everyoneAway(event));
+	const awayNames = $derived(
+		(event.away ?? []).map((id) => members.find((m) => m.id === id)?.displayName).filter(Boolean)
+	);
 	const people = $derived(
 		eventMemberIds(event)
 			.map((id) => members.find((m) => m.id === id))
@@ -77,10 +87,15 @@
 		<span
 			class="block font-bold break-words hyphens-auto {state === 'past'
 				? 'font-semibold text-muted'
-				: ''}"
+				: ''} {off ? 'text-muted line-through' : ''}"
 		>
 			{event.title}
 		</span>
+		{#if awayNames.length}
+			<span class="block text-xs font-semibold text-warn" data-testid="event-away-note">
+				{off ? 'Fällt aus' : `${awayNames.join(', ')} fällt aus`}
+			</span>
+		{/if}
 		{#if event.location}
 			<span class="flex items-start gap-1 text-xs break-words hyphens-auto text-muted">
 				<MapPin class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">Ort:</span>
@@ -104,7 +119,9 @@
 	{/if}
 	<span class="flex shrink-0 -space-x-2">
 		{#each people as m (m.id)}
-			<Avatar member={m} size="sm" />
+			<span class={[event.away?.includes(m.id) && 'opacity-35 grayscale']}>
+				<Avatar member={m} size="sm" />
+			</span>
 		{/each}
 	</span>
 {/snippet}

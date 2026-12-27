@@ -20,7 +20,7 @@ describe('Wer ist dran?', () => {
 
 	it('bleibt im Tipp-Modus bei derselben Person', () => {
 		expect(currentIndex({ ...base, idx: 1 }, '2026-03-10')).toBe(1);
-		expect(whoseTurn({ ...base, idx: 2 }, '2026-03-10')).toEqual({ current: 'c', next: 'a' });
+		expect(whoseTurn({ ...base, idx: 2 }, '2026-03-10')).toMatchObject({ current: 'c', next: 'a' });
 	});
 
 	it('rückt im Tages-Modus jeden Tag weiter', () => {
@@ -48,7 +48,7 @@ describe('Wer ist dran?', () => {
 			idx: 2,
 			changedOn: '2026-03-03'
 		});
-		expect(whoseTurn({ ...base, memberIds: ['a'] }, '2026-03-02')).toEqual({
+		expect(whoseTurn({ ...base, memberIds: ['a'] }, '2026-03-02')).toMatchObject({
 			current: 'a',
 			next: 'a'
 		});
@@ -83,5 +83,24 @@ describe('Wer ist dran?', () => {
 		);
 		expect(turnSentence('Vorne sitzen', 'Emma', 'Emma')).toBe('Bei „Vorne sitzen“ ist Emma dran.');
 		expect(turnSentence('Vorne sitzen', 'Emma', null)).toBe('Bei „Vorne sitzen“ ist Emma dran.');
+	});
+
+	it('überspringt, wer heute fehlt – die Reihenfolge bleibt', () => {
+		const away = new Set(['a']);
+		expect(whoseTurn(base, '2026-03-02', away)).toEqual({
+			current: 'b',
+			next: 'c',
+			skipped: ['a']
+		});
+		expect(whoseTurn({ ...base, idx: 2 }, '2026-03-02', away)).toEqual({
+			current: 'c',
+			next: 'b',
+			skipped: []
+		});
+		// Weiterreichen von b springt über das fehlende a hinweg zurück zu c, dann b
+		expect(advance(base, '2026-03-02', away)).toEqual({ idx: 2, changedOn: '2026-03-02' });
+		expect(advance({ ...base, idx: 2 }, '2026-03-02', away).idx).toBe(1);
+		// Fehlen alle, bleibt es wie es ist
+		expect(whoseTurn(base, '2026-03-02', new Set(['a', 'b', 'c']))?.current).toBe('a');
 	});
 });

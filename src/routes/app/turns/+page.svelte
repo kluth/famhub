@@ -124,6 +124,11 @@
 				<span class="text-muted">Noch niemand in der Reihe.</span>
 			{/if}
 			{#if next}<span class="basis-full text-sm text-muted">danach {next.displayName}</span>{/if}
+			{#if turn.skipped.length}
+				<span class="basis-full text-sm text-muted" data-testid="turn-skipped">
+					{turn.skipped.map((id) => person(id)?.displayName ?? '').join(', ')} fehlt heute – übersprungen
+				</span>
+			{/if}
 		</p>
 		{#if at === turn.id}{@render feedback()}{/if}
 		<div

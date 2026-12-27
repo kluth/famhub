@@ -3,7 +3,7 @@
  * Impfungen und die Infos für den Babysitter.
  */
 import { DWD_POLLEN_URL } from '$app/env/private';
-import { and, asc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	checkups,
@@ -403,7 +403,13 @@ export function listContacts(familyId: string) {
 	return db
 		.select()
 		.from(healthContacts)
-		.where(eq(healthContacts.familyId, familyId))
+		.where(
+			and(
+				eq(healthContacts.familyId, familyId),
+				// Kontakte je Kind (Schule, Hort, Verein) gehören zur Krank-Hilfe
+				inArray(healthContacts.kind, Object.keys(CONTACT_KINDS))
+			)
+		)
 		.orderBy(asc(healthContacts.position), asc(healthContacts.createdAt));
 }
 

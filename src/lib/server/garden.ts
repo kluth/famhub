@@ -1,6 +1,8 @@
 /** Gewohnheits-Garten: wie weit ist jede Gewohnheit je Kind gewachsen? */
 import { and, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { db } from './db/index.js';
+import { listAbsences } from './escort.js';
+import { absentDays } from '#lib/absence.js';
 import { choreCompletions, chores, habitPlants, members, type Chore } from './db/schema.js';
 import { publish } from './events.js';
 import { notify } from './notify.js';
@@ -62,7 +64,7 @@ export async function garden(familyId: string, today: string, choreId?: string):
 	const list = await habitChores(familyId, choreId);
 	if (list.length === 0) return [];
 	const ids = list.map((c) => c.id);
-	const [done, blooms] = await Promise.all([
+	const [done, blooms, away] = await Promise.all([
 		db
 			.select({
 				choreId: choreCompletions.choreId,
@@ -80,7 +82,8 @@ export async function garden(familyId: string, today: string, choreId?: string):
 		db
 			.select()
 			.from(habitPlants)
-			.where(and(eq(habitPlants.familyId, familyId), inArray(habitPlants.choreId, ids)))
+			.where(and(eq(habitPlants.familyId, familyId), inArray(habitPlants.choreId, ids))),
+		listAbsences(familyId, addDays(today, -MAX_HISTORY_DAYS), today)
 	]);
 	const plants: Plant[] = [];
 	for (const chore of list) {
@@ -90,7 +93,8 @@ export async function garden(familyId: string, today: string, choreId?: string):
 			);
 			const row = blooms.find((b) => b.choreId === chore.id && b.memberId === memberId);
 			const since = row?.since ?? chore.habitSince ?? today;
-			const g = growth(chore, since, today, days);
+			const paused = absentDays(away, memberId, addDays(today, -MAX_HISTORY_DAYS), today);
+			const g = growth(chore, since, today, days, paused);
 			const bloom = row?.bloomedOn ? row : null;
 			const stage = bloom ? 'bloom' : g.stage;
 			plants.push({
