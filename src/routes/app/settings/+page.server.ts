@@ -86,6 +86,22 @@ async function loadElevenVoices(family: Family) {
 
 const VOICE_ID = /^[\w-]{1,64}$/;
 
+/**
+ * Wie viele Ferienzeiträume liegen fürs Bundesland vor? Das Bundesland frisch lesen: direkt nach
+ * dem Speichern trägt die Anfrage noch den alten Stand der Familie.
+ */
+async function holidayStatus(familyId: string) {
+	const [row] = await db
+		.select({ state: families.state })
+		.from(families)
+		.where(eq(families.id, familyId));
+	if (!row?.state) return null;
+	return {
+		count: (await schoolHolidaysFor(row.state)).length,
+		fetchedAt: (await holidaysFetchedAt(row.state))?.toISOString() ?? null
+	};
+}
+
 export const load: PageServerLoad = async (event) => {
 	const { member, family } = requireFamilyMember(event);
 	const parent = member.role === 'parent';
@@ -94,13 +110,7 @@ export const load: PageServerLoad = async (event) => {
 		// sonst stünde die erste Zone der Liste da und würde beim Speichern übernommen.
 		timezones: TIMEZONES.has(family.timezone) ? [...TIMEZONES] : [family.timezone, ...TIMEZONES],
 		states: STATES,
-		holidays:
-			parent && family.state
-				? {
-						count: (await schoolHolidaysFor(family.state)).length,
-						fetchedAt: (await holidaysFetchedAt(family.state))?.toISOString() ?? null
-					}
-				: null,
+		holidays: parent ? await holidayStatus(family.id) : null,
 		/** Whisper-Dienst für die Sprachsteuerung (nur für Eltern interessant) */
 		stt: parent ? await sttStatus() : null,
 		/** Spracherkennung und -ausgabe; der Schlüssel selbst verlässt den Server nie */
