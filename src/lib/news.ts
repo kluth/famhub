@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-28',
+		title: 'Durchsicht: Geburtstag, Aufräumen, Zeitumstellung',
+		text: 'Unter Mehr → Durchsicht schlägt FamHub rund um jeden Geburtstag vor, was mitwachsen sollte – etwa eine spätere Schlafenszeit. Einmal im Monat stehen dort Aufgaben und Belohnungen, die lange nicht genutzt wurden: behalten oder archivieren. In der Abendroutine lässt sich die Zeitumstellung vorbereiten, und Mitbringregeln wie Stundenplan können „ab“ einem Datum gelten.',
+		href: '/app/durchsicht'
+	},
+	{
+		date: '2026-12-28',
 		title: 'Stundenplan ohne WebUntis, Hort und neues Schuljahr',
 		text: 'Unter Mehr → Stundenplan lässt sich der Plan jetzt auch von Hand eintragen, samt Hortzeiten – er wirkt wie ein WebUntis-Plan auf Losgehzeit und Mitbringliste. Liefert WebUntis plötzlich keine Stunden mehr, sagt FamHub Bescheid. Und vier Wochen vor dem ersten Schultag gibt es eine kurze Liste je Kind.',
 		href: '/app/school'

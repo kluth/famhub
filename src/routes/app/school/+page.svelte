@@ -36,10 +36,17 @@
 	const current = $derived(linked.find((l) => l.memberId === shown) ?? linked[0] ?? null);
 	const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
 	/** Hort je Wochentag für das gezeigte Kind */
+	const shortDay = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.`;
 	const care = $derived(
 		current
 			? data.timetable
-					.filter((e) => e.kind === 'care' && e.memberId === current.memberId)
+					.filter(
+						(e) =>
+							e.kind === 'care' &&
+							e.memberId === current.memberId &&
+							(!e.validUntil || e.validUntil >= data.days[0]) &&
+							(!e.validFrom || e.validFrom <= data.days[4])
+					)
 					.map((e) => `${WD[e.weekday - 1]} ${e.start}–${e.end}`)
 			: []
 	);
@@ -337,6 +344,20 @@
 					</label>
 				{/if}
 			</div>
+			<div class="grid grid-cols-2 gap-3">
+				<label>
+					<span class="label">Gültig ab (optional)</span>
+					<input class="input" type="date" name="validFrom" />
+				</label>
+				<label>
+					<span class="label">Gültig bis (optional)</span>
+					<input class="input" type="date" name="validUntil" />
+				</label>
+			</div>
+			<p class="-mt-1 text-xs text-muted">
+				Zum neuen Schuljahr: den neuen Plan „ab“ dem ersten Schultag eintragen, beim alten das „bis“
+				– dann wechselt er von selbst.
+			</p>
 			<button class="btn-primary w-full sm:w-auto sm:self-start">Eintragen</button>
 		</form>
 		{#each children.filter((c) => data.timetable.some((e) => e.memberId === c.id)) as c (c.id)}
@@ -346,7 +367,15 @@
 					<li class="flex items-center gap-2 py-1 text-sm">
 						<span class="w-8 font-semibold">{WD[e.weekday - 1]}</span>
 						<span class="tabular-nums">{e.start}–{e.end}</span>
-						<span class="grow">{e.kind === 'care' ? '🏡 ' : ''}{e.subject}</span>
+						<span class="grow">
+							{e.kind === 'care' ? '🏡 ' : ''}{e.subject}
+							{#if e.validFrom || e.validUntil}
+								<span class="text-xs text-muted">
+									{e.validFrom ? `ab ${shortDay(e.validFrom)}` : ''}
+									{e.validUntil ? `bis ${shortDay(e.validUntil)}` : ''}
+								</span>
+							{/if}
+						</span>
 						<form method="POST" action="?/removeEntry" {@attach enhanced(from('manual'))}>
 							<input type="hidden" name="id" value={e.id} />
 							<button

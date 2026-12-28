@@ -13,7 +13,7 @@ import {
 	type Family
 } from './db/schema.js';
 import { publish } from './events.js';
-import { FormError, raw, str } from './validation.js';
+import { FormError, parseValidity, raw, str } from './validation.js';
 import { eventsForDays, type EventItem } from './calendar.js';
 import { notify } from './notify.js';
 import type { Weather } from './weather.js';
@@ -189,7 +189,8 @@ export function parsePackRuleForm(form: FormData) {
 		throw new FormError('Bitte Wochentage wählen oder ein Stichwort aus dem Kalender angeben.');
 	}
 	const memberId = raw(form, 'memberId') || null;
-	return { item, icon, weekdays, keyword: keyword || null, memberId };
+	const { validFrom, validUntil } = parseValidity(form);
+	return { item, icon, weekdays, keyword: keyword || null, memberId, validFrom, validUntil };
 }
 
 export async function addPackRule(familyId: string, input: ReturnType<typeof parsePackRuleForm>) {

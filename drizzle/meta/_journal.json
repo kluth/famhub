@@ -393,6 +393,13 @@
       "when": 1798498253238,
       "tag": "0055_p15_stundenplan",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798499100616,
+      "tag": "0056_p15_gueltig",
+      "breakpoints": true
     }
   ]
 }

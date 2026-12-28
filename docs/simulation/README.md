@@ -228,7 +228,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - **Aufräum-Assistent** monatlich: Regeln, Aufgaben und Kontakte, die 8 Wochen nicht griffen, zum Archivieren vorschlagen (JA-03).
 - Zeitumstellung vorbereiten: Ampel und Schlafenszeit gleitend (FM-22, ON-04).
 
-> Stand: Aufgaben mit Rhythmus (alle N Tage, monatlich, jährlich), aktiven Monaten, „bis“-Datum, „bei Regen aussetzen“, „zuletzt erledigt“ und Projekten mit Fortschritt umgesetzt (SPEC Punkt 63). Stundenplan von Hand mit Hortzeiten, Untis-Wächter für leere Pläne und der Schuljahres-Assistent vier Wochen vor Schulbeginn folgten (SPEC Punkt 64). Frost zieht Reifenwechsel noch nicht vor; Prüfungen und Hausaufgaben aus Untis und der Plan per Foto fehlen noch.
+> Stand: Aufgaben mit Rhythmus (alle N Tage, monatlich, jährlich), aktiven Monaten, „bis“-Datum, „bei Regen aussetzen“, „zuletzt erledigt“ und Projekten mit Fortschritt umgesetzt (SPEC Punkt 63). Stundenplan von Hand mit Hortzeiten, Untis-Wächter für leere Pläne und der Schuljahres-Assistent vier Wochen vor Schulbeginn folgten (SPEC Punkt 64). Alters-Check zum Geburtstag, monatlicher Aufräum-Assistent, gleitende Zeitumstellung und „gültig ab/bis“ für Mitbringregeln und Stundenplan von Hand schließen den Rest (SPEC Punkt 65). Offen: Losgehzeiten, Bringen/Abholen und Haltestellen haben noch kein „gültig ab“ (sie gelten bis zur nächsten Änderung); Frost zieht Reifenwechsel noch nicht vor; Prüfungen und Hausaufgaben aus Untis und der Plan per Foto fehlen; der Aufräum-Assistent sieht noch keine Kontakte.
 
 ### P16 · Abwesende Erwachsene, Übergabe, verreist ★★★
 

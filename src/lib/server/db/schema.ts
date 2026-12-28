@@ -704,6 +704,9 @@ export const timetableEntries = pgTable(
 		subject: text('subject').notNull(),
 		/** lesson = Unterricht, care = Hort/Betreuung */
 		kind: text('kind').$type<'lesson' | 'care'>().notNull().default('lesson'),
+		/** Gültig ab/bis (YYYY-MM-DD), leer = immer */
+		validFrom: text('valid_from'),
+		validUntil: text('valid_until'),
 		createdAt: createdAt()
 	},
 	(t) => [index('timetable_entries_family_idx').on(t.familyId)]
@@ -1415,6 +1418,9 @@ export const packRules = pgTable(
 		/** 1 = Montag … 7 = Sonntag; leer bei Stichwort-Regeln = jeden Tag */
 		weekdays: integer('weekdays').array().notNull().default([]),
 		keyword: text('keyword'),
+		/** Gültig ab/bis (YYYY-MM-DD), leer = immer (P15) */
+		validFrom: text('valid_from'),
+		validUntil: text('valid_until'),
 		item: text('item').notNull(),
 		icon: text('icon').notNull(),
 		createdAt: createdAt()
@@ -2012,6 +2018,8 @@ export const eveningPlans = pgTable('evening_plans', {
 	holidayBedtime: text('holiday_bedtime'),
 	/** So viele Tage vor dem ersten Schultag gleiten die Zeiten zurück */
 	easeDays: integer('ease_days').notNull().default(3),
+	/** Zeitumstellung vorbereiten: drei Tage vorher in 15-Minuten-Schritten gleiten (P15) */
+	dstEase: boolean('dst_ease').notNull().default(false),
 	/** Punkte, wenn die ganze Abendroutine abgehakt ist (0: keine) */
 	points: integer('points').notNull().default(10),
 	updatedAt: tstz('updated_at').notNull().defaultNow()

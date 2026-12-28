@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	validOn,
 	badWeather,
 	eventPackItems,
 	announcement,
@@ -370,5 +371,31 @@ describe('Mitbringsel zur Termin-Erinnerung', () => {
 		// Termin ohne Person: Regeln gelten für alle
 		expect(eventPackItems('Tennis', [], rules)).toHaveLength(1);
 		expect(eventPackItems('Elternabend', [], rules)).toEqual([]);
+	});
+});
+
+describe('Gültig ab/bis (P15)', () => {
+	const rule = {
+		id: 'r',
+		memberId: null,
+		weekdays: [2],
+		keyword: null,
+		item: 'Badesachen',
+		icon: '🩱',
+		validFrom: '2027-08-16',
+		validUntil: '2028-07-01'
+	};
+	it('gilt nur im Zeitraum', () => {
+		expect(validOn(rule, '2027-08-10')).toBe(false);
+		expect(validOn(rule, '2027-08-17')).toBe(true);
+		expect(validOn({}, '2027-08-10')).toBe(true);
+		// Dienstag vor und nach dem Wechsel
+		expect(packList('2027-08-10', 'k', [rule], [], null)).toEqual([]);
+		expect(packList('2027-08-17', 'k', [rule], [], null).map((p) => p.item)).toEqual([
+			'Badesachen'
+		]);
+		expect(
+			eventPackItems('Schwimmen', [], [{ ...rule, keyword: 'Schwimmen' }], '2027-08-10')
+		).toEqual([]);
 	});
 });

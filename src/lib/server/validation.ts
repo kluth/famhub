@@ -84,3 +84,17 @@ export function raw(form: FormData, name: string): string {
 	const value = form.get(name);
 	return typeof value === 'string' ? value : '';
 }
+
+/** „Gültig ab/bis“ (P15): leer = immer; bis nicht vor ab */
+export function parseValidity(form: FormData) {
+	const validFrom = raw(form, 'validFrom') || null;
+	const validUntil = raw(form, 'validUntil') || null;
+	const DATE = /^\d{4}-\d{2}-\d{2}$/;
+	if ((validFrom && !DATE.test(validFrom)) || (validUntil && !DATE.test(validUntil))) {
+		throw new FormError('Bitte ein gültiges Datum.', 'validFrom');
+	}
+	if (validFrom && validUntil && validUntil < validFrom) {
+		throw new FormError('„Gültig bis“ liegt vor „gültig ab“.', 'validFrom');
+	}
+	return { validFrom, validUntil };
+}

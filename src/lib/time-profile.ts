@@ -19,6 +19,8 @@ export type TimeProfile = {
 	holidayBedtime: string | null;
 	/** So viele Tage vor dem ersten Schultag gleiten die Zeiten zurück (0: aus) */
 	easeDays: number;
+	/** Zeitumstellung vorbereiten (P15): Zeitzone der Familie, null = aus */
+	dstZone?: string | null;
 };
 
 export type TimeException = { day: string; which: 'wake' | 'bed'; time: string };
@@ -53,6 +55,53 @@ function exceptionFor(list: TimeException[], day: string, which: TimeException['
 	return list.find((e) => e.day === day && e.which === which)?.time ?? null;
 }
 
+// ---------------------------------------------------------------------------
+// Zeitumstellung (P15): drei Tage vorher in 15-Minuten-Schritten gleiten
+
+export const DST_EASE_DAYS = 3;
+const DST_STEP = 15;
+
+/** UTC-Abstand der Zeitzone in Minuten, mittags an `day` */
+export function utcOffset(day: string, timeZone: string): number {
+	const at = new Date(`${day}T12:00:00Z`);
+	const local = new Intl.DateTimeFormat('en-US', {
+		timeZone,
+		hourCycle: 'h23',
+		hour: '2-digit',
+		minute: '2-digit'
+	}).format(at);
+	return toMin(local) - 12 * 60;
+}
+
+/**
+ * Wie viele Minuten der Körper an `day` schon „vorgestellt“ sein soll: vor der Sommerzeit
+ * früher (−15, −30, −45, am Umstellungstag −60), vor der Winterzeit später (+15 … +60).
+ * null: keine Umstellung in Sicht.
+ */
+export function dstLead(day: string, timeZone: string): number | null {
+	for (let n = 0; n <= DST_EASE_DAYS; n++) {
+		const before = utcOffset(addDays(day, n - 1), timeZone);
+		const after = utcOffset(addDays(day, n), timeZone);
+		if (before === after) continue;
+		const sign = after > before ? -1 : 1;
+		return sign * DST_STEP * (DST_EASE_DAYS + 1 - n);
+	}
+	return null;
+}
+
+/** Verschiebung der Aufstehzeit an `day` (am Umstellungstag selbst gilt die neue Uhr) */
+export function dstWakeShift(day: string, timeZone: string): number {
+	const lead = dstLead(day, timeZone);
+	return lead === null || Math.abs(lead) >= DST_STEP * (DST_EASE_DAYS + 1) ? 0 : lead;
+}
+
+/** Verschiebung der Schlafenszeit am Abend von `day`: richtet sich nach dem nächsten Morgen */
+export function dstBedShift(day: string, timeZone: string): number {
+	return dstLead(addDays(day, 1), timeZone) ?? 0;
+}
+
+const shift = (time: string, minutes: number) => (minutes ? toHm(toMin(time) + minutes) : time);
+
 /** Aufstehzeit an `day` ('' = keine Ampel) */
 export function wakeOn(
 	p: TimeProfile,
@@ -62,6 +111,11 @@ export function wakeOn(
 ): string {
 	const own = exceptionFor(exceptions, day, 'wake');
 	if (own) return own;
+	const time = plannedWake(p, day, kindOf);
+	return time && p.dstZone ? shift(time, dstWakeShift(day, p.dstZone)) : time;
+}
+
+function plannedWake(p: TimeProfile, day: string, kindOf: (day: string) => DayKind): string {
 	const kind = kindOf(day);
 	if (kind === 'sick') return '';
 	const wd = isoWeekday(day);
@@ -86,6 +140,15 @@ export function bedtimeOn(
 ): string | null {
 	const own = exceptionFor(exceptions, day, 'bed');
 	if (own) return own;
+	const time = plannedBedtime(p, day, kindOf);
+	return time && p.dstZone ? shift(time, dstBedShift(day, p.dstZone)) : time;
+}
+
+function plannedBedtime(
+	p: TimeProfile,
+	day: string,
+	kindOf: (day: string) => DayKind
+): string | null {
 	if (!p.bedtime) return null;
 	const tomorrow = addDays(day, 1);
 	if (kindOf(tomorrow) !== 'free' || !p.holidayBedtime) return p.bedtime;

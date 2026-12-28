@@ -177,7 +177,7 @@ function eventItems(input: FocusInput, nowMin: number): FocusItem[] {
 		const rank = upcomingRank++;
 		const score = (until <= 60 ? 92 : until <= 180 ? 66 : 46) - rank * 8;
 		// Kurz vorher: was mit muss (auch für Erwachsene – „Tennis“ → Schläger)
-		const pack = until <= 60 ? eventPackItems(e.title, who(e), input.packRules ?? []) : [];
+		const pack = until <= 60 ? eventPackItems(e.title, who(e), input.packRules ?? [], today) : [];
 		const things = pack.map((p) => `${p.icon} ${p.item}`).join(', ');
 		out.push({
 			...base(e),

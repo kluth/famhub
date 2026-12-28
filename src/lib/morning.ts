@@ -17,7 +17,20 @@ export type PackRuleLike = {
 	keyword: string | null;
 	item: string;
 	icon: string;
+	/** Gültig ab/bis (YYYY-MM-DD, P15) – z. B. „ab dem neuen Schuljahr dienstags Schwimmen“ */
+	validFrom?: string | null;
+	validUntil?: string | null;
 };
+
+/** Gilt ein Plan-Eintrag an `date`? (ohne Grenzen: immer) */
+export function validOn(
+	entry: { validFrom?: string | null; validUntil?: string | null },
+	date: string
+): boolean {
+	return (
+		(!entry.validFrom || entry.validFrom <= date) && (!entry.validUntil || date <= entry.validUntil)
+	);
+}
 
 /** Ein Termin des Kindes am Tag (Uhrzeit lokal, HH:MM; ganztägig ohne Uhrzeit) */
 export type MorningEvent = { title: string; allDay: boolean; start: string | null };
@@ -305,6 +318,7 @@ export function packList(
 	}
 	for (const rule of rules) {
 		if (rule.memberId && rule.memberId !== memberId) continue;
+		if (!validOn(rule, date)) continue;
 		if (rule.keyword) {
 			if (rule.weekdays.length && !rule.weekdays.includes(weekday)) continue;
 			const event = events.find((e) => matchesKeyword(e.title, rule.keyword!));
@@ -326,11 +340,14 @@ export function packList(
 export function eventPackItems(
 	title: string,
 	memberIds: string[],
-	rules: PackRuleLike[]
+	rules: PackRuleLike[],
+	/** Tag des Termins: Regeln mit „gültig ab/bis“ nur in ihrem Zeitraum */
+	date: string | null = null
 ): { icon: string; item: string }[] {
 	const seen = new Set<string>();
 	return rules.flatMap((r) => {
 		if (!r.keyword || !matchesKeyword(title, r.keyword)) return [];
+		if (date && !validOn(r, date)) return [];
 		if (r.memberId && memberIds.length && !memberIds.includes(r.memberId)) return [];
 		const id = fold(r.item);
 		if (seen.has(id)) return [];

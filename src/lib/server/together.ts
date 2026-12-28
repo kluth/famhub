@@ -785,7 +785,12 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 		throw new FormError(`Eingewöhnung zwischen 0 und ${MAX_EASE_DAYS} Tagen.`, 'easeDays');
 	}
 	const holiday = form.has('holidayWake')
-		? { holidayWake, holidayBedtime, ...(easeDays === undefined ? {} : { easeDays }) }
+		? {
+				holidayWake,
+				holidayBedtime,
+				dstEase: form.has('dstEase'),
+				...(easeDays === undefined ? {} : { easeDays })
+			}
 		: {};
 	const steps: MorningStep[] = raw(form, 'steps')
 		.split('\n')

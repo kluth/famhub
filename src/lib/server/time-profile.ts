@@ -117,7 +117,8 @@ export async function timeProfiles(family: FamilyRef, now = new Date()) {
 			holidayWake: plan?.holidayWake ?? null,
 			bedtime: kid.bedtime,
 			holidayBedtime: plan?.holidayBedtime ?? null,
-			easeDays: plan?.easeDays ?? 0
+			easeDays: plan?.easeDays ?? 0,
+			dstZone: plan?.dstEase ? family.timezone : null
 		};
 		const own = exceptions.filter((e) => e.memberId === kid.id);
 		const valid = own.filter((e) => e.approvedBy).map(toException);

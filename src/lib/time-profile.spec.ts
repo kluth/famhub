@@ -3,6 +3,9 @@ import {
 	between,
 	bedtimeOn,
 	dayKind,
+	dstBedShift,
+	dstLead,
+	dstWakeShift,
 	effectiveWakeTimes,
 	nextSchoolIn,
 	wakeOn,
@@ -105,5 +108,41 @@ describe('Zeitprofile (P8)', () => {
 			'08:00',
 			'08:00'
 		]);
+	});
+});
+
+describe('Zeitumstellung gleitend (P15)', () => {
+	const tz = 'Europe/Berlin';
+	// 2027: Sommerzeit am 28.3., Winterzeit am 31.10.
+	it('erkennt die Umstellung und rechnet die Schritte', () => {
+		expect(dstLead('2027-03-24', tz)).toBeNull();
+		expect(dstLead('2027-03-25', tz)).toBe(-15);
+		expect(dstLead('2027-03-27', tz)).toBe(-45);
+		expect(dstLead('2027-03-28', tz)).toBe(-60);
+		expect(dstLead('2027-10-30', tz)).toBe(45);
+		expect(dstWakeShift('2027-03-28', tz)).toBe(0);
+		expect(dstBedShift('2027-03-27', tz)).toBe(-60);
+	});
+
+	it('verschiebt Ampel und Schlafenszeit nur mit Einstellung', () => {
+		const p = {
+			wakeTimes: ['06:30', '06:30', '06:30', '06:30', '06:30', '08:00', '08:00'],
+			holidayWake: null,
+			bedtime: '19:30',
+			holidayBedtime: null,
+			easeDays: 0
+		};
+		const kind = () => 'school' as const;
+		// Freitag, 26.3.2027: zwei Tage vor der Umstellung
+		expect(wakeOn(p, '2027-03-26', kind)).toBe('06:30');
+		expect(wakeOn({ ...p, dstZone: tz }, '2027-03-26', kind)).toBe('06:00');
+		expect(bedtimeOn({ ...p, dstZone: tz }, '2027-03-27', kind)).toBe('18:30');
+		expect(wakeOn({ ...p, dstZone: tz }, '2027-03-28', kind)).toBe('08:00');
+		// Ausnahmen bleiben, wie sie sind
+		expect(
+			wakeOn({ ...p, dstZone: tz }, '2027-03-26', kind, [
+				{ day: '2027-03-26', which: 'wake', time: '07:00' }
+			])
+		).toBe('07:00');
 	});
 });

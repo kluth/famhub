@@ -169,13 +169,14 @@ test('Medikament: eintragen, Erinnerung mit „Gegeben“, am Tablet abhaken', a
 	// Ohne Anmeldung: nur „Medizin um …“ – kein Mittel, keine Person (es könnte Besuch da sein)
 	const doseFocus = focusItem(tablet, `dose:${medId}:${soon}`);
 	await expect(doseFocus).toContainText(`Medizin`);
-	await expect(doseFocus).toContainText(`um ${soon}`);
+	// Kurz nach Mitternacht stehen zwei Dosen in einer Zeile („um 00:00, 00:21“)
+	await expect(doseFocus).toContainText(soon);
 	await expect(doseFocus).not.toContainText('Amoxicillin');
 	await expect(doseFocus).not.toContainText('Lina');
 	// Auch im Schnellzugriff unten rechts – ein Tipp führt zu Gesundheit
 	await tablet.getByTestId('quick-fab').click();
 	const quick = tablet.getByTestId('quick-doses');
-	await expect(quick).toContainText(`um ${soon}`);
+	await expect(quick).toContainText(soon);
 	await expect(quick).not.toContainText('Amoxicillin');
 	await quick.click();
 	await expect(tablet).toHaveURL(/\/kiosk\/health$/);

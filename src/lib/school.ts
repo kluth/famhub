@@ -256,7 +256,13 @@ export type TimetableEntry = {
 	end: string;
 	subject: string;
 	kind: 'lesson' | 'care';
+	/** Gültig ab/bis (YYYY-MM-DD): neuer Plan zum neuen Schuljahr */
+	validFrom?: string | null;
+	validUntil?: string | null;
 };
+
+const within = (e: { validFrom?: string | null; validUntil?: string | null }, day: string) =>
+	(!e.validFrom || e.validFrom <= day) && (!e.validUntil || day <= e.validUntil);
 
 /** Stunden aus dem Plan von Hand für einen Zeitraum – an freien Tagen (Ferien, Feiertag) keine */
 export function manualLessons(
@@ -269,7 +275,7 @@ export function manualLessons(
 		if (isFree(day)) continue;
 		const weekday = ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 		for (const e of entries) {
-			if (e.kind !== 'lesson' || e.weekday !== weekday) continue;
+			if (e.kind !== 'lesson' || e.weekday !== weekday || !within(e, day)) continue;
 			out.push({
 				memberId: e.memberId,
 				key: `manual:${e.id}`,
@@ -290,9 +296,20 @@ export function manualLessons(
 }
 
 /** Hort/Betreuung an einem Wochentag: „Hort bis 16:00“ */
-export function careOn(entries: TimetableEntry[], memberId: string, weekday: number) {
+export function careOn(
+	entries: TimetableEntry[],
+	memberId: string,
+	weekday: number,
+	day: string | null = null
+) {
 	return entries
-		.filter((e) => e.kind === 'care' && e.memberId === memberId && e.weekday === weekday)
+		.filter(
+			(e) =>
+				e.kind === 'care' &&
+				e.memberId === memberId &&
+				e.weekday === weekday &&
+				(!day || within(e, day))
+		)
 		.sort((a, b) => a.start.localeCompare(b.start));
 }
 

@@ -282,6 +282,22 @@
 				Die letzten Ferientage rücken Aufstehen und Schlafenszeit schrittweise an die Schulzeiten
 				heran. 0 heißt: am letzten Ferientag direkt umstellen.
 			</p>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="dstEase"
+					class="mt-1 size-5 accent-accent"
+					checked={child.dstEase}
+					disabled={!isParent}
+				/>
+				<span>
+					<span class="block font-semibold">🕰️ Zeitumstellung vorbereiten</span>
+					<span class="block text-sm text-muted">
+						Drei Tage vorher rücken Ampel und Schlafenszeit in 15-Minuten-Schritten in Richtung der
+						neuen Uhrzeit – im Frühjahr früher, im Herbst später.
+					</span>
+				</span>
+			</label>
 		</fieldset>
 
 		{#if at === child.id}{@render feedback([

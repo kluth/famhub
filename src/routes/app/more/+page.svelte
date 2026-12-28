@@ -14,6 +14,7 @@
 	import Images from '@lucide/svelte/icons/images';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import History from '@lucide/svelte/icons/history';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -152,6 +153,13 @@
 					icon: ScrollText,
 					hint: 'Süßes, Medien, Bettzeit – und die Strichliste',
 					keys: 'regel regeln regelbuch strichliste'
+				},
+				{
+					href: '/app/durchsicht',
+					label: 'Durchsicht',
+					icon: ListChecks,
+					hint: 'Alters-Check zum Geburtstag, Ungenutztes aufräumen',
+					keys: 'aufräumen archiv alter geburtstag schlafenszeit monat'
 				},
 				{
 					href: '/app/rueckblick',

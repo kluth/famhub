@@ -15,6 +15,7 @@ import { sendSchoolStart, sendTreeChores } from './time-profile.js';
 import { sendWarningNotices } from './warnings.js';
 import { sendCommuteNotices } from './departures.js';
 import { sendSchoolYearNotices } from './timetable.js';
+import { sendReviewNotices } from './review.js';
 import { listPackRules, sendPackNotices } from './morning.js';
 import { eventPackItems, joinList } from '#lib/morning.js';
 import { sendDeadlineReminders } from './deadlines.js';
@@ -101,7 +102,12 @@ export async function sendDueReminders(now = new Date()) {
 					? [calendarMemberId]
 					: undefined;
 		const text = reminderText({ ...event, writable }, now, timezone);
-		const pack = eventPackItems(event.title, memberIds ?? [], rules.get(event.familyId) ?? []);
+		const pack = eventPackItems(
+			event.title,
+			memberIds ?? [],
+			rules.get(event.familyId) ?? [],
+			new Intl.DateTimeFormat('sv-SE', { timeZone: timezone }).format(event.startAt)
+		);
 		if (pack.length) {
 			text.body += ` · Denk an: ${joinList(pack.map((p) => `${p.icon} ${p.item}`))}`;
 		}
@@ -133,6 +139,7 @@ export function startReminders() {
 		sendSchoolYearNotices().catch((e: unknown) =>
 			console.error('Schuljahres-Hinweis fehlgeschlagen', e)
 		);
+		sendReviewNotices().catch((e: unknown) => console.error('Durchsicht fehlgeschlagen', e));
 		sendPackNotices().catch((e: unknown) => console.error('Mitbring-Hinweis fehlgeschlagen', e));
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));

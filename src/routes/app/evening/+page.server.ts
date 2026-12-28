@@ -44,7 +44,8 @@ export const load: PageServerLoad = async (event) => {
 				wakeTimes: plan?.wakeTimes ?? Array(7).fill(''),
 				holidayWake: plan?.holidayWake ?? '',
 				holidayBedtime: plan?.holidayBedtime ?? '',
-				easeDays: plan?.easeDays ?? 3
+				easeDays: plan?.easeDays ?? 3,
+				dstEase: plan?.dstEase ?? false
 			};
 		}),
 		exceptions: exceptions

@@ -342,13 +342,15 @@ export const load: PageServerLoad = async (event) => {
 		/** Stichwort-Regeln der Mitbringliste – für „Gleich: Schwimmkurs · Denk an Badesachen“ */
 		packRules: (await listPackRules(family.id))
 			.filter((r) => r.keyword)
-			.map(({ id, memberId, weekdays, keyword, item, icon }) => ({
+			.map(({ id, memberId, weekdays, keyword, item, icon, validFrom, validUntil }) => ({
 				id,
 				memberId,
 				weekdays,
 				keyword,
 				item,
-				icon
+				icon,
+				validFrom,
+				validUntil
 			}))
 	};
 };

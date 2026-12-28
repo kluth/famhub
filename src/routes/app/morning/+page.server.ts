@@ -43,13 +43,15 @@ export const load: PageServerLoad = async (event) => {
 			.map(publicMember)
 			.sort((a, b) => (a.role === b.role ? 0 : a.role === 'child' ? -1 : 1)),
 		plans,
-		rules: rules.map(({ id, memberId, weekdays, keyword, item, icon }) => ({
+		rules: rules.map(({ id, memberId, weekdays, keyword, item, icon, validFrom, validUntil }) => ({
 			id,
 			memberId,
 			weekdays,
 			keyword,
 			item,
-			icon
+			icon,
+			validFrom,
+			validUntil
 		})),
 		items: items.map(({ id, memberId, day, item, icon }) => ({ id, memberId, day, item, icon })),
 		today,

@@ -99,10 +99,17 @@
 
 	function describeRule(rule: (typeof data.rules)[number]) {
 		const days = rule.weekdays.map((d) => WEEKDAYS[d - 1].short).join(', ');
-		if (rule.keyword) {
-			return `Termin oder Fach enthält „${rule.keyword}“${days ? ` (nur ${days})` : ''}`;
-		}
-		return days;
+		const base = rule.keyword
+			? `Termin oder Fach enthält „${rule.keyword}“${days ? ` (nur ${days})` : ''}`
+			: days;
+		const dm = (d: string) => `${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}`;
+		const range = [
+			rule.validFrom ? `ab ${dm(rule.validFrom)}` : '',
+			rule.validUntil ? `bis ${dm(rule.validUntil)}` : ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		return range ? `${base} · ${range}` : base;
 	}
 </script>
 
@@ -308,7 +315,19 @@
 			{#if ruleMode === 'keyword'}
 				<p class="text-sm text-muted">Ohne Wochentag gilt das Stichwort an jedem Tag.</p>
 			{/if}
-			{#if at === 'pack'}{@render feedback(['day'])}{/if}
+			{#if ruleMode !== 'day'}
+				<div class="grid grid-cols-2 gap-3">
+					<div>
+						<label class="label" for="rule-from">Gültig ab (optional)</label>
+						<input class="input" id="rule-from" name="validFrom" type="date" />
+					</div>
+					<div>
+						<label class="label" for="rule-until">Gültig bis (optional)</label>
+						<input class="input" id="rule-until" name="validUntil" type="date" />
+					</div>
+				</div>
+			{/if}
+			{#if at === 'pack'}{@render feedback(['day', 'validFrom'])}{/if}
 			<button class="btn-primary"><Plus class="size-4" aria-hidden="true" />Hinzufügen</button>
 		</form>
 	{/if}

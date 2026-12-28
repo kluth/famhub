@@ -19,7 +19,7 @@ import { schoolHolidaysFor } from './holidays.js';
 import { notify } from './notify.js';
 import { publish } from './events.js';
 import { todayFor } from './today.js';
-import { FormError, raw } from './validation.js';
+import { FormError, parseValidity, raw } from './validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { holidayName, schoolHolidayOn } from '#lib/holidays.js';
 import {
@@ -48,7 +48,9 @@ export async function listTimetable(familyId: string): Promise<TimetableEntry[]>
 		start: r.start,
 		end: r.end,
 		subject: r.subject,
-		kind: r.kind === 'care' ? 'care' : 'lesson'
+		kind: r.kind === 'care' ? 'care' : 'lesson',
+		validFrom: r.validFrom,
+		validUntil: r.validUntil
 	}));
 }
 
@@ -110,15 +112,24 @@ export async function addTimetableEntry(familyId: string, form: FormData) {
 	}
 	const subject = (raw(form, 'subject').trim() || (kind === 'care' ? 'Hort' : '')).slice(0, 40);
 	if (!subject) throw new FormError('Welches Fach?', 'subject');
+	const { validFrom, validUntil } = parseValidity(form);
 	const existing = (await listTimetable(familyId)).filter((e) => e.memberId === memberId);
 	if (existing.length + weekdays.length > MAX_ENTRIES_PER_CHILD) {
 		throw new FormError('Der Plan ist voll – bitte erst alte Zeilen löschen.');
 	}
-	await db
-		.insert(timetableEntries)
-		.values(
-			weekdays.map((weekday) => ({ familyId, memberId, weekday, start, end, subject, kind }))
-		);
+	await db.insert(timetableEntries).values(
+		weekdays.map((weekday) => ({
+			familyId,
+			memberId,
+			weekday,
+			start,
+			end,
+			subject,
+			kind,
+			validFrom,
+			validUntil
+		}))
+	);
 	publish(familyId, 'travel');
 	return weekdays.length;
 }
