@@ -65,8 +65,8 @@ import { listTurns } from '../turns.js';
 import { dosesToday, giveDose } from '../health.js';
 import { addSymptom, spokenSummary, symptomLog } from '../symptoms.js';
 import { formatTemperature } from '#lib/health.js';
-import { addAbsenceDays, endAbsence } from '../escort.js';
-import type { AbsenceReason } from '#lib/escort.js';
+import { addAbsenceDays, endAbsence, listAbsences } from '../escort.js';
+import { whereIsText, type AbsenceReason } from '#lib/escort.js';
 import { openJar } from '../jar.js';
 import { jarSentence } from '#lib/motivation/jar.js';
 import { turnSentence } from '#lib/motivation/turns.js';
@@ -254,6 +254,7 @@ async function record(
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
+	'whereis',
 	'company',
 	'camera',
 	'privacy',
@@ -866,6 +867,34 @@ async function runIntent(
 			if (!to) return reply('Du machst beim Wichteln gerade nicht mit.');
 			return reply(`Psst, ${me.displayName}: Du beschenkst ${to.displayName}.`);
 		}
+		case 'whereis': {
+			const away = await listAbsences(family.id, today, today);
+			const parents = ctx.members.filter((m) => m.role === 'parent');
+			let target = intent.memberId
+				? (ctx.members.find((m) => m.id === intent.memberId) ?? null)
+				: null;
+			if (!target && intent.word) {
+				const word = intent.word;
+				const named = parents.filter((p) => p.displayName.toLowerCase().includes(word));
+				const gone = parents.filter((p) => away.some((a) => a.memberId === p.id));
+				target = named.length === 1 ? named[0] : gone.length === 1 ? gone[0] : null;
+			}
+			const spoken = intent.word
+				? intent.word === 'mama'
+					? 'Mama'
+					: 'Papa'
+				: (target?.displayName ?? '');
+			if (!target) {
+				return reply(
+					`Heute ist niemand als unterwegs eingetragen${spoken ? ` – ${spoken} ist bestimmt bald da` : ''}.`
+				);
+			}
+			const absence = away.find((a) => a.memberId === target.id) ?? null;
+			return reply(
+				whereIsText(spoken, absence, today) ??
+					`${spoken} ist heute nicht als unterwegs eingetragen.`
+			);
+		}
 		case 'gifts.missing': {
 			const parent = ctx.voiceSpeaker?.role === 'parent' ? ctx.voiceSpeaker : ctx.activeMember;
 			if (!parent || !mayActByVoice(parent, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)) {
@@ -1223,7 +1252,8 @@ const REASON_WORDS: Record<AbsenceReason, string> = {
 	sick: 'krank',
 	vacation: 'im Urlaub',
 	closed: 'Kita oder Schule zu',
-	off: 'frei'
+	off: 'frei',
+	away: 'unterwegs'
 };
 
 /** Wer am Tablet für die Eltern spricht: erkannte Stimme, angemeldete Person oder Genannte */

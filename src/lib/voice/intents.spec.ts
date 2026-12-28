@@ -629,3 +629,25 @@ describe('Mitbringliste per Sprache (P8)', () => {
 		expect(parse('Was soll ich mit dem Rest machen?').intent.kind).not.toBe('pack.query');
 	});
 });
+
+describe('Wo ist Mama? (P16)', () => {
+	it('fragt nach einer Person oder nach Mama/Papa', () => {
+		expect(parse('Wo ist Mama?').intent).toEqual({
+			kind: 'whereis',
+			memberId: 'mama',
+			word: 'mama'
+		});
+		expect(parse('Wann kommt Papa wieder?').intent).toEqual({
+			kind: 'whereis',
+			memberId: null,
+			word: 'papa'
+		});
+		expect(parse('Wo ist Oma Gisela?').intent).toEqual({
+			kind: 'whereis',
+			memberId: 'oma',
+			word: null
+		});
+		expect(parse('Wann kommt Paul nach Hause?').intent.kind).toBe('whereis');
+		expect(parse('Wo ist mein Paket?').intent.kind).not.toBe('whereis');
+	});
+});

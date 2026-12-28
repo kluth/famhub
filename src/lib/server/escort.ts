@@ -22,9 +22,12 @@ import { addDays } from '#lib/chores/schedule.js';
 import { hourIn } from '#lib/time.js';
 import { holidayName, schoolHolidayOn, type SchoolHoliday } from '#lib/holidays.js';
 import {
+	ADULT_REASONS,
 	ESCORT_KINDS,
 	TIME,
 	absentOn,
+	awayNotice,
+	slotsOf,
 	askNotice,
 	escortDay,
 	escortGaps,
@@ -236,12 +239,15 @@ export async function addAbsence(
 	const fromDay = raw(form, 'from');
 	const toDay = raw(form, 'to') || fromDay;
 	const reason = raw(form, 'reason');
-	if (!UUID.test(childId)) throw new FormError('Bitte ein Kind wählen.', 'memberId');
+	if (!UUID.test(childId)) throw new FormError('Bitte wählen, wer ausfällt.', 'memberId');
 	const [child] = await db
 		.select({ id: members.id, role: members.role, displayName: members.displayName })
 		.from(members)
 		.where(and(eq(members.id, childId), eq(members.familyId, family.id)));
-	if (!child || child.role !== 'child') throw new FormError('Bitte ein Kind wählen.', 'memberId');
+	if (!child || child.role === 'guest') {
+		throw new FormError('Bitte wählen, wer ausfällt.', 'memberId');
+	}
+	const adult = child.role === 'parent';
 	if (!DATE.test(fromDay)) throw new FormError('Bitte ein Datum angeben.', 'from');
 	if (!DATE.test(toDay) || toDay < fromDay) {
 		throw new FormError('„Bis“ muss nach „von“ liegen.', 'to');
@@ -254,7 +260,21 @@ export async function addAbsence(
 	if (toDay > addDays(fromDay, MAX_ABSENCE_DAYS - 1)) {
 		throw new FormError(`Höchstens ${MAX_ABSENCE_DAYS} Tage am Stück.`, 'to');
 	}
-	if (!isAbsenceReason(reason)) throw new FormError('Bitte einen Grund wählen.', 'reason');
+	if (
+		!isAbsenceReason(reason) ||
+		(adult && !(ADULT_REASONS as readonly string[]).includes(reason))
+	) {
+		throw new FormError('Bitte einen Grund wählen.', 'reason');
+	}
+	// Erwachsene (P16): Notiz und wer übernimmt
+	const note = adult ? raw(form, 'note').trim().slice(0, 60) || null : null;
+	let standInId: string | null = null;
+	if (adult && raw(form, 'standInId')) {
+		standInId = raw(form, 'standInId');
+		if (standInId === child.id || !(await familyMemberIds(family.id)).has(standInId)) {
+			throw new FormError('Bitte jemand anderen wählen.', 'standInId');
+		}
+	}
 	const [row] = await db
 		.insert(absences)
 		.values({
@@ -263,11 +283,22 @@ export async function addAbsence(
 			fromDay,
 			toDay,
 			reason,
+			note,
+			standInId,
 			createdBy: actor.id
 		})
 		.returning({ id: absences.id });
 	publish(family.id, 'morning');
-	if (reason === 'sick' && toDay >= today) {
+	if (adult && toDay >= today) {
+		await coverForAdult(family, child, {
+			id: row.id,
+			fromDay: fromDay > today ? fromDay : today,
+			toDay,
+			reason,
+			standInId,
+			actorId: actor.id
+		});
+	} else if (reason === 'sick' && toDay >= today) {
 		// Krank-Kaskade: Bringen/Abholen absagen, Eltern informieren (nicht blockierend)
 		const from = fromDay > today ? fromDay : today;
 		void import('./sick.js')
@@ -275,6 +306,84 @@ export async function addAbsence(
 			.catch((e: unknown) => console.error('Krank-Kaskade', e));
 	}
 	return row.id;
+}
+
+/**
+ * Ein Erwachsener fällt aus (P16): sein Bringen/Abholen wird offen oder geht an die Vertretung.
+ * Die Änderungen hängen an der Abwesenheit und fallen mit ihr wieder weg. Die anderen Eltern
+ * bekommen eine Mitteilung.
+ */
+async function coverForAdult(
+	family: Pick<Family, 'id' | 'timezone'>,
+	adult: Pick<Member, 'id' | 'displayName'>,
+	a: {
+		id: string;
+		fromDay: string;
+		toDay: string;
+		reason: string;
+		standInId: string | null;
+		actorId: string;
+	}
+) {
+	const last = a.toDay < addDays(a.fromDay, 60) ? a.toDay : addDays(a.fromDay, 60);
+	const days: string[] = [];
+	for (let d = a.fromDay; d <= last; d = addDays(d, 1)) days.push(d);
+	const [famRow] = await db
+		.select({ state: families.state })
+		.from(families)
+		.where(eq(families.id, family.id));
+	const kids = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(and(eq(members.familyId, family.id), eq(members.role, 'child')));
+	const childIds = kids.map((k) => k.id);
+	const [plan, changes, school, holidayFree, away] = await Promise.all([
+		listEscortPlan(family.id),
+		listEscortChanges(family.id, a.fromDay, last),
+		schoolHolidaysFor(famRow?.state ?? null),
+		holidayFreeMap(family.id),
+		listAbsences(family.id, a.fromDay, last)
+	]);
+	const slots = slotsOf(adult.id, childIds, plan, changes, days, (day) =>
+		freeChildren(day, famRow?.state ?? null, school, holidayFree, childIds, away)
+	);
+	for (const slot of slots) {
+		const status = a.standInId ? 'taken' : 'open';
+		await db
+			.insert(escortChanges)
+			.values({
+				memberId: slot.memberId,
+				familyId: family.id,
+				day: slot.day,
+				kind: slot.kind,
+				status,
+				escortId: a.standInId,
+				changedBy: a.actorId,
+				absenceId: a.id
+			})
+			.onConflictDoUpdate({
+				target: [escortChanges.memberId, escortChanges.day, escortChanges.kind],
+				set: { status, escortId: a.standInId, absenceId: a.id, updatedAt: new Date() }
+			});
+	}
+	if (slots.length) publish(family.id, 'morning');
+	let standIn: string | null = null;
+	if (a.standInId) {
+		const [row] = await db
+			.select({ displayName: members.displayName })
+			.from(members)
+			.where(eq(members.id, a.standInId));
+		standIn = row?.displayName ?? null;
+	}
+	notify(
+		{ familyId: family.id, onlyParents: true, exceptMemberId: adult.id },
+		{
+			kind: 'orga',
+			...awayNotice(adult.displayName, a.reason, a.fromDay, a.toDay, slots.length, standIn),
+			url: '/app/escort',
+			tag: `away-${a.id}`
+		}
+	);
 }
 
 /** Ausfall ab heute für `days` Tage (Tablet, Sprache) – über dasselbe Formular wie in der App */
@@ -311,6 +420,9 @@ export async function endAbsence(family: Pick<Family, 'id' | 'timezone'>, childI
 				.update(absences)
 				.set({ toDay: addDays(today, -1) })
 				.where(eq(absences.id, a.id));
+			await db
+				.delete(escortChanges)
+				.where(and(eq(escortChanges.absenceId, a.id), gte(escortChanges.day, today)));
 		} else await db.delete(absences).where(eq(absences.id, a.id));
 	}
 	if (current.length) publish(family.id, 'morning');

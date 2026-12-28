@@ -93,7 +93,7 @@ test('Lina krank eintragen: Kontakte, Krankmeldung, wer bleibt zu Hause', async 
 	await expect(mama.getByText('Kontakt gespeichert.')).toBeVisible();
 
 	const absences = mama.getByTestId('escort-absences');
-	await absences.getByLabel('Kind').selectOption({ label: 'Lina' });
+	await absences.getByLabel('Wer fällt aus?').selectOption({ label: 'Lina' });
 	await absences.getByLabel('Grund').selectOption('sick');
 	await absences.getByRole('button', { name: 'Eintragen' }).click();
 	await expect(absences.getByTestId('absence')).toContainText('Lina');

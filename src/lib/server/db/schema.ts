@@ -19,7 +19,8 @@ import {
 	primaryKey,
 	customType,
 	jsonb,
-	real
+	real,
+	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
@@ -1523,6 +1524,10 @@ export const escortChanges = pgTable(
 		/** Andere Uhrzeit an diesem Tag (Sondertag aus dem Elternbrief), sonst die geplante */
 		time: text('time'),
 		changedBy: uuid('changed_by').references(() => members.id, { onDelete: 'set null' }),
+		/** Wegen der Abwesenheit eines Erwachsenen geändert (P16): fällt mit ihr wieder weg */
+		absenceId: uuid('absence_id').references((): AnyPgColumn => absences.id, {
+			onDelete: 'cascade'
+		}),
 		updatedAt: tstz('updated_at').notNull().defaultNow()
 	},
 	(t) => [
@@ -1548,6 +1553,10 @@ export const absences = pgTable(
 		reason: text('reason').notNull(),
 		/** Wer bleibt beim kranken Kind zu Hause (für die Kinderkrankentage) */
 		caregiverId: uuid('caregiver_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Erwachsene (P16): „Dienstreise Hamburg“ */
+		note: text('note'),
+		/** Erwachsene (P16): wer übernimmt Bringen/Abholen und bekommt die Mitteilungen mit */
+		standInId: uuid('stand_in_id').references(() => members.id, { onDelete: 'set null' }),
 		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
 		createdAt: createdAt()
 	},

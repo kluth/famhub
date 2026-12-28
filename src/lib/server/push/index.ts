@@ -2,6 +2,7 @@
  * Web-Push-Versand: VAPID-Schlüssel, Abos der Konten und Zustellung der
  * Benachrichtigungen aus notify.ts an die Handys/PCs der Familie.
  */
+import { awayRouting } from '../away.js';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT } from '$app/env/private';
 import { db } from '../db/index.js';
@@ -178,6 +179,11 @@ async function recipientRows(
 	kind: Notice['kind']
 ): Promise<{ userId: string; memberId: string }[]> {
 	if (audience.memberIds && audience.memberIds.length === 0) return [];
+	// Abwesende Erwachsene (P16): Vertretung bekommt mit, Aufgaben/Müll gehen nicht an Abwesende
+	const routing = await awayRouting(audience.familyId);
+	const memberIds = audience.memberIds && [
+		...new Set([...audience.memberIds, ...routing.extra(audience.memberIds)])
+	];
 	const rows = await db
 		.select({ userId: members.userId, memberId: members.id })
 		.from(members)
@@ -187,11 +193,11 @@ async function recipientRows(
 				isNotNull(members.userId),
 				eq(PREF_COLUMN[kind], true),
 				audience.onlyParents ? eq(members.role, 'parent') : undefined,
-				audience.memberIds ? inArray(members.id, audience.memberIds) : undefined
+				memberIds ? inArray(members.id, memberIds) : undefined
 			)
 		);
 	return rows
-		.filter((r) => r.memberId !== audience.exceptMemberId)
+		.filter((r) => r.memberId !== audience.exceptMemberId && !routing.quiet(r.memberId, kind))
 		.map((r) => ({ userId: r.userId!, memberId: r.memberId }));
 }
 

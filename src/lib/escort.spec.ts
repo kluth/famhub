@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	whereIsText,
+	sleepsUntilBack,
+	awayNotice,
+	slotsOf,
 	absentOn,
 	askNotice,
 	escortDay,
@@ -195,5 +199,63 @@ describe('Sondertag: andere Uhrzeit', () => {
 			time: '11:30'
 		});
 		expect(resolveEscort(plan, [], 'k', '2027-01-29', 'pick')?.time).toBe('13:00');
+	});
+});
+
+describe('Erwachsene unterwegs (P16)', () => {
+	const plan = [
+		{ memberId: 'lina', weekday: 1, kind: 'bring', escortId: 'mama', time: '07:30' },
+		{ memberId: 'lina', weekday: 1, kind: 'pick', escortId: 'papa', time: '15:00' },
+		{ memberId: 'lina', weekday: 2, kind: 'bring', escortId: 'mama', time: '07:30' }
+	];
+	it('findet das Bringen und Abholen der abwesenden Person', () => {
+		// 2026-12-21 ist Montag, 22. Dienstag, 23. Mittwoch
+		const days = ['2026-12-21', '2026-12-22', '2026-12-23'];
+		const slots = slotsOf('mama', ['lina'], plan, [], days);
+		expect(slots.map((s) => `${s.day}:${s.kind}`)).toEqual([
+			'2026-12-21:bring',
+			'2026-12-22:bring'
+		]);
+		// Schon von Mama übernommen zählt auch, an Papa abgegeben nicht
+		const changes = [
+			{ memberId: 'lina', day: '2026-12-21', kind: 'pick', status: 'taken', escortId: 'mama' },
+			{ memberId: 'lina', day: '2026-12-22', kind: 'bring', status: 'taken', escortId: 'papa' }
+		];
+		expect(slotsOf('mama', ['lina'], plan, changes, days).map((s) => s.kind)).toEqual([
+			'bring',
+			'pick'
+		]);
+		// Freie Kinder fallen weg
+		expect(slotsOf('mama', ['lina'], plan, [], days, () => new Set(['lina']))).toEqual([]);
+	});
+
+	it('Mitteilung nennt offene Slots oder die Vertretung', () => {
+		expect(awayNotice('Mama', 'away', '2026-12-21', '2026-12-23', 2, null)).toEqual({
+			title: '✈️ Mama ist Mo 21.12. – Mi 23.12. unterwegs',
+			body: '2× Bringen oder Abholen ist jetzt offen – bitte übernehmen.'
+		});
+		expect(awayNotice('Mama', 'sick', '2026-12-21', '2026-12-21', 1, 'Oma').body).toBe(
+			'Oma übernimmt Bringen und Abholen (1×).'
+		);
+	});
+
+	it('„Wo ist Mama?“ kindgerecht mit Schlafen-Countdown', () => {
+		expect(sleepsUntilBack('2026-12-21', '2026-12-23')).toBe(3);
+		expect(
+			whereIsText(
+				'Mama',
+				{ reason: 'away', toDay: '2026-12-23', note: 'Dienstreise' },
+				'2026-12-21'
+			)
+		).toBe(
+			'Mama ist unterwegs – Dienstreise. Noch 3-mal schlafen, dann ist Mama wieder da – am Donnerstag.'
+		);
+		expect(whereIsText('Papa', { reason: 'vacation', toDay: '2026-12-21' }, '2026-12-21')).toBe(
+			'Papa hat Urlaub. Noch einmal schlafen, dann ist Papa wieder da.'
+		);
+		expect(whereIsText('Mama', { reason: 'sick', toDay: '2026-12-25' }, '2026-12-21')).toBe(
+			'Mama ist krank und ruht sich aus.'
+		);
+		expect(whereIsText('Mama', null, '2026-12-21')).toBeNull();
 	});
 });

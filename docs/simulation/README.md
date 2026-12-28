@@ -242,6 +242,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Notfall-Betreuung: Anfrage parallel an mehrere, erste Zusage gewinnt (FM-14).
 - Kinder-Selbstständig-Modus, wenn beide Eltern krank sind (FM-13); kindgerecht „Wo ist Mama?“ mit Countdown (FM-09).
 
+> Stand: Abwesenheit und Krankheit für Erwachsene mit Vertretung, offenen Bring-/Abhol-Slots, umgeleiteten Mitteilungen, Abendbericht und „Wo ist Mama?“ mit Countdown umgesetzt (SPEC Punkt 66). Portionen im Essensplan richten sich noch nicht nach Abwesenden.
+
 ### P17 · Geheimnisse und Kinderglaube ★★★
 
 - **Kinderglaube je Kind** (Christkind, Nikolaus, Osterhase, Zahnfee) als Regel für Antworten, Begrüßung, Geschichten und Babysitter-Modus; Mitwisser wählbar (AM-08, ON-05, DZ-01).

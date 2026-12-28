@@ -237,7 +237,7 @@ test('Fällt aus (krank): Tag frei, schon vergebene Punkte zurück – gelöscht
 	const withPoints = await points('Mama');
 	await parent.goto('/app/escort');
 	const box = parent.getByTestId('escort-absences');
-	await box.getByLabel('Kind').selectOption({ label: 'Ben' });
+	await box.getByLabel('Wer fällt aus?').selectOption({ label: 'Ben' });
 	await box.getByLabel('Grund').selectOption({ label: '🤒 krank' });
 	await box.getByRole('button', { name: 'Eintragen' }).click();
 	await expect(
@@ -269,7 +269,8 @@ test('Fällt aus (krank): Tag frei, schon vergebene Punkte zurück – gelöscht
 		[{ memberId: ids.Ben, from: soon(6), to: soon(5), reason: 'sick' }, 'nach „von“'],
 		[{ memberId: ids.Ben, from: soon(5), to: soon(80), reason: 'sick' }, 'Höchstens 60 Tage'],
 		[{ memberId: ids.Ben, from: '2099-01-01', reason: 'sick' }, 'ein Jahr im Voraus'],
-		[{ memberId: ids.Mama, from: soon(5), reason: 'sick' }, 'Bitte ein Kind wählen.'],
+		// Erwachsene dürfen ausfallen (P16), nur „Kita zu“ passt nicht
+		[{ memberId: ids.Mama, from: soon(5), reason: 'closed' }, 'Bitte einen Grund wählen.'],
 		[{ memberId: ids.Ben, from: soon(5), reason: 'blau' }, 'Bitte einen Grund wählen.']
 	] as const) {
 		const res = await parent.request.post('/app/escort?/absence', { form, headers: ACTION });

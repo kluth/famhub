@@ -167,8 +167,12 @@ export const ABSENCE_REASONS = {
 	sick: { icon: '🤒', label: 'krank' },
 	vacation: { icon: '🧳', label: 'Urlaub' },
 	closed: { icon: '🏫', label: 'Kita/Schule zu' },
-	off: { icon: '🏠', label: 'frei' }
+	off: { icon: '🏠', label: 'frei' },
+	away: { icon: '✈️', label: 'unterwegs' }
 } as const;
+
+/** Gründe für Erwachsene (P16): „Kita zu“ passt nicht */
+export const ADULT_REASONS = ['sick', 'away', 'vacation', 'off'] as const;
 export type AbsenceReason = keyof typeof ABSENCE_REASONS;
 
 export function isAbsenceReason(value: unknown): value is AbsenceReason {
@@ -186,4 +190,83 @@ export function absentOn(absences: AbsenceLike[], day: string): Map<string, stri
 		out.set(a.memberId, `${r.icon} ${r.label}`);
 	}
 	return out;
+}
+
+// ── Erwachsene abwesend (P16) ───────────────────────────────────────────────
+
+/**
+ * Bringen/Abholen, das eine abwesende Person übernehmen sollte: geplant (ohne Ausnahme) oder
+ * schon von ihr übernommen. Freie Kinder (Ferien, krank) fallen weg.
+ */
+export function slotsOf(
+	adultId: string,
+	childIds: string[],
+	plan: EscortPlanLike[],
+	changes: EscortChangeLike[],
+	days: string[],
+	freeOn: (day: string) => Set<string> = () => new Set()
+): EscortEntry[] {
+	return days.flatMap((day) =>
+		escortDay(childIds, plan, changes, day, freeOn(day)).filter(
+			(e) => e.escortId === adultId && (e.status === 'planned' || e.status === 'taken')
+		)
+	);
+}
+
+/** Mitteilung an die anderen Eltern: wer fehlt, was ist offen oder wer übernimmt */
+export function awayNotice(
+	name: string,
+	reason: string,
+	from: string,
+	to: string,
+	slots: number,
+	standIn: string | null
+) {
+	const r = isAbsenceReason(reason) ? ABSENCE_REASONS[reason] : ABSENCE_REASONS.off;
+	const when = from === to ? `am ${shortDay(from)}` : `${shortDay(from)} – ${shortDay(to)}`;
+	const body = !slots
+		? 'Bringen und Abholen sind davon nicht betroffen.'
+		: standIn
+			? `${standIn} übernimmt Bringen und Abholen (${slots}×).`
+			: `${slots}× Bringen oder Abholen ist jetzt offen – bitte übernehmen.`;
+	return { title: `${r.icon} ${name} ist ${when} ${r.label}`, body };
+}
+
+/** Noch so oft schlafen, bis jemand am Tag nach `toDay` wieder da ist */
+export function sleepsUntilBack(today: string, toDay: string): number {
+	const ms = Date.parse(toDay + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z');
+	return Math.max(0, Math.round(ms / 86_400_000) + 1);
+}
+
+const LONG_DAY = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+/**
+ * „Wo ist Mama?“ kindgerecht: warum weg, und wie oft noch schlafen. Ohne Eintrag: null.
+ */
+export function whereIsText(
+	name: string,
+	absence: { reason: string; toDay: string; note?: string | null } | null,
+	today: string
+): string | null {
+	if (!absence) return null;
+	const what =
+		absence.reason === 'sick'
+			? `${name} ist krank und ruht sich aus.`
+			: absence.reason === 'away'
+				? `${name} ist unterwegs${absence.note ? ` – ${absence.note}` : ''}.`
+				: absence.reason === 'vacation'
+					? `${name} hat Urlaub${absence.note ? ` – ${absence.note}` : ''}.`
+					: `${name} hat heute frei.`;
+	if (absence.reason === 'sick' || absence.reason === 'off') return what;
+	const sleeps = sleepsUntilBack(today, absence.toDay);
+	const back = LONG_DAY[isoWeekday(addDay(absence.toDay)) - 1];
+	const when =
+		sleeps <= 1
+			? `Noch einmal schlafen, dann ist ${name} wieder da.`
+			: `Noch ${sleeps}-mal schlafen, dann ist ${name} wieder da – am ${back}.`;
+	return `${what} ${when}`;
+}
+
+function addDay(day: string): string {
+	return new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
 }

@@ -20,6 +20,7 @@ import { listPackRules, sendPackNotices } from './morning.js';
 import { eventPackItems, joinList } from '#lib/morning.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendEscortGaps } from './escort.js';
+import { sendAwayReports } from './away.js';
 import { creditEscorts } from './bonus.js';
 import { sendPantryNotices } from './pantry.js';
 import { syncSchools } from './untis.js';
@@ -143,6 +144,7 @@ export function startReminders() {
 		sendPackNotices().catch((e: unknown) => console.error('Mitbring-Hinweis fehlgeschlagen', e));
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));
+		sendAwayReports().catch((e: unknown) => console.error('Abendbericht fehlgeschlagen', e));
 		creditEscorts().catch((e: unknown) => console.error('Punkte fürs Bringen fehlgeschlagen', e));
 		sendPantryNotices().catch((e: unknown) => console.error('Vorrat-Hinweis fehlgeschlagen', e));
 		syncSchools().catch((e: unknown) => console.error('Stundenplan-Abgleich fehlgeschlagen', e));

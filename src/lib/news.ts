@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-28',
+		title: 'Mama ist unterwegs – und alle wissen Bescheid',
+		text: 'Unter Mehr → Bringen & Abholen → Fällt aus können jetzt auch Erwachsene eingetragen werden: krank, unterwegs oder Urlaub, mit Notiz und Vertretung. Bringen und Abholen werden offen oder gehen an die Vertretung, die auch die Mitteilungen mitbekommt. Am Tablet zählen die Kinder die Nächte, „Wo ist Mama?“ hat eine Antwort, und abends kommt ein kurzer Bericht von zu Hause.',
+		href: '/app/escort'
+	},
+	{
+		date: '2026-12-28',
 		title: 'Durchsicht: Geburtstag, Aufräumen, Zeitumstellung',
 		text: 'Unter Mehr → Durchsicht schlägt FamHub rund um jeden Geburtstag vor, was mitwachsen sollte – etwa eine spätere Schlafenszeit. Einmal im Monat stehen dort Aufgaben und Belohnungen, die lange nicht genutzt wurden: behalten oder archivieren. In der Abendroutine lässt sich die Zeitumstellung vorbereiten, und Mitbringregeln wie Stundenplan können „ab“ einem Datum gelten.',
 		href: '/app/durchsicht'

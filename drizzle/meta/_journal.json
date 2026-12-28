@@ -400,6 +400,13 @@
       "when": 1798499100616,
       "tag": "0056_p15_gueltig",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798500001308,
+      "tag": "0057_p16_abwesend",
+      "breakpoints": true
     }
   ]
 }

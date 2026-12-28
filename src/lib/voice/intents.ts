@@ -126,6 +126,8 @@ export type VoiceIntent =
 	| { kind: 'speaker.fix'; memberId: string }
 	/** Geschenk-Planer: was noch fehlt (nur Eltern) */
 	| { kind: 'gifts.missing' }
+	/** „Wo ist Mama?“, „Wann kommt Papa wieder?“ (P16): Abwesenheit kindgerecht mit Countdown */
+	| { kind: 'whereis'; memberId: string | null; word: 'mama' | 'papa' | null }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
 	| { kind: 'unknown' };
@@ -804,6 +806,19 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'wichtel' });
 	if (has('geschenke', 'geschenk', 'geschenken') && has('fehlt', 'fehlen', 'besorgen', 'besorgt'))
 		return result({ kind: 'gifts.missing' });
+	{
+		const word = has('mama', 'mami', 'mutti')
+			? 'mama'
+			: has('papa', 'papi', 'vati')
+				? 'papa'
+				: null;
+		const who = mentions[0]?.id ?? null;
+		const where = has('wo') && has('ist') && w.length <= 6;
+		const when = has('wann') && has('kommt', 'kommen') && has('wieder', 'zurueck', 'heim', 'hause');
+		if ((where || when) && (who || word)) {
+			return { ...result({ kind: 'whereis', memberId: who, word }), speakerId: null };
+		}
+	}
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
 	if (

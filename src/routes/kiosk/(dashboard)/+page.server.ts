@@ -1,3 +1,4 @@
+import { awayAdults } from '#lib/server/away.js';
 import { beliefLabel, cleanBeliefs } from '#lib/surprises.js';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -339,6 +340,13 @@ export const load: PageServerLoad = async (event) => {
 				: null,
 		/** Abendroutine: Kinder, deren Zeit vor dem Schlafengehen gerade läuft */
 		evening,
+		/** Erwachsene unterwegs (P16): Countdown für die Kinder */
+		awayAdults: (await awayAdults(family.id, today)).map(({ memberId, reason, toDay, note }) => ({
+			memberId,
+			reason,
+			toDay,
+			note
+		})),
 		/** Stichwort-Regeln der Mitbringliste – für „Gleich: Schwimmkurs · Denk an Badesachen“ */
 		packRules: (await listPackRules(family.id))
 			.filter((r) => r.keyword)

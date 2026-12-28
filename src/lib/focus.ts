@@ -3,6 +3,7 @@
  * höchstens drei weitere klein daneben – je nach Tageszeit etwas anderes: der nächste
  * Termin, abends die Mülltonne, wer gleich abholt, der Geburtstag heute …
  */
+import { sleepsUntilBack } from './escort.js';
 import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
@@ -111,6 +112,8 @@ export type FocusInput = {
 	outing?: { title: string; icon: string; place: string | null; weatherIcon: string | null } | null;
 	/** Mitbring-Regeln mit Stichwort: „Gleich: Schwimmkurs · Denk an 🩱 Badesachen“ */
 	packRules?: PackRuleLike[];
+	/** Erwachsene unterwegs (P16): „Mama ist unterwegs – noch 3-mal schlafen“ */
+	away?: { memberId: string; reason: string; toDay: string; note: string | null }[];
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -448,7 +451,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...departureItems(input),
 		...parcelItems(input, nowMin),
 		...healthItems(input, nowMin),
-		...familyItems(input, nowMin)
+		...familyItems(input, nowMin),
+		...awayItems(input)
 	);
 
 	return items
@@ -811,4 +815,28 @@ export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] }
 		.filter((i) => !i.key.startsWith('event:') || i.score >= FOCUS_EVENT_MIN)
 		.slice(0, FOCUS_MORE);
 	return { hero: hero ?? CALM, more };
+}
+
+/** Wer ist unterwegs und wann wieder da? Kinder zählen die Nächte. */
+function awayItems(input: FocusInput): FocusItem[] {
+	return (input.away ?? [])
+		.filter((a) => a.reason === 'away' || a.reason === 'vacation')
+		.map((a) => {
+			const person = input.members.find((m) => m.id === a.memberId)?.displayName ?? '?';
+			const sleeps = sleepsUntilBack(input.today, a.toDay);
+			return {
+				key: `away:${a.memberId}`,
+				score: sleeps <= 1 ? 44 : 30,
+				tone: 'info' as const,
+				icon: a.reason === 'away' ? '✈️' : '🧳',
+				eyebrow: a.note ? `${person} ist unterwegs · ${a.note}` : `${person} ist unterwegs`,
+				title:
+					sleeps <= 1
+						? `Morgen ist ${person} wieder da`
+						: `Noch ${sleeps}-mal schlafen, dann ist ${person} wieder da`,
+				detail: null,
+				memberIds: [a.memberId],
+				href: null
+			};
+		});
 }

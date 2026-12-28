@@ -73,13 +73,15 @@ export const load: PageServerLoad = async (event) => {
 		escortPoints: family.escortPoints,
 		absences: away
 			.filter((a) => a.toDay >= today)
-			.map(({ id, memberId, fromDay, toDay, reason, caregiverId }) => ({
+			.map(({ id, memberId, fromDay, toDay, reason, caregiverId, note, standInId }) => ({
 				id,
 				memberId,
 				fromDay,
 				toDay,
 				reason,
-				caregiverId
+				caregiverId,
+				note,
+				standInId
 			})),
 		sick,
 		people: people.map(publicMember),
@@ -106,8 +108,13 @@ async function sickHelp(
 		listChildContacts(family.id),
 		sickDays(family, year)
 	]);
-	const active = away.filter((a) => a.reason === 'sick' && a.toDay >= today);
 	const people = await listFamilyMembers(family.id);
+	const active = away.filter(
+		(a) =>
+			a.reason === 'sick' &&
+			a.toDay >= today &&
+			people.some((p) => p.id === a.memberId && p.role === 'child')
+	);
 	const nameOf = (id: string) => people.find((p) => p.id === id)?.displayName ?? '';
 	const current = await Promise.all(
 		active.map(async (a) => {

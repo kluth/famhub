@@ -8,6 +8,7 @@
 	import { WEEKDAYS } from '#lib/chores/schedule.js';
 	import {
 		ABSENCE_REASONS,
+		ADULT_REASONS,
 		ESCORT_ICONS,
 		ESCORT_KINDS,
 		ESCORT_LABELS,
@@ -24,6 +25,15 @@
 	/** Gäste dürfen übernehmen, aber nicht planen */
 	const isGuest = $derived(data.member?.role === 'guest');
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
+	const adults = $derived(data.people.filter((p) => p.role === 'parent'));
+	/** Wer fällt aus? Kinder zuerst; bei Erwachsenen gibt es Notiz und Vertretung (P16) */
+	let absentWho = $state('');
+	const absentAdult = $derived(adults.some((a) => a.id === absentWho));
+	const reasons = $derived(
+		Object.entries(ABSENCE_REASONS).filter(
+			([value]) => !absentAdult || (ADULT_REASONS as readonly string[]).includes(value)
+		)
+	);
 	const shown = $derived(
 		data.days.filter((d) => d.entries.length > 0 || d.off || d.absent.length > 0)
 	);
@@ -158,7 +168,8 @@
 			<p class="text-sm text-muted">
 				Krank, Urlaub, Kita oder Schule zu: In der Zeit muss niemand bringen oder abholen, es gibt
 				keine Warnung, keine Punkte und keinen Morgenplan. Schon vergebene Punkte für gestern und
-				heute werden zurückgebucht.
+				heute werden zurückgebucht. Fällt ein Erwachsener aus, wird sein Bringen und Abholen offen
+				oder geht an die Vertretung – die bekommt dann auch seine Mitteilungen mit.
 			</p>
 			{#if data.absences.length}
 				<ul class="divide-y divide-line">
@@ -167,7 +178,9 @@
 							<span class="min-w-0 grow">
 								<span class="font-semibold">{person(a.memberId)?.displayName}</span>
 								{ABSENCE_REASONS[a.reason as AbsenceReason]?.icon ?? '🏠'}
-								{ABSENCE_REASONS[a.reason as AbsenceReason]?.label ?? 'frei'} ·
+								{ABSENCE_REASONS[a.reason as AbsenceReason]?.label ?? 'frei'}{a.note
+									? ` (${a.note})`
+									: ''} ·
 								{a.fromDay === a.toDay
 									? short(a.fromDay)
 									: `${short(a.fromDay)} – ${short(a.toDay)}`}
@@ -192,19 +205,40 @@
 				{@attach enhanced(from('absence'))}
 			>
 				<div>
-					<label class="label" for="absence-child">Kind</label>
-					<select class="input" id="absence-child" name="memberId">
-						{#each children as c (c.id)}<option value={c.id}>{c.displayName}</option>{/each}
+					<label class="label" for="absence-child">Wer fällt aus?</label>
+					<select class="input" id="absence-child" name="memberId" bind:value={absentWho}>
+						<optgroup label="Kinder">
+							{#each children as c (c.id)}<option value={c.id}>{c.displayName}</option>{/each}
+						</optgroup>
+						<optgroup label="Erwachsene">
+							{#each adults as c (c.id)}<option value={c.id}>{c.displayName}</option>{/each}
+						</optgroup>
 					</select>
 				</div>
 				<div>
 					<label class="label" for="absence-reason">Grund</label>
 					<select class="input" id="absence-reason" name="reason">
-						{#each Object.entries(ABSENCE_REASONS) as [value, r] (value)}
+						{#each reasons as [value, r] (value)}
 							<option {value}>{r.icon} {r.label}</option>
 						{/each}
 					</select>
 				</div>
+				{#if absentAdult}
+					<div>
+						<label class="label" for="absence-note">Notiz (optional, z. B. „Dienstreise“)</label>
+						<input class="input" id="absence-note" name="note" maxlength="60" />
+					</div>
+					<div>
+						<label class="label" for="absence-standin">Wer übernimmt Bringen und Abholen?</label>
+						<select class="input" id="absence-standin" name="standInId">
+							<option value="">noch offen – andere fragen</option>
+							{#each data.people.filter((p) => p.role !== 'child' && p.id !== absentWho) as p (p.id)}
+								<option value={p.id}>{p.displayName}</option>
+							{/each}
+						</select>
+						{#if at === 'absence'}<FieldError {form} name="standInId" />{/if}
+					</div>
+				{/if}
 				<div>
 					<label class="label" for="absence-from">Von</label>
 					<input
