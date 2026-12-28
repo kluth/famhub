@@ -132,12 +132,12 @@ test('Eltern richten den Morgen ein', async () => {
 
 	await parent.getByLabel('Was mitnehmen?').fill('Badesachen');
 	await parent.getByLabel('Bild', { exact: true }).selectOption('🩱');
-	await parent.getByText('Bei einem Termin').click();
-	await parent.getByLabel('Termin enthält').fill('Schwimm');
+	await parent.getByText('Bei Termin oder Fach').click();
+	await parent.getByLabel('Termin oder Schulfach enthält').fill('Schwimm');
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();
 	await expect(parent.getByTestId('pack-rule')).toHaveCount(2);
 	await expect(parent.getByTestId('pack-rule').nth(1)).toContainText(
-		'Alle · Termin enthält „Schwimm“'
+		'Alle · Termin oder Fach enthält „Schwimm“'
 	);
 	await expect(lina.getByTestId('plan-today')).toHaveText(
 		`Heute los um ${leaveAt} · mitnehmen: Turnbeutel`

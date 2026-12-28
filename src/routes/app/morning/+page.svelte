@@ -100,7 +100,7 @@
 	function describeRule(rule: (typeof data.rules)[number]) {
 		const days = rule.weekdays.map((d) => WEEKDAYS[d - 1].short).join(', ');
 		if (rule.keyword) {
-			return `Termin enthält „${rule.keyword}“${days ? ` (nur ${days})` : ''}`;
+			return `Termin oder Fach enthält „${rule.keyword}“${days ? ` (nur ${days})` : ''}`;
 		}
 		return days;
 	}
@@ -252,7 +252,7 @@
 						aria-pressed={ruleMode === 'keyword'}
 						onclick={() => (ruleMode = 'keyword')}
 					>
-						Bei einem Termin
+						Bei Termin oder Fach
 					</button>
 					<button
 						type="button"
@@ -266,7 +266,7 @@
 			</div>
 			{#if ruleMode === 'keyword'}
 				<div>
-					<label class="label" for="rule-keyword">Termin enthält</label>
+					<label class="label" for="rule-keyword">Termin oder Schulfach enthält</label>
 					<input
 						class="input"
 						id="rule-keyword"
@@ -275,6 +275,10 @@
 						placeholder="Schwimmen"
 						required
 					/>
+					<p class="mt-1 text-sm text-muted">
+						Mit WebUntis zählen auch die Fächer: Stichwort „Sport“ – fällt Sport aus, bleibt der
+						Turnbeutel zu Hause.
+					</p>
 				</div>
 			{/if}
 			<input type="hidden" name="mode" value={ruleMode} />
@@ -348,6 +352,20 @@
 				/>
 				<span>Wetter-Tipps auf die Mitbringliste (Regenjacke, Mütze, Sonnencreme)</span>
 			</label>
+			<div>
+				<label class="label" for="buffer">Bei Regen, Schnee oder Glätte früher los</label>
+				<select
+					class="input"
+					id="buffer"
+					name="buffer"
+					value={String(data.settings.buffer)}
+					data-testid="morning-buffer-setting"
+				>
+					{#each [0, 5, 10, 15, 20, 30] as m (m)}
+						<option value={String(m)}>{m ? `${m} Minuten früher` : 'nicht früher'}</option>
+					{/each}
+				</select>
+			</div>
 			<label class="flex items-start gap-3">
 				<input
 					type="checkbox"

@@ -57,6 +57,7 @@ export const load: PageServerLoad = async (event) => {
 		settings: {
 			lead: family.morningLeadMinutes,
 			weather: family.morningWeather,
+			buffer: family.morningWeatherBuffer,
 			announce: family.morningAnnounce
 		}
 	};

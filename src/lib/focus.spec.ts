@@ -89,6 +89,25 @@ describe('Fokus der Startseite', () => {
 		expect(later).toMatchObject({ eyebrow: 'Heute', detail: 'um 19:30 · in 3 Std.' });
 	});
 
+	it('kurz vorher: was mit muss', () => {
+		const packRules = [
+			{ id: 'b', memberId: null, weekdays: [], keyword: 'Schwimm', item: 'Badesachen', icon: '🩱' },
+			{ id: 't', memberId: 'papa', weekdays: [], keyword: 'Tennis', item: 'Schläger', icon: '🎾' }
+		];
+		const [hero] = focusItems(
+			input('16:05', {
+				events: [ev('Schwimmkurs', t('16:30'), t('17:30'), ['lina'])],
+				packRules
+			})
+		);
+		expect(hero.detail).toBe('um 16:30 · in 25 Min. · Denk an 🩱 Badesachen');
+		// Später am Tag noch nicht
+		const [later] = focusItems(
+			input('14:00', { events: [ev('Schwimmkurs', t('16:30'), t('17:30'))], packRules })
+		);
+		expect(later.detail).toBe('um 16:30 · in 2 Std. 30 Min.');
+	});
+
 	it('was gerade läuft, zeigt das Ende', () => {
 		const [hero] = focusItems(
 			input('16:45', { events: [ev('Schwimmkurs', t('16:30'), t('17:30'))] })

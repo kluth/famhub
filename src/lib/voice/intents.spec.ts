@@ -611,3 +611,21 @@ describe('Ausnahmen bei Aufstehen und Schlafenszeit (P8)', () => {
 		expect(parse('Emma darf bis 3 schlafen').intent.kind).not.toBe('time.exception');
 	});
 });
+
+describe('Mitbringliste per Sprache (P8)', () => {
+	it('fragt nach dem Tag und der Person', () => {
+		expect(parse('Was muss ich morgen mitnehmen?').intent).toEqual({ kind: 'pack.query', day: 1 });
+		expect(parse('Was braucht Emma heute für die Schule mit?').intent).toEqual({
+			kind: 'pack.query',
+			day: 0
+		});
+		const named = parse('Was muss Paul einpacken?');
+		expect(named.intent).toEqual({ kind: 'pack.query', day: null });
+		expect(named.mentionedIds).toEqual(['paul']);
+	});
+	it('Einkaufen bleibt Einkaufen', () => {
+		expect(parse('Pack Milch auf die Liste').intent.kind).toBe('shopping.add');
+		expect(parse('Was muss ich einkaufen?').intent.kind).not.toBe('pack.query');
+		expect(parse('Was soll ich mit dem Rest machen?').intent.kind).not.toBe('pack.query');
+	});
+});

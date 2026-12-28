@@ -124,6 +124,21 @@
 						{/if}
 					</p>
 				</header>
+				{#if k.tomorrow}
+					<p
+						class="rounded-control border border-line bg-raised px-3 py-2 text-lg"
+						data-testid="evening-pack"
+					>
+						<span class="font-semibold text-muted">Morgen los um</span>
+						<span class="font-bold tabular-nums">{k.tomorrow.leaveAt}</span>
+						{#if k.tomorrow.pack.length}
+							<span class="block">
+								<span aria-hidden="true">🎒</span>
+								{k.tomorrow.pack.map((p) => `${p.icon} ${p.item}`).join(' · ')}
+							</span>
+						{/if}
+					</p>
+				{/if}
 				<p class="eyebrow">
 					{k.steps.filter((s) => done(k, s)).length} von {k.steps.length}
 				</p>

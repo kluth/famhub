@@ -415,7 +415,7 @@ test('Abendroutine am Tablet und Aufsteh-Ampel', async () => {
 	await mama.getByRole('link', { name: /Abendroutine/ }).click();
 	const plan = mama.getByRole('form', { name: 'Abendroutine von Lina' });
 	await expect(plan).toContainText('(noch nicht eingerichtet)');
-	await plan.getByLabel('Schlafenszeit').fill(berlinClock(20));
+	await plan.getByLabel('Schlafenszeit', { exact: true }).fill(berlinClock(20));
 	await plan.getByLabel('Routine beginnt (Min. vorher)').fill('45');
 	await plan
 		.getByLabel('Abend-Schritte (ein Schritt je Zeile, Symbol vorne)')

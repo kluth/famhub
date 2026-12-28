@@ -1,24 +1,30 @@
 /** Morgen am Tablet: Pläne der Kinder, Mitbring-Regeln, Abgehaktes und die Ansage. */
-import { and, asc, eq, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
 import {
 	families,
 	members,
 	morningPlans,
 	morningProgress,
+	noticeLog,
 	packItems,
 	packRules,
 	type Family
 } from './db/schema.js';
 import { publish } from './events.js';
 import { FormError, raw, str } from './validation.js';
-import type { EventItem } from './calendar.js';
+import { eventsForDays, type EventItem } from './calendar.js';
+import { notify } from './notify.js';
 import type { Weather } from './weather.js';
 import { schoolHolidaysFor } from './holidays.js';
+import { lessonsBetween } from './untis.js';
+import { schoolDay } from '#lib/school.js';
 import { listAbsences, listEscortChanges, listEscortPlan } from './escort.js';
 import { absentOn, resolveEscort } from '#lib/escort.js';
 import { addDays } from '#lib/chores/schedule.js';
-import { localDate, localTime, zonedToUtc } from '#lib/time.js';
+import { hourIn, localDate, localTime, zonedToUtc } from '#lib/time.js';
+import { todayFor } from './today.js';
 import {
 	KEYWORD_MAX,
 	MAX_PACK_RULES,
@@ -27,8 +33,10 @@ import {
 	PACK_ITEM_MAX,
 	STEP_LABEL_MAX,
 	announcement,
+	badWeather,
 	inWindow,
 	isTime,
+	joinList,
 	leavePlan,
 	morningWindow,
 	newStepId,
@@ -203,6 +211,15 @@ export async function deletePackRule(familyId: string, id: string) {
 	publish(familyId, 'morning');
 }
 
+/** Wetterpuffer: 0 bis 30 Minuten, leer heißt aus */
+function weatherBuffer(value: string) {
+	const n = value === '' ? 0 : Number(value);
+	if (!Number.isInteger(n) || n < 0 || n > 30) {
+		throw new FormError('Der Wetterpuffer muss zwischen 0 und 30 Minuten liegen.', 'buffer');
+	}
+	return n;
+}
+
 export function parseMorningSettings(form: FormData) {
 	const lead = Number(raw(form, 'lead'));
 	if (!Number.isInteger(lead) || lead < 15 || lead > 240) {
@@ -211,6 +228,7 @@ export function parseMorningSettings(form: FormData) {
 	return {
 		morningLeadMinutes: lead,
 		morningWeather: raw(form, 'weather') === 'on',
+		morningWeatherBuffer: weatherBuffer(raw(form, 'buffer')),
 		morningAnnounce: raw(form, 'announce') === 'on'
 	};
 }
@@ -284,13 +302,16 @@ function eventsFor(
  * beides lädt die Startseite ohnehin.
  */
 export async function morningFor(
-	family: Pick<Family, 'id' | 'timezone' | 'morningLeadMinutes' | 'morningWeather' | 'state'>,
+	family: Pick<
+		Family,
+		'id' | 'timezone' | 'morningLeadMinutes' | 'morningWeather' | 'morningWeatherBuffer' | 'state'
+	>,
 	day: string,
 	events: EventItem[],
 	weather: Weather | null,
 	now = new Date()
 ): Promise<MorningView> {
-	const [plans, rules, progress, school, dated, escortPlan, escortChanges, away] =
+	const [plans, rules, progress, school, dated, escortPlan, escortChanges, away, lessons] =
 		await Promise.all([
 			listPlans(family.id),
 			listPackRules(family.id),
@@ -302,20 +323,32 @@ export async function morningFor(
 			listPackItems(family.id, day),
 			listEscortPlan(family.id),
 			listEscortChanges(family.id, day, day),
-			listAbsences(family.id, day, day)
+			listAbsences(family.id, day, day),
+			lessonsBetween(family.id, day, day)
 		]);
 	const absent = absentOn(away, day);
 	const today = weather?.days.find((d) => d.date === day) ?? null;
+	const buffer = badWeather(today) ? family.morningWeatherBuffer : 0;
 	const children = plans.map((plan): MorningChildView => {
 		const { own, shared } = eventsFor(plan.memberId, events, day, family.timezone);
+		// Stundenplan aus WebUntis: später Beginn, Ausfall, Fächer für die Mitbringliste
+		const mine = lessons.filter((l) => l.memberId === plan.memberId);
+		const summary = schoolDay(mine, day);
 		const leave = leavePlan(day, plan.leaveTimes, plan.travelMinutes, [...own, ...shared], {
 			state: family.state,
 			school: plan.holidayFree ? school : [],
-			absent: absent.get(plan.memberId) ?? null
+			absent: absent.get(plan.memberId) ?? null,
+			lessons: summary ? { start: summary.start, regularStart: summary.regularStart } : null,
+			weatherBuffer: buffer
 		});
 		const done = progress.find((p) => p.memberId === plan.memberId);
+		const subjects = mine
+			.filter((l) => l.status !== 'cancelled')
+			.map((l) => [l.subject, l.subjectLong].filter(Boolean).join(' '));
 		const pack = leave.leaveAt
-			? packList(day, plan.memberId, rules, own, family.morningWeather ? today : null, dated)
+			? packList(day, plan.memberId, rules, own, family.morningWeather ? today : null, dated, [
+					...new Set(subjects)
+				])
 			: [];
 		const bring = leave.leaveAt
 			? resolveEscort(escortPlan, escortChanges, plan.memberId, day, 'bring')
@@ -326,7 +359,8 @@ export async function morningFor(
 			leaveAtIso: leave.leaveAt
 				? zonedToUtc(day, leave.leaveAt, family.timezone).toISOString()
 				: null,
-			eventTitle: leave.source === 'event' ? leave.eventTitle : null,
+			eventTitle: leave.source === 'plan' ? null : leave.eventTitle,
+			buffer: leave.buffer ?? 0,
 			free: leave.free,
 			steps: plan.steps.map((s) => ({ ...s, done: !!done?.steps.includes(s.id) })),
 			pack: pack.map((p) => ({ ...p, done: !!done?.packed.includes(p.key) })),
@@ -370,6 +404,7 @@ export function morningAnnouncement(
 			leaveAt: c.leaveAt,
 			eventTitle: c.eventTitle,
 			free: c.free,
+			buffer: c.buffer,
 			pack: c.pack.filter((p) => !p.done)
 		}))
 		.filter((c) => c.name);
@@ -379,4 +414,68 @@ export function morningAnnouncement(
 		children,
 		weather ? { temperature: weather.current.temperature, label: weather.current.label } : null
 	);
+}
+
+/** Text der Abend-Mitteilung „Für morgen packen“ */
+export function packNotice(
+	name: string,
+	child: Pick<MorningChildView, 'leaveAt' | 'eventTitle'> & {
+		pack: { key: string; icon: string; item: string; why: string | null }[];
+	}
+) {
+	// „Für heute notiert“ passt abends nicht – da reicht die Sache selbst
+	const things = child.pack.map(
+		(p) => `${p.icon} ${p.item}${p.why && !p.key.startsWith('item:') ? ` (${p.why})` : ''}`
+	);
+	const leave = child.leaveAt
+		? ` Los um ${child.leaveAt}${child.eventTitle ? ` – ${child.eventTitle}` : ''}.`
+		: '';
+	return { title: `🎒 Für morgen packen: ${name}`, body: `${joinList(things)}.${leave}` };
+}
+
+/**
+ * Abends (ab DAILY_NOTICE_HOUR): was morgen in die Tasche muss – je Kind an das Kind und die
+ * Eltern, einmal je Kind und Tag. Wettertipps gehören in den Morgen, nicht in die Tasche.
+ */
+export async function sendPackNotices(now = new Date()) {
+	const list = await db
+		.selectDistinct({ family: families })
+		.from(families)
+		.innerJoin(morningPlans, eq(morningPlans.familyId, families.id))
+		.where(isNull(families.disabledAt));
+	let sent = 0;
+	for (const { family } of list) {
+		if (hourIn(now, family.timezone) < DAILY_NOTICE_HOUR) continue;
+		const tomorrow = addDays(todayFor(family, now), 1);
+		// Nur, was jeder am Tablet sehen darf – keine Geheimnisse in der Mitteilung
+		const events = await eventsForDays(family, tomorrow, 1, { kind: 'kiosk' });
+		const view = await morningFor(family, tomorrow, events, null, now);
+		const people = await db
+			.select({ id: members.id, name: members.displayName, role: members.role })
+			.from(members)
+			.where(eq(members.familyId, family.id));
+		const names = new Map(people.map((m) => [m.id, m.name]));
+		const parents = people.filter((m) => m.role === 'parent').map((m) => m.id);
+		for (const child of view.children) {
+			const pack = child.pack.filter((p) => !p.key.startsWith('weather:'));
+			if (!child.leaveAt || !pack.length) continue;
+			const [fresh] = await db
+				.insert(noticeLog)
+				.values({ familyId: family.id, key: `pack:${child.memberId}:${tomorrow}` })
+				.onConflictDoNothing()
+				.returning();
+			if (!fresh) continue;
+			sent++;
+			notify(
+				{ familyId: family.id, memberIds: [child.memberId, ...parents] },
+				{
+					kind: 'calendar',
+					...packNotice(names.get(child.memberId) ?? '', { ...child, pack }),
+					url: '/app/morning',
+					tag: `pack-${child.memberId}`
+				}
+			);
+		}
+	}
+	return sent;
 }

@@ -140,7 +140,21 @@ export type FreeContext = {
 	school?: SchoolHoliday[];
 	/** Eingetragener Ausfall („🤒 krank“) */
 	absent?: string | null;
+	/** Stundenplan aus WebUntis für den Tag (null: kein Stundenplan) */
+	lessons?: { start: string | null; regularStart: string } | null;
+	/** So viel früher los bei Regen, Schnee oder Glätte (Minuten) */
+	weatherBuffer?: number;
 };
+
+/** Regen, Schnee oder Glätte – dann lieber früher los */
+export function badWeather(day: WeatherDay | null | undefined): boolean {
+	if (!day) return false;
+	const snow = [71, 73, 75, 77, 85, 86].includes(day.code);
+	const wet =
+		(day.precipitationProbability ?? 0) >= 50 ||
+		[51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(day.code);
+	return snow || wet || day.tempMin <= 0;
+}
 
 /**
  * Ist heute für das Kind frei? Gesetzliche Feiertage, Schulferien oder ein ganztägiger Termin
@@ -163,10 +177,12 @@ export function freeReason(
 export type LeavePlan = {
 	/** Losgehzeit (HH:MM) oder null = heute nicht */
 	leaveAt: string | null;
-	/** Woher die Zeit kommt: fester Plan oder ein früherer Termin */
-	source: 'plan' | 'event' | null;
+	/** Woher die Zeit kommt: fester Plan, ein früherer Termin oder der Stundenplan */
+	source: 'plan' | 'event' | 'school' | null;
 	eventTitle: string | null;
 	free: string | null;
+	/** Wetterpuffer, der schon abgezogen ist (Minuten) */
+	buffer?: number;
 };
 
 /** Termine ab so spät zählen nicht mehr zum Morgen */
@@ -185,10 +201,23 @@ export function leavePlan(
 ): LeavePlan {
 	const free = freeReason(date, events, ctx);
 	if (free) return { leaveAt: null, source: null, eventTitle: null, free };
+	// Laut Stundenplan fällt alles aus
+	if (ctx.lessons && ctx.lessons.start === null) {
+		return { leaveAt: null, source: null, eventTitle: null, free: 'Alle Stunden fallen aus' };
+	}
 	const fixed = leaveTimes[isoWeekday(date) - 1] ?? '';
 	let leaveAt = isTime(fixed) ? fixed : null;
 	let source: LeavePlan['source'] = leaveAt ? 'plan' : null;
 	let eventTitle: string | null = null;
+	// Später Schulbeginn (erste Stunden fallen aus): um so viel später los
+	const lessons = ctx.lessons;
+	if (leaveAt && lessons?.start && lessons.start > lessons.regularStart) {
+		leaveAt = timeOf(
+			minutesOf(leaveAt) + minutesOf(lessons.start) - minutesOf(lessons.regularStart)
+		);
+		source = 'school';
+		eventTitle = `Schulbeginn um ${lessons.start}`;
+	}
 	for (const e of events) {
 		if (e.allDay || !e.start || !isTime(e.start)) continue;
 		const start = minutesOf(e.start);
@@ -200,7 +229,10 @@ export function leavePlan(
 			eventTitle = e.title;
 		}
 	}
-	return { leaveAt, source, eventTitle, free: null };
+	const buffer = ctx.weatherBuffer ?? 0;
+	if (leaveAt && buffer > 0) leaveAt = timeOf(Math.max(0, minutesOf(leaveAt) - buffer));
+	const plan: LeavePlan = { leaveAt, source, eventTitle, free: null };
+	return leaveAt && buffer > 0 ? { ...plan, buffer } : plan;
 }
 
 /** Wetter-Tipps für draußen. Schlüssel bleiben gleich, damit Abgehaktes erhalten bleibt. */
@@ -250,7 +282,9 @@ export function packList(
 	rules: PackRuleLike[],
 	events: MorningEvent[],
 	weather: WeatherDay | null | undefined,
-	dated: DatedPackItem[] = []
+	dated: DatedPackItem[] = [],
+	/** Fächer, die laut Stundenplan stattfinden („Sport fällt aus“ → kein Turnbeutel) */
+	subjects: string[] = []
 ): PackItem[] {
 	const weekday = isoWeekday(date);
 	const items: PackItem[] = [];
@@ -270,13 +304,35 @@ export function packList(
 		if (rule.keyword) {
 			if (rule.weekdays.length && !rule.weekdays.includes(weekday)) continue;
 			const event = events.find((e) => matchesKeyword(e.title, rule.keyword!));
+			const subject = event ? null : subjects.find((x) => matchesKeyword(x, rule.keyword!));
 			if (event) add({ key: rule.id, icon: rule.icon, item: rule.item, why: event.title });
+			else if (subject) add({ key: rule.id, icon: rule.icon, item: rule.item, why: subject });
 		} else if (rule.weekdays.includes(weekday)) {
 			add({ key: rule.id, icon: rule.icon, item: rule.item, why: 'Wie jeden ' + dayName(weekday) });
 		}
 	}
 	for (const item of weatherItems(weather)) add(item);
 	return items;
+}
+
+/**
+ * Mitbringsel für einen einzelnen Termin (Erinnerung kurz vorher): Stichwort-Regeln, die auf den
+ * Titel passen und für eine der Personen gelten (Regel ohne Person: für alle).
+ */
+export function eventPackItems(
+	title: string,
+	memberIds: string[],
+	rules: PackRuleLike[]
+): { icon: string; item: string }[] {
+	const seen = new Set<string>();
+	return rules.flatMap((r) => {
+		if (!r.keyword || !matchesKeyword(title, r.keyword)) return [];
+		if (r.memberId && memberIds.length && !memberIds.includes(r.memberId)) return [];
+		const id = fold(r.item);
+		if (seen.has(id)) return [];
+		seen.add(id);
+		return [{ icon: r.icon, item: r.item }];
+	});
 }
 
 const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -346,6 +402,8 @@ export type MorningChild = {
 	eventTitle: string | null;
 	pack: PackItem[];
 	free: string | null;
+	/** Wetterpuffer in Minuten */
+	buffer?: number;
 };
 
 /** Morgen-Ansage, kurz genug zum Zuhören */
@@ -364,7 +422,8 @@ export function announcement(
 		}
 		if (!child.leaveAt) continue;
 		let line = `${child.name}, los geht es um ${spokenTime(child.leaveAt)}`;
-		line += child.eventTitle ? `, wegen ${child.eventTitle}.` : '.';
+		line += child.eventTitle ? `, wegen ${child.eventTitle}` : '';
+		line += child.buffer ? ` – wegen des Wetters ${child.buffer} Minuten früher.` : '.';
 		const things = child.pack.map((p) => p.item);
 		if (things.length) line += ` Denk an ${joinList(things)}.`;
 		parts.push(line);
@@ -387,8 +446,11 @@ export type MorningChildView = {
 	leaveAt: string | null;
 	/** Losgehzeit als Zeitpunkt (ISO), damit das Tablet die Minuten selbst zählen kann */
 	leaveAtIso: string | null;
+	/** Grund einer anderen Zeit: früher Termin oder „Erst um 09:45“ laut Stundenplan */
 	eventTitle: string | null;
 	free: string | null;
+	/** Wegen Regen, Schnee oder Glätte so viele Minuten früher (0: nicht) */
+	buffer: number;
 	steps: (MorningStep & { done: boolean })[];
 	pack: (PackItem & { done: boolean })[];
 	/** Wer heute bringt (null: niemand eingetragen) */

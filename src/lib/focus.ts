@@ -8,6 +8,7 @@ import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
 import { pollenFor, pollenText, uvWord, type DoseSlot, type PollenDay } from './health.js';
 import { yearsAgoText } from './together.js';
+import { eventPackItems, type PackRuleLike } from './morning.js';
 
 export type FocusTone = 'alert' | 'warn' | 'happy' | 'info' | 'calm';
 
@@ -105,6 +106,8 @@ export type FocusInput = {
 	voice?: { fromIds: (string | null)[] } | null;
 	/** Ausflugs-Tipp fürs Wochenende */
 	outing?: { title: string; icon: string; place: string | null; weatherIcon: string | null } | null;
+	/** Mitbring-Regeln mit Stichwort: „Gleich: Schwimmkurs · Denk an 🩱 Badesachen“ */
+	packRules?: PackRuleLike[];
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -170,12 +173,15 @@ function eventItems(input: FocusInput, nowMin: number): FocusItem[] {
 		const until = Math.round((e.startAt.getTime() - now.getTime()) / MINUTE);
 		const rank = upcomingRank++;
 		const score = (until <= 60 ? 92 : until <= 180 ? 66 : 46) - rank * 8;
+		// Kurz vorher: was mit muss (auch für Erwachsene – „Tennis“ → Schläger)
+		const pack = until <= 60 ? eventPackItems(e.title, who(e), input.packRules ?? []) : [];
+		const things = pack.map((p) => `${p.icon} ${p.item}`).join(', ');
 		out.push({
 			...base(e),
 			score,
 			tone: until <= 60 ? 'warn' : 'info',
 			eyebrow: until <= 60 ? 'Gleich' : 'Heute',
-			detail: `um ${at(e.startAt)} · ${inWords(until)}`
+			detail: `um ${at(e.startAt)} · ${inWords(until)}${things ? ` · Denk an ${things}` : ''}`
 		});
 	}
 

@@ -138,6 +138,8 @@ export const families = pgTable('families', {
 	morningLeadMinutes: integer('morning_lead_minutes').notNull().default(90),
 	/** Wetter-Tipps (Regenjacke, Mütze, Sonnencreme) auf der Mitbringliste */
 	morningWeather: boolean('morning_weather').notNull().default(true),
+	/** Bei Regen, Schnee oder Glätte so viele Minuten früher los (0: aus) */
+	morningWeatherBuffer: integer('morning_weather_buffer').notNull().default(0),
 	/** Bei der ersten Bewegung am Morgen den Tag ansagen */
 	morningAnnounce: boolean('morning_announce').notNull().default(true),
 	/** Anmeldung am Tablet per Gesicht / Stimme: off | relaxed | normal | strict */

@@ -153,6 +153,9 @@
 				<p class="text-lg text-muted" data-testid="morning-leave">
 					Los um <span class="font-bold text-fg tabular-nums">{child.leaveAt}</span>
 					{#if child.eventTitle}<span class="block text-base">wegen {child.eventTitle}</span>{/if}
+					{#if child.buffer}<span class="block text-base" data-testid="morning-buffer">
+							🌧️ {child.buffer} Min. früher wegen des Wetters
+						</span>{/if}
 				</p>
 				{#if child.bring && child.bring.status !== 'off'}
 					<p

@@ -164,7 +164,7 @@ test('Fertige Abendroutine gibt einmal am Abend Punkte', async () => {
 	test.skip(minutesToday() > 23 * 60 + 10 || minutesToday() < 50, 'kurz vor oder nach Mitternacht');
 	await parent.goto('/app/evening');
 	const plan = parent.getByRole('form', { name: 'Abendroutine von Lina' });
-	await plan.getByLabel('Schlafenszeit').fill(berlinClock(20));
+	await plan.getByLabel('Schlafenszeit', { exact: true }).fill(berlinClock(20));
 	await plan
 		.getByLabel('Abend-Schritte (ein Schritt je Zeile, Symbol vorne)')
 		.fill('📚 Lesen\n💡 Licht aus');

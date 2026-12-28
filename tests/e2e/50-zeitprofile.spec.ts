@@ -182,9 +182,16 @@ test('Weihnachtsbaum-Abholung: einmalig, mit Name, und „Baum abschmücken“',
 	await expect(shift).toBeChecked();
 	await shift.uncheck();
 	await shift.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
-	await expect(mama.getByText('Gespeichert.')).toBeVisible();
-	const [family] = await sql<{ waste_shift: boolean }[]>`
-		select waste_shift from families where id = ${familyId}`;
-	expect(family.waste_shift).toBe(false);
+	// „Rhythmus gespeichert.“ von oben steht noch da – daher exakt
+	await expect(mama.getByText('Gespeichert.', { exact: true })).toBeVisible();
+	await expect
+		.poll(
+			async () =>
+				(
+					await sql<{ waste_shift: boolean }[]>`
+						select waste_shift from families where id = ${familyId}`
+				)[0].waste_shift
+		)
+		.toBe(false);
 	await axe(mama);
 });

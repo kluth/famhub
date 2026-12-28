@@ -100,6 +100,8 @@ export function withContext(
 		intent.kind === last.kind &&
 		intent.kind !== 'mealplan' &&
 		last.kind !== 'mealplan' &&
+		intent.kind !== 'pack.query' &&
+		last.kind !== 'pack.query' &&
 		'day' in intent &&
 		'day' in last
 	)

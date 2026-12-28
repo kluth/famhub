@@ -157,7 +157,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Pendelverbindung je Elternteil mit Ausfall-Push; Busankunft gegen Schulbeginn rechnen (W1-15, W2-09).
 - Sondertage mit Endzeit aus dem Elternbrief direkt in den Abholplan (W4-12).
 
-> Stand: Zeitprofile für Ferien, freie Tage und Krankheit mit Eingewöhnung, Ausnahmen per Sprache mit Eltern-Daumen, Ferien-Nachtruhe, Schulstart-Liste als Kinderaufgaben und Müll nach Feiertagen mit Weihnachtsbaum-Aufgabe umgesetzt (SPEC Punkt 59). Offen: Losgehzeit aus Untis mit Wetterpuffer, Mitbringliste am Vorabend nach Untis-Fächern, Hinweis vor jedem Termin, DWD-Warnungen mit Räumpflicht, Pendelverbindungen und Sondertage aus dem Elternbrief.
+> Stand: Zeitprofile für Ferien, freie Tage und Krankheit mit Eingewöhnung, Ausnahmen per Sprache mit Eltern-Daumen, Ferien-Nachtruhe, Schulstart-Liste als Kinderaufgaben und Müll nach Feiertagen mit Weihnachtsbaum-Aufgabe umgesetzt (SPEC Punkt 59). Losgehzeit nach Stundenplan mit Wetterpuffer, Mitbringliste nach Fächern, am Vorabend am Tablet und als Mitteilung, „Denk an …“ vor Terminen (Erinnerung und Fokus-Karte, auch für Erwachsene) und die Sprachfrage „Was muss ich morgen mitnehmen?“ folgten (SPEC Punkt 60). Offen: DWD-Warnungen mit Räumpflicht, Pendelverbindungen und Sondertage aus dem Elternbrief. Bringen/Abholen bleibt je Kind und Tag; je Termin trägt man es weiter im Termin selbst ein.
 
 ### P9 · Einkauf, Picnic und Geld ★★★
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	badWeather,
+	eventPackItems,
 	announcement,
 	freeReason,
 	inWindow,
@@ -305,5 +307,68 @@ describe('Ansage', () => {
 				'Mia, du hast heute frei.'
 		);
 		expect(announcement(WED, [], null)).toBe('Guten Morgen! Heute ist Mittwoch.');
+	});
+});
+
+describe('Stundenplan und Wetter (P8)', () => {
+	const lessons = (start: string | null) => ({ start, regularStart: '08:00' });
+	it('später Schulbeginn verschiebt das Losgehen', () => {
+		expect(leavePlan(WED, PLAN, 15, [], { lessons: lessons('09:45') })).toEqual({
+			leaveAt: '09:20',
+			source: 'school',
+			eventTitle: 'Schulbeginn um 09:45',
+			free: null
+		});
+		expect(leavePlan(WED, PLAN, 15, [], { lessons: lessons('08:00') }).source).toBe('plan');
+		expect(leavePlan(WED, PLAN, 15, [], { lessons: lessons(null) })).toMatchObject({
+			leaveAt: null,
+			free: 'Alle Stunden fallen aus'
+		});
+	});
+	it('bei schlechtem Wetter früher los', () => {
+		expect(leavePlan(WED, PLAN, 15, [], { weatherBuffer: 10 })).toMatchObject({
+			leaveAt: '07:25',
+			buffer: 10
+		});
+		expect(badWeather({ code: 3, tempMax: 8, tempMin: 2, precipitationProbability: 10 })).toBe(
+			false
+		);
+		expect(badWeather({ code: 3, tempMax: 4, tempMin: -1, precipitationProbability: 0 })).toBe(
+			true
+		);
+		expect(badWeather({ code: 61, tempMax: 9, tempMin: 5, precipitationProbability: 80 })).toBe(
+			true
+		);
+		expect(badWeather(null)).toBe(false);
+	});
+	it('Mitbringliste nach Fächern, die stattfinden', () => {
+		const rules: PackRuleLike[] = [
+			{ id: 's', memberId: null, weekdays: [], keyword: 'Sport', item: 'Turnbeutel', icon: '👟' }
+		];
+		expect(packList(WED, 'lina', rules, [], null, [], ['SP Sport'])).toEqual([
+			{ key: 's', icon: '👟', item: 'Turnbeutel', why: 'SP Sport' }
+		]);
+		// Sport fällt aus: das Fach steht nicht in der Liste
+		expect(packList(WED, 'lina', rules, [], null, [], ['D Deutsch'])).toEqual([]);
+	});
+});
+
+describe('Mitbringsel zur Termin-Erinnerung', () => {
+	const rules: PackRuleLike[] = [
+		{ id: 'a', memberId: null, weekdays: [], keyword: 'Schwimm', item: 'Badesachen', icon: '🩱' },
+		{ id: 'b', memberId: 'papa', weekdays: [], keyword: 'Tennis', item: 'Schläger', icon: '🎾' },
+		{ id: 'c', memberId: null, weekdays: [3], keyword: null, item: 'Turnbeutel', icon: '👟' }
+	];
+	it('passt Stichwort und Person', () => {
+		expect(eventPackItems('Schwimmkurs', ['lina'], rules)).toEqual([
+			{ icon: '🩱', item: 'Badesachen' }
+		]);
+		expect(eventPackItems('Tennis mit Jan', ['papa'], rules)).toEqual([
+			{ icon: '🎾', item: 'Schläger' }
+		]);
+		expect(eventPackItems('Tennis mit Jan', ['lina'], rules)).toEqual([]);
+		// Termin ohne Person: Regeln gelten für alle
+		expect(eventPackItems('Tennis', [], rules)).toHaveLength(1);
+		expect(eventPackItems('Elternabend', [], rules)).toEqual([]);
 	});
 });

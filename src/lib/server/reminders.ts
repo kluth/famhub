@@ -12,6 +12,8 @@ import { sendWasteNotices } from './waste.js';
 import { sendHolidayHeadsUp } from './holidays.js';
 import { sendCareGaps } from './holiday-care.js';
 import { sendSchoolStart, sendTreeChores } from './time-profile.js';
+import { listPackRules, sendPackNotices } from './morning.js';
+import { eventPackItems, joinList } from '#lib/morning.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendEscortGaps } from './escort.js';
 import { creditEscorts } from './bonus.js';
@@ -76,6 +78,12 @@ export async function sendDueReminders(now = new Date()) {
 		filters.set(familyId, await listFilters(familyId));
 	}
 
+	// Mitbring-Regeln mit Stichwort: „Schwimmen“ → „Denk an: 🩱 Badesachen“ – auch für Erwachsene
+	const rules = new Map<string, Awaited<ReturnType<typeof listPackRules>>>();
+	for (const familyId of new Set(due.map((r) => r.event.familyId))) {
+		rules.set(familyId, await listPackRules(familyId));
+	}
+
 	for (const { event, calendarMemberId, writable, ownerId, timezone } of due) {
 		if (!claimedIds.has(event.id)) continue;
 		const onlyFor = privateOwner(
@@ -89,11 +97,16 @@ export async function sendDueReminders(now = new Date()) {
 				: calendarMemberId
 					? [calendarMemberId]
 					: undefined;
+		const text = reminderText({ ...event, writable }, now, timezone);
+		const pack = eventPackItems(event.title, memberIds ?? [], rules.get(event.familyId) ?? []);
+		if (pack.length) {
+			text.body += ` · Denk an: ${joinList(pack.map((p) => `${p.icon} ${p.item}`))}`;
+		}
 		notify(
 			{ familyId: event.familyId, memberIds },
 			{
 				kind: 'calendar',
-				...reminderText({ ...event, writable }, now, timezone),
+				...text,
 				url: '/app/calendar',
 				tag: `event-${event.id}`
 			}
@@ -112,6 +125,7 @@ export function startReminders() {
 		sendCareGaps().catch((e: unknown) => console.error('Ferienbetreuung fehlgeschlagen', e));
 		sendSchoolStart().catch((e: unknown) => console.error('Schulstart-Liste fehlgeschlagen', e));
 		sendTreeChores().catch((e: unknown) => console.error('Baum-Aufgabe fehlgeschlagen', e));
+		sendPackNotices().catch((e: unknown) => console.error('Mitbring-Hinweis fehlgeschlagen', e));
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));
 		creditEscorts().catch((e: unknown) => console.error('Punkte fürs Bringen fehlgeschlagen', e));

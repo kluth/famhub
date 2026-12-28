@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-28',
+		title: 'Turnbeutel nicht vergessen',
+		text: 'Unter Mehr → Morgen passen Mitbring-Regeln jetzt auch auf Schulfächer: „Sport“ → Turnbeutel, und fällt Sport laut WebUntis aus, bleibt er zu Hause. Fällt die erste Stunde aus, geht es später los; bei Regen oder Glätte auf Wunsch früher. Abends zeigt das Tablet die Tasche für morgen, und vor Terminen heißt es „Denk an …“.',
+		href: '/app/morning'
+	},
+	{
+		date: '2026-12-28',
 		title: 'Ferienzeiten und Ausschlafen',
 		text: 'Unter Mehr → Abendroutine bekommt jedes Kind eigene Zeiten für Ferien und freie Tage – zum Schulstart rücken sie langsam zurück. „Ben darf morgen bis 9 schlafen“ geht auch per Sprache; fragt ein Kind selbst, entscheidet ihr mit 👍. Dazu: Schulstart-Liste, Müll nach Feiertagen und die Weihnachtsbaum-Abholung.',
 		href: '/app/evening'

@@ -24,7 +24,7 @@ import { WASTE_HORIZON_DAYS, pickupHint } from '#lib/waste.js';
 import { currentSlot, nextMeal } from '#lib/meals.js';
 import { hourIn } from '#lib/time.js';
 import { liveKey } from '#lib/live-topics.js';
-import { morningFor } from '#lib/server/morning.js';
+import { listPackRules, morningFor } from '#lib/server/morning.js';
 import { RECENT_MINUTES } from '#lib/quick.js';
 import {
 	freeChildren,
@@ -128,6 +128,19 @@ export const load: PageServerLoad = async (event) => {
 		eveningFor(family, new Date(), RECENT_MINUTES)
 	]);
 	const tip = await weekendTip(family, today, outingList);
+	// Abends schon an morgen denken: Losgehzeit und Tasche (ohne Wettertipps – die kommen morgens)
+	if (evening.children.length) {
+		const next = await morningFor(family, tomorrow, events, null);
+		for (const kid of evening.children) {
+			const plan = next.children.find((c) => c.memberId === kid.memberId);
+			if (plan?.leaveAt) {
+				kid.tomorrow = {
+					leaveAt: plan.leaveAt,
+					pack: plan.pack.map((p) => ({ icon: p.icon, item: p.item }))
+				};
+			}
+		}
+	}
 	const firstMemory = memories.events[0] ?? null;
 	const memoryYears = firstMemory?.years ?? memories.photos[0]?.years ?? null;
 	// Abfahrten nur im Zeitfenster (und kurz davor) abfragen – Transitous schonen
@@ -322,7 +335,18 @@ export const load: PageServerLoad = async (event) => {
 					}
 				: null,
 		/** Abendroutine: Kinder, deren Zeit vor dem Schlafengehen gerade läuft */
-		evening
+		evening,
+		/** Stichwort-Regeln der Mitbringliste – für „Gleich: Schwimmkurs · Denk an Badesachen“ */
+		packRules: (await listPackRules(family.id))
+			.filter((r) => r.keyword)
+			.map(({ id, memberId, weekdays, keyword, item, icon }) => ({
+				id,
+				memberId,
+				weekdays,
+				keyword,
+				item,
+				icon
+			}))
 	};
 };
 

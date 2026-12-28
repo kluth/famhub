@@ -3,6 +3,8 @@
  */
 import { setException } from '../time-profile.js';
 import { clockText } from '#lib/time-profile.js';
+import { joinList } from '#lib/morning.js';
+import { morningFor } from '../morning.js';
 import { adventDay, beliefNote, giftsMissingText, huntAnswerMatches } from '#lib/surprises.js';
 import { activeHunt, huntTurn, latestWichtel, listGifts, openAdventDoor } from '../surprises.js';
 import { startTimer } from '../timers.js';
@@ -795,6 +797,9 @@ async function runIntent(
 		case 'time.exception':
 			return timeExceptionReply(ctx, intent, speaker, mentionedIds, reply);
 
+		case 'pack.query':
+			return packReply(ctx, intent, speaker, mentionedIds, reply);
+
 		case 'symptom':
 		case 'symptom.history':
 		case 'dose.give':
@@ -1283,6 +1288,44 @@ async function timeExceptionReply(
 	});
 	return reply(`Ich frage Mama und Papa, ob du ${when} ${what} darfst. Mit Daumen hoch gilt es.`);
 }
+
+/** „Was muss Lina morgen mitnehmen?“ – Mitbringliste aus Regeln, Stundenplan und Wetter (P8) */
+async function packReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'pack.query' }>,
+	speaker: Member | null,
+	mentionedIds: string[],
+	reply: Reply
+): Promise<VoiceReply> {
+	const offset =
+		intent.day ?? (Number(localTime(new Date(), ctx.family.timezone).slice(0, 2)) < 12 ? 0 : 1);
+	if (offset > 6) return reply('So weit voraus weiß ich das noch nicht.');
+	const day = addDays(ctx.today, offset);
+	const when = dayWords(offset, ctx.today);
+	const [events, weather] = await Promise.all([
+		eventsForDays(ctx.family, day, 1, ctx.viewer),
+		offset <= 1
+			? getWeather(ctx.family.latitude, ctx.family.longitude, ctx.family.timezone)
+			: Promise.resolve(null)
+	]);
+	const view = await morningFor(ctx.family, day, events, weather);
+	const asker = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember;
+	const named = mentionedIds.find((id) => view.children.some((c) => c.memberId === id));
+	const mine = named ?? (view.children.some((c) => c.memberId === asker?.id) ? asker!.id : null);
+	const kids = mine ? view.children.filter((c) => c.memberId === mine) : view.children;
+	if (!kids.length) return reply(`${upper(when)} muss niemand los – nichts einzupacken.`);
+	const name = (id: string) => ctx.members.find((m) => m.id === id)?.displayName ?? '';
+	const lines = kids.map((c) => {
+		const who = mine && asker?.id === mine && !named ? 'Du' : name(c.memberId);
+		if (c.free) return `${who}: frei – ${c.free}.`;
+		const things = c.pack.map((p) => p.item);
+		const at = c.leaveAt ? ` Los um ${clockText(c.leaveAt)}.` : '';
+		return things.length ? `${who}: ${joinList(things)}.${at}` : `${who}: nichts Besonderes.${at}`;
+	});
+	return reply(`${upper(when)} – ${lines.join(' ')}`);
+}
+
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Fieber notieren, Verlauf vorlesen, Medizin abhaken (P7) */
 async function healthReply(

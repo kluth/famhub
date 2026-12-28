@@ -88,6 +88,8 @@ export type VoiceIntent =
 	| { kind: 'absence'; reason: AbsenceReason; from: number; to: number }
 	/** „Ben darf morgen bis 9 schlafen“, „Lina geht heute um 20 Uhr ins Bett“ (P8) */
 	| { kind: 'time.exception'; which: 'wake' | 'bed'; time: string; day: number }
+	/** „Was muss Lina morgen mitnehmen?“ – Tag null: vormittags heute, sonst morgen */
+	| { kind: 'pack.query'; day: number | null }
 	/** „Ben ist wieder gesund“ */
 	| { kind: 'absence.end' }
 	/** „Lina geht heute nicht zum Schwimmen“ (back: „… geht doch zum Schwimmen“) */
@@ -785,6 +787,15 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	// Ausschlafen und später ins Bett – auch als Frage eines Kindes („Darf ich morgen bis 9 schlafen?“)
 	const exception = parseTimeException(w, ctx.today);
 	if (exception) return { ...result(exception), speakerId: firstPerson ? speakerId : null };
+	// „Was muss ich morgen mitnehmen?“, „Was braucht Lina heute für die Schule?“
+	if (
+		w[0] === 'was' &&
+		(has('mitnehmen', 'mitbringen', 'einpacken', 'packen', 'einstecken', 'dabeihaben') ||
+			w[w.length - 1] === 'mit') &&
+		has('muss', 'muessen', 'brauche', 'braucht', 'brauchen', 'soll', 'sollen')
+	) {
+		return { ...result({ kind: 'pack.query', day: mentionedDay(w, ctx.today) }), speakerId: null };
+	}
 	if (has('regel', 'regeln', 'familienregeln', 'familienregel', 'regelbuch') && !has('neue'))
 		return result({ kind: 'rules', topic: guessTopic(all.map((t) => t.raw).join(' ')) });
 	if (has('tuerchen', 'adventskalender')) return result({ kind: 'advent' });
