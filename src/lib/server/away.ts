@@ -16,7 +16,7 @@ import {
 import { notify } from './notify.js';
 import { todayFor } from './today.js';
 import { hourIn } from '#lib/time.js';
-import { escortDay, escortsDone } from '#lib/escort.js';
+import { escortDay, escortsDone, reportText } from '#lib/escort.js';
 import { listEscortChanges, listEscortPlan } from './escort.js';
 
 export type AwayAdult = {
@@ -74,24 +74,6 @@ export async function awayRouting(familyId: string) {
 		quiet: (memberId: string, kind: string) =>
 			QUIET_WHEN_AWAY.has(kind) && away.some((a) => a.memberId === memberId)
 	};
-}
-
-/** Abendbericht-Text für Eltern unterwegs */
-export function reportText(input: {
-	chores: { name: string; count: number }[];
-	escorts: { child: string; kind: 'bring' | 'pick'; by: string }[];
-	doses: { given: number; due: number };
-}): string | null {
-	const parts: string[] = [];
-	for (const c of input.chores.filter((x) => x.count > 0)) {
-		parts.push(`${c.name}: ${c.count} ${c.count === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt`);
-	}
-	for (const e of input.escorts) {
-		parts.push(`${e.child} ${e.kind === 'bring' ? 'gebracht' : 'abgeholt'} von ${e.by}`);
-	}
-	if (input.doses.due > 0)
-		parts.push(`Medizin ${input.doses.given} von ${input.doses.due} gegeben`);
-	return parts.length ? parts.join(' · ') : null;
 }
 
 /** Ab 19 Uhr: wer unterwegs ist, bekommt einmal am Tag einen kurzen Bericht von zu Hause */

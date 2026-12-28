@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reportText } from './away';
+import { reportText } from './escort';
 
 describe('Abendbericht (P16)', () => {
 	it('fasst Aufgaben, Bringen/Abholen und Medizin zusammen', () => {

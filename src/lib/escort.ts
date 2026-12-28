@@ -270,3 +270,21 @@ export function whereIsText(
 function addDay(day: string): string {
 	return new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10);
 }
+
+/** Abendbericht-Text für Eltern unterwegs */
+export function reportText(input: {
+	chores: { name: string; count: number }[];
+	escorts: { child: string; kind: 'bring' | 'pick'; by: string }[];
+	doses: { given: number; due: number };
+}): string | null {
+	const parts: string[] = [];
+	for (const c of input.chores.filter((x) => x.count > 0)) {
+		parts.push(`${c.name}: ${c.count} ${c.count === 1 ? 'Aufgabe' : 'Aufgaben'} erledigt`);
+	}
+	for (const e of input.escorts) {
+		parts.push(`${e.child} ${e.kind === 'bring' ? 'gebracht' : 'abgeholt'} von ${e.by}`);
+	}
+	if (input.doses.due > 0)
+		parts.push(`Medizin ${input.doses.given} von ${input.doses.due} gegeben`);
+	return parts.length ? parts.join(' · ') : null;
+}
