@@ -2,7 +2,7 @@
  * Müllabfuhr: Arten, Zuordnung aus Kalendertexten und feste Rhythmen.
  * Reine Logik, im Browser und auf dem Server nutzbar.
  */
-import { addDays, dayNumber } from '#lib/chores/schedule.js';
+import { addDays, dayNumber, isoWeekday } from '#lib/chores/schedule.js';
 
 export type WasteType = 'rest' | 'bio' | 'paper' | 'plastic' | 'glass' | 'bulky' | 'other';
 
@@ -81,6 +81,10 @@ export function ruleDates(
 	from: string,
 	to: string
 ) {
+	// 0 Wochen: einmalig
+	if (rule.intervalWeeks === 0) {
+		return rule.startDate >= from && rule.startDate <= to ? [rule.startDate] : [];
+	}
 	const step = rule.intervalWeeks * 7;
 	const start = dayNumber(rule.startDate);
 	const first = Math.max(0, Math.ceil((dayNumber(from) - start) / step));
@@ -94,6 +98,27 @@ export function ruleDates(
 }
 
 export type Pickup = { date: string; type: WasteType; label: string };
+
+/**
+ * Feiertag in der Abfuhrwoche: Fällt von Montag bis zum Abholtag ein Feiertag, verschiebt sich die
+ * Abholung um einen Tag (zwei Feiertage: zwei Tage) – so machen es die meisten Entsorger.
+ * `isHoliday(day)`: gesetzlicher Feiertag.
+ */
+export function shiftForHolidays(date: string, isHoliday: (day: string) => boolean): string {
+	const wd = isoWeekday(date);
+	if (wd > 5) return date;
+	let shift = 0;
+	for (let i = wd - 1; i >= 0; i--) if (isHoliday(addDays(date, -i))) shift++;
+	let out = addDays(date, shift);
+	// Landet die Abholung selbst auf einem Feiertag, noch einen Tag weiter
+	while (shift > 0 && isHoliday(out)) out = addDays(out, 1);
+	return out;
+}
+
+/** Weihnachtsbaum-Abholung (aus dem Kalender oder eigenem Namen) */
+export function isTreePickup(p: Pick<Pickup, 'label'>): boolean {
+	return /weihnachtsb|tannenb|christb|\bbaum/i.test(p.label);
+}
 
 /** Fasst Abholungen zusammen: je Tag und Art nur einmal, nach Datum sortiert. */
 export function mergePickups(list: Pickup[]): Pickup[] {

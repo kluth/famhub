@@ -153,9 +153,14 @@ export async function greetingFacts(
 }
 
 /** In der Nachtruhe bleibt das Tablet still */
-export function quietNow(family: Pick<Family, 'nightStart' | 'nightEnd' | 'timezone'>, now: Date) {
+export function quietNow(
+	family: Pick<Family, 'nightStart' | 'nightEnd' | 'timezone'>,
+	now: Date,
+	/** Ende der Nachtruhe heute (Ferienprofil), sonst das übliche */
+	nightEnd = family.nightEnd
+) {
 	const hour = Number(localTime(now, family.timezone).slice(0, 2));
-	return inNight(hour, family.nightStart, family.nightEnd);
+	return inNight(hour, family.nightStart, nightEnd);
 }
 
 /**

@@ -10,10 +10,7 @@ export const load: PageServerLoad = async (event) => {
 	const { family } = requireDevice(event);
 	event.depends(liveKey('together'), liveKey('members'));
 	const kind = event.url.searchParams.get('kind')?.trim().toLowerCase();
-	const [people, flags] = await Promise.all([
-		listFamilyMembers(family.id),
-		togetherFlags(family.id)
-	]);
+	const [people, flags] = await Promise.all([listFamilyMembers(family.id), togetherFlags(family)]);
 	const only = kind
 		? (people.find((m) => m.id === kind || m.displayName.toLowerCase() === kind)?.id ?? 'unbekannt')
 		: null;

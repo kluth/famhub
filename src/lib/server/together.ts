@@ -33,6 +33,8 @@ import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { isValidDate } from '#lib/special-days.js';
 import { hourIn, localTime, startOfLocalDay, zonedToUtc } from '#lib/time.js';
 import type { MorningStep } from '#lib/morning.js';
+import { timeProfiles } from './time-profile.js';
+import { MAX_EASE_DAYS } from '#lib/time-profile.js';
 import {
 	DEFAULT_EVENING_STEPS,
 	type EveningChild,
@@ -766,6 +768,25 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 	}
 	const wakeTimes = Array.from({ length: 7 }, (_, i) => raw(form, `wake${i}`));
 	if (wakeTimes.some((t) => t && !TIME.test(t))) throw new FormError('Bitte Uhrzeiten HH:MM.');
+	// Ferienprofil (P8): ohne Felder bleibt alles, wie es ist
+	const holidayWake = raw(form, 'holidayWake') || null;
+	if (holidayWake && !TIME.test(holidayWake)) {
+		throw new FormError('Bitte eine Uhrzeit.', 'holidayWake');
+	}
+	const holidayBedtime = raw(form, 'holidayBedtime') || null;
+	if (holidayBedtime && !TIME.test(holidayBedtime)) {
+		throw new FormError('Bitte eine Uhrzeit.', 'holidayBedtime');
+	}
+	const easeDays = form.has('easeDays') ? Number(raw(form, 'easeDays') || 0) : undefined;
+	if (
+		easeDays !== undefined &&
+		(!Number.isInteger(easeDays) || easeDays < 0 || easeDays > MAX_EASE_DAYS)
+	) {
+		throw new FormError(`Eingewöhnung zwischen 0 und ${MAX_EASE_DAYS} Tagen.`, 'easeDays');
+	}
+	const holiday = form.has('holidayWake')
+		? { holidayWake, holidayBedtime, ...(easeDays === undefined ? {} : { easeDays }) }
+		: {};
 	const steps: MorningStep[] = raw(form, 'steps')
 		.split('\n')
 		.map((line) => line.trim())
@@ -794,7 +815,8 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 			leadMinutes: lead,
 			wakeTimes,
 			yellowMinutes: yellow,
-			points
+			points,
+			...holiday
 		})
 		.onConflictDoUpdate({
 			target: eveningPlans.memberId,
@@ -804,6 +826,7 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 				wakeTimes,
 				yellowMinutes: yellow,
 				...(points === undefined ? {} : { points }),
+				...holiday,
 				updatedAt: new Date()
 			}
 		});
@@ -820,9 +843,12 @@ export function defaultEveningSteps() {
  * Abendroutinen von heute je Kind (mit Schlafenszeit und Schritten), ohne Zeitfilter.
  * `until`: Ende des Abendfensters (Schlafenszeit + 30 Min.).
  */
-export async function eveningPlansFor(family: Pick<Family, 'id' | 'timezone'>, now = new Date()) {
+export async function eveningPlansFor(
+	family: Pick<Family, 'id' | 'timezone' | 'state'>,
+	now = new Date()
+) {
 	const today = todayFor(family, now);
-	const [plans, kids, progress] = await Promise.all([
+	const [plans, kids, progress, profiles] = await Promise.all([
 		listEveningPlans(family.id),
 		db
 			.select({ id: members.id, bedtime: members.bedtime, role: members.role })
@@ -831,19 +857,22 @@ export async function eveningPlansFor(family: Pick<Family, 'id' | 'timezone'>, n
 		db
 			.select()
 			.from(morningProgress)
-			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, today)))
+			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, today))),
+		timeProfiles(family, now)
 	]);
 	return {
 		day: today,
 		children: kids.flatMap((kid) => {
 			const plan = plans.find((p) => p.memberId === kid.id);
-			if (kid.role !== 'child' || !kid.bedtime || !plan?.steps.length) return [];
-			const win = eveningWindow(kid.bedtime, plan.leadMinutes);
+			// Ferien, freier Tag morgen oder Ausnahme: die heute geltende Schlafenszeit
+			const bedtime = profiles.find((p) => p.memberId === kid.id)?.bedtime ?? kid.bedtime;
+			if (kid.role !== 'child' || !bedtime || !plan?.steps.length) return [];
+			const win = eveningWindow(bedtime, plan.leadMinutes);
 			const done = progress.find((p) => p.memberId === kid.id)?.evening ?? [];
 			return [
 				{
 					memberId: kid.id,
-					bedtime: kid.bedtime,
+					bedtime,
 					from: win.from,
 					until: win.until,
 					steps: plan.steps.map((s) => ({ ...s, done: done.includes(s.id) }))
@@ -858,7 +887,7 @@ export async function eveningPlansFor(family: Pick<Family, 'id' | 'timezone'>, n
  * Fenster vor so kurzer Zeit endete – die zeigt das Tablet nur auf Wunsch (Schnellzugriff).
  */
 export async function eveningFor(
-	family: Pick<Family, 'id' | 'timezone'>,
+	family: Pick<Family, 'id' | 'timezone' | 'state'>,
 	now = new Date(),
 	graceMinutes = 0
 ) {
@@ -919,11 +948,14 @@ export async function toggleEveningStep(
 }
 
 /** Aufsteh-Ampel je Kind (nur Kinder mit Aufstehzeit) */
-export async function ampelFor(family: Pick<Family, 'id' | 'timezone'>, now = new Date()) {
+export async function ampelFor(
+	family: Pick<Family, 'id' | 'timezone' | 'state'>,
+	now = new Date()
+) {
 	const today = todayFor(family, now);
 	const hm = localTime(now, family.timezone);
-	const plans = await listEveningPlans(family.id);
-	return plans.flatMap((p) => {
+	const profiles = await timeProfiles(family, now);
+	return profiles.flatMap((p) => {
 		const state = ampelState(p.wakeTimes, p.yellowMinutes, today, hm);
 		return state ? [{ memberId: p.memberId, ...state }] : [];
 	});
@@ -948,8 +980,9 @@ export async function sendTogetherNotices(now = new Date()) {
 }
 
 /** Für die Tablet-Leiste: Abzeichen „Familie“ und Ampel-Pläne */
-export async function togetherFlags(familyId: string) {
-	const [voice, open, plans] = await Promise.all([
+export async function togetherFlags(family: Pick<Family, 'id' | 'timezone' | 'state'>) {
+	const familyId = family.id;
+	const [voice, open, plans, profiles] = await Promise.all([
 		db
 			.select({ n: sql<number>`count(*)::int` })
 			.from(voiceMessages)
@@ -970,16 +1003,18 @@ export async function togetherFlags(familyId: string) {
 					or(isNull(polls.closesAt), gte(polls.closesAt, new Date()))
 				)
 			),
-		listEveningPlans(familyId)
+		listEveningPlans(familyId),
+		timeProfiles(family)
 	]);
 	return {
 		newVoice: voice[0]?.n ?? 0,
 		openPolls: open[0]?.n ?? 0,
+		// Die nächsten 7 Tage mit Ferien, Krankheit und Ausnahmen – das Tablet rechnet minütlich weiter
 		ampel: plans
-			.filter((p) => p.wakeTimes.some(Boolean))
+			.filter((p) => p.wakeTimes.some(Boolean) || p.holidayWake)
 			.map((p) => ({
 				memberId: p.memberId,
-				wakeTimes: p.wakeTimes,
+				wakeTimes: profiles.find((t) => t.memberId === p.memberId)?.wakeTimes ?? p.wakeTimes,
 				yellowMinutes: p.yellowMinutes
 			}))
 	};

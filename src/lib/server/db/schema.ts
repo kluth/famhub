@@ -123,6 +123,17 @@ export const families = pgTable('families', {
 	/** Nachtruhe (volle Stunden): Bildschirm dunkel statt Fotos */
 	nightStart: integer('night_start').notNull().default(22),
 	nightEnd: integer('night_end').notNull().default(6),
+	/** Ende der Nachtruhe an freien Tagen (Ferien, Feiertage; null: wie sonst) */
+	holidayNightEnd: integer('holiday_night_end'),
+	/** Schulstart-Checkliste: wird 3 Tage vor Ferienende zu Aufgaben der Schulkinder */
+	schoolStartList: text('school_start_list')
+		.array()
+		.notNull()
+		.default(
+			sql`'{"🎒 Ranzen packen","✏️ Federmäppchen auffüllen","📚 Hausaufgaben fertig?","👟 Sportzeug waschen"}'::text[]`
+		),
+	/** Feste Müll-Rhythmen nach Feiertagen in der Woche verschieben */
+	wasteShift: boolean('waste_shift').notNull().default(true),
 	/** Morgenansicht am Tablet: so viele Minuten vor dem ersten Losgehen */
 	morningLeadMinutes: integer('morning_lead_minutes').notNull().default(90),
 	/** Wetter-Tipps (Regenjacke, Mütze, Sonnencreme) auf der Mitbringliste */
@@ -1174,7 +1185,10 @@ export const wasteRules = pgTable(
 		type: wasteType('type').notNull(),
 		/** Erster Abholtag (YYYY-MM-DD) */
 		startDate: text('start_date').notNull(),
+		/** 0: einmalig (z. B. Weihnachtsbaum) */
 		intervalWeeks: integer('interval_weeks').notNull(),
+		/** Eigener Name, z. B. „Weihnachtsbaum“ */
+		label: text('label'),
 		createdAt: createdAt()
 	},
 	(t) => [index('waste_rules_family_idx').on(t.familyId)]
@@ -1920,6 +1934,11 @@ export const eveningPlans = pgTable('evening_plans', {
 	wakeTimes: text('wake_times').array().notNull().default(['', '', '', '', '', '', '']),
 	/** So lange vorher wird die Ampel gelb */
 	yellowMinutes: integer('yellow_minutes').notNull().default(15),
+	/** Ferienprofil: Aufstehzeit an freien Werktagen, Schlafenszeit vor freien Tagen */
+	holidayWake: text('holiday_wake'),
+	holidayBedtime: text('holiday_bedtime'),
+	/** So viele Tage vor dem ersten Schultag gleiten die Zeiten zurück */
+	easeDays: integer('ease_days').notNull().default(3),
 	/** Punkte, wenn die ganze Abendroutine abgehakt ist (0: keine) */
 	points: integer('points').notNull().default(10),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
@@ -1931,6 +1950,29 @@ export type Wish = typeof wishes.$inferSelect;
 export type GiftIdea = typeof giftIdeas.$inferSelect;
 export type VoiceMessage = typeof voiceMessages.$inferSelect;
 export type EveningPlan = typeof eveningPlans.$inferSelect;
+
+/** Einmalige andere Aufsteh- oder Schlafenszeit; von Kindern erbeten gilt sie erst mit Eltern-👍 */
+export const timeExceptions = pgTable(
+	'time_exceptions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		/** wake | bed */
+		which: text('which').notNull(),
+		time: text('time').notNull(),
+		requestedBy: uuid('requested_by').references(() => members.id, { onDelete: 'set null' }),
+		approvedBy: uuid('approved_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('time_exceptions_unique').on(t.memberId, t.day, t.which)]
+);
+export type TimeExceptionRow = typeof timeExceptions.$inferSelect;
 
 /** KI-Nutzung je Familie und Monat (UTC): Anfragen, Fehler, Tokens, Kosten in Millionstel-Dollar */
 /**

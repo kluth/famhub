@@ -570,3 +570,44 @@ describe('Fieber, Beschwerden, Medizin (P7)', () => {
 		expect(parseUtterance('Emma hat Hustensaft bekommen', meds).intent.kind).not.toBe('dose.give');
 	});
 });
+
+describe('Ausnahmen bei Aufstehen und Schlafenszeit (P8)', () => {
+	it('ausschlafen: morgen, wenn kein Tag genannt ist', () => {
+		expect(parse('Emma darf morgen bis 9 schlafen').intent).toEqual({
+			kind: 'time.exception',
+			which: 'wake',
+			time: '09:00',
+			day: 1
+		});
+		expect(parse('Paul darf bis halb neun ausschlafen').intent).toMatchObject({
+			which: 'wake',
+			time: '08:30',
+			day: 1
+		});
+		expect(parse('Darf ich morgen bis 9 Uhr 30 schlafen?').intent).toMatchObject({
+			kind: 'time.exception',
+			time: '09:30'
+		});
+	});
+	it('später ins Bett: heute, Stunden unter 12 sind abends', () => {
+		expect(parse('Emma geht heute um 20 Uhr ins Bett').intent).toEqual({
+			kind: 'time.exception',
+			which: 'bed',
+			time: '20:00',
+			day: 0
+		});
+		expect(parse('Paul darf bis viertel nach neun aufbleiben').intent).toMatchObject({
+			which: 'bed',
+			time: '21:15',
+			day: 0
+		});
+		const parsed = parse('Emma darf am Samstag um 21 Uhr ins Bett');
+		expect(parsed.intent).toMatchObject({ which: 'bed', time: '21:00' });
+		expect(parsed.speakerId).toBeNull();
+	});
+	it('ohne Uhrzeit oder als Wissensfrage keine Ausnahme', () => {
+		expect(parse('Wann geht Emma ins Bett?').intent.kind).not.toBe('time.exception');
+		expect(parse('Emma will schlafen').intent.kind).not.toBe('time.exception');
+		expect(parse('Emma darf bis 3 schlafen').intent.kind).not.toBe('time.exception');
+	});
+});

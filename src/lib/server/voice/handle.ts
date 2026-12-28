@@ -1,6 +1,8 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { setException } from '../time-profile.js';
+import { clockText } from '#lib/time-profile.js';
 import { adventDay, beliefNote, giftsMissingText, huntAnswerMatches } from '#lib/surprises.js';
 import { activeHunt, huntTurn, latestWichtel, listGifts, openAdventDoor } from '../surprises.js';
 import { startTimer } from '../timers.js';
@@ -790,6 +792,9 @@ async function runIntent(
 		case 'event.skip':
 			return eventSkipReply(ctx, intent, speaker, mentionedIds, reply);
 
+		case 'time.exception':
+			return timeExceptionReply(ctx, intent, speaker, mentionedIds, reply);
+
 		case 'symptom':
 		case 'symptom.history':
 		case 'dose.give':
@@ -1227,6 +1232,56 @@ function parentActing(ctx: Ctx, speaker: Member | null): Member | null {
 				mayActByVoice(m, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)
 		) ?? null
 	);
+}
+
+/** „Ben darf morgen bis 9 schlafen“: Eltern tragen ein, Kinder fragen (P8) */
+async function timeExceptionReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'time.exception' }>,
+	speaker: Member | null,
+	mentionedIds: string[],
+	reply: Reply
+): Promise<VoiceReply> {
+	const children = ctx.members.filter((m) => m.role === 'child');
+	const asker = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember;
+	const child =
+		mentionedIds.map((id) => children.find((c) => c.id === id)).find(Boolean) ??
+		(asker?.role === 'child' ? asker : null) ??
+		(children.length === 1 ? children[0] : null);
+	if (!child) return reply('Für welches Kind? Zum Beispiel: Ben darf morgen bis 9 schlafen.');
+	const parent = parentActing(ctx, speaker);
+	const day = addDays(ctx.today, intent.day);
+	const when = dayWords(intent.day, ctx.today);
+	const clock = clockText(intent.time);
+	const what = intent.which === 'wake' ? `bis ${clock} schlafen` : `um ${clock} ins Bett`;
+	if (parent) {
+		await setException(ctx.family, {
+			memberId: child.id,
+			day,
+			which: intent.which,
+			time: intent.time,
+			by: parent,
+			approved: true
+		});
+		return reply(
+			intent.which === 'wake'
+				? `Eingetragen: ${child.displayName} darf ${when} ${what}. Die Ampel wird erst dann grün.`
+				: `Eingetragen: ${child.displayName} geht ${when} ${what}.`
+		);
+	}
+	// Ein Kind fragt (für sich): Eltern bekommen eine Mitteilung mit 👍
+	if (asker?.id !== child.id) {
+		return reply('Das entscheiden Mama oder Papa. Frag sie doch!');
+	}
+	await setException(ctx.family, {
+		memberId: child.id,
+		day,
+		which: intent.which,
+		time: intent.time,
+		by: asker,
+		approved: false
+	});
+	return reply(`Ich frage Mama und Papa, ob du ${when} ${what} darfst. Mit Daumen hoch gilt es.`);
 }
 
 /** Fieber notieren, Verlauf vorlesen, Medizin abhaken (P7) */

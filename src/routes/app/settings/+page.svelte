@@ -324,6 +324,20 @@
 					{/if}
 				</p>
 			</div>
+			<div>
+				<label class="label" for="schoolStartList">Schulstart-Liste</label>
+				<textarea
+					class="input min-h-28"
+					id="schoolStartList"
+					name="schoolStartList"
+					rows="4"
+					aria-describedby="school-start-hint">{data.family.schoolStartList.join('\n')}</textarea
+				>
+				<p class="mt-1 text-xs text-muted" id="school-start-hint">
+					Drei Tage vor Ferienende kommen diese Punkte als Aufgaben zu den Schulkindern. Eine Zeile
+					je Punkt, leer lassen heißt: keine Liste.
+				</p>
+			</div>
 			{@render feedback('family')}
 			<button class="btn-primary">Speichern</button>
 		</form>

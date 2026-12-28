@@ -473,9 +473,19 @@
 					{/each}
 				</select>
 			</div>
+			<div>
+				<label class="label" for="holidayNightEnd">In den Ferien bis</label>
+				<select class="input" id="holidayNightEnd" name="holidayNightEnd">
+					<option value="" selected={data.settings.holidayNightEnd === null}>wie sonst</option>
+					{#each hours as h (h)}
+						<option value={h} selected={h === data.settings.holidayNightEnd}>{h} Uhr</option>
+					{/each}
+				</select>
+			</div>
 			<p class="text-sm text-muted sm:col-span-2">
-				In der Nachtruhe zeigt das Tablet keine Fotos und dunkelt den Bildschirm ab. Gleiche Uhrzeit
-				bei Beginn und Ende heißt: keine Nachtruhe.
+				In der Nachtruhe zeigt das Tablet keine Fotos, dunkelt den Bildschirm ab und spricht nicht.
+				Gleiche Uhrzeit bei Beginn und Ende heißt: keine Nachtruhe. In den Schulferien und an
+				Feiertagen darf sie länger dauern.
 			</p>
 			{#if at === 'saver'}<div class="sm:col-span-2">{@render feedback()}</div>{/if}
 			<div class="sm:col-span-2">

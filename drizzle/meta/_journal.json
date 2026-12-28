@@ -344,6 +344,13 @@
       "when": 1798405225464,
       "tag": "0048_p7_ferienbetreuung",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798406873359,
+      "tag": "0049_p8_zeitprofile",
+      "breakpoints": true
     }
   ]
 }

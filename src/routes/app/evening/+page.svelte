@@ -23,6 +23,19 @@
 			return async ({ update }) => update({ reset: false });
 		};
 
+	const dayFormat = new Intl.DateTimeFormat('de-DE', {
+		weekday: 'short',
+		day: 'numeric',
+		month: 'numeric',
+		timeZone: 'UTC'
+	});
+	function dayText(day: string) {
+		return dayFormat.format(new Date(`${day}T00:00:00Z`));
+	}
+	function nameOf(id: string) {
+		return data.children.find((c) => c.id === id)?.displayName ?? '';
+	}
+
 	/** Montag auf Di–Fr übernehmen (die häufigste Eingabe) */
 	function copyMonday(e: MouseEvent) {
 		const el = (e.currentTarget as HTMLButtonElement).form?.elements;
@@ -218,11 +231,67 @@
 			</div>
 		</fieldset>
 
+		<fieldset class="space-y-3 border-t border-line pt-4">
+			<legend class="mb-2 font-semibold">🏖️ Ferien & freie Tage</legend>
+			<p class="text-sm text-muted">
+				Gilt in den Schulferien, an Feiertagen und an Kita-Schließtagen. Am Wochenende bleibt die
+				Ampel oben. Wer krank ist, hat keine Ampel.
+			</p>
+			<div class="grid grid-cols-2 gap-3">
+				<div>
+					<label class="label" for="holiday-wake-{child.id}">Aufstehen in den Ferien</label>
+					<input
+						class="input"
+						id="holiday-wake-{child.id}"
+						name="holidayWake"
+						type="time"
+						value={child.holidayWake}
+						disabled={!isParent}
+					/>
+					{#if at === child.id}<FieldError {form} name="holidayWake" />{/if}
+				</div>
+				<div>
+					<label class="label" for="holiday-bed-{child.id}">Schlafenszeit vor freien Tagen</label>
+					<input
+						class="input"
+						id="holiday-bed-{child.id}"
+						name="holidayBedtime"
+						type="time"
+						value={child.holidayBedtime}
+						disabled={!isParent}
+					/>
+					{#if at === child.id}<FieldError {form} name="holidayBedtime" />{/if}
+				</div>
+			</div>
+			<div class="w-1/2 pr-1.5">
+				<label class="label" for="ease-{child.id}">Eingewöhnung vor Schulstart (Tage)</label>
+				<input
+					class="input"
+					id="ease-{child.id}"
+					name="easeDays"
+					type="number"
+					inputmode="numeric"
+					min="0"
+					max="7"
+					value={child.easeDays}
+					disabled={!isParent}
+				/>
+				{#if at === child.id}<FieldError {form} name="easeDays" />{/if}
+			</div>
+			<p class="text-sm text-muted">
+				Die letzten Ferientage rücken Aufstehen und Schlafenszeit schrittweise an die Schulzeiten
+				heran. 0 heißt: am letzten Ferientag direkt umstellen.
+			</p>
+		</fieldset>
+
 		{#if at === child.id}{@render feedback([
 				'bedtime',
 				'leadMinutes',
 				'yellowMinutes',
-				'points'
+				'points',
+				'holidayWake',
+				'holidayBedtime',
+				'easeDays'
 			])}{/if}
 		{#if isParent}
 			<button class="btn-primary w-full sm:w-auto">Speichern</button>
@@ -231,6 +300,97 @@
 		{/if}
 	</form>
 {/each}
+
+{#if data.children.length}
+	<section class="space-y-3 card" aria-labelledby="exceptions-title" data-testid="time-exceptions">
+		<h2 id="exceptions-title" class="flex items-center gap-2 text-lg font-bold">
+			<Moon class="size-5 text-accent" aria-hidden="true" />Ausnahmen
+		</h2>
+		<p class="text-sm text-muted">
+			Einmal länger schlafen oder später ins Bett – auch per Sprache am Tablet: „Ben darf morgen bis
+			9 schlafen“. Fragt ein Kind selbst, gilt es erst mit eurem 👍.
+		</p>
+		{#if data.exceptions.length}
+			<ul class="divide-y divide-line">
+				{#each data.exceptions as ex (ex.id)}
+					<li class="flex flex-wrap items-center gap-3 py-2" data-testid="time-exception">
+						<span class="min-w-0 grow">
+							<span class="font-semibold">{nameOf(ex.memberId)}</span>
+							· {dayText(ex.day)} ·
+							{ex.which === 'wake' ? `aufstehen ab ${ex.time}` : `ins Bett um ${ex.time}`}
+							{#if !ex.approved}<span
+									class="ml-1 rounded-full bg-warn/20 px-2 text-sm font-semibold"
+								>
+									wartet auf 👍
+								</span>{/if}
+						</span>
+						{#if isParent}
+							{#if !ex.approved}
+								<form method="POST" action="?/approveException" {@attach enhanced(keep('x'))}>
+									<input type="hidden" name="id" value={ex.id} />
+									<button class="btn-primary">👍 Passt</button>
+								</form>
+							{/if}
+							<form method="POST" action="?/deleteException" {@attach enhanced(keep('x'))}>
+								<input type="hidden" name="id" value={ex.id} />
+								<button
+									class="btn-secondary"
+									aria-label="Ausnahme für {nameOf(ex.memberId)} löschen"
+								>
+									Löschen
+								</button>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="text-sm text-muted">Gerade keine Ausnahmen.</p>
+		{/if}
+		{#if isParent}
+			<form
+				method="POST"
+				action="?/addException"
+				class="flex flex-wrap items-end gap-3"
+				{@attach enhanced(keep('x'))}
+			>
+				<div>
+					<label class="label" for="ex-member">Kind</label>
+					<select class="input" id="ex-member" name="memberId">
+						{#each data.children as child (child.id)}
+							<option value={child.id}>{child.displayName}</option>
+						{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="ex-day">Tag</label>
+					<input
+						class="input"
+						id="ex-day"
+						name="day"
+						type="date"
+						min={data.today}
+						value={data.today}
+						required
+					/>
+				</div>
+				<div>
+					<label class="label" for="ex-which">Was</label>
+					<select class="input" id="ex-which" name="which">
+						<option value="wake">Aufstehen ab</option>
+						<option value="bed">Ins Bett um</option>
+					</select>
+				</div>
+				<div>
+					<label class="label" for="ex-time">Uhrzeit</label>
+					<input class="input" id="ex-time" name="time" type="time" required />
+				</div>
+				<button class="btn-primary w-full sm:w-auto">Ausnahme eintragen</button>
+			</form>
+		{/if}
+		{#if at === 'x'}{@render feedback(['day', 'time'])}{/if}
+	</section>
+{/if}
 
 {#snippet feedback(fields: string[] = [])}
 	<FormError {form} {fields} />

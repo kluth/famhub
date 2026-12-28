@@ -9,7 +9,11 @@ import {
 	setWasteFeed,
 	syncWasteFeed
 } from '#lib/server/waste.js';
+import { db } from '#lib/server/db/index.js';
+import { families } from '#lib/server/db/schema.js';
+import { publish } from '#lib/server/events.js';
 import { todayFor } from '#lib/server/today.js';
+import { eq } from 'drizzle-orm';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { liveKey } from '#lib/live-topics.js';
@@ -28,6 +32,8 @@ export const load: PageServerLoad = async (event) => {
 		pickups,
 		rules,
 		isParent,
+		wasteShift: family.wasteShift,
+		hasState: !!family.state,
 		feed: isParent
 			? {
 					url: family.wasteIcalUrl,
@@ -82,5 +88,16 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		await deleteRule(family.id, raw(form, 'id'));
 		return { saved: 'Rhythmus gelöscht.' };
+	},
+	shift: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await db
+			.update(families)
+			.set({ wasteShift: form.get('wasteShift') === 'on' })
+			.where(eq(families.id, family.id));
+		publish(family.id, 'calendar');
+		publish(family.id, 'family');
+		return { saved: 'Gespeichert.' };
 	}
 };

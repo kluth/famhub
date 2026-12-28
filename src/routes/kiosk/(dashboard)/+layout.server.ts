@@ -18,6 +18,7 @@ import { travelFlags } from '#lib/server/travel.js';
 import { dosesToday, healthFlags } from '#lib/server/health.js';
 import { babysitterActive } from '#lib/health.js';
 import { eveningPlansFor, togetherFlags } from '#lib/server/together.js';
+import { nightEndToday } from '#lib/server/time-profile.js';
 import { morningFor } from '#lib/server/morning.js';
 import { eventsForDays } from '#lib/server/calendar.js';
 import { kioskViewer } from '#lib/server/secrets.js';
@@ -67,15 +68,16 @@ export const load: LayoutServerLoad = async (event) => {
 		speakerModelReady() ? readyMembers(family, 'voice') : Promise.resolve<string[]>([]),
 		travelFlags(family.id),
 		healthFlags(family.id, today),
-		togetherFlags(family.id)
+		togetherFlags(family)
 	]);
 	// Schnellzugriff: Fenster für Morgen und Abend (welche gerade dran sind, rechnet das Tablet)
-	const [morning, evening, meds] = await Promise.all([
+	const [morning, evening, meds, nightEnd] = await Promise.all([
 		eventsForDays(family, today, 1, kioskViewer(device, family)).then((events) =>
 			morningFor(family, today, events, null)
 		),
 		eveningPlansFor(family),
-		health.medications ? dosesToday(family) : Promise.resolve(null)
+		health.medications ? dosesToday(family) : Promise.resolve(null),
+		nightEndToday(family)
 	]);
 	const leaving = morning.children.flatMap((c) => (c.leaveAt ? [c.leaveAt] : [])).sort();
 	const enroll = pendingEnroll(device.id);
@@ -142,7 +144,8 @@ export const load: LayoutServerLoad = async (event) => {
 			minutes: family.screensaverMinutes,
 			seconds: family.slideSeconds,
 			nightStart: family.nightStart,
-			nightEnd: family.nightEnd,
+			// In den Ferien darf es länger dunkel bleiben
+			nightEnd,
 			photos
 		},
 		/** Schule & Unterwegs: nur eingerichtete Bereiche erscheinen in der Leiste */

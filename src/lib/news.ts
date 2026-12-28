@@ -13,6 +13,12 @@ export type NewsEntry = {
 
 export const NEWS: NewsEntry[] = [
 	{
+		date: '2026-12-28',
+		title: 'Ferienzeiten und Ausschlafen',
+		text: 'Unter Mehr → Abendroutine bekommt jedes Kind eigene Zeiten für Ferien und freie Tage – zum Schulstart rücken sie langsam zurück. „Ben darf morgen bis 9 schlafen“ geht auch per Sprache; fragt ein Kind selbst, entscheidet ihr mit 👍. Dazu: Schulstart-Liste, Müll nach Feiertagen und die Weihnachtsbaum-Abholung.',
+		href: '/app/evening'
+	},
+	{
 		date: '2026-12-27',
 		title: 'Ferienbetreuung planen',
 		text: 'Unter Mehr → Ferienbetreuung tragt ihr je Kind und Ferientag ein, wer aufpasst – Mama, Papa, Oma, Hort oder „Zusammen Urlaub“. Was eine Woche vorher noch offen ist, meldet FamHub. Und mit „Link erstellen“ kann Oma ohne Konto ankreuzen, welche Tage sie übernimmt.',

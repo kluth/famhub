@@ -162,7 +162,12 @@ export function parseScreensaverForm(form: FormData) {
 		screensaverMinutes: pick(form, 'minutes', SCREENSAVER_MINUTES, 'eine Wartezeit'),
 		slideSeconds: pick(form, 'seconds', SLIDE_SECONDS, 'eine Anzeigedauer'),
 		nightStart: pick(form, 'nightStart', HOURS, 'den Beginn der Nachtruhe'),
-		nightEnd: pick(form, 'nightEnd', HOURS, 'das Ende der Nachtruhe')
+		nightEnd: pick(form, 'nightEnd', HOURS, 'das Ende der Nachtruhe'),
+		// Leer: in den Ferien wie sonst auch
+		holidayNightEnd:
+			raw(form, 'holidayNightEnd') === ''
+				? null
+				: pick(form, 'holidayNightEnd', HOURS, 'das Ende der Nachtruhe in den Ferien')
 	};
 }
 

@@ -58,7 +58,8 @@ export const load: PageServerLoad = async (event) => {
 			minutes: family.screensaverMinutes,
 			seconds: family.slideSeconds,
 			nightStart: family.nightStart,
-			nightEnd: family.nightEnd
+			nightEnd: family.nightEnd,
+			holidayNightEnd: family.holidayNightEnd
 		}
 	};
 };

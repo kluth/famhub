@@ -86,6 +86,8 @@ export type VoiceIntent =
 	| { kind: 'story'; topic: string | null }
 	/** „Ben ist heute krank“: Ausfall von–bis (Tage ab heute) */
 	| { kind: 'absence'; reason: AbsenceReason; from: number; to: number }
+	/** „Ben darf morgen bis 9 schlafen“, „Lina geht heute um 20 Uhr ins Bett“ (P8) */
+	| { kind: 'time.exception'; which: 'wake' | 'bed'; time: string; day: number }
 	/** „Ben ist wieder gesund“ */
 	| { kind: 'absence.end' }
 	/** „Lina geht heute nicht zum Schwimmen“ (back: „… geht doch zum Schwimmen“) */
@@ -780,6 +782,9 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 				return { ...result({ kind: 'tally', memberId: first.id, label }), speakerId: null };
 		}
 	}
+	// Ausschlafen und später ins Bett – auch als Frage eines Kindes („Darf ich morgen bis 9 schlafen?“)
+	const exception = parseTimeException(w, ctx.today);
+	if (exception) return { ...result(exception), speakerId: firstPerson ? speakerId : null };
 	if (has('regel', 'regeln', 'familienregeln', 'familienregel', 'regelbuch') && !has('neue'))
 		return result({ kind: 'rules', topic: guessTopic(all.map((t) => t.raw).join(' ')) });
 	if (has('tuerchen', 'adventskalender')) return result({ kind: 'advent' });
@@ -1153,6 +1158,60 @@ function parseHealth(all: Token[], w: string[], meds: { name: string }[]): Voice
 	const labels = [...new Set(w.map((x) => SYMPTOMS[x]).filter(Boolean))];
 	if (temperature === null && (!labels.length || has('krank', 'urlaub', 'wieder'))) return null;
 	return { kind: 'symptom', temperature, text: labels.join(', ') || null };
+}
+
+const SLEEP_IN = new Set(['schlafen', 'ausschlafen', 'liegenbleiben', 'liegen', 'pennen']);
+const BED_WORDS = new Set(['bett', 'aufbleiben', 'schlafengehen', 'wachbleiben']);
+
+/** Gesprochene Uhrzeit ab Position i: „9“, „9 30“, „9 uhr 30“, „halb 9“, „viertel nach 8“ */
+export function spokenClock(w: string[], i: number): { h: number; m: number } | null {
+	const n = (x: string | undefined) => (x === undefined ? null : numberWord(x));
+	if (w[i] === 'halb' && n(w[i + 1]) !== null) return { h: n(w[i + 1])! - 1, m: 30 };
+	if (w[i] === 'viertel' && w[i + 1] === 'nach' && n(w[i + 2]) !== null)
+		return { h: n(w[i + 2])!, m: 15 };
+	if (w[i] === 'viertel' && w[i + 1] === 'vor' && n(w[i + 2]) !== null)
+		return { h: n(w[i + 2])! - 1, m: 45 };
+	if (w[i] === 'dreiviertel' && n(w[i + 1]) !== null) return { h: n(w[i + 1])! - 1, m: 45 };
+	const h = n(w[i]);
+	if (h === null || h > 23) return null;
+	const j = w[i + 1] === 'uhr' ? i + 2 : i + 1;
+	const m = n(w[j]);
+	return { h, m: m !== null && m < 60 ? m : 0 };
+}
+
+function parseTimeException(w: string[], today: string): VoiceIntent | null {
+	const has = (...words: string[]) => words.some((x) => w.includes(x));
+	const wake = w.some((x) => SLEEP_IN.has(x)) && has('bis');
+	const bed = w.some((x) => BED_WORDS.has(x)) && has('um', 'bis');
+	if (!wake && !bed) return null;
+	if (
+		!has(
+			'darf',
+			'duerfen',
+			'kann',
+			'geht',
+			'gehen',
+			'soll',
+			'erst',
+			'ausnahmsweise',
+			'heute',
+			'morgen'
+		)
+	)
+		return null;
+	const at = w.findIndex((x, i) => (x === 'bis' || x === 'um') && spokenClock(w, i + 1));
+	if (at < 0) return null;
+	const clock = spokenClock(w, at + 1)!;
+	let h = clock.h;
+	if (bed && !wake && h < 12) h += 12;
+	if (wake && (h < 4 || h > 13)) return null;
+	if (bed && !wake && (h < 17 || h > 23)) return null;
+	const time = `${String(h).padStart(2, '0')}:${String(clock.m).padStart(2, '0')}`;
+	const which = wake ? 'wake' : 'bed';
+	const mentioned = mentionedDay(w, today);
+	// Ausschlafen meint meistens morgen früh, später ins Bett meistens heute
+	const day = mentioned ?? (which === 'wake' ? 1 : 0);
+	return { kind: 'time.exception', which, time, day };
 }
 
 function parseAbsence(w: string[], today: string): VoiceIntent | null {

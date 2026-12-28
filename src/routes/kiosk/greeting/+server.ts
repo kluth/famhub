@@ -1,3 +1,4 @@
+import { nightEndToday } from '#lib/server/time-profile.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
@@ -20,7 +21,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!limiter.consume(device.id)) error(429, 'Zu viele Anfragen.');
 	if (!family.voiceEnabled || !family.greetOnFace) return json({ say: null });
 	const now = new Date();
-	if (quietNow(family, now)) return json({ say: null });
+	if (quietNow(family, now, await nightEndToday(family, now))) return json({ say: null });
 	// Nur wer gerade (noch) angemeldet ist – nach dem Abmelden verfällt die Erkennung
 	const active = await getKioskMember(device);
 	const memberId = claimGreeting(family.id, device.id, active?.id ?? null, now.getTime());

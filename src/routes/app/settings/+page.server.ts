@@ -246,7 +246,18 @@ export const actions: Actions = {
 			const stateValue = raw(form, 'state');
 			if (stateValue && !isState(stateValue)) throw new FormError('Unbekanntes Bundesland.');
 			const state = stateValue || null;
-			await db.update(families).set({ name, timezone, state }).where(eq(families.id, family.id));
+			// Schulstart-Liste (P8): eine Zeile je Punkt, ohne Feld bleibt sie
+			const schoolStartList = form.has('schoolStartList')
+				? raw(form, 'schoolStartList')
+						.split('\n')
+						.map((line) => line.trim().slice(0, 60))
+						.filter(Boolean)
+						.slice(0, 10)
+				: undefined;
+			await db
+				.update(families)
+				.set({ name, timezone, state, ...(schoolStartList ? { schoolStartList } : {}) })
+				.where(eq(families.id, family.id));
 			let note = '';
 			if (state && state !== family.state) {
 				try {

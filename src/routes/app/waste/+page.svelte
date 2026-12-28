@@ -29,6 +29,7 @@
 	}
 
 	function interval(weeks: number) {
+		if (weeks === 0) return 'einmalig';
 		return weeks === 1 ? 'jede Woche' : `alle ${weeks} Wochen`;
 	}
 </script>
@@ -165,11 +166,11 @@
 							aria-hidden="true"
 						></span>
 						<span class="min-w-0 grow">
-							<span class="font-semibold">{WASTE_TYPES[rule.type].label}</span>
+							<span class="font-semibold">{rule.label || WASTE_TYPES[rule.type].label}</span>
 							<span class="text-sm text-muted">
-								· {interval(rule.intervalWeeks)} ab {shortDate.format(
-									new Date(`${rule.startDate}T00:00:00Z`)
-								)}
+								· {interval(rule.intervalWeeks)}
+								{rule.intervalWeeks === 0 ? 'am' : 'ab'}
+								{shortDate.format(new Date(`${rule.startDate}T00:00:00Z`))}
 							</span>
 						</span>
 						<form
@@ -218,9 +219,43 @@
 					{#each WASTE_INTERVALS as weeks (weeks)}
 						<option value={weeks} selected={weeks === 2}>{interval(weeks)}</option>
 					{/each}
+					<option value={0}>einmalig</option>
 				</select>
+			</div>
+			<div>
+				<label class="label" for="ruleLabel">Name (optional)</label>
+				<input
+					class="input"
+					id="ruleLabel"
+					name="label"
+					maxlength="40"
+					placeholder="z. B. Weihnachtsbaum"
+				/>
 			</div>
 			<button class="btn-primary w-full sm:w-auto">Hinzufügen</button>
 		</form>
+		<p class="text-sm text-muted">
+			Heißt eine Abholung „Weihnachtsbaum“, legt FamHub eine Woche vorher die Aufgabe „Baum
+			abschmücken“ an.
+		</p>
+		{#if data.hasState}
+			<form
+				method="POST"
+				action="?/shift"
+				class="flex flex-wrap items-center gap-3"
+				{@attach enhanced()}
+			>
+				<label class="flex items-center gap-2">
+					<input
+						type="checkbox"
+						name="wasteShift"
+						checked={data.wasteShift}
+						data-testid="waste-shift"
+					/>
+					Nach Feiertagen einen Tag später abholen (Rhythmen)
+				</label>
+				<button class="btn-secondary">Speichern</button>
+			</form>
+		{/if}
 	</section>
 {/if}

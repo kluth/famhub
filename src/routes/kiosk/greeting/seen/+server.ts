@@ -1,3 +1,4 @@
+import { nightEndToday } from '#lib/server/time-profile.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
@@ -27,7 +28,7 @@ export const POST: RequestHandler = async (event) => {
 		return json({ say: null, name: null, off: true });
 	}
 	const now = new Date();
-	if (quietNow(family, now) || disguised(family, now)) {
+	if (quietNow(family, now, await nightEndToday(family, now)) || disguised(family, now)) {
 		return json({ say: null, name: null, off: true });
 	}
 	const body = (await event.request.json().catch(() => ({}))) as { face?: unknown };

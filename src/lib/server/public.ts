@@ -36,7 +36,8 @@ export function publicFamily(family: Family) {
 		voiceEnabled: family.voiceEnabled,
 		voiceWakeWord: family.voiceWakeWord,
 		whisperAtNight: family.whisperAtNight,
-		state: family.state
+		state: family.state,
+		schoolStartList: family.schoolStartList
 	};
 }
 

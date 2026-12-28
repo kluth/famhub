@@ -1,3 +1,4 @@
+import { nightEndToday } from '#lib/server/time-profile.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
@@ -100,7 +101,11 @@ export const POST: RequestHandler = async (event) => {
 	// Nachts nur auf dem Bildschirm antworten (Kinder schlafen)
 	const quiet =
 		family.whisperAtNight &&
-		isNightHour(hourIn(new Date(), family.timezone), family.nightStart, family.nightEnd);
+		isNightHour(
+			hourIn(new Date(), family.timezone),
+			family.nightStart,
+			await nightEndToday(family)
+		);
 	const reply = (body: { say: string } & Record<string, unknown>, init?: ResponseInit) => {
 		if (quiet) return json({ ...body, quiet: true }, init);
 		for (const part of speechChunks(body.say)) rememberSpoken(device.id, part);

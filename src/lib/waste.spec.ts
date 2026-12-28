@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_EVENTS, MAX_OCCURRENCES, parseIcs } from './ical';
 import {
+	isTreePickup,
+	shiftForHolidays,
 	classifyWaste,
 	mergePickups,
 	pickupDayLabel,
@@ -217,5 +219,29 @@ describe('pickupDayLabel', () => {
 		expect(pickupDayLabel('2026-12-23', '2026-12-21')).toBe('Übermorgen');
 		expect(pickupDayLabel('2026-12-25', '2026-12-21')).toBe('Fr 25.12.');
 		expect(pickupDayLabel('2027-01-04', '2026-12-31')).toBe('Mo 4.1.');
+	});
+});
+
+describe('Müll nach Feiertagen (P8)', () => {
+	// Ostermontag 5.4.2027, Karfreitag 2.4.2027
+	const holidays = new Set(['2027-03-26', '2027-04-02', '2027-04-05']);
+	const isHoliday = (d: string) => holidays.has(d);
+	it('verschiebt ab dem Feiertag der Woche um einen Tag', () => {
+		expect(shiftForHolidays('2027-04-07', isHoliday)).toBe('2027-04-08');
+		expect(shiftForHolidays('2027-04-05', isHoliday)).toBe('2027-04-06');
+		// Feiertag nach dem Abholtag zählt nicht
+		expect(shiftForHolidays('2027-03-31', isHoliday)).toBe('2027-03-31');
+		// Karfreitag: auf Samstag
+		expect(shiftForHolidays('2027-04-02', isHoliday)).toBe('2027-04-03');
+		// Wochenende bleibt
+		expect(shiftForHolidays('2027-04-10', isHoliday)).toBe('2027-04-10');
+	});
+	it('einmalige Regel und Weihnachtsbaum', () => {
+		const once = { startDate: '2027-01-09', intervalWeeks: 0 };
+		expect(ruleDates(once, '2027-01-01', '2027-01-31')).toEqual(['2027-01-09']);
+		expect(ruleDates(once, '2027-01-10', '2027-01-31')).toEqual([]);
+		expect(isTreePickup({ label: 'Weihnachtsbaumabfuhr' })).toBe(true);
+		expect(isTreePickup({ label: 'Tannenbäume' })).toBe(true);
+		expect(isTreePickup({ label: 'Restabfall 80l' })).toBe(false);
 	});
 });

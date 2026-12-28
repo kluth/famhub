@@ -12,12 +12,14 @@ import { addDays } from '#lib/chores/schedule.js';
 import { parseIcs } from '#lib/ical.js';
 import { isValidDate } from '#lib/special-days.js';
 import { hourIn } from '#lib/time.js';
+import { holidayName } from '#lib/holidays.js';
 import {
 	WASTE_INTERVALS,
 	WASTE_TYPE_KEYS,
 	classifyWaste,
 	mergePickups,
 	ruleDates,
+	shiftForHolidays,
 	wasteNotice,
 	type Pickup,
 	type WasteType
@@ -38,7 +40,8 @@ export function listRules(familyId: string) {
 			id: wasteRules.id,
 			type: wasteRules.type,
 			startDate: wasteRules.startDate,
-			intervalWeeks: wasteRules.intervalWeeks
+			intervalWeeks: wasteRules.intervalWeeks,
+			label: wasteRules.label
 		})
 		.from(wasteRules)
 		.where(eq(wasteRules.familyId, familyId))
@@ -51,7 +54,7 @@ export async function pickupsBetween(
 	from: string,
 	to: string
 ): Promise<Pickup[]> {
-	const [stored, rules] = await Promise.all([
+	const [stored, rules, [family]] = await Promise.all([
 		db
 			.select({ date: wastePickups.date, type: wastePickups.type, label: wastePickups.label })
 			.from(wastePickups)
@@ -62,10 +65,22 @@ export async function pickupsBetween(
 					lte(wastePickups.date, to)
 				)
 			),
-		listRules(familyId)
+		listRules(familyId),
+		db
+			.select({ state: families.state, wasteShift: families.wasteShift })
+			.from(families)
+			.where(eq(families.id, familyId))
 	]);
+	// Feiertage schieben feste Rhythmen (nicht den Abfuhrkalender, der kennt sie schon)
+	const shift =
+		family?.wasteShift && family.state
+			? (date: string) => shiftForHolidays(date, (d) => !!holidayName(d, family.state))
+			: (date: string) => date;
 	const fromRules = rules.flatMap((r) =>
-		ruleDates(r, from, to).map((date) => ({ date, type: r.type, label: '' }))
+		ruleDates(r, addDays(from, -6), to)
+			.map((date) => (r.intervalWeeks === 0 ? date : shift(date)))
+			.filter((date) => date >= from && date <= to)
+			.map((date) => ({ date, type: r.type, label: r.label ?? '' }))
 	);
 	return mergePickups([...stored, ...fromRules]);
 }
@@ -160,10 +175,11 @@ export function parseRuleForm(form: FormData) {
 	const startDate = raw(form, 'startDate');
 	if (!isValidDate(startDate)) throw new FormError('Bitte den nächsten Abholtag angeben.');
 	const intervalWeeks = Number(raw(form, 'intervalWeeks'));
-	if (!(WASTE_INTERVALS as readonly number[]).includes(intervalWeeks)) {
+	if (intervalWeeks !== 0 && !(WASTE_INTERVALS as readonly number[]).includes(intervalWeeks)) {
 		throw new FormError('Bitte den Rhythmus auswählen.');
 	}
-	return { type, startDate, intervalWeeks };
+	const label = raw(form, 'label').trim().slice(0, 40) || null;
+	return { type, startDate, intervalWeeks, label };
 }
 
 export async function addRule(familyId: string, input: ReturnType<typeof parseRuleForm>) {
