@@ -1134,7 +1134,8 @@ function parseHealth(all: Token[], w: string[], meds: { name: string }[]): Voice
 	const has = (...words: string[]) => words.some((x) => w.includes(x));
 	const asking = QUESTION_WORDS.has(w[0]) || ASKING.has(w[0]);
 	if (
-		(asking && has('fieber', 'temperatur', 'beschwerden', 'zuletzt')) ||
+		// „Wann hatte Lina zuletzt Fiebersaft?“ bleibt eine Wissensfrage (Medikamentenplan)
+		(asking && has('fieber', 'temperatur', 'beschwerden')) ||
 		has('fieberverlauf', 'verlauf', 'fieberprotokoll')
 	)
 		return QUESTION_WORDS.has(w[0]) || has('fieberverlauf', 'verlauf', 'fieberprotokoll')

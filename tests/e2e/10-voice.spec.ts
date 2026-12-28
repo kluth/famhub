@@ -55,6 +55,8 @@ async function saveVoice(enabled: boolean, wakeWord = 'hallo computer') {
 	if (enabled) await box.check();
 	else await box.uncheck();
 	await parent.getByLabel('Aktivierungswort').selectOption(wakeWord);
+	// Die Tests prüfen das Vorlesen – auch wenn sie nachts laufen
+	await parent.getByTestId('whisper-at-night').uncheck();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
 	await expect(
 		parent.getByText(

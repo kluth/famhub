@@ -554,6 +554,8 @@ describe('Fieber, Beschwerden, Medizin (P7)', () => {
 		expect(parse('Wie war das Fieber von Emma?').intent).toEqual({ kind: 'symptom.history' });
 		expect(parse('Fieberverlauf Paul').intent).toEqual({ kind: 'symptom.history' });
 		expect(parse('Hat Emma Fieber?').intent.kind).not.toBe('symptom');
+		// Letzte Gabe eines Medikaments: das beantwortet die Wissensfrage
+		expect(parse('Wann hatte Emma zuletzt Fiebersaft?').intent.kind).not.toBe('symptom.history');
 	});
 
 	it('Medizin gegeben', () => {

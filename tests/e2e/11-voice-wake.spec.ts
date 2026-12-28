@@ -30,6 +30,8 @@ test('Aktivierungswort am Tablet erkannt, Satz danach per Whisper verstanden', a
 	await parent.goto('/app/settings');
 	await parent.getByTestId('voice-enabled').check();
 	await parent.getByLabel('Aktivierungswort').selectOption('hallo tablet');
+	// Der Test prüft das Vorlesen – auch wenn er nachts läuft
+	await parent.getByTestId('whisper-at-night').uncheck();
 	await parent
 		.getByTestId('voice-enabled')
 		.locator('xpath=ancestor::form')
