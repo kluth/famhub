@@ -18,7 +18,16 @@ export type LetterProposal =
 			memberId: string | null;
 	  }
 	| { id: string; kind: 'pack'; title: string; date: string; memberId: string | null }
-	| { id: string; kind: 'deadline'; title: string; date: string; memberId: string | null };
+	| { id: string; kind: 'deadline'; title: string; date: string; memberId: string | null }
+	| {
+			id: string;
+			kind: 'special';
+			title: string;
+			date: string;
+			/** Schluss bzw. Abholzeit HH:MM; null = ganz geschlossen */
+			end: string | null;
+			memberId: string | null;
+	  };
 
 export type LetterResult = { title: string; summary: string; proposals: LetterProposal[] };
 
@@ -47,7 +56,7 @@ const CHILD_DESC =
 export const LETTER_SCHEMA = {
 	type: 'object',
 	additionalProperties: false,
-	required: ['readable', 'title', 'summary', 'events', 'items', 'deadlines'],
+	required: ['readable', 'title', 'summary', 'events', 'items', 'deadlines', 'specials'],
 	properties: {
 		readable: {
 			type: 'boolean',
@@ -86,6 +95,27 @@ export const LETTER_SCHEMA = {
 				}
 			}
 		},
+		specials: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['title', 'date', 'end', 'child'],
+				properties: {
+					title: {
+						type: 'string',
+						description: 'Kurz, z. B. „Unterrichtsschluss nach der 4. Stunde“'
+					},
+					date: { type: 'string', description: DATE_DESC },
+					end: {
+						...nullableString,
+						description:
+							'Uhrzeit HH:MM, ab der das Kind abgeholt werden muss bzw. Schluss ist; null, wenn ganz geschlossen'
+					},
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		},
 		deadlines: {
 			type: 'array',
 			items: {
@@ -113,6 +143,10 @@ Die Fotos können schief, unscharf oder abgeschnitten sein. Entnimm nur, was wir
   unterschiedlich ablaufen; sonst ein Eintrag am ersten Tag mit dem Zeitraum im Titel.
 - items: Was ein Kind an einem bestimmten Tag mitbringen muss (Turnbeutel, 5 € Ausflugsgeld, Brotdose,
   Gummistiefel). Ein Eintrag pro Sache, kurz formuliert.
+- specials: Tage, an denen Kita oder Schule anders endet als sonst: früher Schluss („Unterricht endet um
+  11:30“, „nach der 4. Stunde“ – dann die Uhrzeit, falls genannt), pädagogischer Tag, Schließtag, Streik.
+  end ist die Uhrzeit, ab der abgeholt werden muss; null, wenn den ganzen Tag geschlossen ist. Steht so ein
+  Tag auch als Termin im Brief, trotzdem hier eintragen.
 - deadlines: Was die Eltern bis zu einem Datum erledigen müssen (Abschnitt unterschreiben, Geld überweisen,
   anmelden). Steht kein Datum dabei, lass es weg.
 
@@ -204,6 +238,18 @@ export function parseLetterAnswer(
 			memberId: matchMember(e.child, members)
 		});
 	}
+	for (const e of list('specials')) {
+		const title = text(e.title, TITLE_MAX);
+		if (!title || !inRange(e.date)) continue;
+		proposals.push({
+			id: newId(),
+			kind: 'special',
+			title,
+			date: e.date,
+			end: time(e.end),
+			memberId: matchMember(e.child, members)
+		});
+	}
 	for (const e of list('deadlines')) {
 		const title = text(e.title, TITLE_MAX);
 		if (!title || !inRange(e.date)) continue;
@@ -232,7 +278,8 @@ export function parseLetterAnswer(
 export const PROPOSAL_LABELS: Record<LetterProposal['kind'], string> = {
 	event: 'Termin',
 	pack: 'Mitbringen',
-	deadline: 'Frist'
+	deadline: 'Frist',
+	special: 'Sondertag'
 };
 
 /** Bild für ein Mitbringsel aus dem Elternbrief: geraten nach Stichwort */

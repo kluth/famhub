@@ -104,6 +104,51 @@ describe('Elternbrief', () => {
 		});
 	});
 
+	it('Sondertage: früher Schluss und Schließtag', () => {
+		n = 0;
+		const result = parseLetterAnswer(
+			{
+				readable: true,
+				title: 'Zeugnistag',
+				summary: 'Am Freitag ist um 11:30 Schluss, am Montag danach pädagogischer Tag.',
+				events: [],
+				items: [],
+				deadlines: [],
+				specials: [
+					{
+						title: 'Zeugnisse – Schluss nach der 4.',
+						date: '2027-01-29',
+						end: '11.30',
+						child: 'Lina'
+					},
+					{ title: 'Pädagogischer Tag', date: '2027-02-01', end: null, child: null },
+					{ title: 'Vorbei', date: '2026-12-01', end: '11:00', child: null }
+				]
+			},
+			people,
+			TODAY,
+			id
+		);
+		expect(result?.proposals).toEqual([
+			{
+				id: 'p1',
+				kind: 'special',
+				title: 'Zeugnisse – Schluss nach der 4.',
+				date: '2027-01-29',
+				end: '11:30',
+				memberId: 'lina'
+			},
+			{
+				id: 'p2',
+				kind: 'special',
+				title: 'Pädagogischer Tag',
+				date: '2027-02-01',
+				end: null,
+				memberId: null
+			}
+		]);
+	});
+
 	it('erkennt, wenn nichts Brauchbares drin ist', () => {
 		expect(parseLetterAnswer(null, people, TODAY, id)).toBe(null);
 		expect(parseLetterAnswer('x', people, TODAY, id)).toBe(null);

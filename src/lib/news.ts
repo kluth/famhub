@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-28',
+		title: 'Bus fällt aus? Früher Schluss?',
+		text: 'Unter Mehr → Abfahrten lässt sich je Haltestelle „Meine Verbindung um …“ eintragen: Fällt sie aus oder ist sie 5 Minuten oder mehr zu spät, kommt eine Mitteilung – mit Fahrzeit auch, ob es noch zur ersten Stunde reicht. Und der Elternbrief-Scanner erkennt Sondertage: früher Schluss landet beim Abholen, Schließtage als „Kita zu“.',
+		href: '/app/departures'
+	},
+	{
+		date: '2026-12-28',
 		title: 'Glätte, Sturm, Räumpflicht',
 		text: 'Amtliche Warnungen des Deutschen Wetterdienstes erscheinen jetzt am Tablet und – ab „markant“ – einmal als Mitteilung, mit Tipp, wenn der Weg am Morgen betroffen ist. Wer Räumpflicht hat, schaltet sie unter Einstellungen → Familie & Wetter ein: Bei Schnee oder Glätte kommt dann „Gehweg räumen und streuen“ als Aufgabe.',
 		href: '/app/settings#warnungen'

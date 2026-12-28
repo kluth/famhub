@@ -13,6 +13,7 @@ import { sendHolidayHeadsUp } from './holidays.js';
 import { sendCareGaps } from './holiday-care.js';
 import { sendSchoolStart, sendTreeChores } from './time-profile.js';
 import { sendWarningNotices } from './warnings.js';
+import { sendCommuteNotices } from './departures.js';
 import { listPackRules, sendPackNotices } from './morning.js';
 import { eventPackItems, joinList } from '#lib/morning.js';
 import { sendDeadlineReminders } from './deadlines.js';
@@ -127,6 +128,7 @@ export function startReminders() {
 		sendSchoolStart().catch((e: unknown) => console.error('Schulstart-Liste fehlgeschlagen', e));
 		sendTreeChores().catch((e: unknown) => console.error('Baum-Aufgabe fehlgeschlagen', e));
 		sendWarningNotices().catch((e: unknown) => console.error('Wetterwarnungen fehlgeschlagen', e));
+		sendCommuteNotices().catch((e: unknown) => console.error('Pendel-Hinweis fehlgeschlagen', e));
 		sendPackNotices().catch((e: unknown) => console.error('Mitbring-Hinweis fehlgeschlagen', e));
 		sendDeadlineReminders().catch((e: unknown) => console.error('Fristen fehlgeschlagen', e));
 		sendEscortGaps().catch((e: unknown) => console.error('Abhol-Lücken fehlgeschlagen', e));

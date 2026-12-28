@@ -24,6 +24,8 @@ export type EscortChangeLike = {
 	kind: string;
 	status: string;
 	escortId: string | null;
+	/** Sondertag: andere Uhrzeit als geplant */
+	time?: string | null;
 };
 
 export type EscortStatus = 'planned' | 'taken' | 'open' | 'off';
@@ -56,7 +58,7 @@ export function resolveEscort(
 		(p) => p.memberId === memberId && p.kind === kind && p.weekday === isoWeekday(day)
 	);
 	const change = changes.find((c) => c.memberId === memberId && c.kind === kind && c.day === day);
-	const time = planned?.time ?? '';
+	const time = change?.time || planned?.time || '';
 	if (change) {
 		if (change.status === 'taken' && change.escortId) {
 			return { memberId, kind, day, status: 'taken', escortId: change.escortId, time };

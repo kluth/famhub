@@ -1,0 +1,1 @@
+ALTER TABLE "escort_changes" ADD COLUMN "time" text;

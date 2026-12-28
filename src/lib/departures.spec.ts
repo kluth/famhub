@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+	commuteNotice,
+	commuteProblem,
+	commuteWindow,
 	delayMinutes,
 	departureIn,
 	filterDepartures,
@@ -11,6 +14,7 @@ import {
 	parseStopMatches,
 	parseStopTimes,
 	upcoming,
+	watchedDeparture,
 	type Departure
 } from './departures';
 
@@ -144,5 +148,73 @@ describe('Filtern und rechnen', () => {
 		expect(inShowWindow('08:30', '06:30', '08:30')).toBe(false);
 		expect(inShowWindow('23:30', '22:00', '01:00')).toBe(true);
 		expect(inShowWindow('12:00', '22:00', '01:00')).toBe(false);
+	});
+});
+
+describe('Pendel-Hinweis', () => {
+	const TZ = 'Europe/Berlin';
+	const dep = (planned: string, expected = planned, over: Partial<Departure> = {}): Departure => ({
+		line: 'Bus 42',
+		headsign: 'Schulzentrum',
+		mode: 'BUS',
+		planned: `2026-12-23T${planned}:00+01:00`,
+		expected: `2026-12-23T${expected}:00+01:00`,
+		realtime: true,
+		cancelled: false,
+		track: null,
+		color: null,
+		...over
+	});
+
+	it('findet die eigene Verbindung und schaut nur werktags in der Stunde davor', () => {
+		const list = [dep('07:32'), dep('07:41'), dep('07:52')];
+		expect(watchedDeparture(list, '07:42', TZ)).toBe(list[1]);
+		expect(watchedDeparture(list, '07:46', TZ)).toBeNull();
+		expect(commuteWindow('07:42', '06:42', 3)).toBe(true);
+		expect(commuteWindow('07:42', '06:41', 3)).toBe(false);
+		expect(commuteWindow('07:42', '07:43', 3)).toBe(false);
+		expect(commuteWindow('07:42', '07:00', 6)).toBe(false);
+	});
+
+	it('Ausfall und Verspätung ab fünf Minuten', () => {
+		expect(commuteProblem(dep('07:42', '07:44'))).toBeNull();
+		expect(commuteProblem(dep('07:42', '07:47'))).toBe('late');
+		expect(commuteProblem(dep('07:42', '07:42', { cancelled: true }))).toBe('cancelled');
+	});
+
+	it('sagt die nächste Verbindung und ob es zur Schule reicht', () => {
+		const watched = dep('07:42', '07:42', { cancelled: true });
+		expect(
+			commuteNotice({
+				stop: 'Schulbus',
+				watched,
+				problem: 'cancelled',
+				later: [watched, dep('07:52', '07:53')],
+				timeZone: TZ,
+				rideMinutes: 10,
+				school: [
+					{ name: 'Ben', start: '08:00' },
+					{ name: 'Lina', start: '08:30' }
+				]
+			})
+		).toEqual({
+			title: '🚫 Schulbus: Verbindung fällt aus',
+			body: 'Bus 42 um 7:42 Uhr fällt aus. Nächste: Bus 42 um 7:53 Uhr. Ben wäre erst um 8:03 Uhr an der Schule – Unterricht ab 8:00 Uhr.'
+		});
+		expect(
+			commuteNotice({
+				stop: 'Lindenplatz',
+				watched: dep('07:42', '07:49'),
+				problem: 'late',
+				later: [],
+				timeZone: TZ
+			})
+		).toEqual({
+			title: '⏱️ Lindenplatz: Verbindung verspätet',
+			body: 'Bus 42 um 7:42 Uhr kommt 7 Min. später (7:49 Uhr).'
+		});
+		expect(
+			commuteNotice({ stop: 'X', watched, problem: 'cancelled', later: [], timeZone: TZ }).body
+		).toBe('Bus 42 um 7:42 Uhr fällt aus.');
 	});
 });

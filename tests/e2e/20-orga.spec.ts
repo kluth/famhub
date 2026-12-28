@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { createPushClient } from '../helpers/push-client';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
+import postgres from 'postgres';
 import { MOCK_URL, TABLET, addChild, createFamily, kioskAt, newPage, pairTablet } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -337,6 +338,53 @@ test('Elternbrief: Foto lesen lassen, prüfen, übernehmen', async () => {
 
 	await mama.goto('/app/letters');
 	await expect(mama.getByTestId('letter-scan')).toContainText('übernommen');
+
+	// Sondertage: früher Schluss → Abholen zur neuen Zeit, offen; Schließtag → frei
+	await mama.request.post(`${MOCK_URL}/mock/anthropic`, {
+		data: {
+			readable: true,
+			title: 'Zeugnistag',
+			summary: 'Am Zeugnistag ist um 11:30 Schluss, danach ist pädagogischer Tag.',
+			events: [],
+			items: [],
+			deadlines: [],
+			specials: [
+				{ title: 'Zeugnisse, Schluss nach der 4.', date: plus(3), end: '11.30', child: 'Lina' },
+				{ title: 'Pädagogischer Tag', date: plus(4), end: null, child: null }
+			]
+		}
+	});
+	await mama.getByTestId('letter-file').setInputFiles('tests/e2e/fixtures/foto-wald.jpg');
+	await mama.getByRole('button', { name: 'Brief lesen' }).click();
+	await expect(mama.getByRole('heading', { name: 'Zeugnistag' })).toBeVisible();
+	await expect(mama.getByTestId('letter-proposal')).toHaveCount(2);
+	await expect(mama.getByLabel('Abholen um (leer: ganz geschlossen)').first()).toHaveValue('11:30');
+	await axe(mama);
+	await mama.getByTestId('letter-apply').click();
+	await expect(mama.getByTestId('letter-applied')).toHaveText('Übernommen: 2 Sondertage.');
+	const db = postgres(
+		process.env.TEST_DATABASE_URL ?? 'postgres://famhub:famhub@localhost:5432/famhub_test',
+		{ onnotice: () => {} }
+	);
+	try {
+		const changes = await db<
+			{ status: string; time: string | null }[]
+		>`select c.status, c.time from escort_changes c
+			join members m on m.id = c.member_id
+			join families f on f.id = m.family_id
+			where f.name = 'Familie Ordentlich' and m.display_name = 'Lina'
+			and c.day = ${plus(3)} and c.kind = 'pick'`;
+		expect(changes.map((c) => [c.status, c.time])).toEqual([['open', '11:30']]);
+		const closed = await db<
+			{ reason: string }[]
+		>`select a.reason from absences a join members m on m.id = a.member_id
+			join families f on f.id = m.family_id
+			where f.name = 'Familie Ordentlich' and m.display_name = 'Lina' and a.from_day = ${plus(4)}`;
+		expect(closed.map((c) => c.reason)).toContain('closed');
+	} finally {
+		await db.end();
+	}
+	await mama.goto('/app/letters');
 
 	// Ein unlesbares Foto
 	await mama.request.post(`${MOCK_URL}/mock/anthropic`, {

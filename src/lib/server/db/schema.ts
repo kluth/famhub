@@ -700,6 +700,10 @@ export const transitStops = pgTable(
 		/** Auf der Startseite zeigen von … bis … (HH:MM) */
 		showFrom: text('show_from').notNull().default('06:30'),
 		showUntil: text('show_until').notNull().default('08:30'),
+		/** Pendel-Hinweis: geplante Abfahrt (HH:MM), die beobachtet wird */
+		watchTime: text('watch_time'),
+		/** Fahrzeit bis zur Schule – um mit der ersten Stunde zu vergleichen */
+		rideMinutes: integer('ride_minutes'),
 		createdAt: createdAt()
 	},
 	(t) => [index('transit_stops_family_idx').on(t.familyId)]
@@ -1449,6 +1453,8 @@ export const escortChanges = pgTable(
 		/** taken: escortId übernimmt · open: es fehlt jemand · off: fällt aus */
 		status: text('status').notNull(),
 		escortId: uuid('escort_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Andere Uhrzeit an diesem Tag (Sondertag aus dem Elternbrief), sonst die geplante */
+		time: text('time'),
 		changedBy: uuid('changed_by').references(() => members.id, { onDelete: 'set null' }),
 		updatedAt: tstz('updated_at').notNull().defaultNow()
 	},

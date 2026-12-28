@@ -365,6 +365,20 @@
       "when": 1798495714750,
       "tag": "0051_p8_warnungen",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798496456798,
+      "tag": "0052_p8_pendeln",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798496836179,
+      "tag": "0053_p8_sondertage",
+      "breakpoints": true
     }
   ]
 }

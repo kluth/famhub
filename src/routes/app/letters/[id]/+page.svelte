@@ -7,7 +7,7 @@
 
 	let { data, form }: PageProps = $props();
 
-	const ICONS = { event: '📅', pack: '🎒', deadline: '✍️' } as const;
+	const ICONS = { event: '📅', pack: '🎒', deadline: '✍️', special: '🏫' } as const;
 	const applied = $derived(data.scan.done || (!!form && 'saved' in form));
 
 	/** Abgewählte Vorschläge: Felder ruhen und werden nicht geprüft */
@@ -42,7 +42,8 @@
 		Schon übernommen. Termine stehen im <a class="font-semibold text-accent" href="/app/calendar">
 			Kalender
 		</a>, Mitbringsel unter <a class="font-semibold text-accent" href="/app/morning">Morgen</a>,
-		Fristen unter <a class="font-semibold text-accent" href="/app/deadlines">Fristen</a>.
+		Fristen unter <a class="font-semibold text-accent" href="/app/deadlines">Fristen</a>, Sondertage
+		unter <a class="font-semibold text-accent" href="/app/escort">Bringen &amp; Abholen</a>.
 	</p>
 {:else}
 	<form
@@ -131,6 +132,19 @@
 					{/each}
 				</select>
 			</div>
+			{#if p.kind === 'special'}
+				<div>
+					<label class="label" for="end-{p.id}">Abholen um (leer: ganz geschlossen)</label>
+					<input
+						class="input"
+						id="end-{p.id}"
+						name="end-{p.id}"
+						type="time"
+						value={p.end ?? ''}
+						disabled={skipped[p.id]}
+					/>
+				</div>
+			{/if}
 			{#if p.kind === 'event'}
 				<div>
 					<label class="label" for="start-{p.id}">Beginn (leer: ganztägig)</label>

@@ -232,6 +232,36 @@
 				/>
 			</div>
 		</div>
+		<div class="grid gap-3 rounded-control border border-line p-3 sm:grid-cols-2">
+			<p class="text-sm text-muted sm:col-span-2">
+				Mitteilung, wenn die eigene Verbindung ausfällt oder sich um 5 Minuten oder mehr verspätet
+				(Montag bis Freitag, in der Stunde davor). Mit Fahrzeit prüft FamHub bei Kindern auch, ob es
+				noch zur ersten Stunde reicht.
+			</p>
+			<div>
+				<label class="label" for="{prefix}-watch">Meine Verbindung um (optional)</label>
+				<input
+					class="input"
+					id="{prefix}-watch"
+					name="watchTime"
+					type="time"
+					value={s?.watchTime ?? ''}
+				/>
+			</div>
+			<div>
+				<label class="label" for="{prefix}-ride">Fahrzeit zur Schule (Minuten, optional)</label>
+				<input
+					class="input"
+					id="{prefix}-ride"
+					name="rideMinutes"
+					type="number"
+					inputmode="numeric"
+					min="1"
+					max={MAX_WALK_MINUTES * 2}
+					value={s?.rideMinutes ?? ''}
+				/>
+			</div>
+		</div>
 		<fieldset>
 			<legend class="label">Für wen? (leer: alle)</legend>
 			<div class="flex flex-wrap gap-2">

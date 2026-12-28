@@ -172,3 +172,28 @@ describe('Fällt aus', () => {
 		expect([...absentOn(away, '2026-12-24')]).toEqual([['ben', '🏠 frei']]);
 	});
 });
+
+describe('Sondertag: andere Uhrzeit', () => {
+	it('die Uhrzeit der Ausnahme schlägt die geplante', () => {
+		const plan = [{ memberId: 'k', weekday: 5, kind: 'pick', escortId: 'p', time: '13:00' }];
+		const changes = [
+			{
+				memberId: 'k',
+				day: '2027-01-29',
+				kind: 'pick',
+				status: 'open',
+				escortId: null,
+				time: '11:30'
+			}
+		];
+		expect(resolveEscort(plan, changes, 'k', '2027-01-29', 'pick')).toEqual({
+			memberId: 'k',
+			kind: 'pick',
+			day: '2027-01-29',
+			status: 'open',
+			escortId: null,
+			time: '11:30'
+		});
+		expect(resolveEscort(plan, [], 'k', '2027-01-29', 'pick')?.time).toBe('13:00');
+	});
+});

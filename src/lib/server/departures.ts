@@ -5,17 +5,26 @@
  * werden Abfahrten je Haltestelle eine Minute zwischengespeichert und nur geholt, wenn eine
  * Ansicht sie braucht.
  */
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { TRANSITOUS_API_URL } from '$app/env/private';
 import { db } from './db/index.js';
-import { members, transitStops, type TransitStop } from './db/schema.js';
+import { families, members, noticeLog, transitStops, type TransitStop } from './db/schema.js';
+import { notify } from './notify.js';
+import { todayFor } from './today.js';
+import { lessonsBetween } from './untis.js';
+import { schoolDay } from '#lib/school.js';
+import { localTime } from '#lib/time.js';
 import { publish } from './events.js';
 import { FormError, raw, str } from './validation.js';
 import {
 	MAX_STOPS,
 	MAX_WALK_MINUTES,
 	STOP_LABEL_MAX,
+	commuteNotice,
+	commuteProblem,
+	commuteWindow,
 	filterDepartures,
+	watchedDeparture,
 	parseLines,
 	parseStopMatches,
 	parseStopTimes,
@@ -133,6 +142,8 @@ export type StopInput = {
 	memberIds: string[];
 	showFrom: string;
 	showUntil: string;
+	watchTime: string | null;
+	rideMinutes: number | null;
 };
 
 export function parseStopForm(form: FormData): StopInput {
@@ -147,7 +158,21 @@ export function parseStopForm(form: FormData): StopInput {
 	if (!HM.test(showFrom) || !HM.test(showUntil) || showFrom === showUntil) {
 		throw new FormError('Bitte ein gültiges Zeitfenster angeben.');
 	}
+	const watchTime = raw(form, 'watchTime') || null;
+	if (watchTime && !HM.test(watchTime)) {
+		throw new FormError('Bitte eine gültige Uhrzeit für die Verbindung angeben.', 'watchTime');
+	}
+	const rideRaw = raw(form, 'rideMinutes');
+	const ride = rideRaw ? Number(rideRaw) : null;
+	if (ride !== null && (!Number.isInteger(ride) || ride < 1 || ride > MAX_WALK_MINUTES * 2)) {
+		throw new FormError(
+			`Fahrzeit bitte in Minuten (1 bis ${MAX_WALK_MINUTES * 2}).`,
+			'rideMinutes'
+		);
+	}
 	return {
+		watchTime,
+		rideMinutes: ride,
 		label: label || null,
 		walkMinutes: walk,
 		lines: parseLines(raw(form, 'lines')),
@@ -214,4 +239,72 @@ export async function removeStop(familyId: string, id: string) {
 /** Nur für Tests: Zwischenspeicher leeren */
 export function clearDepartureCache() {
 	cache.clear();
+}
+
+/**
+ * Pendel-Hinweis (P8): Werktags in der Stunde vor der eingestellten Verbindung prüfen, ob sie
+ * ausfällt oder sich verspätet – je Haltestelle, Tag und Art höchstens eine Mitteilung.
+ */
+export async function sendCommuteNotices(now = new Date()) {
+	const watched = await db
+		.select({ stop: transitStops, timezone: families.timezone })
+		.from(transitStops)
+		.innerJoin(families, eq(families.id, transitStops.familyId))
+		.where(and(isNotNull(transitStops.watchTime), isNull(families.disabledAt)));
+	let sent = 0;
+	for (const { stop, timezone } of watched) {
+		const clock = localTime(now, timezone);
+		const today = todayFor({ timezone }, now);
+		const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+		if (!stop.watchTime || !commuteWindow(stop.watchTime, clock, weekday)) continue;
+		const list = await departuresAt(stop.stopId);
+		if (!list) continue;
+		const filtered = filterDepartures(list, { lines: stop.lines, direction: stop.direction });
+		const mine = watchedDeparture(filtered, stop.watchTime, timezone);
+		const problem = mine && commuteProblem(mine);
+		if (!mine || !problem) continue;
+		const [fresh] = await db
+			.insert(noticeLog)
+			.values({ familyId: stop.familyId, key: `commute:${stop.id}:${today}:${problem}` })
+			.onConflictDoNothing()
+			.returning();
+		if (!fresh) continue;
+		const people = await db
+			.select({ id: members.id, name: members.displayName, role: members.role })
+			.from(members)
+			.where(eq(members.familyId, stop.familyId));
+		const kids = people.filter(
+			(p) => p.role === 'child' && (!stop.memberIds.length || stop.memberIds.includes(p.id))
+		);
+		const lessons = stop.rideMinutes ? await lessonsBetween(stop.familyId, today, today) : [];
+		const school = kids.flatMap((k) => {
+			const day = schoolDay(
+				lessons.filter((l) => l.memberId === k.id),
+				today
+			);
+			return day?.start ? [{ name: k.name, start: day.start }] : [];
+		});
+		const parents = people.filter((p) => p.role === 'parent').map((p) => p.id);
+		sent++;
+		notify(
+			stop.memberIds.length
+				? { familyId: stop.familyId, memberIds: [...new Set([...stop.memberIds, ...parents])] }
+				: { familyId: stop.familyId, onlyParents: true },
+			{
+				kind: 'travel',
+				...commuteNotice({
+					stop: stop.label ?? stop.name,
+					watched: mine,
+					problem,
+					later: filtered,
+					timeZone: timezone,
+					rideMinutes: stop.rideMinutes,
+					school
+				}),
+				url: '/app/departures',
+				tag: `commute-${stop.id}`
+			}
+		);
+	}
+	return sent;
 }

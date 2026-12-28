@@ -29,7 +29,9 @@ export const load: PageServerLoad = async (event) => {
 			direction: s.direction,
 			memberIds: s.memberIds,
 			showFrom: s.showFrom,
-			showUntil: s.showUntil
+			showUntil: s.showUntil,
+			watchTime: s.watchTime,
+			rideMinutes: s.rideMinutes
 		})),
 		boards: await boards(stops, 3000),
 		now: new Date().toISOString()

@@ -5,7 +5,15 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { letterScans, members, type Family, type Member } from './db/schema.js';
+import {
+	absences,
+	escortChanges,
+	letterScans,
+	members,
+	type Family,
+	type Member
+} from './db/schema.js';
+import { publish } from './events.js';
 import { aiConfig, createMessage } from './voice/ai.js';
 import { aiBudgetReached } from './ai/usage.js';
 import { createEvent, listCalendars, parseEventForm } from './calendar.js';
@@ -220,6 +228,7 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 	let events = 0;
 	let items = 0;
 	let deadlines = 0;
+	let specials = 0;
 	const prepared = plans.map(({ p, title, date, memberId }) => {
 		if (p.kind !== 'event') return { p, title, date, memberId, event: null };
 		if (!calendarId) throw new FormError('Es gibt keinen Kalender zum Eintragen.');
@@ -247,6 +256,15 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 		} else if (p.kind === 'pack') {
 			await addPackItem(family.id, { memberId, day: date, item: title, icon: packIcon(title) });
 			items++;
+		} else if (p.kind === 'special') {
+			const end = raw(form, `end-${p.id}`);
+			await applySpecialDay(family.id, {
+				day: date,
+				memberId,
+				// Leer heißt: ganz geschlossen
+				end: TIME.test(end) ? end : null
+			});
+			specials++;
 		} else if (p.kind === 'deadline') {
 			await createDeadline(family.id, {
 				title,
@@ -261,7 +279,52 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 		}
 	}
 	await db.update(letterScans).set({ status: 'done' }).where(eq(letterScans.id, scan.id));
-	return { events, items, deadlines };
+	return { events, items, deadlines, specials };
+}
+
+/**
+ * Sondertag: früher Schluss → Abholen an dem Tag zur neuen Uhrzeit, offen („wer übernimmt?“).
+ * Ganz geschlossen → das Kind hat frei (Grund „Kita zu“). Ohne Kind: alle Kinder der Familie.
+ */
+async function applySpecialDay(
+	familyId: string,
+	input: { day: string; memberId: string | null; end: string | null }
+) {
+	const kids = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(and(eq(members.familyId, familyId), eq(members.role, 'child')));
+	const ids = input.memberId
+		? kids.filter((k) => k.id === input.memberId).map((k) => k.id)
+		: kids.map((k) => k.id);
+	for (const memberId of ids) {
+		if (input.end) {
+			await db
+				.insert(escortChanges)
+				.values({
+					familyId,
+					memberId,
+					day: input.day,
+					kind: 'pick',
+					status: 'open',
+					escortId: null,
+					time: input.end
+				})
+				.onConflictDoUpdate({
+					target: [escortChanges.memberId, escortChanges.day, escortChanges.kind],
+					set: { time: input.end, updatedAt: new Date() }
+				});
+		} else {
+			await db.insert(absences).values({
+				familyId,
+				memberId,
+				fromDay: input.day,
+				toDay: input.day,
+				reason: 'closed'
+			});
+		}
+	}
+	publish(familyId, 'morning');
 }
 
 export type { LetterProposal };

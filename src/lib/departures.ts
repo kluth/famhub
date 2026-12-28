@@ -173,3 +173,106 @@ export function departureIn(minutes: number, clock: string): string {
 export function inShowWindow(now: string, from: string, until: string): boolean {
 	return from <= until ? now >= from && now < until : now >= from || now < until;
 }
+
+/* ---------- Pendel-Hinweis (P8): meine Verbindung fällt aus oder ist spät ---------- */
+
+const clockOf = (iso: string, timeZone: string) =>
+	new Intl.DateTimeFormat('de-DE', { timeZone, hour: '2-digit', minute: '2-digit' }).format(
+		new Date(iso)
+	);
+const minutesOf = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+/** „07:42“ → „7:42 Uhr“ */
+const spoken = (hm: string) => `${Number(hm.slice(0, 2))}:${hm.slice(3, 5)} Uhr`;
+
+/** Ab so vielen Minuten Verspätung gibt es eine Mitteilung */
+export const COMMUTE_LATE_MINUTES = 5;
+/** So lange vor der Abfahrt wird geschaut */
+export const COMMUTE_WATCH_MINUTES = 60;
+
+/** Die beobachtete Abfahrt: geplante Uhrzeit höchstens 2 Minuten neben der eingestellten */
+export function watchedDeparture(
+	list: Departure[],
+	watchTime: string,
+	timeZone: string
+): Departure | null {
+	const want = minutesOf(watchTime);
+	let best: Departure | null = null;
+	let gap = 3;
+	for (const d of list) {
+		const diff = Math.abs(minutesOf(clockOf(d.planned, timeZone)) - want);
+		if (diff < gap) {
+			best = d;
+			gap = diff;
+		}
+	}
+	return best;
+}
+
+/** Wird gerade geschaut? Mo–Fr in der Stunde vor der Abfahrt */
+export function commuteWindow(watchTime: string, nowClock: string, weekday: number): boolean {
+	if (weekday === 0 || weekday === 6) return false;
+	const until = minutesOf(watchTime);
+	const now = minutesOf(nowClock);
+	return now >= until - COMMUTE_WATCH_MINUTES && now <= until;
+}
+
+export type CommuteProblem = 'cancelled' | 'late';
+
+export function commuteProblem(d: Departure): CommuteProblem | null {
+	if (d.cancelled) return 'cancelled';
+	return delayMinutes(d) >= COMMUTE_LATE_MINUTES ? 'late' : null;
+}
+
+/**
+ * Text der Mitteilung. `school`: erste Stunde je Kind (HH:MM) – mit Fahrzeit wird geprüft, ob es
+ * noch reicht.
+ */
+export function commuteNotice(input: {
+	stop: string;
+	watched: Departure;
+	problem: CommuteProblem;
+	/** Spätere Abfahrten derselben Haltestelle (gefiltert) */
+	later: Departure[];
+	timeZone: string;
+	rideMinutes?: number | null;
+	school?: { name: string; start: string }[];
+}): { title: string; body: string } {
+	const { watched, timeZone } = input;
+	const planned = clockOf(watched.planned, timeZone);
+	const line = `${watched.line} um ${spoken(planned)}`;
+	// Womit kommt man stattdessen an?
+	const next =
+		input.problem === 'cancelled'
+			? (input.later.find(
+					(d) => !d.cancelled && Date.parse(d.expected) > Date.parse(watched.planned)
+				) ?? null)
+			: watched;
+	const nextClock = next ? clockOf(next.expected, timeZone) : null;
+	const parts: string[] = [];
+	if (input.problem === 'cancelled') {
+		parts.push(
+			nextClock && next
+				? `${line} fällt aus. Nächste: ${next.line} um ${spoken(nextClock)}.`
+				: `${line} fällt aus.`
+		);
+	} else {
+		parts.push(`${line} kommt ${delayMinutes(watched)} Min. später (${spoken(nextClock!)}).`);
+	}
+	if (next && input.rideMinutes) {
+		const arrive = minutesOf(nextClock!) + input.rideMinutes;
+		for (const kid of input.school ?? []) {
+			if (arrive > minutesOf(kid.start)) {
+				const hm = `${String(Math.floor(arrive / 60) % 24).padStart(2, '0')}:${String(arrive % 60).padStart(2, '0')}`;
+				parts.push(
+					`${kid.name} wäre erst um ${spoken(hm)} an der Schule – Unterricht ab ${spoken(kid.start)}.`
+				);
+			}
+		}
+	}
+	return {
+		title: `${input.problem === 'cancelled' ? '🚫' : '⏱️'} ${input.stop}: ${
+			input.problem === 'cancelled' ? 'Verbindung fällt aus' : 'Verbindung verspätet'
+		}`,
+		body: parts.join(' ')
+	};
+}
