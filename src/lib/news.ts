@@ -13,6 +13,12 @@ export type NewsEntry = {
 
 export const NEWS: NewsEntry[] = [
 	{
+		date: '2026-12-29',
+		title: 'Übergabe an Oma – und die Nachbarin gießt mit Foto',
+		text: 'Unter Mehr → Übergabe & Haussitter entsteht ein Link für Oma oder den Babysitter: Allergien, Medizin, Kontakte, Regeln und Tag für Tag, wer wann aufsteht, gebracht und abgeholt wird – alles aus euren Daten, ohne Konto und nur im gewählten Zeitraum. Für die Nachbarin gibt es einen Haussitter-Link mit den Aufgaben von heute, die Tonnen nach dem Müllkalender. Abgehakt (gern mit Foto) meldet sich sofort bei euch.',
+		href: '/app/uebergabe'
+	},
+	{
 		date: '2026-12-28',
 		title: 'Mama ist unterwegs – und alle wissen Bescheid',
 		text: 'Unter Mehr → Bringen & Abholen → Fällt aus können jetzt auch Erwachsene eingetragen werden: krank, unterwegs oder Urlaub, mit Notiz und Vertretung. Bringen und Abholen werden offen oder gehen an die Vertretung, die auch die Mitteilungen mitbekommt. Am Tablet zählen die Kinder die Nächte, „Wo ist Mama?“ hat eine Antwort, und abends kommt ein kurzer Bericht von zu Hause.',

@@ -138,6 +138,50 @@ export async function timeProfiles(family: FamilyRef, now = new Date()) {
 	});
 }
 
+/** Aufstehen und Schlafenszeit je Kind und Tag in einem Zeitraum (Übergabe-Briefing, P16) */
+export async function timesBetween(
+	family: FamilyRef,
+	childIds: string[],
+	from: string,
+	to: string
+) {
+	if (!childIds.length)
+		return new Map<string, { day: string; wake: string; bed: string | null }[]>();
+	const [plans, kids, kindFor, exceptions] = await Promise.all([
+		db.select().from(eveningPlans).where(eq(eveningPlans.familyId, family.id)),
+		db
+			.select({ id: members.id, bedtime: members.bedtime })
+			.from(members)
+			.where(inArray(members.id, childIds)),
+		dayKinds(family, childIds, addDays(from, -1), addDays(to, 1)),
+		exceptionsBetween(family.id, from, to)
+	]);
+	const out = new Map<string, { day: string; wake: string; bed: string | null }[]>();
+	for (const kid of kids) {
+		const plan = plans.find((p) => p.memberId === kid.id);
+		const profile: TimeProfile = {
+			wakeTimes: plan?.wakeTimes ?? Array<string>(7).fill(''),
+			holidayWake: plan?.holidayWake ?? null,
+			bedtime: kid.bedtime,
+			holidayBedtime: plan?.holidayBedtime ?? null,
+			easeDays: plan?.easeDays ?? 0,
+			dstZone: plan?.dstEase ? family.timezone : null
+		};
+		const valid = exceptions.filter((e) => e.memberId === kid.id && e.approvedBy).map(toException);
+		const kindOf = kindFor(kid.id);
+		const days: { day: string; wake: string; bed: string | null }[] = [];
+		for (let d = from; d <= to; d = addDays(d, 1)) {
+			days.push({
+				day: d,
+				wake: wakeOn(profile, d, kindOf, valid),
+				bed: bedtimeOn(profile, d, kindOf, valid)
+			});
+		}
+		out.set(kid.id, days);
+	}
+	return out;
+}
+
 export type ExceptionInput = {
 	memberId: string;
 	day: string;

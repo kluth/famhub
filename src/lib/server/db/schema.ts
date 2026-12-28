@@ -2338,3 +2338,52 @@ export const aiUsage = pgTable(
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.month] })]
 );
+
+/**
+ * Links ohne Konto (P16): Übergabe-Briefing für Oma/Babysitter (`handover`) und Haussitter
+ * (`sitter`) mit Zeitfenster. Nach `expiresAt` ist der Link tot.
+ */
+export const handoverLinks = pgTable(
+	'handover_links',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		token: text('token').notNull().unique(),
+		/** handover | sitter */
+		kind: text('kind').notNull(),
+		/** An wen („Oma Gisela“, „Frau Berg von nebenan“) */
+		name: text('name').notNull(),
+		fromDay: text('from_day').notNull(),
+		toDay: text('to_day').notNull(),
+		childIds: uuid('child_ids').array().notNull().default([]),
+		/** Haussitter: water, bins, mail, pet und eigene Aufgaben */
+		tasks: text('tasks').array().notNull().default([]),
+		note: text('note'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		expiresAt: tstz('expires_at').notNull()
+	},
+	(t) => [index('handover_links_family_idx').on(t.familyId)]
+);
+
+/** Haussitter hat abgehakt (je Link, Tag und Aufgabe einmal), optional mit Foto */
+export const sitterChecks = pgTable(
+	'sitter_checks',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		linkId: uuid('link_id')
+			.notNull()
+			.references(() => handoverLinks.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		task: text('task').notNull(),
+		photo: bytea('photo'),
+		photoMime: text('photo_mime'),
+		doneAt: tstz('done_at').notNull().defaultNow()
+	},
+	(t) => [uniqueIndex('sitter_checks_uq').on(t.linkId, t.day, t.task)]
+);
