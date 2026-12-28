@@ -140,6 +140,10 @@ export const families = pgTable('families', {
 	morningWeather: boolean('morning_weather').notNull().default(true),
 	/** Bei Regen, Schnee oder Glätte so viele Minuten früher los (0: aus) */
 	morningWeatherBuffer: integer('morning_weather_buffer').notNull().default(0),
+	/** Amtliche Wetterwarnungen (DWD) auf dem Tablet und als Mitteilung */
+	weatherWarnings: boolean('weather_warnings').notNull().default(true),
+	/** Räumpflicht: bei Schnee und Glätte die Aufgabe „Gehweg räumen und streuen“ */
+	clearingDuty: boolean('clearing_duty').notNull().default(false),
 	/** Bei der ersten Bewegung am Morgen den Tag ansagen */
 	morningAnnounce: boolean('morning_announce').notNull().default(true),
 	/** Anmeldung am Tablet per Gesicht / Stimme: off | relaxed | normal | strict */

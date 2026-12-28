@@ -14,6 +14,7 @@ import { handleOpenFoodFacts } from './mock-openfoodfacts.mjs';
 import { handleUntis } from './mock-untis.mjs';
 import { handleTransit } from './mock-transit.mjs';
 import { handleDwd } from './mock-dwd.mjs';
+import { handleBrightSky } from './mock-brightsky.mjs';
 import { handleFlaschenpost } from './mock-flaschenpost.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
@@ -59,6 +60,7 @@ async function handle(req, res) {
 	if (await handleUntis(url, req, send, res)) return;
 	if (handleTransit(url, req, send)) return;
 	if (handleDwd(url, send)) return;
+	if (handleBrightSky(url, send)) return;
 	if (handleFlaschenpost(url, send)) return;
 	if (handleWaste(url, res)) return;
 	const readBody = async () => {

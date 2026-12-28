@@ -47,6 +47,10 @@ export const variables = defineEnvVars({
 		schema: (value) =>
 			value || 'https://opendata.dwd.de/climate_environment/health/alerts/s31fg.json'
 	},
+	BRIGHTSKY_API_URL: {
+		description: 'Bright Sky (amtliche DWD-Wetterwarnungen; nur für Tests überschreiben)',
+		schema: (value) => value || 'https://api.brightsky.dev'
+	},
 	SCHOOL_HOLIDAYS_API_URL: {
 		description: 'OpenHolidays-API für Schulferien (nur für Tests überschreiben)',
 		schema: (value) => value || 'https://openholidaysapi.org'

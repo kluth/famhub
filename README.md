@@ -536,6 +536,7 @@ Auf iPhone und iPad gibt es Mitteilungen erst, wenn FamHub auf dem Home-Bildschi
 ### Wetter
 
 Die Wetterdaten kommen von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, kostenlos für nicht-kommerzielle Nutzung).
+Amtliche Unwetterwarnungen stammen vom [Deutschen Wetterdienst](https://www.dwd.de/) und kommen über [Bright Sky](https://brightsky.dev/) (frei, ohne Schlüssel); ein- und ausschalten lassen sie sich unter Einstellungen → Familie & Wetter, dort auch die Räumpflicht.
 Über `WEATHER_API_URL` und `GEOCODING_API_URL` lässt sich ein eigener Open-Meteo-Server eintragen.
 
 ### Sprachsteuerung

@@ -410,6 +410,51 @@
 		</p>
 	</section>
 
+	<section class="card" id="warnungen" aria-labelledby="warnings-title">
+		<form
+			method="POST"
+			action="?/warnings"
+			{@attach enhanced(mark('warnings'))}
+			class="space-y-3"
+			data-testid="warning-settings"
+		>
+			<h3 id="warnings-title" class="text-lg font-bold">Unwetter, Schnee und Glätte</h3>
+			{@render feedback('warnings')}
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="warnings"
+					class="mt-1 size-5"
+					checked={data.family.weatherWarnings}
+				/>
+				<span>
+					Amtliche Warnungen des Deutschen Wetterdienstes zeigen
+					<span class="block text-sm text-muted">
+						Am Tablet als Hinweis, ab „markant“ einmal als Mitteilung an die Erwachsenen – mit Tipp,
+						wenn der Weg am Morgen betroffen ist. Braucht einen Standort.
+					</span>
+				</span>
+			</label>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="clearing"
+					class="mt-1 size-5"
+					checked={data.family.clearingDuty}
+				/>
+				<span>
+					Wir haben Räumpflicht
+					<span class="block text-sm text-muted">
+						Bei Schnee- oder Glättewarnung kommt einmal am Tag die Aufgabe „Gehweg räumen und
+						streuen“ dazu.
+					</span>
+				</span>
+			</label>
+			<button class="btn-secondary">Speichern</button>
+			<p class="text-xs text-muted">Warnungen: Deutscher Wetterdienst über Bright Sky.</p>
+		</form>
+	</section>
+
 	<h2 id="tablet" class="scroll-mt-20 pt-4 eyebrow">Tablet & Sprache</h2>
 	{#if data.signin}
 		<section class="scroll-mt-20 card" id="anmeldung">

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-28',
+		title: 'Glätte, Sturm, Räumpflicht',
+		text: 'Amtliche Warnungen des Deutschen Wetterdienstes erscheinen jetzt am Tablet und – ab „markant“ – einmal als Mitteilung, mit Tipp, wenn der Weg am Morgen betroffen ist. Wer Räumpflicht hat, schaltet sie unter Einstellungen → Familie & Wetter ein: Bei Schnee oder Glätte kommt dann „Gehweg räumen und streuen“ als Aufgabe.',
+		href: '/app/settings#warnungen'
+	},
+	{
+		date: '2026-12-28',
 		title: 'Turnbeutel nicht vergessen',
 		text: 'Unter Mehr → Morgen passen Mitbring-Regeln jetzt auch auf Schulfächer: „Sport“ → Turnbeutel, und fällt Sport laut WebUntis aus, bleibt er zu Hause. Fällt die erste Stunde aus, geht es später los; bei Regen oder Glätte auf Wunsch früher. Abends zeigt das Tablet die Tasche für morgen, und vor Terminen heißt es „Denk an …“.',
 		href: '/app/morning'

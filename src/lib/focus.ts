@@ -6,6 +6,7 @@
 import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
+import { alertIcon, alertTitle, alertWhen, type WeatherAlert } from './warnings.js';
 import { pollenFor, pollenText, uvWord, type DoseSlot, type PollenDay } from './health.js';
 import { yearsAgoText } from './together.js';
 import { eventPackItems, type PackRuleLike } from './morning.js';
@@ -81,6 +82,8 @@ export type FocusInput = {
 		today: PollenDay | null;
 		tomorrow: PollenDay | null;
 	} | null;
+	/** Amtliche Wetterwarnungen (DWD), schwerste zuerst */
+	alerts?: WeatherAlert[];
 	/** Höchster UV-Index heute */
 	uv?: number | null;
 	/** Medikamente: feste Einnahmezeiten heute */
@@ -222,6 +225,22 @@ export function focusItems(input: FocusInput): FocusItem[] {
 	/** Name im Akkusativ: „dich“ für die Person, die gerade schaut */
 	const whom = (id: string | null) => (me && id === me ? 'dich' : name(id));
 	const items: FocusItem[] = eventItems(input, nowMin);
+
+	// Amtliche Warnungen: schwere ganz vorn, markante weit oben, leichte (Stufe 1) nur ruhig
+	for (const a of (input.alerts ?? []).slice(0, 2)) {
+		const strong = a.severity === 'severe' || a.severity === 'extreme';
+		items.push({
+			key: `alert:${a.id}`,
+			score: strong ? 97 : a.severity === 'moderate' ? 80 : 30,
+			tone: strong ? 'alert' : a.severity === 'moderate' ? 'warn' : 'info',
+			icon: alertIcon(a),
+			eyebrow: strong ? 'Amtliche Unwetterwarnung' : 'Amtliche Wetterwarnung',
+			title: alertTitle(a),
+			detail: alertWhen(a, input.now, input.timeZone),
+			memberIds: [],
+			href: null
+		});
+	}
 
 	// Müll: am Vorabend ab 16 Uhr ganz vorn
 	if (input.waste?.when === 'Morgen') {

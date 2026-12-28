@@ -12,6 +12,7 @@ import { noteText, parseLevel } from '#lib/biometrics.js';
 import { endOfLocalDay, localTime } from '#lib/time.js';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
+import { saveWarningSettings } from '#lib/server/warnings.js';
 import { families, members, users, type Family } from '#lib/server/db/schema.js';
 import {
 	invalidateUserSessions,
@@ -698,6 +699,12 @@ export const actions: Actions = {
 			.where(eq(families.id, family.id));
 		publish(family.id, 'family');
 		return { saved: 'Standort entfernt.' };
+	},
+
+	warnings: async (event) => {
+		const { family } = requireParent(event);
+		await saveWarningSettings(family.id, await event.request.formData());
+		return { saved: 'Gespeichert.' };
 	},
 
 	account: async (event) => {

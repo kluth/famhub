@@ -108,6 +108,40 @@ describe('Fokus der Startseite', () => {
 		expect(later.detail).toBe('um 16:30 · in 2 Std. 30 Min.');
 	});
 
+	it('amtliche Warnungen: schwere ganz vorn, leichte nur ruhig', () => {
+		const alert = (severity: 'minor' | 'moderate' | 'severe', event: string) => ({
+			id: event,
+			event,
+			headline: event,
+			severity,
+			onset: t('06:00').toISOString(),
+			expires: t('23:00').toISOString(),
+			instruction: null
+		});
+		const [hero] = focusItems(
+			input('16:05', {
+				events: [ev('Schwimmkurs', t('16:30'), t('17:30'))],
+				alerts: [alert('severe', 'ORKANBÖEN')]
+			})
+		);
+		expect(hero).toMatchObject({
+			key: 'alert:ORKANBÖEN',
+			tone: 'alert',
+			icon: '🌬️',
+			eyebrow: 'Amtliche Unwetterwarnung',
+			title: 'Orkanböen',
+			detail: 'bis 23 Uhr'
+		});
+		const items = focusItems(
+			input('16:05', {
+				events: [ev('Schwimmkurs', t('16:30'), t('17:30'))],
+				alerts: [alert('minor', 'FROST')]
+			})
+		);
+		expect(items[0].key).not.toBe('alert:FROST');
+		expect(items.find((i) => i.key === 'alert:FROST')?.tone).toBe('info');
+	});
+
 	it('was gerade läuft, zeigt das Ende', () => {
 		const [hero] = focusItems(
 			input('16:45', { events: [ev('Schwimmkurs', t('16:30'), t('17:30'))] })

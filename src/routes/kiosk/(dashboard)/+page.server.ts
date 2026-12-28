@@ -13,6 +13,7 @@ import {
 	setPinned
 } from '#lib/server/posts.js';
 import { getWeather } from '#lib/server/weather.js';
+import { familyAlerts } from '#lib/server/warnings.js';
 import { choreBoard, listRewards } from '#lib/server/chores.js';
 import { todayFor } from '#lib/server/today.js';
 import { eventsForDays } from '#lib/server/calendar.js';
@@ -81,14 +82,15 @@ export const load: PageServerLoad = async (event) => {
 	// Schnellzugriff (?show=evening): frisch laden, damit auch „gerade vorbei“ stimmt
 	void event.url.searchParams.get('show');
 	const today = todayFor(family);
-	const [posts, weather, board, events, todayMeals, pickups, shopping] = await Promise.all([
+	const [posts, weather, board, events, todayMeals, pickups, shopping, alerts] = await Promise.all([
 		listPosts(family.id, 24, new Date(), kioskViewer(device, family)),
 		getWeather(family.latitude, family.longitude, family.timezone),
 		choreBoard(family.id, today),
 		eventsForDays(family, today, 2, kioskViewer(device, family)),
 		mealsOn(family.id, today),
 		pickupsBetween(family.id, today, addDays(today, WASTE_HORIZON_DAYS)),
-		openPreview(family.id, 4, kioskViewer(device, family))
+		openPreview(family.id, 4, kioskViewer(device, family)),
+		familyAlerts(family)
 	]);
 	const [morning, people, plan, changes, school, holidayFree, jar, turnList, pantry, absent] =
 		await Promise.all([
@@ -246,6 +248,7 @@ export const load: PageServerLoad = async (event) => {
 				given: meds.doses.filter((d) => d.medicationId === m.id).map((d) => d.time)
 			})),
 		uv: weather?.days[0]?.uvIndex ?? null,
+		alerts,
 		pollen: pollen && {
 			people: people
 				.filter((p) => p.pollenAllergies.length)

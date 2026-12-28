@@ -348,6 +348,7 @@
 		doses: data.visitors ? [] : data.doses,
 		discreet: data.visitors || (!ctx.activeMember && !data.babysitter),
 		uv: data.uv,
+		alerts: data.alerts,
 		pollen: data.pollen,
 		checkups: data.checkups,
 		vaccines: data.vaccines,
