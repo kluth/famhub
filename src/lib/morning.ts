@@ -146,14 +146,18 @@ export type FreeContext = {
 	weatherBuffer?: number;
 };
 
+const RAIN_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+
+/** Regnet es (Wahrscheinlichkeit ab 50 % oder Regen im Wettercode)? */
+export function isRainy(day: Pick<WeatherDay, 'code' | 'precipitationProbability'>): boolean {
+	return (day.precipitationProbability ?? 0) >= 50 || RAIN_CODES.includes(day.code);
+}
+
 /** Regen, Schnee oder Glätte – dann lieber früher los */
 export function badWeather(day: WeatherDay | null | undefined): boolean {
 	if (!day) return false;
 	const snow = [71, 73, 75, 77, 85, 86].includes(day.code);
-	const wet =
-		(day.precipitationProbability ?? 0) >= 50 ||
-		[51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(day.code);
-	return snow || wet || day.tempMin <= 0;
+	return snow || isRainy(day) || day.tempMin <= 0;
 }
 
 /**

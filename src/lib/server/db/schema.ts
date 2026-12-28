@@ -32,7 +32,15 @@ export const memberRole = pgEnum('member_role', ['parent', 'child', 'guest']);
 export const inviteKind = pgEnum('invite_kind', ['family', 'member']);
 export const noteColor = pgEnum('note_color', ['yellow', 'pink', 'blue', 'green']);
 export const calendarFilterScope = pgEnum('calendar_filter_scope', ['private', 'kiosk']);
-export const choreRecurrence = pgEnum('chore_recurrence', ['once', 'daily', 'weekdays', 'weekly']);
+export const choreRecurrence = pgEnum('chore_recurrence', [
+	'once',
+	'daily',
+	'weekdays',
+	'weekly',
+	'interval',
+	'monthly',
+	'yearly'
+]);
 export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
 export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust', 'bonus']);
 export const countdownKind = pgEnum('countdown_kind', ['once', 'yearly', 'birthday']);
@@ -678,6 +686,47 @@ export const schoolLessons = pgTable(
 	]
 );
 
+/** Stundenplan von Hand (ohne WebUntis) und Hortzeiten, je Kind und Wochentag (P15) */
+export const timetableEntries = pgTable(
+	'timetable_entries',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** 1 = Montag … 5 = Freitag */
+		weekday: integer('weekday').notNull(),
+		start: text('start').notNull(),
+		end: text('end').notNull(),
+		subject: text('subject').notNull(),
+		/** lesson = Unterricht, care = Hort/Betreuung */
+		kind: text('kind').$type<'lesson' | 'care'>().notNull().default('lesson'),
+		createdAt: createdAt()
+	},
+	(t) => [index('timetable_entries_family_idx').on(t.familyId)]
+);
+
+/** Abgehakte Punkte des Schuljahres-Assistenten (je Kind und Schuljahresbeginn) */
+export const schoolYearChecks = pgTable(
+	'school_year_checks',
+	{
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Erster Schultag, z. B. 2027-08-16 */
+		startsOn: text('starts_on').notNull(),
+		item: text('item').notNull(),
+		doneAt: timestamp('done_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.memberId, t.startsOn, t.item] })]
+);
+
 /** Haltestellen für den Abfahrtsmonitor (Daten von Transitous) */
 export const transitStops = pgTable(
 	'transit_stops',
@@ -876,6 +925,18 @@ export const chores = pgTable(
 		habit: boolean('habit').notNull().default(false),
 		/** Lokales Datum, ab dem der Garten zählt */
 		habitSince: text('habit_since'),
+		/** Alle N Tage (Rhythmus `interval`) */
+		everyDays: integer('every_days'),
+		/** Ab diesem Tag; Takt für „alle N Tage“, „monatlich“, „jährlich“ */
+		anchor: text('anchor'),
+		/** Nur in diesen Monaten (1–12), leer = immer */
+		months: integer('months').array().notNull().default([]),
+		/** Bis einschließlich (YYYY-MM-DD) */
+		until: text('until'),
+		/** Bei Regen ausgesetzt (z. B. Blumen gießen) */
+		skipRain: boolean('skip_rain').notNull().default(false),
+		/** Gehört zu einem Projekt („Frühjahrsputz“) */
+		project: text('project'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},

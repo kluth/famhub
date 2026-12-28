@@ -7,6 +7,7 @@ import {
 	choreBoard,
 	completeChore,
 	createChore,
+	lastDone,
 	listChores,
 	parseChoreForm,
 	undoCompletion
@@ -20,12 +21,13 @@ export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
 	event.depends(liveKey('chores'), liveKey('members'));
 	const today = todayFor(family);
-	const [familyMembers, board, allChores, points, plants] = await Promise.all([
+	const [familyMembers, board, allChores, points, plants, last] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listChores(family.id),
 		balances(family.id),
-		garden(family.id, today)
+		garden(family.id, today),
+		lastDone(family.id)
 	]);
 	return {
 		today,
@@ -33,7 +35,8 @@ export const load: PageServerLoad = async (event) => {
 		board,
 		chores: allChores,
 		points,
-		plants
+		plants,
+		lastDone: Object.fromEntries(last)
 	};
 };
 

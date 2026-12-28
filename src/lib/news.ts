@@ -14,6 +14,18 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-28',
+		title: 'Stundenplan ohne WebUntis, Hort und neues Schuljahr',
+		text: 'Unter Mehr → Stundenplan lässt sich der Plan jetzt auch von Hand eintragen, samt Hortzeiten – er wirkt wie ein WebUntis-Plan auf Losgehzeit und Mitbringliste. Liefert WebUntis plötzlich keine Stunden mehr, sagt FamHub Bescheid. Und vier Wochen vor dem ersten Schultag gibt es eine kurze Liste je Kind.',
+		href: '/app/school'
+	},
+	{
+		date: '2026-12-28',
+		title: 'Filter alle 14 Tage, Rauchmelder monatlich',
+		text: 'Aufgaben können jetzt alle N Tage, monatlich oder jährlich kommen – und bleiben stehen, bis jemand sie erledigt. Unter „Saison, Zeitraum, Wetter, Projekt“ gibt es aktive Monate, ein „bis“-Datum, „bei Regen aussetzen“ und Projekte wie „Frühjahrsputz“ mit Fortschritt. Die Liste zeigt, wann etwas zuletzt erledigt wurde.',
+		href: '/app/chores'
+	},
+	{
+		date: '2026-12-28',
 		title: 'Bus fällt aus? Früher Schluss?',
 		text: 'Unter Mehr → Abfahrten lässt sich je Haltestelle „Meine Verbindung um …“ eintragen: Fällt sie aus oder ist sie 5 Minuten oder mehr zu spät, kommt eine Mitteilung – mit Fahrzeit auch, ob es noch zur ersten Stunde reicht. Und der Elternbrief-Scanner erkennt Sondertage: früher Schluss landet beim Abholen, Schließtage als „Kita zu“.',
 		href: '/app/departures'

@@ -15,7 +15,7 @@
 <FormError {form} />
 
 <form method="POST" action="?/update" class="space-y-4 card">
-	<ChoreForm members={data.members} initial={data.chore} />
+	<ChoreForm members={data.members} initial={data.chore} today={data.today} />
 	<button class="btn-primary">Speichern</button>
 </form>
 

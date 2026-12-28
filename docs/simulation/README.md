@@ -228,6 +228,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - **Aufräum-Assistent** monatlich: Regeln, Aufgaben und Kontakte, die 8 Wochen nicht griffen, zum Archivieren vorschlagen (JA-03).
 - Zeitumstellung vorbereiten: Ampel und Schlafenszeit gleitend (FM-22, ON-04).
 
+> Stand: Aufgaben mit Rhythmus (alle N Tage, monatlich, jährlich), aktiven Monaten, „bis“-Datum, „bei Regen aussetzen“, „zuletzt erledigt“ und Projekten mit Fortschritt umgesetzt (SPEC Punkt 63). Stundenplan von Hand mit Hortzeiten, Untis-Wächter für leere Pläne und der Schuljahres-Assistent vier Wochen vor Schulbeginn folgten (SPEC Punkt 64). Frost zieht Reifenwechsel noch nicht vor; Prüfungen und Hausaufgaben aus Untis und der Plan per Foto fehlen noch.
+
 ### P16 · Abwesende Erwachsene, Übergabe, verreist ★★★
 
 - **Abwesenheit und Krankheit für Erwachsene**, wirkt auf Bringen/Abholen, Push, Portionen und Antworten (FM-06, ON-03).

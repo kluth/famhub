@@ -12,7 +12,7 @@ export const load: PageServerLoad = async (event) => {
 	const [chore] = (await listChores(family.id)).filter((c) => c.id === event.params.id);
 	if (!chore) error(404, 'Aufgabe nicht gefunden.');
 	const familyMembers = await listFamilyMembers(family.id);
-	return { chore, members: familyMembers.map(publicMember) };
+	return { chore, members: familyMembers.map(publicMember), today: todayFor(family) };
 };
 
 export const actions: Actions = {

@@ -26,9 +26,11 @@ import { RateLimiter } from './rate-limit.js';
 import { todayFor } from './today.js';
 import { FormError } from './validation.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
+import { freeDays, manualLessonsBetween } from './timetable.js';
 import { hourIn, isNightHour, localTime } from '#lib/time.js';
 import {
 	SCHOOL_DAYS_AHEAD,
+	planLooksEmpty,
 	isUnusual,
 	isUntisServer,
 	lessonsFromUntis,
@@ -435,7 +437,8 @@ export async function lessonsBetween(familyId: string, from: string, to: string)
 			)
 		)
 		.orderBy(schoolLessons.day, schoolLessons.start);
-	return rows.map((r): Lesson & { memberId: string } => ({
+	const manual = await manualLessonsBetween(familyId, from, to);
+	const fromUntis = rows.map((r): Lesson & { memberId: string } => ({
 		memberId: r.memberId,
 		key: r.key,
 		day: r.day,
@@ -449,6 +452,10 @@ export async function lessonsBetween(familyId: string, from: string, to: string)
 		status: r.status === 'cancelled' || r.status === 'changed' ? r.status : 'normal',
 		note: r.note
 	}));
+	if (!manual.length) return fromUntis;
+	return [...fromUntis, ...manual].sort(
+		(a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start)
+	);
 }
 
 /** Ein Konto abgleichen: anmelden, Raster und Stunden je Kind holen, ersetzen, abmelden */
@@ -524,8 +531,56 @@ export async function syncUntisAccount(accountId: string, now = new Date()): Pro
 		.set({ syncedAt: now, lastError: error })
 		.where(eq(untisAccounts.id, account.id));
 	publish(account.familyId, 'travel');
-	if (!error) await sendSchoolNotices(family, now);
+	if (!error) {
+		await sendSchoolNotices(family, now);
+		await watchEmptyPlans(family, links, today, until);
+	}
 	return !error;
+}
+
+/**
+ * Untis-Wächter: Kommt für ein zugeordnetes Kind an mehreren Schultagen keine einzige Stunde,
+ * stimmt meist die Zuordnung nicht mehr (neue Klasse, neues Schuljahr). Einmal je Woche melden.
+ */
+async function watchEmptyPlans(
+	family: Family,
+	links: { memberId: string }[],
+	from: string,
+	to: string
+) {
+	if (!links.length) return;
+	const isFree = await freeDays(family);
+	const days: string[] = [];
+	for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+	const lessons = await lessonsBetween(family.id, from, to);
+	for (const link of links) {
+		const mine = lessons.filter((l) => l.memberId === link.memberId);
+		if (!planLooksEmpty(mine, days, isFree)) continue;
+		const [child] = await db
+			.select({ displayName: members.displayName })
+			.from(members)
+			.where(eq(members.id, link.memberId));
+		if (!child) continue;
+		const [fresh] = await db
+			.insert(noticeLog)
+			.values({
+				familyId: family.id,
+				key: `untis-empty:${link.memberId}:${addDays(from, 1 - isoWeekday(from))}`
+			})
+			.onConflictDoNothing()
+			.returning();
+		if (!fresh) continue;
+		notify(
+			{ familyId: family.id, onlyParents: true },
+			{
+				kind: 'travel',
+				title: `📭 Kein Stundenplan für ${child.displayName}`,
+				body: 'WebUntis liefert für die nächsten Schultage keine Stunden. Nach einem Klassen- oder Schulwechsel bitte unter Stundenplan neu zuordnen.',
+				url: '/app/school',
+				tag: `untis-empty-${link.memberId}`
+			}
+		);
+	}
 }
 
 let syncing = false;

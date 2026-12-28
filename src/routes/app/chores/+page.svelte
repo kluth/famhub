@@ -11,10 +11,25 @@
 	import FormError from '#lib/components/FormError.svelte';
 	import PlantPot from '#lib/components/PlantPot.svelte';
 	import { STAGE_LABELS } from '#lib/motivation/garden.js';
-	import { describeAssignment, describeSchedule } from '#lib/chores/schedule.js';
+	import { describeAssignment, describeTiming } from '#lib/chores/schedule.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	/** Projekte: einmalige Teilaufgaben, erledigt oder nicht */
+	const projects = $derived.by(() => {
+		const list: { name: string; total: number; done: number }[] = [];
+		for (const c of data.chores) {
+			if (!c.project) continue;
+			let p = list.find((x) => x.name === c.project);
+			if (!p) list.push((p = { name: c.project, total: 0, done: 0 }));
+			p.total++;
+			if (c.recurrence === 'once' && data.lastDone[c.id]) p.done++;
+		}
+		return list;
+	});
+	const shortDate = (d: string) =>
+		`${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}`;
 	let creating = $state(false);
 	let newSection: HTMLElement | undefined = $state();
 
@@ -245,7 +260,7 @@
 			})}
 		>
 			{#key formKey}
-				<ChoreForm members={data.members} />
+				<ChoreForm members={data.members} today={data.today} />
 			{/key}
 			<div class="flex flex-wrap gap-2">
 				<button class="btn-primary grow sm:grow-0">Aufgabe anlegen</button>
@@ -259,6 +274,27 @@
 	{#if data.chores.length === 0}
 		{#if !creating}<p class="text-sm text-muted">Noch keine Aufgaben angelegt.</p>{/if}
 	{:else}
+		{#if projects.length}
+			<ul class="mb-3 space-y-1" aria-label="Projekte" data-testid="chore-projects">
+				{#each projects as p (p.name)}
+					<li class="flex items-center gap-3 text-sm">
+						<span class="font-semibold">📁 {p.name}</span>
+						<span
+							class="h-2 grow overflow-hidden rounded-full bg-raised"
+							role="progressbar"
+							aria-label="{p.name}: {p.done} von {p.total} erledigt"
+							aria-valuemin={0}
+							aria-valuemax={p.total}
+							aria-valuenow={p.done}
+						>
+							<span class="block h-full bg-accent" style="width: {(p.done / p.total) * 100}%"
+							></span>
+						</span>
+						<span class="text-muted">{p.done} von {p.total}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		<ul class="divide-y divide-line">
 			{#each data.chores as chore (chore.id)}
 				<li class="flex items-center gap-3 py-2">
@@ -266,10 +302,22 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{chore.title}</p>
 						<p class="text-xs text-muted">
-							{describeSchedule(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}{chore.habit
+							{describeTiming(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}{chore.habit
 								? ' · 🌱 Gewohnheit'
 								: ''}
 						</p>
+						{#if chore.project || data.lastDone[chore.id]}
+							<p class="text-xs text-muted" data-testid="chore-meta">
+								{[
+									chore.project ? `📁 ${chore.project}` : '',
+									data.lastDone[chore.id]
+										? `Zuletzt erledigt: ${shortDate(data.lastDone[chore.id])}`
+										: ''
+								]
+									.filter(Boolean)
+									.join(' · ')}
+							</p>
+						{/if}
 					</div>
 					<div class="flex -space-x-2">
 						{#each membersOf(chore.assigneeIds) as m (m.id)}

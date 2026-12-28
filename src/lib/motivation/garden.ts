@@ -31,7 +31,8 @@ type HabitRule = { recurrence: Recurrence; weekdays: number[] };
 
 /** Ist diese Aufgabe als Gewohnheit möglich? Nur wiederkehrend und für jeden einzeln. */
 export function canBeHabit(rule: HabitRule & { assignment: string }): boolean {
-	return rule.recurrence !== 'once' && rule.assignment === 'each';
+	// Gewohnheiten brauchen einen engen Takt – „alle 14 Tage“ oder „jährlich“ wächst nicht
+	return ['daily', 'weekdays', 'weekly'].includes(rule.recurrence) && rule.assignment === 'each';
 }
 
 /** Wie viele geschaffte Termine braucht es zum Blühen? */

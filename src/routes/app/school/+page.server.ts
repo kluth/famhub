@@ -16,6 +16,15 @@ import {
 	syncUntisAccount
 } from '#lib/server/untis.js';
 import { addDays } from '#lib/chores/schedule.js';
+import {
+	addTimetableEntry,
+	freeDays,
+	listTimetable,
+	removeTimetableEntry,
+	schoolYearFor,
+	toggleSchoolYearCheck
+} from '#lib/server/timetable.js';
+import { planLooksEmpty } from '#lib/school.js';
 import { liveKey } from '#lib/live-topics.js';
 import { parseUntisUrl, schoolWeekStart } from '#lib/school.js';
 
@@ -26,12 +35,28 @@ export const load: PageServerLoad = async (event) => {
 	const week = Math.max(0, Math.min(1, Number(event.url.searchParams.get('woche') ?? '0') || 0));
 	const monday = addDays(schoolWeekStart(today), week * 7);
 	const days = [0, 1, 2, 3, 4].map((i) => addDays(monday, i));
-	const [accounts, links, people, lessons] = await Promise.all([
-		listUntisAccounts(family.id),
-		listUntisLinks(family.id),
-		listFamilyMembers(family.id),
-		lessonsBetween(family.id, days[0], days[4])
-	]);
+	const ahead = Array.from({ length: 14 }, (_, i) => addDays(today, i));
+	const [accounts, links, people, lessons, upcoming, timetable, isFree, schoolYear] =
+		await Promise.all([
+			listUntisAccounts(family.id),
+			listUntisLinks(family.id),
+			listFamilyMembers(family.id),
+			lessonsBetween(family.id, days[0], days[4]),
+			lessonsBetween(family.id, today, ahead[13]),
+			listTimetable(family.id),
+			freeDays(family),
+			schoolYearFor(family, today)
+		]);
+	// Untis-Wächter: zugeordnet, aber an mehreren Schultagen keine einzige Stunde
+	const emptyPlans = links
+		.filter((l) =>
+			planLooksEmpty(
+				upcoming.filter((x) => x.memberId === l.memberId),
+				ahead,
+				isFree
+			)
+		)
+		.map((l) => l.memberId);
 	return {
 		today,
 		week,
@@ -45,7 +70,11 @@ export const load: PageServerLoad = async (event) => {
 			name: l.elementName,
 			isClass: l.elementType === 1
 		})),
-		lessons
+		lessons,
+		timetable,
+		emptyPlans,
+		schoolYear,
+		freeDays: days.filter(isFree)
 	};
 };
 
@@ -120,6 +149,37 @@ export const actions: Actions = {
 		return ok
 			? { saved: 'Stundenplan aktualisiert.' }
 			: formFail(new FormError('WebUntis hat nicht geantwortet. Siehe Hinweis beim Konto.'));
+	},
+	addEntry: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const n = await addTimetableEntry(family.id, form);
+			return { saved: n === 1 ? 'Eingetragen.' : `${n} Tage eingetragen.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	removeEntry: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await removeTimetableEntry(family.id, raw(form, 'id'));
+		return { saved: 'Gelöscht.' };
+	},
+	schoolYear: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await toggleSchoolYearCheck(
+				family,
+				todayFor(family),
+				raw(form, 'memberId'),
+				raw(form, 'item')
+			);
+			return {};
+		} catch (e) {
+			return formFail(e);
+		}
 	},
 	disconnect: async (event) => {
 		const { family } = requireParent(event);

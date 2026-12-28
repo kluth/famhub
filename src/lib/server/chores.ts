@@ -16,6 +16,7 @@ import { publish } from './events.js';
 import { notify } from './notify.js';
 import { FormError, raw } from './validation.js';
 import {
+	MAX_EVERY_DAYS,
 	canDo,
 	occursOn,
 	periodKey,
@@ -25,6 +26,8 @@ import {
 	type Recurrence
 } from '#lib/chores/schedule.js';
 import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
+import { getWeather } from './weather.js';
+import { isRainy } from '#lib/morning.js';
 import { canBeHabit, flowerFor } from '#lib/motivation/garden.js';
 import { checkBloom, hasBloomed, undoBloom } from './garden.js';
 import { checkJar } from './jar.js';
@@ -37,7 +40,16 @@ type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
 // ---------------------------------------------------------------------------
 // Aufgaben verwalten
 
-const RECURRENCES: Recurrence[] = ['once', 'daily', 'weekdays', 'weekly'];
+const RECURRENCES: Recurrence[] = [
+	'once',
+	'daily',
+	'weekdays',
+	'weekly',
+	'interval',
+	'monthly',
+	'yearly'
+];
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ASSIGNMENTS: Assignment[] = ['each', 'rotating', 'anyone'];
 
 export type ChoreInput = {
@@ -50,6 +62,12 @@ export type ChoreInput = {
 	assigneeIds: string[];
 	/** Gewohnheit im Garten (nur wiederkehrend und für jeden einzeln) */
 	habit: boolean;
+	everyDays: number | null;
+	anchor: string | null;
+	months: number[];
+	until: string | null;
+	skipRain: boolean;
+	project: string | null;
 };
 
 export function parseChoreForm(form: FormData, familyMemberIds: string[]): ChoreInput {
@@ -77,6 +95,28 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 	if (assignment !== 'anyone' && assigneeIds.length === 0) {
 		throw new FormError('Bitte mindestens eine Person auswählen.', 'assigneeIds');
 	}
+	// Rhythmus (P15): alle N Tage, monatlich, jährlich – mit Starttag
+	let everyDays: number | null = null;
+	if (recurrence === 'interval') {
+		everyDays = Number(raw(form, 'everyDays'));
+		if (!Number.isInteger(everyDays) || everyDays < 2 || everyDays > MAX_EVERY_DAYS) {
+			throw new FormError(`Alle wie viele Tage? (2 bis ${MAX_EVERY_DAYS})`, 'everyDays');
+		}
+	}
+	const anchorRaw = raw(form, 'anchor');
+	if (anchorRaw && !DATE.test(anchorRaw))
+		throw new FormError('Bitte ein gültiges Startdatum.', 'anchor');
+	if (['interval', 'monthly', 'yearly'].includes(recurrence) && !anchorRaw) {
+		throw new FormError('Ab wann? Bitte einen Starttag wählen.', 'anchor');
+	}
+	const until = raw(form, 'until') || null;
+	if (until && (!DATE.test(until) || (anchorRaw && until < anchorRaw))) {
+		throw new FormError('„Bis“ muss ein Datum nach dem Start sein.', 'until');
+	}
+	const months = [...new Set(form.getAll('months').map(Number))]
+		.filter((m) => Number.isInteger(m) && m >= 1 && m <= 12)
+		.sort((a, b) => a - b);
+	const project = raw(form, 'project').trim().slice(0, 40) || null;
 	const habit = form.has('habit');
 	if (habit && !canBeHabit({ recurrence, weekdays, assignment })) {
 		throw new FormError(
@@ -92,7 +132,13 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		weekdays: recurrence === 'weekdays' ? weekdays : [],
 		assignment,
 		assigneeIds,
-		habit
+		habit,
+		everyDays,
+		anchor: anchorRaw || null,
+		months: months.length === 12 ? [] : months,
+		until,
+		skipRain: form.has('skipRain'),
+		project
 	};
 }
 
@@ -171,9 +217,38 @@ function rule(chore: Chore) {
 	return {
 		recurrence: chore.recurrence,
 		weekdays: chore.weekdays,
+		everyDays: chore.everyDays,
+		anchor: chore.anchor,
+		months: chore.months,
+		until: chore.until,
 		assignment: chore.assignment,
 		assigneeIds: chore.assigneeIds
 	};
+}
+
+/** Regnet es heute laut Vorhersage? (für „nicht bei Regen“) */
+async function rainyToday(familyId: string): Promise<boolean> {
+	const [family] = await db
+		.select({ lat: families.latitude, lon: families.longitude, tz: families.timezone })
+		.from(families)
+		.where(eq(families.id, familyId));
+	if (!family || family.lat === null || family.lon === null) return false;
+	const weather = await getWeather(family.lat, family.lon, family.tz);
+	const day = weather?.days[0];
+	return !!day && isRainy(day);
+}
+
+/** Wann wurde jede Aufgabe zuletzt erledigt? (Haus-Jahreskalender) */
+export async function lastDone(familyId: string): Promise<Map<string, string>> {
+	const rows = await db
+		.select({
+			choreId: choreCompletions.choreId,
+			last: sql<string>`max(${choreCompletions.doneOn})`
+		})
+		.from(choreCompletions)
+		.where(eq(choreCompletions.familyId, familyId))
+		.groupBy(choreCompletions.choreId);
+	return new Map(rows.map((r) => [r.choreId, r.last]));
 }
 
 /** Alle Aufgaben, die am Tag `date` dran sind, mit Erledigungsstand. */
@@ -181,7 +256,15 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 	const active = await listChores(familyId);
 	if (active.length === 0) return [];
 	const absent = await absentOnDay(familyId, date);
-	const keys = [date, `W${weekStart(date)}`, 'once'];
+	const keys = [
+		...new Set([
+			date,
+			`W${weekStart(date)}`,
+			'once',
+			...active.map((c) => periodKey(rule(c), date))
+		])
+	];
+	const rainy = active.some((c) => c.skipRain) ? await rainyToday(familyId) : false;
 	const completions = await db
 		.select()
 		.from(choreCompletions)
@@ -213,6 +296,14 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 		const r = rule(chore);
 		if (!occursOn(r, date)) continue;
 		const key = periodKey(r, date);
+		// Bei Regen ausgesetzt – außer es ist schon erledigt
+		if (
+			chore.skipRain &&
+			rainy &&
+			!completions.some((c) => c.choreId === chore.id && c.periodKey === key)
+		) {
+			continue;
+		}
 		const done = completions.filter((c) => c.choreId === chore.id && c.periodKey === key);
 		// Einmalige Aufgaben verschwinden am Tag nach der Erledigung
 		if (chore.recurrence === 'once' && done.length > 0 && done.every((d) => d.doneOn < date)) {

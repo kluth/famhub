@@ -13,14 +13,23 @@
 		assignment: Assignment;
 		assigneeIds: string[];
 		habit?: boolean;
+		everyDays?: number | null;
+		anchor?: string | null;
+		months?: number[];
+		until?: string | null;
+		skipRain?: boolean;
+		project?: string | null;
 	};
 
 	let {
 		members,
-		initial
+		initial,
+		today = ''
 	}: {
 		members: { id: string; displayName: string; avatar: string; color: string; role: string }[];
 		initial?: Initial;
+		/** Vorschlag für „ab“ */
+		today?: string;
 	} = $props();
 
 	// Startwerte bewusst nur einmal übernehmen (Formular)
@@ -42,12 +51,42 @@
 	let recurrence = $state<Recurrence>(start.recurrence);
 	let assignment = $state<Assignment>(start.assignment);
 	let habit = $state(start.habit ?? false);
-	const habitPossible = $derived(recurrence !== 'once' && assignment === 'each');
+	const habitPossible = $derived(
+		['daily', 'weekdays', 'weekly'].includes(recurrence) && assignment === 'each'
+	);
+	const needsAnchor = $derived(['interval', 'monthly', 'yearly'].includes(recurrence));
+	const MONTHS = [
+		'Jan',
+		'Feb',
+		'Mär',
+		'Apr',
+		'Mai',
+		'Jun',
+		'Jul',
+		'Aug',
+		'Sep',
+		'Okt',
+		'Nov',
+		'Dez'
+	];
+	let moreOpen = $state(
+		untrack(
+			() =>
+				!!initial &&
+				(!!initial.until ||
+					!!initial.skipRain ||
+					!!initial.project ||
+					(initial.months?.length ?? 0) > 0)
+		)
+	);
 
 	const recurrences: { value: Recurrence; label: string }[] = [
 		{ value: 'daily', label: 'Täglich' },
 		{ value: 'weekdays', label: 'An Wochentagen' },
 		{ value: 'weekly', label: 'Einmal pro Woche' },
+		{ value: 'interval', label: 'Alle N Tage' },
+		{ value: 'monthly', label: 'Monatlich' },
+		{ value: 'yearly', label: 'Jährlich' },
 		{ value: 'once', label: 'Einmalig' }
 	];
 	const assignments: { value: Assignment; label: string; hint: string }[] = [
@@ -153,6 +192,42 @@
 			</label>
 		{/each}
 	</div>
+	{#if recurrence === 'interval' || needsAnchor}
+		<div class="mt-3 flex flex-wrap items-end gap-3">
+			{#if recurrence === 'interval'}
+				<label class="block">
+					<span class="label">Alle … Tage</span>
+					<input
+						class="input w-28"
+						type="number"
+						inputmode="numeric"
+						name="everyDays"
+						min="2"
+						max="365"
+						value={start.everyDays ?? 14}
+						required
+					/>
+				</label>
+			{/if}
+			<label class="block">
+				<span class="label">
+					{recurrence === 'monthly'
+						? 'Ab (Tag im Monat)'
+						: recurrence === 'yearly'
+							? 'Jedes Jahr ab'
+							: 'Erstes Mal am'}
+				</span>
+				<input class="input" type="date" name="anchor" value={start.anchor ?? today} required />
+			</label>
+		</div>
+		<p class="mt-1 text-xs text-muted">
+			Die Aufgabe bleibt stehen, bis sie erledigt ist{recurrence === 'yearly'
+				? ' (höchstens 30 Tage)'
+				: recurrence === 'monthly'
+					? ' – längstens bis Monatsende'
+					: ''}.
+		</p>
+	{/if}
 	{#if recurrence === 'weekdays'}
 		<div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Wochentage">
 			{#each WEEKDAYS as d (d.value)}
@@ -170,6 +245,57 @@
 		</div>
 	{/if}
 </fieldset>
+
+<details class="rounded-control border border-line p-3" bind:open={moreOpen}>
+	<summary class="cursor-pointer font-semibold">Saison, Zeitraum, Wetter, Projekt</summary>
+	<div class="mt-3 space-y-3">
+		<fieldset>
+			<legend class="label">Nur in diesen Monaten (keiner = immer)</legend>
+			<div class="flex flex-wrap gap-2">
+				{#each MONTHS as m, i (m)}
+					<label class={chip}>
+						<input
+							type="checkbox"
+							name="months"
+							value={i + 1}
+							checked={start.months?.includes(i + 1)}
+							class="sr-only"
+						/>
+						{m}
+					</label>
+				{/each}
+			</div>
+		</fieldset>
+		<label class="block">
+			<span class="label">Bis (optional, z. B. „Baum gießen bis 6.1.“)</span>
+			<input class="input w-auto" type="date" name="until" value={start.until ?? ''} />
+		</label>
+		<label class="flex items-start gap-3">
+			<input
+				type="checkbox"
+				name="skipRain"
+				class="mt-1 size-5 accent-accent"
+				checked={start.skipRain ?? false}
+			/>
+			<span>
+				<span class="block font-semibold">🌧️ Bei Regen aussetzen</span>
+				<span class="block text-sm text-muted">
+					Regnet es laut Vorhersage, steht die Aufgabe an dem Tag nicht an (z. B. Blumen gießen).
+				</span>
+			</span>
+		</label>
+		<label class="block">
+			<span class="label">Projekt (optional, z. B. „Frühjahrsputz“)</span>
+			<input
+				class="input"
+				name="project"
+				maxlength="40"
+				value={start.project ?? ''}
+				autocomplete="off"
+			/>
+		</label>
+	</div>
+</details>
 
 <fieldset>
 	<legend class="label">Wer?</legend>

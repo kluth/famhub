@@ -3,13 +3,17 @@ import {
 	changeText,
 	isUnusual,
 	isUntisServer,
+	careOn,
 	lessonFromUntis,
 	lessonsFromUntis,
+	manualLessons,
 	parseUntisUrl,
+	planLooksEmpty,
 	periodNumber,
 	schoolDay,
 	schoolDayText,
 	schoolWeekStart,
+	schoolYearStart,
 	toUntisDate,
 	untisDay,
 	untisTime,
@@ -249,5 +253,65 @@ describe('Adressen', () => {
 		expect(schoolWeekStart('2026-12-21')).toBe('2026-12-21');
 		expect(schoolWeekStart('2026-12-26')).toBe('2026-12-28');
 		expect(schoolWeekStart('2026-12-27')).toBe('2026-12-28');
+	});
+});
+
+describe('Stundenplan von Hand, Wächter, neues Schuljahr (P15)', () => {
+	const entries = [
+		{
+			id: 'a',
+			memberId: 'm',
+			weekday: 1,
+			start: '08:00',
+			end: '08:45',
+			subject: 'Mathe',
+			kind: 'lesson' as const
+		},
+		{
+			id: 'b',
+			memberId: 'm',
+			weekday: 1,
+			start: '12:00',
+			end: '16:00',
+			subject: 'Hort',
+			kind: 'care' as const
+		},
+		{
+			id: 'c',
+			memberId: 'm',
+			weekday: 2,
+			start: '08:00',
+			end: '08:45',
+			subject: 'Deutsch',
+			kind: 'lesson' as const
+		}
+	];
+
+	it('macht aus dem Wochenplan Stunden – nicht an freien Tagen, ohne Hort', () => {
+		// 2027-03-01 ist ein Montag, 2027-03-02 Dienstag (frei)
+		const list = manualLessons(
+			entries,
+			['2027-03-01', '2027-03-02', '2027-03-08'],
+			(d) => d === '2027-03-02'
+		);
+		expect(list.map((l) => `${l.day} ${l.subject}`)).toEqual([
+			'2027-03-01 Mathe',
+			'2027-03-08 Mathe'
+		]);
+		expect(careOn(entries, 'm', 1).map((e) => e.end)).toEqual(['16:00']);
+	});
+
+	it('meldet einen leeren Plan erst ab drei Schultagen', () => {
+		const days = ['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04'];
+		expect(planLooksEmpty([], days, () => false)).toBe(true);
+		expect(planLooksEmpty([], days, (d) => d !== '2027-03-01')).toBe(false);
+		expect(planLooksEmpty([{ day: '2027-03-03' }], days, () => false)).toBe(false);
+	});
+
+	it('findet den ersten Schultag nach den Sommerferien vier Wochen vorher', () => {
+		const holidays = [{ name: 'Sommerferien', start: '2027-07-01', end: '2027-08-13' }];
+		expect(schoolYearStart('2027-07-10', holidays)).toBeNull();
+		expect(schoolYearStart('2027-07-20', holidays)).toBe('2027-08-16');
+		expect(schoolYearStart('2027-08-20', holidays)).toBeNull();
 	});
 });

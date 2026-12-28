@@ -3,7 +3,9 @@ import {
 	addDays,
 	assigneesFor,
 	canDo,
+	describeMonths,
 	describeSchedule,
+	describeTiming,
 	isoWeekday,
 	occursOn,
 	periodKey,
@@ -111,5 +113,55 @@ describe('Zuständigkeit', () => {
 		).toBe(false);
 		const sat = rule({ recurrence: 'weekdays', weekdays: [6] });
 		expect(canDo(sat, '2026-12-20', 'a')).toBe(false);
+	});
+});
+
+describe('Rhythmus, Saison und Zeitraum (P15)', () => {
+	const base = { weekdays: [], assignment: 'rotating' as const, assigneeIds: ['a', 'b'] };
+
+	it('alle 14 Tage: ein Fenster ab dem Starttag, reihum', () => {
+		const rule = { ...base, recurrence: 'interval' as const, everyDays: 14, anchor: '2027-03-01' };
+		expect(occursOn(rule, '2027-02-28')).toBe(false);
+		expect(occursOn(rule, '2027-03-01')).toBe(true);
+		expect(periodKey(rule, '2027-03-01')).toBe('I2027-03-01');
+		expect(periodKey(rule, '2027-03-14')).toBe('I2027-03-01');
+		expect(periodKey(rule, '2027-03-15')).toBe('I2027-03-15');
+		expect(assigneesFor(rule, '2027-03-05')).not.toEqual(assigneesFor(rule, '2027-03-20'));
+		expect(describeSchedule(rule)).toBe('Alle 14 Tage');
+	});
+
+	it('monatlich ab einem Tag, auch in kurzen Monaten', () => {
+		const rule = { ...base, recurrence: 'monthly' as const, anchor: '2027-01-31' };
+		expect(occursOn(rule, '2027-02-27')).toBe(false);
+		expect(occursOn(rule, '2027-02-28')).toBe(true);
+		expect(occursOn(rule, '2027-03-30')).toBe(false);
+		expect(periodKey(rule, '2027-03-31')).toBe('M2027-03');
+		expect(describeSchedule(rule)).toBe('Monatlich ab dem 31.');
+	});
+
+	it('jährlich: 30 Tage Zeit, auch über den Jahreswechsel', () => {
+		const rule = { ...base, recurrence: 'yearly' as const, anchor: '2026-12-20' };
+		expect(occursOn(rule, '2027-12-19')).toBe(false);
+		expect(occursOn(rule, '2027-12-20')).toBe(true);
+		expect(periodKey(rule, '2028-01-10')).toBe('Y2027-12-20');
+		expect(occursOn(rule, '2028-01-19')).toBe(false);
+		expect(describeSchedule(rule)).toBe('Jährlich ab 20.12.');
+	});
+
+	it('nur in bestimmten Monaten und bis zu einem Datum', () => {
+		const rule = {
+			...base,
+			recurrence: 'weekly' as const,
+			months: [3, 4, 5, 6, 7, 8, 9, 10],
+			until: '2027-09-30',
+			skipRain: true
+		};
+		expect(occursOn(rule, '2027-02-15')).toBe(false);
+		expect(occursOn(rule, '2027-05-15')).toBe(true);
+		expect(occursOn(rule, '2027-10-01')).toBe(false);
+		expect(describeTiming(rule)).toBe(
+			'Einmal pro Woche · nur Mär–Okt · bis 30.9. · nicht bei Regen'
+		);
+		expect(describeMonths([12, 1])).toBe('Jan, Dez');
 	});
 });

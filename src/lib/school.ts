@@ -242,3 +242,103 @@ export function schoolWeekStart(day: string): string {
 	d.setUTCDate(d.getUTCDate() + shift);
 	return d.toISOString().slice(0, 10);
 }
+
+// ---------------------------------------------------------------------------
+// P15: Stundenplan von Hand, Hort, Untis-Wächter, neues Schuljahr
+
+/** Eine Zeile im Stundenplan von Hand: Stunde oder Hort/Betreuung, je Wochentag */
+export type TimetableEntry = {
+	id: string;
+	memberId: string;
+	/** 1 = Montag … 5 = Freitag */
+	weekday: number;
+	start: string;
+	end: string;
+	subject: string;
+	kind: 'lesson' | 'care';
+};
+
+/** Stunden aus dem Plan von Hand für einen Zeitraum – an freien Tagen (Ferien, Feiertag) keine */
+export function manualLessons(
+	entries: TimetableEntry[],
+	days: string[],
+	isFree: (day: string) => boolean
+): (Lesson & { memberId: string })[] {
+	const out: (Lesson & { memberId: string })[] = [];
+	for (const day of days) {
+		if (isFree(day)) continue;
+		const weekday = ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+		for (const e of entries) {
+			if (e.kind !== 'lesson' || e.weekday !== weekday) continue;
+			out.push({
+				memberId: e.memberId,
+				key: `manual:${e.id}`,
+				day,
+				start: e.start,
+				end: e.end,
+				period: null,
+				subject: e.subject,
+				subjectLong: null,
+				room: null,
+				teacher: null,
+				status: 'normal',
+				note: null
+			});
+		}
+	}
+	return out.sort((a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start));
+}
+
+/** Hort/Betreuung an einem Wochentag: „Hort bis 16:00“ */
+export function careOn(entries: TimetableEntry[], memberId: string, weekday: number) {
+	return entries
+		.filter((e) => e.kind === 'care' && e.memberId === memberId && e.weekday === weekday)
+		.sort((a, b) => a.start.localeCompare(b.start));
+}
+
+/**
+ * Untis-Wächter: Ein zugeordneter Plan ohne eine einzige Stunde an mindestens drei Schultagen
+ * ist kaputt (Klassenwechsel, neues Schuljahr, falsche Zuordnung) – nicht „frei“.
+ */
+export const EMPTY_PLAN_MIN_DAYS = 3;
+export function planLooksEmpty(
+	lessons: Pick<Lesson, 'day'>[],
+	days: string[],
+	isFree: (day: string) => boolean
+): boolean {
+	const schoolDays = days.filter((d) => {
+		const wd = new Date(`${d}T12:00:00Z`).getUTCDay();
+		return wd !== 0 && wd !== 6 && !isFree(d);
+	});
+	if (schoolDays.length < EMPTY_PLAN_MIN_DAYS) return false;
+	return !lessons.some((l) => schoolDays.includes(l.day));
+}
+
+/** So lange vor Ende der Sommerferien meldet sich der Schuljahres-Assistent */
+export const SCHOOL_YEAR_LEAD_DAYS = 28;
+
+/** Erster Schultag nach den Sommerferien, wenn er in den nächsten 4 Wochen liegt */
+export function schoolYearStart(
+	today: string,
+	holidays: { name: string; start: string; end: string }[]
+): string | null {
+	const summer = holidays.find((h) => /sommer/i.test(h.name) && h.end >= today);
+	if (!summer) return null;
+	const end = new Date(`${summer.end}T12:00:00Z`);
+	// Nächster Werktag nach dem letzten Ferientag
+	do end.setUTCDate(end.getUTCDate() + 1);
+	while (end.getUTCDay() === 0 || end.getUTCDay() === 6);
+	const first = end.toISOString().slice(0, 10);
+	const lead = (Date.parse(`${first}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000;
+	return lead <= SCHOOL_YEAR_LEAD_DAYS ? first : null;
+}
+
+/** Was vor jedem neuen Schuljahr zu prüfen ist (je Kind) */
+export const SCHOOL_YEAR_CHECKS = [
+	{ key: 'plan', label: 'Klasse und Stundenplan neu zuordnen (WebUntis oder von Hand)' },
+	{ key: 'way', label: 'Schulweg, Haltestelle und Losgehzeit prüfen – ggf. den Weg üben' },
+	{ key: 'pack', label: 'Mitbringregeln (Sport, Schwimmen, Instrument) anpassen' },
+	{ key: 'pickup', label: 'Hortzeiten und Abholberechtigte prüfen' },
+	{ key: 'ticket', label: 'Schülerticket, Bücher und Material bestellt' }
+] as const;
+export type SchoolYearCheck = (typeof SCHOOL_YEAR_CHECKS)[number]['key'];

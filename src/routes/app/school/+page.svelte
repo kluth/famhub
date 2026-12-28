@@ -6,19 +6,44 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import Timetable from '#lib/components/Timetable.svelte';
-	import { isUnusual, schoolDay, schoolDayText } from '#lib/school.js';
+	import { SCHOOL_YEAR_CHECKS, isUnusual, schoolDay, schoolDayText } from '#lib/school.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const isParent = $derived(data.member?.role === 'parent');
 	const children = $derived(data.people.filter((p) => p.role === 'child'));
-	const linked = $derived(
-		data.links
+	const linked = $derived([
+		...data.links
 			.map((l) => ({ ...l, person: data.people.find((p) => p.id === l.memberId) }))
-			.filter((l) => !!l.person)
-	);
+			.filter((l) => !!l.person),
+		// Plan von Hand (ohne WebUntis)
+		...children
+			.filter(
+				(c) =>
+					!data.links.some((l) => l.memberId === c.id) &&
+					data.timetable.some((e) => e.memberId === c.id)
+			)
+			.map((c) => ({
+				memberId: c.id,
+				accountId: '',
+				key: 'manual',
+				name: c.displayName,
+				isClass: false,
+				person: c
+			}))
+	]);
 	let shown = $state<string | null>(null);
 	const current = $derived(linked.find((l) => l.memberId === shown) ?? linked[0] ?? null);
+	const WD = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
+	/** Hort je Wochentag für das gezeigte Kind */
+	const care = $derived(
+		current
+			? data.timetable
+					.filter((e) => e.kind === 'care' && e.memberId === current.memberId)
+					.map((e) => `${WD[e.weekday - 1]} ${e.start}–${e.end}`)
+			: []
+	);
+	let entryKind = $state<'lesson' | 'care'>('lesson');
 	const lessons = $derived(
 		current ? data.lessons.filter((l) => l.memberId === current.memberId) : []
 	);
@@ -119,7 +144,16 @@
 				</p>
 			{/if}
 		{/if}
+		{#each data.emptyPlans as id (id)}
+			<p class="mb-2 rounded-lg bg-warn-soft p-2 text-sm" data-testid="untis-empty">
+				📭 Für {data.people.find((p) => p.id === id)?.displayName} liefert WebUntis für die nächsten Schultage
+				keine Stunden. Nach einem Klassen- oder Schulwechsel bitte unten neu zuordnen.
+			</p>
+		{/each}
 		<Timetable {lessons} days={data.days} today={data.today} />
+		{#if care.length}
+			<p class="mt-2 text-sm" data-testid="care-times">🏡 Hort: {care.join(' · ')}</p>
+		{/if}
 	</section>
 {:else if !isParent}
 	<div class="card">
@@ -195,6 +229,138 @@
 			</form>
 		</section>
 	{/each}
+
+	{#if data.schoolYear && children.length}
+		<section class="card" id="schuljahr" aria-labelledby="schuljahr-h" data-testid="school-year">
+			<h2 id="schuljahr-h" class="text-lg font-bold">🎒 Neues Schuljahr</h2>
+			<p class="mb-3 text-sm text-muted">
+				Erster Schultag: {new Date(`${data.schoolYear.startsOn}T12:00:00Z`).toLocaleDateString(
+					'de-DE',
+					{ weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }
+				)}. Was vorher zu prüfen ist:
+			</p>
+			{#if at === 'year'}{@render feedback()}{/if}
+			{#each children as c (c.id)}
+				<h3 class="mt-2 font-semibold">{c.avatar} {c.displayName}</h3>
+				<ul class="mt-1 space-y-1">
+					{#each SCHOOL_YEAR_CHECKS as item (item.key)}
+						<li>
+							<form method="POST" action="?/schoolYear" {@attach enhanced(from('year'))}>
+								<input type="hidden" name="memberId" value={c.id} />
+								<input type="hidden" name="item" value={item.key} />
+								<button
+									class="flex min-h-11 w-full items-center gap-3 rounded-control px-2 text-left hover:bg-raised"
+									aria-pressed={data.schoolYear.done.includes(`${c.id}:${item.key}`)}
+								>
+									<span aria-hidden="true">
+										{data.schoolYear.done.includes(`${c.id}:${item.key}`) ? '✅' : '⬜'}
+									</span>
+									<span>{item.label}</span>
+								</button>
+							</form>
+						</li>
+					{/each}
+				</ul>
+			{/each}
+		</section>
+	{/if}
+
+	<section class="card" id="von-hand" aria-labelledby="von-hand-h">
+		<h2 id="von-hand-h" class="text-lg font-bold">Stundenplan von Hand und Hort</h2>
+		<p class="mb-3 text-sm text-muted">
+			Für Schulen ohne WebUntis, und für Hort- oder Betreuungszeiten. Stunden von Hand zählen wie
+			WebUntis-Stunden (Losgehzeit, Mitbringliste) – an Ferien und Feiertagen nicht.
+		</p>
+		{#if at === 'manual'}{@render feedback()}{/if}
+		<form
+			method="POST"
+			action="?/addEntry"
+			class="flex flex-col gap-3"
+			{@attach enhanced(from('manual'))}
+		>
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label>
+					<span class="label">Kind</span>
+					<select class="input" name="memberId" required>
+						{#each children as c (c.id)}
+							<option value={c.id}>{c.displayName}</option>
+						{/each}
+					</select>
+				</label>
+				<fieldset>
+					<legend class="label">Art</legend>
+					<div class="flex gap-2">
+						<label class="chip min-h-10 px-3">
+							<input
+								type="radio"
+								name="kind"
+								value="lesson"
+								bind:group={entryKind}
+								class="sr-only"
+							/>Unterricht
+						</label>
+						<label class="chip min-h-10 px-3">
+							<input
+								type="radio"
+								name="kind"
+								value="care"
+								bind:group={entryKind}
+								class="sr-only"
+							/>Hort
+						</label>
+					</div>
+				</fieldset>
+			</div>
+			<fieldset>
+				<legend class="label">Tage</legend>
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Schultage">
+					{#each WD as d, i (d)}
+						<label class="chip min-h-10 px-3">
+							<input type="checkbox" name="weekday" value={i + 1} class="sr-only" />{d}
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+				<label>
+					<span class="label">Beginn</span>
+					<input class="input" type="time" name="start" required />
+				</label>
+				<label>
+					<span class="label">Ende</span>
+					<input class="input" type="time" name="end" required />
+				</label>
+				{#if entryKind === 'lesson'}
+					<label class="col-span-2 sm:col-span-1">
+						<span class="label">Fach</span>
+						<input class="input" name="subject" maxlength="40" autocomplete="off" required />
+					</label>
+				{/if}
+			</div>
+			<button class="btn-primary w-full sm:w-auto sm:self-start">Eintragen</button>
+		</form>
+		{#each children.filter((c) => data.timetable.some((e) => e.memberId === c.id)) as c (c.id)}
+			<h3 class="mt-4 font-semibold">{c.displayName}</h3>
+			<ul class="divide-y divide-line" aria-label="Plan von {c.displayName}">
+				{#each data.timetable.filter((e) => e.memberId === c.id) as e (e.id)}
+					<li class="flex items-center gap-2 py-1 text-sm">
+						<span class="w-8 font-semibold">{WD[e.weekday - 1]}</span>
+						<span class="tabular-nums">{e.start}–{e.end}</span>
+						<span class="grow">{e.kind === 'care' ? '🏡 ' : ''}{e.subject}</span>
+						<form method="POST" action="?/removeEntry" {@attach enhanced(from('manual'))}>
+							<input type="hidden" name="id" value={e.id} />
+							<button
+								class="btn-ghost px-3"
+								aria-label="{e.subject} am {WD[e.weekday - 1]} löschen"
+							>
+								Löschen
+							</button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{/each}
+	</section>
 
 	<section class="card">
 		<h2 class="mb-1 text-lg font-bold">

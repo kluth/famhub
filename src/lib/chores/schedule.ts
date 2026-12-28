@@ -1,13 +1,30 @@
-export type Recurrence = 'once' | 'daily' | 'weekdays' | 'weekly';
+export type Recurrence =
+	'once' | 'daily' | 'weekdays' | 'weekly' | 'interval' | 'monthly' | 'yearly';
 export type Assignment = 'each' | 'rotating' | 'anyone';
 
-export interface ChoreRule {
+/** Wann eine Aufgabe überhaupt dran sein kann (P15: Rhythmus, Saison, Zeitraum) */
+export interface ChoreTiming {
 	recurrence: Recurrence;
 	/** 1 = Montag … 7 = Sonntag (nur bei `weekdays`) */
 	weekdays: number[];
+	/** Alle N Tage (nur bei `interval`) */
+	everyDays?: number | null;
+	/** Ab diesem Tag (YYYY-MM-DD); gibt bei `interval`, `monthly`, `yearly` den Takt vor */
+	anchor?: string | null;
+	/** Nur in diesen Monaten (1–12); leer = immer */
+	months?: number[];
+	/** Bis einschließlich (YYYY-MM-DD) */
+	until?: string | null;
+}
+
+export interface ChoreRule extends ChoreTiming {
 	assignment: Assignment;
 	assigneeIds: string[];
 }
+
+/** So viele Tage bleibt eine jährliche Aufgabe stehen, bis sie erledigt ist */
+export const YEARLY_WINDOW_DAYS = 30;
+export const MAX_EVERY_DAYS = 365;
 
 export const WEEKDAYS = [
 	{ value: 1, short: 'Mo', long: 'Montag' },
@@ -45,31 +62,81 @@ export function addDays(date: string, days: number): string {
 	return fromDayNumber(dayNumber(date) + days);
 }
 
-export function occursOn(rule: Pick<ChoreRule, 'recurrence' | 'weekdays'>, date: string): boolean {
-	if (rule.recurrence === 'weekdays') return rule.weekdays.includes(isoWeekday(date));
-	return true;
+const daysInMonth = (year: number, month: number) =>
+	new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/** Beginn des Fensters „alle N Tage“, in dem `date` liegt */
+function intervalStart(rule: ChoreTiming, date: string): string {
+	const n = Math.max(1, rule.everyDays ?? 1);
+	const anchor = dayNumber(rule.anchor ?? '2026-01-05');
+	const offset = dayNumber(date) - anchor;
+	return fromDayNumber(anchor + Math.floor(offset / n) * n);
+}
+
+/** Beginn des jährlichen Fensters, in dem `date` liegt – oder null */
+function yearlyStart(rule: ChoreTiming, date: string): string | null {
+	const anchor = rule.anchor ?? `${date.slice(0, 4)}-01-01`;
+	const [, m, d] = anchor.split('-').map(Number);
+	const year = Number(date.slice(0, 4));
+	for (const y of [year, year - 1]) {
+		const start = `${y}-${String(m).padStart(2, '0')}-${String(Math.min(d, daysInMonth(y, m))).padStart(2, '0')}`;
+		const offset = dayNumber(date) - dayNumber(start);
+		if (offset >= 0 && offset < YEARLY_WINDOW_DAYS) return start;
+	}
+	return null;
+}
+
+export function occursOn(rule: ChoreTiming, date: string): boolean {
+	if (rule.until && date > rule.until) return false;
+	if (rule.months?.length && !rule.months.includes(Number(date.slice(5, 7)))) return false;
+	if (rule.anchor && date < rule.anchor) return false;
+	switch (rule.recurrence) {
+		case 'weekdays':
+			return rule.weekdays.includes(isoWeekday(date));
+		case 'monthly': {
+			const want = Number((rule.anchor ?? '2026-01-01').slice(8, 10));
+			const [y, m, d] = date.split('-').map(Number);
+			return d >= Math.min(want, daysInMonth(y, m));
+		}
+		case 'yearly':
+			return yearlyStart(rule, date) !== null;
+		default:
+			return true;
+	}
 }
 
 /** Zeitraum, in dem eine Aufgabe einmal erledigt wird. */
-export function periodKey(rule: Pick<ChoreRule, 'recurrence'>, date: string): string {
+export function periodKey(rule: ChoreTiming, date: string): string {
 	switch (rule.recurrence) {
 		case 'once':
 			return 'once';
 		case 'weekly':
 			return `W${weekStart(date)}`;
+		case 'interval':
+			return `I${intervalStart(rule, date)}`;
+		case 'monthly':
+			return `M${date.slice(0, 7)}`;
+		case 'yearly':
+			return `Y${yearlyStart(rule, date) ?? date}`;
 		default:
 			return date;
 	}
 }
 
 /** Laufende Nummer des Vorkommens – Grundlage für die Rotation. */
-export function occurrenceIndex(rule: Pick<ChoreRule, 'recurrence' | 'weekdays'>, date: string) {
+export function occurrenceIndex(rule: ChoreTiming, date: string) {
 	const day = dayNumber(date);
 	switch (rule.recurrence) {
 		case 'once':
 			return 0;
 		case 'daily':
 			return day;
+		case 'interval':
+			return Math.floor(dayNumber(intervalStart(rule, date)) / Math.max(1, rule.everyDays ?? 1));
+		case 'monthly':
+			return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+		case 'yearly':
+			return Number((yearlyStart(rule, date) ?? date).slice(0, 4));
 		case 'weekly':
 			return Math.floor((day + 3) / 7);
 		case 'weekdays': {
@@ -107,10 +174,52 @@ export function canDo(rule: ChoreRule, date: string, memberId: string): boolean 
 	return assigneesFor(rule, date).includes(memberId);
 }
 
-export function describeSchedule(rule: Pick<ChoreRule, 'recurrence' | 'weekdays'>): string {
+const MONTHS_SHORT = [
+	'Jan',
+	'Feb',
+	'Mär',
+	'Apr',
+	'Mai',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Okt',
+	'Nov',
+	'Dez'
+];
+const dm = (date: string) => `${Number(date.slice(8, 10))}.${Number(date.slice(5, 7))}.`;
+
+/** „Mär–Okt“ für zusammenhängende Monate, sonst „Jan, Mär, Mai“ */
+export function describeMonths(months: number[]): string {
+	const list = [...new Set(months)].sort((a, b) => a - b);
+	if (!list.length || list.length === 12) return '';
+	const run = list.every((m, i) => i === 0 || m === list[i - 1] + 1);
+	return run && list.length > 2
+		? `${MONTHS_SHORT[list[0] - 1]}–${MONTHS_SHORT[list.at(-1)! - 1]}`
+		: list.map((m) => MONTHS_SHORT[m - 1]).join(', ');
+}
+
+/** Rhythmus mit Saison und Zeitraum: „Alle 14 Tage · Mär–Okt · bis 6.1.“ */
+export function describeTiming(rule: ChoreTiming & { skipRain?: boolean }): string {
+	const parts = [describeSchedule(rule)];
+	const months = describeMonths(rule.months ?? []);
+	if (months) parts.push(`nur ${months}`);
+	if (rule.until) parts.push(`bis ${dm(rule.until)}`);
+	if (rule.skipRain) parts.push('nicht bei Regen');
+	return parts.join(' · ');
+}
+
+export function describeSchedule(rule: ChoreTiming): string {
 	switch (rule.recurrence) {
 		case 'once':
 			return 'Einmalig';
+		case 'interval':
+			return rule.everyDays === 1 ? 'Täglich' : `Alle ${rule.everyDays ?? 1} Tage`;
+		case 'monthly':
+			return `Monatlich ab dem ${Number((rule.anchor ?? '2026-01-01').slice(8, 10))}.`;
+		case 'yearly':
+			return `Jährlich ab ${dm(rule.anchor ?? '2026-01-01')}`;
 		case 'daily':
 			return 'Täglich';
 		case 'weekly':
