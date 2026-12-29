@@ -276,6 +276,11 @@ export const members = pgTable(
 		notifyHealth: boolean('notify_health').notNull().default(true),
 		/** Abstimmungen, Wünsche, Ausflüge und Sprachnachrichten */
 		notifyFamily: boolean('notify_family').notNull().default(true),
+		/** Meldungs-Budget (P14): Ruhezeit, laute Meldungen pro Stunde, ruhige Feiertage */
+		notifyQuietFrom: text('notify_quiet_from'),
+		notifyQuietTo: text('notify_quiet_to'),
+		notifyLoudPerHour: integer('notify_loud_per_hour').notNull().default(0),
+		notifyQuietHolidays: boolean('notify_quiet_holidays').notNull().default(false),
 		/** Pollen, auf die die Person reagiert (DWD-Namen wie „Birke“) */
 		pollenAllergies: text('pollen_allergies')
 			.array()
@@ -1569,6 +1574,25 @@ export const serverSettings = pgTable('server_settings', {
 	value: text('value').notNull(),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
+
+/** In der Ruhezeit gesammelte Meldungen (P14); nach der Ruhezeit kommt eine Zusammenfassung. */
+export const heldNotices = pgTable(
+	'held_notices',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		userId: uuid('user_id').notNull(),
+		title: text('title').notNull(),
+		url: text('url').notNull(),
+		createdAt: tstz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('held_notices_member_idx').on(t.memberId)]
+);
 
 /** Web-Push-Abo eines Browsers (Handy/PC) eines Kontos. */
 export const pushSubscriptions = pgTable(

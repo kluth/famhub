@@ -659,6 +659,13 @@
       "when": 1798567201061,
       "tag": "0093_profil",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798568315002,
+      "tag": "0094_meldungsbudget",
+      "breakpoints": true
     }
   ]
 }

@@ -217,7 +217,7 @@ test('Eingelöste Belohnung lässt sich direkt in der Mitteilung erfüllen', asy
 test('Pinnwand-Mitteilungen lassen sich abbestellen', async () => {
 	await parent.goto('/app/notifications');
 	await parent.getByLabel(/Pinnwand/).uncheck();
-	await parent.getByRole('button', { name: 'Speichern' }).click();
+	await parent.getByRole('button', { name: 'Speichern', exact: true }).click();
 	await expect(parent.getByText('Gespeichert.')).toBeVisible();
 	await expect(parent.getByLabel(/Pinnwand/)).not.toBeChecked();
 

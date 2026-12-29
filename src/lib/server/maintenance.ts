@@ -23,6 +23,8 @@ import { checkConnections } from './connections.js';
 import { pruneTimers, pushMissedTimers } from './timers.js';
 import { expireGuests } from './guests.js';
 import { pruneTrash } from './calendar.js';
+import { releaseHeldNotices } from './notify-budget.js';
+import { sendToUsers } from './push/index.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
@@ -87,6 +89,9 @@ export function startMaintenance() {
 	minuteTimer = setInterval(() => {
 		pushMissedTimers().catch((e) => console.error('Timer-Prüfung fehlgeschlagen', e));
 		releaseScheduledPosts().catch((e) => console.error('Pinnwand fehlgeschlagen', e));
+		releaseHeldNotices((userId, n) => sendToUsers([userId], n)).catch((e) =>
+			console.error('Ruhezeit-Zusammenfassung fehlgeschlagen', e)
+		);
 	}, 60_000);
 	minuteTimer.unref();
 	// Kurz nach dem Start: z. B. eine gescheiterte Sicherung vor dem Update sofort melden

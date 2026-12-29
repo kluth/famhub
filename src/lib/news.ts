@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Ruhezeit für Mitteilungen',
+		text: 'Unter „Mitteilungen“ stellt ihr eine Ruhezeit ein: Was in der Zeit kommt, gibt es danach als eine Zusammenfassung. Dazu: höchstens ein paar laute Meldungen pro Stunde und Feiertage ohne Ton.',
+		href: '/app/notifications'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Lesen und Hören',
 		text: 'Größere Schrift, langsamer oder lauter sprechen: Unter „Für mich“ stellt jede Person das für sich ein – für Kinder geht es unter Mitglieder. Das Tablet richtet sich danach, sobald es die Person erkennt.',
 		href: '/app/ich'

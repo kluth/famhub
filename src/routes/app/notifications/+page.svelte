@@ -14,8 +14,8 @@
 	let currentEndpoint = $state<string | null>(null);
 
 	/** Welches Formular zuletzt abgeschickt wurde: dort erscheint die Rückmeldung */
-	let where = $state<'prefs' | 'devices' | null>(null);
-	const keep = (key: 'prefs' | 'devices') => () => {
+	let where = $state<'prefs' | 'devices' | 'budget' | null>(null);
+	const keep = (key: 'prefs' | 'devices' | 'budget') => () => {
 		where = key;
 		return ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
@@ -164,7 +164,7 @@
 
 <h1 class="text-2xl font-bold">Mitteilungen</h1>
 
-{#snippet feedback(key: 'prefs' | 'devices' | null)}
+{#snippet feedback(key: 'prefs' | 'devices' | 'budget' | null)}
 	{#if where === key}
 		<FormError {form} />
 		{#if form && 'saved' in form}
@@ -247,6 +247,70 @@
 		</div>
 		{@render feedback('prefs')}
 		<button class="btn-primary">Speichern</button>
+	</form>
+</section>
+
+<section class="space-y-3 card" aria-labelledby="budget-heading" data-testid="push-budget">
+	<h2 id="budget-heading" class="text-lg font-bold">🌙 Ruhezeit und weniger Klingeln</h2>
+	<p class="text-sm text-muted">
+		In der Ruhezeit sammelt FamHub deine Meldungen und schickt danach eine Zusammenfassung.
+		Dringendes vom Tablet („Kannst du kommen?“) kommt trotzdem.
+	</p>
+	{#if data.budget.held > 0}
+		<p class="text-sm font-semibold" data-testid="push-held">
+			{data.budget.held === 1 ? '1 Meldung wartet' : `${data.budget.held} Meldungen warten`} auf das Ende
+			der Ruhezeit.
+		</p>
+	{/if}
+	<form method="POST" action="?/budget" class="space-y-3" {@attach enhanced(keep('budget'))}>
+		<fieldset class="flex flex-wrap items-end gap-3">
+			<legend class="label">Ruhezeit (leer lassen: keine)</legend>
+			<div>
+				<label class="text-sm" for="quietFrom">Von</label>
+				<input
+					class="input"
+					type="time"
+					id="quietFrom"
+					name="quietFrom"
+					value={data.budget.quietFrom}
+				/>
+			</div>
+			<div>
+				<label class="text-sm" for="quietTo">Bis</label>
+				<input class="input" type="time" id="quietTo" name="quietTo" value={data.budget.quietTo} />
+			</div>
+		</fieldset>
+		<div>
+			<label class="label" for="loudPerHour">Laut höchstens</label>
+			<select
+				class="input max-w-xs"
+				id="loudPerHour"
+				name="loudPerHour"
+				value={data.budget.loudPerHour}
+			>
+				<option value={0}>ohne Grenze</option>
+				<option value={3}>3 Meldungen pro Stunde</option>
+				<option value={5}>5 Meldungen pro Stunde</option>
+				<option value={10}>10 Meldungen pro Stunde</option>
+			</select>
+			<p class="mt-1 text-sm text-muted">Darüber kommen Meldungen ohne Ton.</p>
+		</div>
+		<label class="flex items-start gap-3">
+			<input
+				type="checkbox"
+				name="quietHolidays"
+				class="mt-1 size-5"
+				checked={data.budget.quietHolidays}
+			/>
+			<span>
+				<span class="font-semibold">Feiertage ohne Ton</span>
+				<span class="block text-sm text-muted">
+					Aufgaben- und Müll-Erinnerungen kommen an Feiertagen leise.
+				</span>
+			</span>
+		</label>
+		{@render feedback('budget')}
+		<button class="btn-primary" data-testid="budget-save">Ruhezeit speichern</button>
 	</form>
 </section>
 

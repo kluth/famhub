@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { members } from '#lib/server/db/schema.js';
@@ -11,6 +12,8 @@ import {
 } from '#lib/server/push/index.js';
 import { formFail, FormError, raw } from '#lib/server/validation.js';
 import { statsFor } from '#lib/server/push/stats.js';
+import { heldCount, releaseHeldNotices } from '#lib/server/notify-budget.js';
+import { LOUD_PER_HOUR_CHOICES, isHhmm } from '#lib/notify-budget.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { user, member } = requireFamilyMember(event);
@@ -21,6 +24,13 @@ export const load: PageServerLoad = async (event) => {
 	]);
 	return {
 		stats,
+		budget: {
+			quietFrom: member.notifyQuietFrom ?? '',
+			quietTo: member.notifyQuietTo ?? '',
+			loudPerHour: member.notifyLoudPerHour,
+			quietHolidays: member.notifyQuietHolidays,
+			held: await heldCount(member.id)
+		},
 		vapidPublicKey: keys.publicKey,
 		subscriptions,
 		prefs: {
@@ -53,6 +63,29 @@ export const actions: Actions = {
 				notifyFamily: form.has('family')
 			})
 			.where(eq(members.id, member.id));
+		return { saved: 'Gespeichert.' };
+	},
+	budget: async (event) => {
+		const { member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		const from = raw(form, 'quietFrom');
+		const to = raw(form, 'quietTo');
+		if ((from || to) && !(isHhmm(from) && isHhmm(to)))
+			return fail(400, { error: 'Bitte für die Ruhezeit Beginn und Ende angeben.' });
+		const perHour = Number(raw(form, 'loudPerHour'));
+		await db
+			.update(members)
+			.set({
+				notifyQuietFrom: from || null,
+				notifyQuietTo: to || null,
+				notifyLoudPerHour: (LOUD_PER_HOUR_CHOICES as readonly number[]).includes(perHour)
+					? perHour
+					: 0,
+				notifyQuietHolidays: form.has('quietHolidays')
+			})
+			.where(eq(members.id, member.id));
+		// Ruhezeit verkürzt oder aus? Gesammeltes gleich zustellen
+		await releaseHeldNotices((userId, n) => sendToUsers([userId], n), new Date(), member.id);
 		return { saved: 'Gespeichert.' };
 	},
 	test: async (event) => {

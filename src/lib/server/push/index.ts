@@ -10,6 +10,7 @@ import { db } from '../db/index.js';
 import { members, pushSubscriptions, serverSettings } from '../db/schema.js';
 import { setNotificationSender, type Audience, type Notice } from '../notify.js';
 import { countSent } from './stats.js';
+import { applyBudget, noteLoud } from '../notify-budget.js';
 import type { SubscriptionInput } from './endpoints.js';
 import { generateVapidKeys, isValidVapidKeys, sendPush, type VapidKeys } from './webpush.js';
 
@@ -204,12 +205,20 @@ async function recipientRows(
 
 export function startPush() {
 	setNotificationSender(async (audience, notice) => {
-		const rows = await recipientRows(audience, notice.kind);
+		const all = await recipientRows(audience, notice.kind);
+		// Meldungs-Budget (P14): Ruhezeit sammelt, über dem Budget und an Feiertagen ohne Ton
+		const decisions = await applyBudget(audience.familyId, all, notice);
+		const rows = all.filter((r) => decisions.get(r.memberId) !== 'hold');
 		// Tagschlaf nach dem Nachtdienst (P16): ankommen ja, aber ohne Ton und Vibration
 		const sleeping = await sleepingMembers(audience.familyId);
-		const quietUsers = new Set(rows.filter((r) => sleeping.has(r.memberId)).map((r) => r.userId));
+		const quietUsers = new Set(
+			rows
+				.filter((r) => sleeping.has(r.memberId) || decisions.get(r.memberId) === 'silent')
+				.map((r) => r.userId)
+		);
 		const userIds = [...new Set(rows.map((r) => r.userId))];
 		const loud = userIds.filter((id) => !quietUsers.has(id));
+		for (const r of rows) if (loud.includes(r.userId)) noteLoud(r.memberId);
 		const sent =
 			(await sendToUsers(loud, notice)) +
 			(quietUsers.size ? await sendToUsers([...quietUsers], { ...notice, silent: true }) : 0);
