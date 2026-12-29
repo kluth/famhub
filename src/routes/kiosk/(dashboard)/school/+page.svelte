@@ -38,6 +38,13 @@
 		>
 			📚 Üben
 		</a>
+		<a
+			href="/kiosk/lesen"
+			class="flex min-h-14 items-center rounded-full border border-line bg-raised px-5 text-xl"
+			data-testid="to-reading"
+		>
+			📖 Hör mir zu
+		</a>
 		{#if linked.length > 1}
 			<div class="flex flex-wrap gap-2" role="group" aria-label="Kind">
 				{#each linked as l (l.memberId)}

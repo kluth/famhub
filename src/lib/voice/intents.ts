@@ -53,7 +53,8 @@ export const KIOSK_PAGES = {
 	'/kiosk/meals': 'den Essensplan',
 	'/kiosk/garden': 'den Garten',
 	'/kiosk/geburtstag': 'die Geburtstagsseite',
-	'/kiosk/ueben': 'die Übungsseite'
+	'/kiosk/ueben': 'die Übungsseite',
+	'/kiosk/lesen': 'die Lese-Seite (Hör mir zu)'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 
@@ -82,6 +83,8 @@ export type VoiceIntent =
 	| { kind: 'schoolwork.query'; memberId: string | null }
 	| { kind: 'exam.query'; memberId: string | null }
 	| { kind: 'schoolwork.done'; subject: string; memberId: string | null }
+	/** P13 „Hör mir zu“: Buchseite vorlesen */
+	| { kind: 'reading.start' }
 	/** P13 Lern-Übungen am Tablet */
 	| { kind: 'drill.start'; mode: PracticeMode; memberId: string | null }
 	| { kind: 'drill.answer'; value: number | null }
@@ -911,6 +914,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
 	)
 		return result({ kind: 'party.query' });
+	// ── P13 „Hör mir zu“: das Kind will vorlesen (nicht „lies mir vor“) ─
+	if (
+		/\bhoer(e)? mir (mal |bitte |doch )?zu\b/.test(s) ||
+		/\bich (will|moechte|moecht|mag|lese|les) (dir |euch )?(mal |jetzt )?(was |etwas |eine seite |aus meinem buch )?vor(lesen)?\b/.test(
+			s
+		) ||
+		/\bdarf ich (dir |euch )?(mal )?(was |etwas )?vorlesen\b/.test(s) ||
+		/\b(lesen|vorlesen) ueben\b/.test(s)
+	)
+		return result({ kind: 'reading.start' });
 	// ── P13b Hausaufgaben & Klassenarbeiten: „Was habe ich auf?“, „Mathe-Hausaufgabe fertig“ ─
 	{
 		const other = (mentions.find((m) => m.id !== speakerId) ?? mentions[0])?.id ?? null;

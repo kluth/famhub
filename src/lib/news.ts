@@ -14,6 +14,11 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Hör mir zu',
+		text: 'Kinder können dem Tablet eine Buchseite vorlesen: Seite fotografieren, laut lesen – FamHub lobt und nennt ein paar Wörter zum Üben. Gespeichert wird nichts. Am Tablet: Schule → „Hör mir zu“.'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Hausaufgaben & Klassenarbeiten',
 		text: 'Tragt Hausaufgaben und Arbeiten je Kind ein – oder fotografiert den Wochenplan. Für jede Arbeit gibt es einen kleinen Lernplan, am Tablet fragt ihr „Was habe ich auf?“.',
 		href: '/app/hausaufgaben'

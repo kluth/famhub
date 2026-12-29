@@ -355,6 +355,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'drill.end',
 	'homework',
 	'schoolwork.query',
+	'reading.start',
 	'exam.query',
 	'schoolwork.done',
 	'practice.start',
@@ -717,6 +718,11 @@ async function runIntent(
 				);
 			}
 			return reply(await moveCook(family.id, ctx.deviceId, intent.delta));
+		case 'reading.start':
+			return reply(
+				'Super, ich höre dir gern zu! Fotografiere zuerst die Buchseite, dann tippst du auf „Ich lese vor“.',
+				{ navigate: '/kiosk/lesen' }
+			);
 		case 'schoolwork.query':
 		case 'exam.query': {
 			const kids = schoolKids(ctx, intent.memberId, speaker);

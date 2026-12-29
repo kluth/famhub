@@ -24,7 +24,11 @@
 		big = false,
 		wide = false,
 		label = 'Sprachnachricht aufnehmen',
+		sendLabel = 'Senden',
+		sendingLabel = 'Wird geschickt …',
+		fields = {},
 		onsent,
+		onresponse,
 		onfail
 	}: {
 		endpoint: string;
@@ -33,7 +37,14 @@
 		/** Volle Breite (Handy: Daumenzone, M9) */
 		wide?: boolean;
 		label?: string;
+		/** Text auf dem Knopf während der Aufnahme */
+		sendLabel?: string;
+		sendingLabel?: string;
+		/** Weitere Formularfelder für den Endpunkt */
+		fields?: Record<string, string>;
 		onsent?: () => void;
+		/** Antwort des Endpunkts (JSON) */
+		onresponse?: (out: Record<string, unknown>) => void;
 		onfail?: (message: string) => void;
 	} = $props();
 
@@ -108,10 +119,14 @@
 		body.set('audio', blob, 'nachricht');
 		body.set('durationMs', String(durationMs));
 		body.set('to', to);
+		for (const [k, v] of Object.entries(fields)) body.set(k, v);
 		try {
 			const res = await fetch(endpoint, { method: 'POST', body });
-			const out = (await res.json().catch(() => ({}))) as { error?: string };
-			if (!res.ok) throw new Error(out.error ?? 'Senden hat nicht geklappt.');
+			const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+			if (!res.ok) {
+				throw new Error(typeof out.error === 'string' ? out.error : 'Senden hat nicht geklappt.');
+			}
+			onresponse?.(out);
 			onsent?.();
 		} catch (e) {
 			onfail?.(e instanceof Error ? e.message : 'Senden hat nicht geklappt.');
@@ -134,7 +149,7 @@
 		? 'w-full'
 		: ''}"
 	disabled={phase === 'sending'}
-	aria-label={phase === 'recording' ? `Aufnahme läuft – tippen zum Senden` : label}
+	aria-label={phase === 'recording' ? `Aufnahme läuft – tippen: ${sendLabel}` : label}
 	onclick={() => (phase === 'recording' ? void finish() : void start())}
 	data-testid="record"
 >
@@ -144,10 +159,10 @@
 			{durationText(elapsed)}<span class="opacity-70">
 				/ {durationText(VOICE_MAX_SECONDS * 1000)}
 			</span>
-			· Senden
+			· {sendLabel}
 		</span>
 	{:else if phase === 'sending'}
-		<span>Wird geschickt …</span>
+		<span>{sendingLabel}</span>
 	{:else}
 		<Mic class="size-5" aria-hidden="true" />
 		<span>{label}</span>

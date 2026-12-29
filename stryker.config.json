@@ -99,7 +99,9 @@
 		"src/lib/outing-assist.ts",
 		"src/lib/vouchers.ts",
 		"src/lib/drill.ts",
-		"src/lib/schoolwork.ts"
+		"src/lib/schoolwork.ts",
+		"src/lib/reading.ts",
+		"src/lib/calendar/merge.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

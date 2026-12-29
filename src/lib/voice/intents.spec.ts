@@ -1190,6 +1190,11 @@ describe('Fest-Planer per Sprache (P11)', () => {
 		expect(intent('Ich übe jetzt Klavier').kind).toBe('practice.start');
 		expect(intent('Haben wir noch einen Gutschein?')).toEqual({ kind: 'voucher.query' });
 		expect(intent('Was habe ich auf?')).toEqual({ kind: 'schoolwork.query', memberId: null });
+		expect(intent('Hör mir zu')).toEqual({ kind: 'reading.start' });
+		expect(intent('Ich will dir was vorlesen')).toEqual({ kind: 'reading.start' });
+		expect(intent('Darf ich dir vorlesen?')).toEqual({ kind: 'reading.start' });
+		expect(intent('Lesen üben')).toEqual({ kind: 'reading.start' });
+		expect(intent('Lies mir eine Geschichte vor').kind).not.toBe('reading.start');
 		expect(intent('Was hat Emma auf?')).toEqual({ kind: 'schoolwork.query', memberId: 'emma' });
 		expect(intent('Welche Hausaufgaben hat Paul noch?')).toEqual({
 			kind: 'schoolwork.query',

@@ -207,7 +207,7 @@ _Stand:_ Nachweis-Stufen, Teilpunkte, Belohnungs-Grenzen, Gutscheine in der Übe
 
 ### P13 · Lernen, Schule, Kinderschutz ★★
 
-> _Stand:_ Übungsmodus mit Lernwörtern (auch vom Foto), Diktat, Einmaleins, Blatt-Prüfung per Kamera und Hausaufgabenhilfe „erklären statt vorsagen“ umgesetzt (SPEC 100). Hausaufgaben und Klassenarbeiten mit Countdown, Lernplan und Wochenplan-Foto umgesetzt (SPEC 101).
+> _Stand:_ Übungsmodus mit Lernwörtern (auch vom Foto), Diktat, Einmaleins, Blatt-Prüfung per Kamera und Hausaufgabenhilfe „erklären statt vorsagen“ umgesetzt (SPEC 100). Hausaufgaben und Klassenarbeiten mit Countdown, Lernplan und Wochenplan-Foto umgesetzt (SPEC 101). „Hör mir zu“ als Lesehilfe ohne Speicherung umgesetzt (SPEC 102).
 
 - **Übungsmodus**: Lernwörter per Kamera, Diktat, Einmaleins-Runden, Blatt in die Kamera → Korrektur; Hausaufgabenhilfe „erklären statt vorsagen“ (W4-10).
 - Hausaufgaben und Klassenarbeiten aus dem Wochenplan-Foto, Countdown mit Lernplan (W4-11).

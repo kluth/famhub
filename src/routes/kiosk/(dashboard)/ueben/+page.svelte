@@ -80,6 +80,13 @@
 				</ul>
 			</section>
 		{/if}
+		<a
+			href="/kiosk/lesen"
+			class="flex min-h-14 items-center gap-3 self-start rounded-full border border-line bg-raised px-6 text-xl"
+			data-testid="to-reading"
+		>
+			📖 Hör mir zu – eine Buchseite vorlesen
+		</a>
 		{#if !data.sets.length}
 			<KioskEmpty
 				icon="📚"
