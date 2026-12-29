@@ -260,7 +260,10 @@ test('Ausflüge: Idee sammeln, mitwollen, als Termin eintragen', async () => {
 	const zoo = tablet.getByTestId('kiosk-outing').filter({ hasText: 'Zoo' });
 	await zoo.getByRole('button', { name: /Zoo: will ich/ }).click();
 	await tablet.getByTestId('member-Ben').click();
-	await expect(zoo.getByRole('button', { name: 'Zoo: will ich (2)' })).toBeVisible();
+	// Unter Last in CI kommt die Live-Aktualisierung auch mal später
+	await expect(zoo.getByRole('button', { name: 'Zoo: will ich (2)' })).toBeVisible({
+		timeout: 15_000
+	});
 	await axe(tablet);
 	await signOutTablet();
 

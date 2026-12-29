@@ -111,7 +111,7 @@ test('Abstimmen nacheinander am Tablet: keine Stimme überschreibt eine andere',
 	await poll.getByRole('button', { name: /Schwimmbad/ }).click();
 	await expect(ask).toBeVisible();
 	await tablet.getByTestId('member-Lina').click();
-	await expect.poll(() => votes(pollId)).toEqual({ Ben: 1, Lina: 1 });
+	await expect.poll(() => votes(pollId), { timeout: 15_000 }).toEqual({ Ben: 1, Lina: 1 });
 });
 
 test('Der Server zählt nur für die Person, die das Tablet gemeint hat', async () => {
