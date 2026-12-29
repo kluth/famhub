@@ -219,7 +219,14 @@ test('Ampel: Sterne fürs Warten (einmal am Morgen) und Einstellung am Abend', a
 	}).format(new Date(Date.now() - 60_000));
 	await sql`insert into evening_plans (family_id, member_id, steps, wake_times, wait_points)
 		values (${familyId}, ${ids.Mia}, '[]', ${`{${Array.from({ length: 7 }, () => now).join(',')}}`}::text[], 3)`;
-	const morning = now < '11:30';
+	// Ab 12 Uhr zeigt die Ampel die Zeit von morgen früh (rot) – maßgeblich ist die Uhr jetzt
+	const current = new Intl.DateTimeFormat('de-DE', {
+		timeZone: TZ,
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: false
+	}).format(new Date());
+	const morning = current < '12:00' && now <= current;
 	const res = await tablet.request.post('/kiosk/ampel/gewartet', { data: { memberId: ids.Mia } });
 	if (morning) {
 		expect(res.status()).toBe(200);
