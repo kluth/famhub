@@ -39,6 +39,8 @@ type Reply = {
 	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
 	clean?: boolean;
 	undoId?: string;
+	/** Wochenbriefing: Band mit allen Tagen */
+	week?: { day: string; label: string; items: string[] }[];
 };
 
 type Recognizer = {
@@ -89,6 +91,7 @@ export class VoiceAssistant {
 	quiet = $state(false);
 	/** Die letzte Antwort hat etwas geändert – so lässt es sich zurücknehmen */
 	undoId = $state<string | null>(null);
+	week = $state<{ day: string; label: string; items: string[] }[] | null>(null);
 	overlay = $state(false);
 	/** Eine Rückfrage ist offen (Ja/Nein, Name …) – für den Ring und die Daumen */
 	asking = $state(false);
@@ -253,6 +256,7 @@ export class VoiceAssistant {
 	close() {
 		this.overlay = false;
 		this.undoId = null;
+		this.week = null;
 		this.pending = null;
 		this.asking = false;
 		this.followUp = false;
@@ -458,6 +462,7 @@ export class VoiceAssistant {
 		this.reply = reply.say;
 		this.rated = null;
 		this.undoId = reply.undoId ?? null;
+		this.week = reply.week ?? null;
 		this.pending = reply.pending ?? null;
 		this.asking = !!this.pending;
 		this.repliedAt = Date.now();

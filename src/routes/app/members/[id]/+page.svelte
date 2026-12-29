@@ -107,6 +107,23 @@
 					value={data.target.birthday ?? ''}
 				/>
 			</div>
+			{#if data.target.role !== 'child'}
+				<div>
+					<label class="label" for="callName">So nennen die Kinder diese Person (optional)</label>
+					<input
+						class="input max-w-xs"
+						id="callName"
+						name="callName"
+						value={data.callName}
+						maxlength="30"
+						placeholder="z. B. Papa oder Oma"
+						aria-describedby="callName-hint"
+					/>
+					<p class="mt-1 text-sm text-muted" id="callName-hint">
+						Damit „Sag Papa, dass …“ am Tablet bei der richtigen Person ankommt.
+					</p>
+				</div>
+			{/if}
 			<ProfilePicker bind:avatar bind:color />
 			<button class="btn-primary">Speichern</button>
 		</form>

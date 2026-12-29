@@ -57,7 +57,11 @@ function parsePending(value: unknown): VoicePending | null {
 		// Ja/Nein-Rückfrage: was eingetragen wird, merkt sich der Server selbst
 		if (
 			p.need === 'confirm' &&
-			(p.action === 'mealplan' || p.action === 'mealshop' || p.action === 'absence')
+			(p.action === 'mealplan' ||
+				p.action === 'mealshop' ||
+				p.action === 'absence' ||
+				p.action === 'event' ||
+				p.action === 'picnic')
 		) {
 			return { need: 'confirm', action: p.action };
 		}

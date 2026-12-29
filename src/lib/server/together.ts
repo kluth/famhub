@@ -575,25 +575,31 @@ export type VoiceInput = {
 	toMemberId: string | null;
 	bytes: Uint8Array;
 	durationMs: number;
+	/** Was gesagt wurde – ohne Aufnahme eine reine Textnachricht („Sag Papa …“) */
+	text?: string | null;
 };
 
 /** Prüfen und speichern; vom Tablet geht eine Mitteilung an die Eltern (oder die eine Person) */
 export async function saveVoiceMessage(familyId: string, input: VoiceInput) {
+	const text = input.text?.trim().slice(0, 300) || null;
+	const textOnly = input.bytes.byteLength === 0 && !!text;
 	if (input.bytes.byteLength > VOICE_MAX_BYTES) throw new FormError('Die Aufnahme ist zu lang.');
-	const mime = sniffAudio(input.bytes);
+	const mime = textOnly ? 'text/plain' : sniffAudio(input.bytes);
 	if (!mime) throw new FormError('Das ist keine Aufnahme.');
-	const durationMs = Math.round(input.durationMs);
+	const durationMs = textOnly ? 0 : Math.round(input.durationMs);
 	if (
-		!Number.isFinite(durationMs) ||
-		durationMs < 300 ||
-		durationMs > VOICE_MAX_SECONDS * 1000 + 2000
+		!textOnly &&
+		(!Number.isFinite(durationMs) ||
+			durationMs < 300 ||
+			durationMs > VOICE_MAX_SECONDS * 1000 + 2000)
 	) {
 		throw new FormError(`Bitte zwischen 1 Sekunde und ${VOICE_MAX_SECONDS / 60} Minuten sprechen.`);
 	}
 	const to = input.toMemberId ? await memberOf(familyId, input.toMemberId) : null;
 	if (input.toMemberId && !to) throw new FormError('Empfänger nicht gefunden.');
-	if (input.fromDevice && to && to.role !== 'parent') {
-		throw new FormError('Vom Tablet gehen Nachrichten an die Eltern.');
+	// Vom Tablet an Erwachsene: Eltern oder Großeltern/Gäste („Sag Oma …“)
+	if (input.fromDevice && to && to.role === 'child') {
+		throw new FormError('Vom Tablet gehen Nachrichten an die Erwachsenen.');
 	}
 	const from = input.fromMemberId ? await memberOf(familyId, input.fromMemberId) : null;
 	const [row] = await db
@@ -605,15 +611,16 @@ export async function saveVoiceMessage(familyId: string, input: VoiceInput) {
 			toMemberId: to?.id ?? null,
 			mime,
 			durationMs,
-			data: Buffer.from(input.bytes)
+			data: Buffer.from(input.bytes),
+			text
 		})
 		.returning({ id: voiceMessages.id });
 	publish(familyId, 'together');
 	if (input.fromDevice) {
 		notify(to ? { familyId, memberIds: [to.id] } : { familyId, onlyParents: true }, {
 			kind: 'family',
-			title: `🎙️ Sprachnachricht von ${from?.displayName ?? 'zu Hause'}`,
-			body: 'Vom Tablet – zum Anhören antippen.',
+			title: `${textOnly ? '💬 Nachricht' : '🎙️ Sprachnachricht'} von ${from?.displayName ?? 'zu Hause'}`,
+			body: text ? `„${text}“` : 'Vom Tablet – zum Anhören antippen.',
 			url: '/app/messages',
 			tag: `voice-${row.id}`
 		});
@@ -627,6 +634,7 @@ const voiceColumns = {
 	fromDevice: voiceMessages.fromDevice,
 	toMemberId: voiceMessages.toMemberId,
 	durationMs: voiceMessages.durationMs,
+	text: voiceMessages.text,
 	listenedAt: voiceMessages.listenedAt,
 	createdAt: voiceMessages.createdAt
 };

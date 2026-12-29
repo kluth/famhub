@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Sag Papa, trag ein, füll den Korb',
+		text: '„Sag Papa, ich habe eine Eins in Mathe“ schickt eine Nachricht. „Trag Freitag um 15 Uhr Zahnarzt ein“ fragt kurz nach und warnt bei Überschneidungen – Kinder schicken einen Wunsch an euch. „Füll den Picnic-Korb“ und „Was steht diese Woche an?“ gehen jetzt auch. Wie die Kinder euch nennen (Papa, Oma …), stellt ihr bei den Mitgliedern ein.',
+		href: '/app/calendar'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Fragt das Tablet',
 		text: '„Wer holt Lina heute ab?“, „Wann fährt der nächste Bus?“, „Welche Fristen sind offen?“, „Wann hatte Ben zuletzt Fiebersaft?“ oder „Was hab ich verpasst?“ – das Tablet antwortet, auch ohne KI. Und „Ich kann heute nicht abholen“ fragt gleich die anderen Erwachsenen.',
 		href: '/app/escort'

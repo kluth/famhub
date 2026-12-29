@@ -189,3 +189,66 @@ export function missedAnswer(name: string | null, items: string[]): string {
 function cap(s: string) {
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+// ── Wochenbriefing ──────────────────────────────────────────────────────────
+
+export type WeekDay = {
+	day: string;
+	events: { title: string; time: string | null }[];
+	/** Schon fertig formuliert: „Paul hat Geburtstag“, „Biotonne“, „Frist: Anmeldung“ */
+	notes: string[];
+};
+export type WeekBand = { day: string; label: string; items: string[] }[];
+
+const WEEKDAY_NAMES = [
+	'Montag',
+	'Dienstag',
+	'Mittwoch',
+	'Donnerstag',
+	'Freitag',
+	'Samstag',
+	'Sonntag'
+];
+
+function weekdayOf(day: string) {
+	const [y, m, d] = day.split('-').map(Number);
+	return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+}
+
+/** Gesprochen etwa 30 Sekunden (höchstens zehn Dinge), dazu ein Band mit allen Tagen */
+export function weekBrief(days: WeekDay[], today: string): { say: string; band: WeekBand } {
+	const band: WeekBand = days.map((d) => {
+		const [, m, dd] = d.day.split('-').map(Number);
+		return {
+			day: d.day,
+			label: `${WEEKDAY_NAMES[weekdayOf(d.day)].slice(0, 2)} ${dd}.${m}.`,
+			items: [...d.events.map((e) => (e.time ? `${e.time} ${e.title}` : e.title)), ...d.notes]
+		};
+	});
+	const busy = days.filter((d) => d.events.length || d.notes.length);
+	if (!busy.length) return { say: 'Die Woche ist noch ganz frei.', band };
+	let budget = 10;
+	let left = 0;
+	const parts: string[] = [];
+	for (const d of busy) {
+		const things = [
+			...d.events.map((e) => (e.time ? `${e.title} um ${timeWords(e.time)}` : e.title)),
+			...d.notes
+		];
+		const take = things.slice(0, Math.max(0, Math.min(3, budget)));
+		left += things.length - take.length;
+		budget -= take.length;
+		if (!take.length) continue;
+		const name =
+			d.day === today
+				? 'Heute'
+				: d.day === addDays(today, 1)
+					? 'Morgen'
+					: WEEKDAY_NAMES[weekdayOf(d.day)];
+		parts.push(`${name}: ${listJoin(take)}.`);
+	}
+	const more = left
+		? ` Dazu ${left === 1 ? 'noch eine Sache' : `noch ${left} Dinge`} – steht alles auf dem Band.`
+		: '';
+	return { say: `Deine Woche. ${parts.join(' ')}${more}`, band };
+}

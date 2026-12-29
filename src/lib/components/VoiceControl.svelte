@@ -206,6 +206,21 @@
 					>
 						{voice.reply}
 					</p>
+					{#if voice.week}
+						<ol class="grid auto-cols-fr grid-flow-col gap-2" data-testid="voice-week">
+							{#each voice.week as d (d.day)}
+								<li class="min-w-0 rounded-2xl bg-white/55 p-2">
+									<p class="text-lg font-black">{d.label}</p>
+									{#each d.items.slice(0, 4) as item, i (i)}
+										<p class="truncate text-base leading-snug">{item}</p>
+									{/each}
+									{#if d.items.length > 4}
+										<p class="text-base text-muted">+{d.items.length - 4}</p>
+									{/if}
+								</li>
+							{/each}
+						</ol>
+					{/if}
 					{#if voice.quiet}
 						<p class="text-lg text-muted" data-testid="voice-quiet">🤫 Gerade nur zum Lesen</p>
 					{/if}

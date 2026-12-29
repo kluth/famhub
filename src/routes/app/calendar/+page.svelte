@@ -11,9 +11,11 @@
 	import { pickupsByDay } from '#lib/waste.js';
 	import { dayLabel, groupByDay } from '#lib/calendar/view.js';
 	import { addDays } from '#lib/chores/schedule.js';
+	import { enhanced } from '#lib/forms.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const nameOf = (id: string | null) => data.members.find((m) => m.id === id)?.displayName ?? '';
 	const now = $derived(new Date(data.now));
 
 	const days = $derived(Array.from({ length: data.days }, (_, i) => addDays(data.from, i)));
@@ -91,6 +93,36 @@
 		Später<ChevronRight class="size-4" aria-hidden="true" />
 	</a>
 </nav>
+
+{#if data.requests.length}
+	<section class="space-y-2 card" aria-label="Anfragen" data-testid="event-requests">
+		<h2 class="font-semibold">Termin-Anfragen</h2>
+		<ul class="space-y-2">
+			{#each data.requests as r (r.id)}
+				<li class="flex flex-wrap items-center gap-2" data-testid="event-request">
+					<span class="min-w-0 grow">
+						<span class="block font-semibold">{r.title}</span>
+						<span class="block text-sm text-muted">
+							{dayLabel(r.day, data.today)}{r.time ? ` · ${r.time}` : ' · ganztägig'}
+							{#if r.memberIds.length}· für {r.memberIds.map(nameOf).join(', ')}{/if}
+							· von {nameOf(r.fromMemberId) || 'jemandem'}
+						</span>
+					</span>
+					<form method="POST" action="?/request" {@attach enhanced()}>
+						<input type="hidden" name="id" value={r.id} />
+						<input type="hidden" name="ok" value="1" />
+						<button class="btn-primary">Eintragen</button>
+					</form>
+					<form method="POST" action="?/request" {@attach enhanced()}>
+						<input type="hidden" name="id" value={r.id} />
+						<input type="hidden" name="ok" value="0" />
+						<button class="btn-ghost">Nein</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 {#if data.events.length === 0 && data.from === data.today}
 	<section class="space-y-2 card" aria-label="Noch keine Termine">

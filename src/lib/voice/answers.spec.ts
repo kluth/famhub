@@ -5,7 +5,8 @@ import {
 	escortAnswer,
 	lastDoseAnswer,
 	missedAnswer,
-	scheduleAnswer
+	scheduleAnswer,
+	weekBrief
 } from './answers';
 
 describe('Abfragen per Sprache (P2)', () => {
@@ -125,5 +126,39 @@ describe('Abfragen per Sprache (P2)', () => {
 		expect(missedAnswer(null, ['eine Nachricht von Papa', 'zwei neue Zettel'])).toBe(
 			'Seit du zuletzt da warst: eine Nachricht von Papa und zwei neue Zettel.'
 		);
+	});
+});
+
+describe('weekBrief', () => {
+	it('fasst die Woche zusammen und hält sich kurz', () => {
+		const days = [
+			{ day: '2026-12-28', events: [{ title: 'Zahnarzt', time: '15:00' }], notes: [] },
+			{ day: '2026-12-29', events: [], notes: [] },
+			{
+				day: '2026-12-30',
+				events: [{ title: 'Elternabend', time: '19:30' }],
+				notes: ['Paul hat Geburtstag', 'Biotonne']
+			}
+		];
+		const { say, band } = weekBrief(days, '2026-12-28');
+		expect(say).toBe(
+			'Deine Woche. Heute: Zahnarzt um 15 Uhr. Mittwoch: Elternabend um 19 Uhr 30, Paul hat Geburtstag und Biotonne.'
+		);
+		expect(band.map((b) => b.label)).toEqual(['Mo 28.12.', 'Di 29.12.', 'Mi 30.12.']);
+		expect(band[2].items).toEqual(['19:30 Elternabend', 'Paul hat Geburtstag', 'Biotonne']);
+	});
+	it('leere Woche und zu viel auf einmal', () => {
+		expect(weekBrief([{ day: '2026-12-28', events: [], notes: [] }], '2026-12-27').say).toBe(
+			'Die Woche ist noch ganz frei.'
+		);
+		const many = Array.from({ length: 5 }, (_, i) => ({
+			day: `2027-01-0${i + 4}`,
+			events: [1, 2, 3].map((n) => ({ title: `T${n}`, time: null })),
+			notes: []
+		}));
+		const { say } = weekBrief(many, '2027-01-03');
+		expect(say).toContain('Morgen: T1, T2 und T3.');
+		expect(say).toContain('Dazu noch 5 Dinge');
+		expect(say).not.toContain('Freitag');
 	});
 });

@@ -736,3 +736,62 @@ describe('P2: Abfragen per Sprache', () => {
 		expect(kind('Was gibt es Neues?')).toEqual({ kind: 'missed' });
 	});
 });
+
+describe('P2: Aktionen per Sprache', () => {
+	const c = {
+		...ctx,
+		members: [...ctx.members, { id: 'papa', name: 'Thomas', alias: 'Papa' }]
+	};
+	const kind = (text: string) => parseUtterance(text, c).intent;
+	it('„Sag Papa …“ – der Inhalt ist kein Befehl', () => {
+		expect(kind('Sag Papa, wir brauchen Milch')).toEqual({
+			kind: 'tell',
+			memberId: 'papa',
+			text: 'Wir brauchen Milch'
+		});
+		expect(kind('Richte Oma Gisela aus, danke für den Kuchen')).toEqual({
+			kind: 'tell',
+			memberId: 'oma',
+			text: 'Danke für den Kuchen'
+		});
+		expect(kind('Schick Mama eine Nachricht: ich bin bei Paul')).toEqual({
+			kind: 'tell',
+			memberId: 'mama',
+			text: 'Ich bin bei Paul'
+		});
+		expect(kind('Sag Thomas Bescheid')).toEqual({ kind: 'tell', memberId: 'papa', text: '' });
+		expect(kind('Sag das nochmal').kind).toBe('repeat');
+	});
+	it('Termin anlegen', () => {
+		expect(kind('Trag Freitag um 15 Uhr Zahnarzt für Emma ein')).toEqual({
+			kind: 'event.add',
+			day: 4,
+			time: '15:00',
+			title: 'Zahnarzt',
+			memberIds: ['emma']
+		});
+		expect(kind('Neuer Termin morgen um halb drei Elternabend')).toEqual({
+			kind: 'event.add',
+			day: 1,
+			time: '14:30',
+			title: 'Elternabend',
+			memberIds: []
+		});
+		expect(kind('Termin eintragen: Samstag Kindergeburtstag bei Jonas')).toEqual({
+			kind: 'event.add',
+			day: 5,
+			time: null,
+			title: 'Kindergeburtstag bei Jonas',
+			memberIds: []
+		});
+		expect(kind('Trag Milch auf die Einkaufsliste ein').kind).not.toBe('event.add');
+	});
+	it('Picnic und Wochenbriefing', () => {
+		expect(kind('Füll den Picnic-Korb')).toEqual({ kind: 'picnic.fill' });
+		expect(kind('Bestell bei Picnic')).toEqual({ kind: 'picnic.fill' });
+		expect(kind('Was steht diese Woche an?')).toEqual({ kind: 'week.brief', next: false });
+		expect(kind('Wochenbriefing')).toEqual({ kind: 'week.brief', next: false });
+		expect(kind('Wie wird die nächste Woche?')).toEqual({ kind: 'week.brief', next: true });
+		expect(kind('Was sollen wir diese Woche kochen?').kind).toBe('mealplan');
+	});
+});

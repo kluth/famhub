@@ -280,6 +280,8 @@ export const members = pgTable(
 		aloneHome: boolean('alone_home').notNull().default(false),
 		/** „Ab 10“: Punkte und Sterne ausblenden, Abmachungen statt Aufgaben */
 		hidePoints: boolean('hide_points').notNull().default(false),
+		/** So nennen die Kinder diese Person (Papa, Oma …) – damit „Sag Papa …“ ankommt */
+		callName: text('call_name'),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -2036,6 +2038,8 @@ export const voiceMessages = pgTable(
 		mime: text('mime').notNull(),
 		durationMs: integer('duration_ms').notNull(),
 		data: bytea('data').notNull(),
+		/** Was gesagt wurde („Sag Papa …“) – bei reinen Textnachrichten ist data leer */
+		text: text('text'),
 		listenedAt: tstz('listened_at'),
 		createdAt: createdAt()
 	},
@@ -2603,4 +2607,28 @@ export const kidMessages = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('kid_messages_to_idx').on(t.toMemberId, t.createdAt)]
+);
+
+/** Termin-Wünsche per Sprache: von Kindern an die Eltern, oder für einen anderen Erwachsenen */
+export const eventRequests = pgTable(
+	'event_requests',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		fromMemberId: uuid('from_member_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Wer entscheidet – null: alle Eltern */
+		toMemberId: uuid('to_member_id').references(() => members.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		day: text('day').notNull(),
+		/** HH:MM oder null (ganztägig) */
+		time: text('time'),
+		memberIds: uuid('member_ids').array().notNull().default([]),
+		status: text('status').notNull().default('asked'),
+		decidedBy: uuid('decided_by').references(() => members.id, { onDelete: 'set null' }),
+		eventId: uuid('event_id').references(() => events.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('event_requests_family_idx').on(t.familyId, t.status)]
 );

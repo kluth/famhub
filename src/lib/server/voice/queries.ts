@@ -27,7 +27,12 @@ import { lessonsBetween } from '../untis.js';
 import { boards, listStops } from '../departures.js';
 import { escortDay } from '#lib/escort.js';
 import { addDays } from '#lib/chores/schedule.js';
-import type { EscortLine, MedLine } from '#lib/voice/answers.js';
+import type { EscortLine, MedLine, WeekDay } from '#lib/voice/answers.js';
+import { eventsForDays } from '../calendar.js';
+import { pickupsBetween } from '../waste.js';
+import { WASTE_TYPES } from '#lib/waste.js';
+import { localDate, localTime } from '#lib/time.js';
+import type { Viewer } from '#lib/calendar/filters.js';
 
 export async function escortLines(
 	family: Pick<Family, 'id' | 'state'>,
@@ -210,4 +215,73 @@ export async function missedItems(
 	}
 	if (changes.length > 3) items.push(`${changes.length - 3} weitere Änderungen`);
 	return items;
+}
+
+/** Alles für das Wochenbriefing: Termine, Geburtstage, Müll, Fristen, Abwesenheiten, offene Dienste */
+export async function weekDays(
+	family: Family,
+	members: Member[],
+	viewer: Viewer,
+	start: string,
+	days: number
+): Promise<WeekDay[]> {
+	const end = addDays(start, days - 1);
+	const [events, pickups, dues, away] = await Promise.all([
+		eventsForDays(family, start, days, viewer),
+		pickupsBetween(family.id, start, end).catch(() => []),
+		openDeadlines(family.id, members, start),
+		listAbsences(family.id, start, end)
+	]);
+	const name = (id: string | null) => members.find((m) => m.id === id)?.displayName ?? null;
+	const out: WeekDay[] = [];
+	for (let i = 0; i < days; i++) {
+		const day = addDays(start, i);
+		const notes: string[] = [];
+		for (const m of members) {
+			if (m.birthday && m.birthday.slice(5) === day.slice(5))
+				notes.push(`${m.displayName} hat Geburtstag`);
+		}
+		for (const p of pickups.filter((x) => x.date === day)) {
+			notes.push(p.label || WASTE_TYPES[p.type].label);
+		}
+		for (const d of dues.filter((x) => x.due === day)) notes.push(`Frist: ${d.title}`);
+		for (const a of away.filter((x) => x.fromDay === day)) {
+			const who = members.find((m) => m.id === a.memberId);
+			if (who && who.role !== 'child') {
+				notes.push(
+					`${who.displayName} ist ${a.toDay > day ? `bis ${a.toDay.slice(8)}.${Number(a.toDay.slice(5, 7))}.` : 'heute'} weg`
+				);
+			}
+		}
+		const open = (await escortLines(family, members, day)).filter((l) => l.status === 'open');
+		for (const l of open)
+			notes.push(`${l.child} ${l.kind === 'bring' ? 'bringen' : 'abholen'} offen`);
+		out.push({
+			day,
+			events: events
+				.filter((e) =>
+					e.allDay
+						? (e.startDate ?? '') <= day && (e.endDate ?? '') > day
+						: localDate(e.startAt, family.timezone) === day
+				)
+				.slice(0, 6)
+				.map((e) => ({
+					title:
+						e.memberIds.length === 1 && name(e.memberIds[0])
+							? `${e.title} (${name(e.memberIds[0])})`
+							: e.title,
+					time: e.allDay ? null : localTime(e.startAt, family.timezone)
+				})),
+			notes
+		});
+	}
+	return out;
+}
+
+/** Montag der nächsten Woche, oder heute (sonntags: schon die neue Woche) */
+export function weekStart(today: string, next: boolean): { start: string; days: number } {
+	const [y, m, d] = today.split('-').map(Number);
+	const wd = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+	if (next || wd === 6) return { start: addDays(today, 7 - wd), days: 7 };
+	return { start: today, days: 7 - wd };
 }

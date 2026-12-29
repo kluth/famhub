@@ -84,6 +84,7 @@ export const load: PageServerLoad = async (event) => {
 		start: startSettings(target, todayFor(family)),
 		pinLocked: !!target.pinLockedUntil && target.pinLockedUntil > new Date(),
 		voiceByName: target.voiceByName,
+		callName: target.callName ?? '',
 		beliefs: BELIEFS.map((b) => ({ ...b, on: target.beliefs.includes(b.key) })),
 		can: {
 			edit: isParent,
@@ -106,9 +107,10 @@ export const actions: Actions = {
 			if (!isValidAvatar(avatar)) throw new FormError('Bitte einen Avatar auswählen.');
 			if (!isValidColor(color)) throw new FormError('Bitte eine Farbe auswählen.');
 			const birthday = parseBirthday(form);
+			const callName = str(form, 'callName', { label: 'Rufname', max: 30, optional: true }) || null;
 			await db
 				.update(members)
-				.set({ displayName, avatar, color, birthday })
+				.set({ displayName, avatar, color, birthday, callName })
 				.where(eq(members.id, target.id));
 			publish(family.id, 'members');
 			return { saved: 'Profil gespeichert.' };

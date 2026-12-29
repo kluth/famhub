@@ -470,6 +470,13 @@
       "when": 1798511896250,
       "tag": "0066_p18_lernheft_freunde",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798514334611,
+      "tag": "0067_p2b_termin_nachricht",
+      "breakpoints": true
     }
   ]
 }

@@ -146,6 +146,10 @@ export type VoiceIntent =
 	| { kind: 'dose.last'; name: string | null; memberId: string | null }
 	/** P2: „Was hab ich verpasst?“ */
 	| { kind: 'missed' }
+	| { kind: 'tell'; memberId: string; text: string }
+	| { kind: 'event.add'; day: number; time: string | null; title: string; memberIds: string[] }
+	| { kind: 'picnic.fill' }
+	| { kind: 'week.brief'; next: boolean }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
 	| { kind: 'unknown' };
@@ -153,7 +157,8 @@ export type VoiceIntent =
 export type VoiceContext = {
 	/** YYYY-MM-DD in der Zeitzone der Familie */
 	today: string;
-	members: { id: string; name: string }[];
+	/** alias: wie die Kinder die Person nennen („Papa“, „Oma“) */
+	members: { id: string; name: string; alias?: string | null }[];
 	/** Heute fällige Aufgaben */
 	chores: { id: string; title: string }[];
 	lists: { id: string; name: string }[];
@@ -647,11 +652,12 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 
 	// Wer spricht, wer wird erwähnt?
 	const mentions = ctx.members
-		.map((m) => ({
-			id: m.id,
-			idx: findName(all, m.name),
-			len: Math.max(1, tokenize(m.name).length)
-		}))
+		.map((m) => {
+			const idx = findName(all, m.name);
+			const alias = idx < 0 && m.alias ? findName(all, m.alias) : -1;
+			const name = idx < 0 && alias >= 0 && m.alias ? m.alias : m.name;
+			return { id: m.id, idx: idx >= 0 ? idx : alias, len: Math.max(1, tokenize(name).length) };
+		})
 		.filter((m) => m.idx >= 0)
 		.sort((a, b) => a.idx - b.idx);
 	let speakerId: string | null = null;
@@ -695,6 +701,27 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		/(was hast du (gerade )?gesagt|sag (das )?(bitte )?(noch ?mal|noch einmal)|wiederhol)/.test(s)
 	)
 		return result({ kind: 'repeat' });
+	// „Sag Papa, dass …“ – vor allem anderen: was drinsteht, ist kein Befehl
+	const tell = parseTell(w, all, mentions);
+	if (tell) return result(tell);
+	if (
+		/(wochenbriefing|wochenueberblick|wochenvorschau|wochenausblick)/.test(s) ||
+		(/(was steht|was ist|was geht|was passiert) .*woche/.test(s) &&
+			!has('kochen', 'essen', 'koche', 'faellig', 'frist', 'fristen')) ||
+		/^wie (wird|sieht) (die|unsere|diese|naechste|die naechste) woche/.test(s)
+	)
+		return result({
+			kind: 'week.brief',
+			next: has('naechste', 'naechsten', 'kommende', 'kommenden')
+		});
+	if (
+		has('picnic') &&
+		(has('korb', 'warenkorb', 'bestellen', 'bestell', 'bestelle') ||
+			w.some((x) => x.startsWith('fuell')))
+	)
+		return result({ kind: 'picnic.fill' });
+	const add = parseEventAdd(w, all, mentions, ctx.today, speakerId);
+	if (add) return result(add);
 	// Datenschutz: „Was speicherst du?“, „Was nimmst du auf?“, „Filmst du mich?“
 	if (
 		/(was|welche daten) (speicherst|nimmst|sammelst|merkst) du|speicherst du (bilder|fotos|videos|aufnahmen|was|etwas)|nimmst du (mich |uns )?auf|filmst du|hoerst du (immer|staendig|die ganze zeit)|was weisst du ueber (mich|uns)/.test(
@@ -1451,4 +1478,164 @@ export function yesNo(text: string): 'yes' | 'no' | null {
 	if (w.some((x) => NO.has(x))) return 'no';
 	if (w.some((x) => YES.has(x))) return 'yes';
 	return null;
+}
+
+type Mention = { id: string; idx: number; len: number };
+const TELL_VERBS = new Set([
+	'sag',
+	'sage',
+	'richte',
+	'richt',
+	'schick',
+	'schicke',
+	'schreib',
+	'schreibe'
+]);
+const TELL_FILL = new Set([
+	'bitte',
+	'mal',
+	'aus',
+	'eine',
+	'ne',
+	'nachricht',
+	'bescheid',
+	'dass',
+	'das',
+	'folgendes'
+]);
+
+/** „Sag Papa, dass ich später komme“, „Richte Oma aus: danke für den Kuchen“ */
+function parseTell(w: string[], all: Token[], mentions: Mention[]): VoiceIntent | null {
+	let i = 0;
+	if (w[0] === 'bitte') i++;
+	if (!TELL_VERBS.has(w[i])) {
+		if (!(w[i] === 'nachricht' && w[i + 1] === 'an')) return null;
+		i++;
+	}
+	const m = mentions.find((x) => x.idx > i && x.idx <= i + 3);
+	if (!m || w.slice(i + 1, m.idx).some((x) => !TELL_FILL.has(x) && x !== 'an')) return null;
+	let j = m.idx + m.len;
+	while (j < all.length && TELL_FILL.has(all[j].norm)) j++;
+	// „richte … aus“ am Ende
+	const tail = all.slice(j);
+	if (w[i] === 'richte' || w[i] === 'richt') {
+		if (tail.at(-1)?.norm === 'aus') tail.pop();
+	}
+	const text = tail
+		.map((t, k) => t.raw + (t.comma && k < tail.length - 1 ? ',' : ''))
+		.join(' ')
+		.trim()
+		.slice(0, 300);
+	return { kind: 'tell', memberId: m.id, text: text ? text[0].toUpperCase() + text.slice(1) : '' };
+}
+
+const ADD_DROP = new Set([
+	'trag',
+	'trage',
+	'ein',
+	'eintragen',
+	'neuer',
+	'neuen',
+	'neues',
+	'termin',
+	'termine',
+	'anlegen',
+	'leg',
+	'lege',
+	'an',
+	'am',
+	'um',
+	'uhr',
+	'fuer',
+	'mit',
+	'und',
+	'bitte',
+	'mal',
+	'kalender',
+	'den',
+	'in',
+	'im',
+	'ins',
+	'einen',
+	'mach',
+	'mache',
+	'heute',
+	'morgen',
+	'uebermorgen',
+	'naechsten',
+	'naechste',
+	'diesen',
+	'diese',
+	'kommenden',
+	'kommende',
+	'ist',
+	'gibt',
+	'es',
+	'wir',
+	'haben',
+	'hat',
+	'eintrag',
+	'nachmittags',
+	'vormittags',
+	'abends',
+	'morgens',
+	'frueh'
+]);
+
+/** „Trag Freitag um 15 Uhr Zahnarzt für Lina ein“, „Neuer Termin: Montag 9 Uhr Elternabend“ */
+function parseEventAdd(
+	w: string[],
+	all: Token[],
+	mentions: Mention[],
+	today: string,
+	speakerId: string | null
+): VoiceIntent | null {
+	if (w.some((x) => x === 'liste' || x === 'einkaufsliste' || x.endsWith('liste'))) return null;
+	const day = mentionedDay(w, today);
+	const termin = has(w, 'termin', 'termine');
+	const verb =
+		has(w, 'eintragen', 'anlegen', 'neuer', 'neuen') ||
+		((w[0] === 'trag' || w[0] === 'trage') && w.at(-1) === 'ein');
+	if (!verb || (!termin && day === null)) return null;
+	// Uhrzeit
+	let time: string | null = null;
+	const used = new Set<number>();
+	for (let i = 0; i < w.length; i++) {
+		const isClock = w[i] === 'um' || w[i + 1] === 'uhr' || w[i] === 'halb' || w[i] === 'viertel';
+		if (!isClock) continue;
+		const at = w[i] === 'um' ? i + 1 : i;
+		const c = spokenClock(w, at);
+		if (!c || c.h > 23) continue;
+		let h = c.h;
+		if (h < 7 && !has(w, 'morgens', 'frueh', 'nachts')) h += 12;
+		time = `${String(h).padStart(2, '0')}:${String(c.m).padStart(2, '0')}`;
+		const span = w[at] === 'halb' || w[at] === 'dreiviertel' ? 2 : w[at] === 'viertel' ? 3 : 1;
+		for (let k = i; k < at + span; k++) used.add(k);
+		if (w[at + span] === 'uhr') used.add(at + span);
+		const m = w[at + span] === 'uhr' ? at + span + 1 : at + span;
+		if (c.m && numberWord(w[m] ?? '') === c.m) used.add(m);
+		break;
+	}
+	const named = mentions.filter((m) => m.id !== speakerId || m.idx > 1);
+	const covered = (i: number) => named.some((m) => i >= m.idx && i < m.idx + m.len);
+	const title = all
+		.filter((t, i) => !used.has(i) && !covered(i))
+		.filter(
+			(t) => !ADD_DROP.has(t.norm) && !WEEKDAYS.some((d) => t.norm === d || t.norm === `${d}s`)
+		)
+		.map((t) => t.raw)
+		.join(' ')
+		.trim()
+		.slice(0, 80);
+	return {
+		kind: 'event.add',
+		day: day ?? 0,
+		time,
+		title: title ? title[0].toUpperCase() + title.slice(1) : '',
+		memberIds: [...new Set(named.map((m) => m.id))]
+	};
+}
+
+function has(w: string[], ...words: string[]) {
+	return words.some((x) => w.includes(x));
 }

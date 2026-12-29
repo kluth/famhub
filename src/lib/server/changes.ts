@@ -188,6 +188,12 @@ export async function undoChange(
 		case 'event.restore':
 			await restoreEvent(family, undo.trashId);
 			break;
+		case 'event.remove':
+			await deleteEvent(family.id, undo.eventId, undefined, {
+				memberId: by?.id ?? null,
+				source: 'voice'
+			}).catch(() => undefined);
+			break;
 	}
 	const [done] = await db
 		.update(changeLog)

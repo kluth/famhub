@@ -3,6 +3,7 @@
 	import Pause from '@lucide/svelte/icons/pause';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Check from '@lucide/svelte/icons/check';
 	import { invalidateAll } from '$app/navigation';
 	import Avatar from './Avatar.svelte';
 	import { durationText } from '#lib/together.js';
@@ -13,6 +14,8 @@
 		fromDevice: boolean;
 		toMemberId: string | null;
 		durationMs: number;
+		/** „Sag Papa …“: was gesagt wurde (ohne Aufnahme: durationMs 0) */
+		text?: string | null;
 		listenedAt: string | Date | null;
 		createdAt: string | Date;
 	};
@@ -67,6 +70,13 @@
 			onlocked?.(m);
 			return;
 		}
+		if (!m.durationMs) {
+			// Reine Textnachricht: antippen heißt gelesen
+			if (!m.listenedAt) {
+				void fetch(`/media/voice/${m.id}`, { method: 'POST' }).then(() => invalidateAll());
+			}
+			return;
+		}
 		if (playing === m.id) {
 			audio?.pause();
 			playing = null;
@@ -110,13 +120,17 @@
 					class="btn-primary shrink-0 rounded-full {big ? 'size-16' : 'size-12'} p-0"
 					aria-label="{from(m)} {toText(m)} {!canPlay(m)
 						? 'gesperrt'
-						: playing === m.id
-							? 'anhalten'
-							: 'abspielen'}"
+						: !m.durationMs
+							? 'gelesen'
+							: playing === m.id
+								? 'anhalten'
+								: 'abspielen'}"
 					onclick={() => toggle(m)}
 				>
 					{#if !canPlay(m)}
 						<Lock class="mx-auto size-6" aria-hidden="true" />
+					{:else if !m.durationMs}
+						<Check class="mx-auto size-6" aria-hidden="true" />
 					{:else if playing === m.id}
 						<Pause class="mx-auto size-6" aria-hidden="true" />
 					{:else}
@@ -130,10 +144,15 @@
 					<span class="block font-semibold {big ? 'text-xl' : ''}">
 						{from(m)} <span class="font-normal text-muted">{toText(m)}</span>
 					</span>
+					{#if m.text && canPlay(m)}
+						<span class="block {big ? 'text-lg' : ''}" data-testid="voice-text">„{m.text}“</span>
+					{/if}
 					<span
 						class="flex flex-wrap items-center gap-x-2 {big ? 'text-base' : 'text-sm'} text-muted"
 					>
-						<span class="tabular-nums">{durationText(m.durationMs)} · {when(m.createdAt)}</span>
+						<span class="tabular-nums">
+							{m.durationMs ? `${durationText(m.durationMs)} · ` : '💬 '}{when(m.createdAt)}
+						</span>
 						{#if !m.listenedAt}
 							<span
 								class="rounded-full bg-accent-soft px-2 text-xs font-bold tracking-wide text-accent uppercase"

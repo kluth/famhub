@@ -80,15 +80,23 @@ import {
 	lessonsFor,
 	medLines,
 	missedItems,
-	openDeadlines
+	openDeadlines,
+	weekDays,
+	weekStart
 } from './queries.js';
+import { saveVoiceMessage } from '../together.js';
+import { addVoiceEvent, eventClashes, requestEvent, type VoiceEvent } from '../event-requests.js';
+import { fillPicnicCart, getPicnicAccount, picnicMatches, type PicnicPick } from '../picnic.js';
+import { setChecked } from '../shopping.js';
 import {
 	deadlinesAnswer,
 	departuresAnswer,
 	escortAnswer,
 	lastDoseAnswer,
 	missedAnswer,
-	scheduleAnswer
+	scheduleAnswer,
+	weekBrief,
+	type WeekBand
 } from '#lib/voice/answers.js';
 import {
 	dayWords,
@@ -113,7 +121,7 @@ export type VoicePending =
 	| { need: 'speaker'; intent: VoiceIntent }
 	| { need: 'command'; speakerId: string }
 	/** Ja/Nein: Vorschläge eintragen bzw. Zutaten einkaufen (Einzelheiten merkt sich der Server) */
-	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' }
+	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' | 'event' | 'picnic' }
 	/** Schatzsuche läuft: der nächste Satz kann das Lösungswort sein */
 	| { need: 'hunt' };
 
@@ -137,6 +145,8 @@ export type VoiceReply = {
 	clean?: boolean;
 	/** Diese Antwort hat etwas geändert: Knopf „Rückgängig“ auf der Antwort-Karte */
 	undoId?: string;
+	/** Wochenbriefing: ein Band mit allen Tagen auf der Antwort-Karte */
+	week?: WeekBand;
 };
 
 type Ctx = {
@@ -195,7 +205,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 		ai,
 		voice: {
 			today,
-			members: members.map((m) => ({ id: m.id, name: m.displayName })),
+			members: members.map((m) => ({ id: m.id, name: m.displayName, alias: m.callName })),
 			chores: board.map((c) => ({ id: c.id, title: c.title })),
 			lists: lists.map((l) => ({ id: l.id, name: l.name })),
 			specials: countdowns.map((c) => ({ key: `countdown:${c.id}`, title: c.title })),
@@ -312,7 +322,11 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'escort.cant',
 	'deadlines',
 	'dose.last',
-	'missed'
+	'missed',
+	'tell',
+	'event.add',
+	'picnic.fill',
+	'week.brief'
 ]);
 /** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
 const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
@@ -331,8 +345,12 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'deadlines',
 	'dose.last',
 	'missed',
-	'escort.cant'
+	'escort.cant',
+	'tell',
+	'picnic.fill'
 ]);
+/** Ohne „ich“ im Satz zählt trotzdem, wer am Tablet steht */
+const ACTOR_INTENTS = new Set<VoiceIntent['kind']>(['tell', 'event.add', 'picnic.fill']);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
 	'cancel',
@@ -459,6 +477,10 @@ export async function handleTranscript(
 	if (!speaker && parsed.firstPerson) {
 		const remembered = intent.kind === 'chores.done' ? null : nameOf(ctx, memory?.speakerId);
 		speaker = remembered ?? ctx.activeMember;
+	}
+	// Aufträge („Trag … ein“, „Sag Papa …“, „Füll den Picnic-Korb“) kommen von der Person davor
+	if (!speaker && ACTOR_INTENTS.has(intent.kind)) {
+		speaker = ctx.activeMember ?? nameOf(ctx, memory?.speakerId);
 	}
 
 	// Im Nachhören zählt nur, was eindeutig ans Tablet ging
@@ -1171,6 +1193,41 @@ async function runIntent(
 			if (!who) return askSpeaker();
 			return reply(missedAnswer(who.displayName, await missedItems(family, who, ctx.members)));
 		}
+		case 'tell': {
+			if (!speaker) return askSpeaker();
+			const to = ctx.members.find((m) => m.id === intent.memberId);
+			if (!to) return reply('Wem soll ich das sagen?');
+			if (to.id === speaker.id) return reply('Das bist du doch selbst. 😄');
+			const spoken = to.callName || to.displayName;
+			if (to.role === 'child') {
+				return reply(
+					`${to.displayName} kann ich vom Tablet nichts schicken – sag es ihm oder ihr am besten selbst.`
+				);
+			}
+			if (!intent.text) {
+				return reply(
+					`Was soll ich ${spoken} sagen? Zum Beispiel: Sag ${spoken}, dass ich später komme.`
+				);
+			}
+			await saveVoiceMessage(family.id, {
+				fromMemberId: speaker.id,
+				fromDevice: true,
+				toMemberId: to.id,
+				bytes: new Uint8Array(),
+				durationMs: 0,
+				text: intent.text
+			});
+			return reply(`Okay, ich schicke ${spoken}: „${intent.text}“`);
+		}
+		case 'event.add':
+			return eventAddReply(ctx, intent, speaker, reply, askSpeaker);
+		case 'picnic.fill':
+			return picnicReply(ctx, speaker, reply);
+		case 'week.brief': {
+			const { start, days } = weekStart(today, intent.next);
+			const brief = weekBrief(await weekDays(family, ctx.members, ctx.viewer, start, days), today);
+			return reply(brief.say, { week: brief.band });
+		}
 		case 'unknown':
 			return reply(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
@@ -1205,6 +1262,13 @@ type Offer =
 			reason: AbsenceReason;
 			from: number;
 			to: number;
+	  }
+	| { action: 'event'; at: number; speakerId: string; event: VoiceEvent }
+	| {
+			action: 'picnic';
+			at: number;
+			speakerId: string;
+			picks: (PicnicPick & { itemId: string })[];
 	  };
 
 /** Offene Rückfragen je Tablet – was eingetragen wird, entscheidet der Server, nicht das Tablet */
@@ -1325,6 +1389,36 @@ async function confirmReply(
 		return reply(
 			`Eingetragen. ${child?.displayName ?? 'Das Kind'} muss ${span} niemand bringen oder abholen.`,
 			{ undoId }
+		);
+	}
+	if (offer.action === 'event') {
+		const created = await addVoiceEvent(ctx.family, offer.event);
+		const undoId = await record(ctx, speaker, 'calendar', `Termin: ${offer.event.title}`, {
+			type: 'event.remove',
+			eventId: created.id
+		});
+		return reply(`Eingetragen: ${offer.event.title}.`, { undoId });
+	}
+	if (offer.action === 'picnic') {
+		let result: Awaited<ReturnType<typeof fillPicnicCart>>;
+		try {
+			result = await fillPicnicCart(ctx.family.id, offer.picks);
+		} catch (e) {
+			if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+			return reply('Picnic antwortet gerade nicht. Versuch es bitte später noch einmal.');
+		}
+		for (const p of offer.picks.filter((x) => result.added.includes(x.name))) {
+			await setChecked(ctx.family.id, p.itemId, true);
+		}
+		const n = result.added.length;
+		const cart = result.cart
+			? ` Im Korb sind jetzt ${result.cart.totalCount} Artikel für ${euro(result.cart.totalPrice)}.`
+			: '';
+		const failed = result.failed.length
+			? ` Nicht geklappt: ${listJoin(result.failed.slice(0, 3))}.`
+			: '';
+		return reply(
+			`${n === 1 ? 'Eine Sache liegt' : `${n} Sachen liegen`} im Picnic-Korb und ${n === 1 ? 'ist' : 'sind'} von der Liste abgehakt.${cart}${failed}`
 		);
 	}
 	if (offer.action === 'mealplan') {
@@ -1848,4 +1942,108 @@ async function countdownReply(
 		...holidays
 	].sort((a, b) => a.on.localeCompare(b.on))[0];
 	return reply(sleepsUntil(days(next.on), next.title, next.on));
+}
+
+// ---------------------------------------------------------------------------
+// Termin per Sprache und Picnic-Korb (P2)
+
+function cap(text: string) {
+	return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function euro(cents: number) {
+	return `${(cents / 100).toFixed(2).replace('.', ',')} Euro`;
+}
+
+async function eventAddReply(
+	ctx: Ctx,
+	intent: Extract<VoiceIntent, { kind: 'event.add' }>,
+	speaker: Member | null,
+	reply: Reply,
+	askSpeaker: () => VoiceReply
+): Promise<VoiceReply> {
+	if (!speaker) return askSpeaker();
+	if (!intent.title) {
+		return reply('Wie heißt der Termin? Sag zum Beispiel: Trag Freitag um 15 Uhr Zahnarzt ein.');
+	}
+	const event: VoiceEvent = {
+		title: intent.title,
+		day: addDays(ctx.today, intent.day),
+		time: intent.time,
+		memberIds: intent.memberIds
+	};
+	const when = `${dayWords(intent.day, ctx.today)}${event.time ? ` um ${timeWords(event.time)}` : ''}`;
+	const names = event.memberIds
+		.map((id) => ctx.members.find((m) => m.id === id)?.displayName)
+		.filter(Boolean) as string[];
+	const forWhom = names.length ? ` für ${listJoin(names)}` : '';
+	// Kinder und Gäste wünschen sich etwas – die Eltern entscheiden
+	if (speaker.role !== 'parent') {
+		await requestEvent(ctx.family, speaker, event, null);
+		return reply(`Ich frage eure Eltern, ob ${event.title} ${when} eingetragen wird.`);
+	}
+	if (!mayActByVoice(speaker, ctx.activeMember, ctx.voiceSpeaker, ctx.activeVia)) {
+		return reply(
+			`${speaker.displayName}, sag mir bitte erst mit deiner Stimme oder PIN, dass du es bist.`
+		);
+	}
+	// Termin eines anderen Erwachsenen: der entscheidet selbst
+	const other = ctx.members.find(
+		(m) => event.memberIds.includes(m.id) && m.role !== 'child' && m.id !== speaker.id
+	);
+	if (other) {
+		await requestEvent(ctx.family, speaker, event, other);
+		return reply(
+			`Das betrifft ${other.displayName} – ich frage nach, ob ${event.title} ${when} passt.`
+		);
+	}
+	const clashes = await eventClashes(ctx.family, event, ctx.viewer);
+	const clash = clashes.length
+		? ` Achtung, da ist schon ${listJoin(clashes.slice(0, 2).map((c) => `${c.title} um ${timeWords(c.time)}`))}.`
+		: '';
+	saveOffer(ctx.deviceId, { action: 'event', at: Date.now(), speakerId: speaker.id, event });
+	return reply(`${cap(when)}: ${event.title}${forWhom}.${clash} Soll ich das eintragen?`, {
+		pending: { need: 'confirm', action: 'event' }
+	});
+}
+
+async function picnicReply(ctx: Ctx, speaker: Member | null, reply: Reply): Promise<VoiceReply> {
+	if (!mayPlan(ctx, speaker)) {
+		return reply('Den Picnic-Korb füllen Mama oder Papa – sie müssen sich dafür kurz anmelden.');
+	}
+	const account = await getPicnicAccount(ctx.family.id);
+	if (!account || account.pending2fa) {
+		return reply('Picnic ist noch nicht verbunden. Das geht in der App unter Einkaufen.');
+	}
+	const list = ctx.lists[0];
+	const items = list ? (await listItems(ctx.family.id, list.id)).filter((i) => !i.checked) : [];
+	if (!list || !items.length) return reply('Auf der Einkaufsliste steht gerade nichts.');
+	let matches: Awaited<ReturnType<typeof picnicMatches>>;
+	try {
+		matches = await picnicMatches(ctx.family.id, items);
+	} catch {
+		return reply('Picnic antwortet gerade nicht. Versuch es bitte später noch einmal.');
+	}
+	const picks: (PicnicPick & { itemId: string })[] = [];
+	const missing: string[] = [];
+	for (const item of items.slice(0, matches.length)) {
+		const m = matches.find((x) => x.itemId === item.id);
+		const product = m?.options.find((o) => o.id === m.chosen) ?? null;
+		if (!product) {
+			missing.push(item.name);
+			continue;
+		}
+		const count = Math.max(1, Math.min(9, parseInt(item.quantity ?? '', 10) || 1));
+		picks.push({ itemId: item.id, name: item.name, count, product });
+	}
+	if (!picks.length) return reply('Für die Liste habe ich bei Picnic leider nichts gefunden.');
+	const total = picks.reduce((sum, p) => sum + (p.product.priceCents ?? 0) * p.count, 0);
+	saveOffer(ctx.deviceId, { action: 'picnic', at: Date.now(), speakerId: speaker.id, picks });
+	const miss = missing.length
+		? ` Nicht gefunden: ${listJoin(missing.slice(0, 3))}${missing.length > 3 ? ' und mehr' : ''}.`
+		: '';
+	return reply(
+		`Für ${picks.length} von ${picks.length + missing.length} Sachen habe ich etwas bei Picnic gefunden, zusammen etwa ${euro(total)}.${miss} Soll ich das in den Korb legen? Daumen hoch reicht.`,
+		{ pending: { need: 'confirm', action: 'picnic' } }
+	);
 }
