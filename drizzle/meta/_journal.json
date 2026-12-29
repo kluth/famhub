@@ -673,6 +673,13 @@
       "when": 1798568859986,
       "tag": "0095_woerterbuch",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798569448178,
+      "tag": "0096_geraeteprofile",
+      "breakpoints": true
     }
   ]
 }

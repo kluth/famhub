@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Ein Profil für jedes Tablet',
+		text: 'Ein zweites Tablet im Kinderzimmer? Unter „Tablets“ legt ihr fest, welche Bereiche es zeigt, wer sich dort anmeldet und wann nachts Kamera und Mikro schlafen. Ein neues Gerät übernimmt mit „Ersetzt“ alles vom alten.',
+		href: '/app/devices'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Familien-Wörterbuch',
 		text: 'Sagt ihr „Brötle“ statt „Brötchen“? Unter „Sprachbefehle“ bringt ihr dem Tablet eure Wörter bei. Wenn es etwas erst beim zweiten Anlauf versteht, schlägt es das Wortpaar selbst vor.',
 		href: '/app/sprachbefehle'

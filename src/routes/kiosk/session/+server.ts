@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { allowsMember, normalizeProfile } from '#lib/device-profile.js';
 import type { RequestEvent, RequestHandler } from './$types';
 import {
 	extendKioskMember,
@@ -33,6 +34,14 @@ function requireJson(event: RequestEvent) {
  * (`face`/`voice`: Merkmale aus Kamerabildern bzw. Aufnahmen; mit `memberId` wird nur
  * geprüft, ob es diese Person ist).
  */
+/** Geräteprofil (P14): an diesem Tablet meldet sich nur an, wer im Profil steht */
+function notHere() {
+	return json(
+		{ ok: false, error: 'An diesem Tablet kannst du dich nicht anmelden.', reason: 'device' },
+		{ status: 403 }
+	);
+}
+
 export const POST: RequestHandler = async (event) => {
 	requireJson(event);
 	const { device, family } = requireDevice(event);
@@ -76,6 +85,7 @@ export const POST: RequestHandler = async (event) => {
 		}
 		const recognized = await getFamilyMember(family.id, result.memberId);
 		if (!recognized) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
+		if (!allowsMember(normalizeProfile(device.profile), recognized.id)) return notHere();
 		// Stimme und Gesicht derselben Person: zählt wie PIN
 		const before = await getKioskMember(device);
 		const via =
@@ -91,6 +101,7 @@ export const POST: RequestHandler = async (event) => {
 
 	const member = await getFamilyMember(family.id, memberId);
 	if (!member) return json({ ok: false, error: 'Profil nicht gefunden.' }, { status: 404 });
+	if (!allowsMember(normalizeProfile(device.profile), member.id)) return notHere();
 
 	if (!member.pinHash) {
 		if (member.role === 'parent') {

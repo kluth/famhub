@@ -105,7 +105,9 @@
 		if (data.health && !company) list.push({ key: 'health' });
 		if (data.travel.school) list.push({ key: 'school' });
 		if (data.travel.unterwegs) list.push({ key: 'unterwegs' });
-		return list;
+		// Geräteprofil (P14): nur die Bereiche dieses Tablets – die Fokus-Karte bleibt
+		const areas = data.deviceProfile.areas;
+		return areas.length ? list.filter((t) => t.key === 'focus' || areas.includes(t.key)) : list;
 	});
 	const pages = $derived(paginate(tiles));
 	/** Die Seite folgt ihrer ersten Kachel: Anmelden für eine Aktion lässt sie stehen */

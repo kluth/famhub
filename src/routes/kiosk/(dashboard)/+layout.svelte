@@ -281,6 +281,12 @@
 	const offlineShown = $derived(
 		deviceOffline || (offlineSince !== null && now.getTime() - offlineSince > OFFLINE_AFTER_MS)
 	);
+	/** Geräteprofil (P14): Wer sich an diesem Tablet anmelden kann */
+	const pickable = $derived(
+		data.deviceProfile.members.length
+			? data.members.filter((m) => data.deviceProfile.members.includes(m.id))
+			: data.members
+	);
 	const pinMember = $derived(data.members.find((m) => m.id === pinFor) ?? null);
 	const phoneMember = $derived(data.members.find((m) => m.id === phoneFor) ?? null);
 	const faceMember = $derived(data.members.find((m) => m.id === scanFor?.memberId) ?? null);
@@ -1201,7 +1207,7 @@
 							Stimme
 						</button>
 					{/if}
-					{#each data.members as member (member.id)}
+					{#each pickable as member (member.id)}
 						<button
 							type="button"
 							class="flex h-16 shrink-0 items-center gap-2 rounded-full pr-4 pl-2 text-lg font-extrabold transition-transform active:scale-95 {member.id ===

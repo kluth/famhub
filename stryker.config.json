@@ -109,7 +109,8 @@
 		"src/lib/quiet.ts",
 		"src/lib/a11y.ts",
 		"src/lib/notify-budget.ts",
-		"src/lib/voice/dictionary.ts"
+		"src/lib/voice/dictionary.ts",
+		"src/lib/device-profile.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

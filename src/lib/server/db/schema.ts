@@ -385,6 +385,8 @@ export const devices = pgTable(
 		/** Zuletzt gemeldeter Zustand: Akku, Selbsttest, Browser (siehe #lib/device-health) */
 		status: jsonb('status').$type<DeviceStatus>(),
 		statusAt: tstz('status_at'),
+		/** Geräteprofil (P14): Raum, Bereiche, Personen, Nachtruhe, Kamera/Mikro – siehe #lib/device-profile */
+		profile: jsonb('profile'),
 		revokedAt: tstz('revoked_at'),
 		createdAt: createdAt()
 	},
@@ -398,6 +400,8 @@ export const devicePairings = pgTable('device_pairings', {
 	secretHash: text('secret_hash').notNull().unique(),
 	familyId: uuid('family_id').references(() => families.id, { onDelete: 'cascade' }),
 	deviceName: text('device_name'),
+	/** „Ersetzt Tablet X“: Profil und Name übernehmen, das alte Gerät abmelden */
+	replacesDeviceId: uuid('replaces_device_id'),
 	approvedByUserId: uuid('approved_by_user_id').references(() => users.id, {
 		onDelete: 'cascade'
 	}),

@@ -25,6 +25,7 @@ import { eventsForDays } from '#lib/server/calendar.js';
 import { kioskViewer } from '#lib/server/secrets.js';
 import { companyMode } from '#lib/server/company.js';
 import { localTime } from '#lib/time.js';
+import { allowsMember, effectiveProfile, normalizeProfile } from '#lib/device-profile.js';
 
 export const load: LayoutServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -91,8 +92,21 @@ export const load: LayoutServerLoad = async (event) => {
 	const company = companyMode(family, now);
 	const viewer = kioskViewer(device, family, now);
 	const trip = await kioskTrip(family);
+	// Geräteprofil (P14): Bereiche, Personen, Nachtruhe, Kamera/Mikro dieses Tablets
+	const profile = normalizeProfile(device.profile);
+	const live = effectiveProfile(profile, localTime(now, family.timezone));
+	const here = (id: string) => allowsMember(profile, id);
+	const faceHere = live.camera ? faceMembers.filter(here) : [];
 	return {
 		device: { id: device.id, name: device.name },
+		deviceProfile: {
+			room: profile.room,
+			areas: profile.areas as string[],
+			members: profile.members,
+			night: live.night,
+			camera: live.camera,
+			mic: live.mic
+		},
 		/** Besuch oder Party (P4) */
 		company: company && {
 			mode: company.mode,
@@ -128,14 +142,18 @@ export const load: LayoutServerLoad = async (event) => {
 		),
 		/** Wer sich per Gesicht bzw. Stimme anmelden kann */
 		face: {
-			members: faceMembers,
+			members: faceHere,
 			/** Kamera bleibt an und begrüßt, wen sie erkennt (braucht Sprache und Begrüßung) */
 			watch:
-				family.faceWatch && family.voiceEnabled && family.greetOnFace && faceMembers.length > 0,
+				family.faceWatch &&
+				family.voiceEnabled &&
+				family.greetOnFace &&
+				live.mic &&
+				faceHere.length > 0,
 			/** Gesten vor der Kamera (Daumen, offene Hand, Hand ans Ohr, Wischen) */
-			gestures: family.gestures
+			gestures: family.gestures && live.camera
 		},
-		voiceId: { members: voiceMembers },
+		voiceId: { members: live.mic ? voiceMembers.filter(here) : [] },
 		/** Vom Handy angestoßen: Gesicht/Stimme einer Person hier einlernen */
 		enroll: enroll && {
 			token: enroll.token,
@@ -146,7 +164,7 @@ export const load: LayoutServerLoad = async (event) => {
 		/** Die nächsten besonderen Tage für die Kopfzeile */
 		special: special.slice(0, 2),
 		voice: {
-			enabled: family.voiceEnabled,
+			enabled: family.voiceEnabled && live.mic,
 			wakeWord: family.voiceWakeWord,
 			names: familyMembers.map((m) => m.displayName),
 			server: serverHears(family),

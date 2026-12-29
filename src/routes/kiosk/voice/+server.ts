@@ -1,4 +1,6 @@
+import { localTime } from '#lib/time.js';
 import { nightEndToday } from '#lib/server/time-profile.js';
+import { effectiveProfile, normalizeProfile } from '#lib/device-profile.js';
 import { isCommandId } from '#lib/voice/commands.js';
 import { daySleep } from '#lib/server/shifts.js';
 import { quietState } from '#lib/server/quiet.js';
@@ -122,6 +124,11 @@ function parsePending(value: unknown): VoicePending | null {
 export const POST: RequestHandler = async (event) => {
 	const { device, family } = requireDevice(event);
 	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
+	// Geräteprofil (P14): Mikro aus oder Nachtruhe an diesem Tablet
+	if (
+		!effectiveProfile(normalizeProfile(device.profile), localTime(new Date(), family.timezone)).mic
+	)
+		error(403, 'Das Mikro ist an diesem Tablet gerade aus.');
 	/** Antwort ans Tablet; den Text darf es danach vorlesen lassen (/kiosk/voice/speech) */
 	// Nachts nur auf dem Bildschirm antworten (Kinder schlafen)
 	// … und tagsüber, wenn jemand nach dem Nachtdienst schläft (P16)

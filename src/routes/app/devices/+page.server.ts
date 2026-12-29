@@ -10,6 +10,8 @@ import { FormError, formFail, str, raw } from '#lib/server/validation.js';
 import { publish } from '#lib/server/events.js';
 import { liveKey } from '#lib/live-topics.js';
 import { deviceOverview } from '#lib/server/device-health.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { normalizeProfile, profileFromForm } from '#lib/device-profile.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
@@ -19,17 +21,21 @@ export const load: PageServerLoad = async (event) => {
 			id: devices.id,
 			name: devices.name,
 			createdAt: devices.createdAt,
-			lastSeenAt: devices.lastSeenAt
+			lastSeenAt: devices.lastSeenAt,
+			profile: devices.profile
 		})
 		.from(devices)
 		.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt)))
 		.orderBy(desc(devices.createdAt));
 	const health = await deviceOverview(family.id, family.timezone);
+	const people = await listFamilyMembers(family.id);
 	return {
+		members: people.map((m) => ({ id: m.id, name: m.displayName })),
 		devices: rows.map((d) => {
 			const h = health.find((x) => x.id === d.id);
 			return {
 				...d,
+				profile: normalizeProfile(d.profile),
 				battery: h?.battery ?? null,
 				checks: h?.checks ?? {},
 				statusAt: h?.statusAt ?? null,
@@ -48,9 +54,31 @@ export const actions: Actions = {
 				throw new FormError('Zu viele Versuche. Bitte in einigen Minuten erneut versuchen.');
 			}
 			const code = str(form, 'code', { label: 'Code', max: 12 });
+			const replaces = raw(form, 'replaces');
+			const [old] = replaces
+				? await db
+						.select({ id: devices.id, name: devices.name })
+						.from(devices)
+						.where(
+							and(
+								eq(devices.id, replaces),
+								eq(devices.familyId, family.id),
+								isNull(devices.revokedAt)
+							)
+						)
+				: [];
+			if (replaces && !old) throw new FormError('Das zu ersetzende Tablet gibt es nicht mehr.');
 			const deviceName =
-				str(form, 'name', { label: 'Gerätename', max: 40, optional: true }) || 'Tablet';
-			const ok = await approvePairing({ code, familyId: family.id, userId: user.id, deviceName });
+				str(form, 'name', { label: 'Gerätename', max: 40, optional: true }) ||
+				old?.name ||
+				'Tablet';
+			const ok = await approvePairing({
+				code,
+				familyId: family.id,
+				userId: user.id,
+				deviceName,
+				replacesDeviceId: old?.id ?? null
+			});
 			if (!ok)
 				throw new FormError('Code unbekannt oder abgelaufen. Bitte den Code am Tablet prüfen.');
 			publish(family.id, 'devices');
@@ -58,6 +86,30 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e, { code: raw(form, 'code'), name: raw(form, 'name') });
 		}
+	},
+
+	profile: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const people = await listFamilyMembers(family.id);
+		const profile = profileFromForm(
+			form,
+			people.map((m) => m.id)
+		);
+		const updated = await db
+			.update(devices)
+			.set({ profile })
+			.where(
+				and(
+					eq(devices.id, raw(form, 'id')),
+					eq(devices.familyId, family.id),
+					isNull(devices.revokedAt)
+				)
+			)
+			.returning({ id: devices.id });
+		if (!updated.length) return fail(404, { error: 'Gerät nicht gefunden.' });
+		publish(family.id, 'devices');
+		return { profileSaved: true };
 	},
 
 	revoke: async (event) => {

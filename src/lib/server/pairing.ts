@@ -34,10 +34,25 @@ export async function getOrAdvancePairing(
 				.where(eq(devicePairings.id, pairing.id))
 				.returning({ id: devicePairings.id });
 			if (deleted.length === 0) return false;
+			// „Ersetzt Tablet X“ (P14): Profil übernehmen, das alte Gerät abmelden
+			const [old] = pairing.replacesDeviceId
+				? await tx
+						.update(devices)
+						.set({ revokedAt: new Date(), activeMemberId: null, activeMemberExpiresAt: null })
+						.where(
+							and(
+								eq(devices.id, pairing.replacesDeviceId),
+								eq(devices.familyId, pairing.familyId!),
+								isNull(devices.revokedAt)
+							)
+						)
+						.returning({ profile: devices.profile })
+				: [];
 			await tx.insert(devices).values({
 				familyId: pairing.familyId!,
 				name: pairing.deviceName || 'Tablet',
-				tokenHash: hashToken(token)
+				tokenHash: hashToken(token),
+				profile: old?.profile ?? null
 			});
 			return true;
 		});
@@ -83,10 +98,17 @@ export async function approvePairing(opts: {
 	familyId: string;
 	userId: string;
 	deviceName: string;
+	/** Gerät derselben Familie, das ersetzt wird */
+	replacesDeviceId?: string | null;
 }): Promise<boolean> {
 	const updated = await db
 		.update(devicePairings)
-		.set({ familyId: opts.familyId, approvedByUserId: opts.userId, deviceName: opts.deviceName })
+		.set({
+			familyId: opts.familyId,
+			approvedByUserId: opts.userId,
+			deviceName: opts.deviceName,
+			replacesDeviceId: opts.replacesDeviceId ?? null
+		})
 		.where(
 			and(
 				eq(devicePairings.code, normalizePairingCode(opts.code)),
