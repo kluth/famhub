@@ -351,6 +351,8 @@
 		discreet: data.visitors || (!ctx.activeMember && !data.babysitter),
 		uv: data.uv,
 		alerts: data.alerts,
+		pollenSteps: data.pollenSteps,
+		heatSteps: data.heatSteps,
 		pollen: data.pollen,
 		checkups: data.checkups,
 		vaccines: data.vaccines,

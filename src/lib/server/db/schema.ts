@@ -193,6 +193,15 @@ export const families = pgTable('families', {
 	/** Merkblatt der Schule (P20): so viele Stunden fieberfrei bzw. ohne Magen-Darm */
 	schoolFeverHours: integer('school_fever_hours').notNull().default(24),
 	schoolStomachHours: integer('school_stomach_hours').notNull().default(48),
+	/** Pollen- und Hitzetag-Schritte (P20), leer: Standard */
+	pollenSteps: text('pollen_steps')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	heatSteps: text('heat_steps')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
 	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
 	sickDayLimit: integer('sick_day_limit').notNull().default(15),
 	/** Nachts (Nachtzeit oben) antwortet das Tablet nur auf dem Bildschirm, ohne Ton */
@@ -297,6 +306,8 @@ export const members = pgTable(
 		hidePoints: boolean('hide_points').notNull().default(false),
 		/** Kann noch nicht lesen (P12): das Tablet liest vor, was angetippt wird */
 		readAloud: boolean('read_aloud').notNull().default(false),
+		/** Grippe-Impfung im Herbst erinnern, auch unter 60 (P20) */
+		fluOptIn: boolean('flu_opt_in').notNull().default(false),
 		/** Sparziel (P12): eine Belohnung, auf die das Kind spart (Balken am Tablet) */
 		savingGoalId: uuid('saving_goal_id'),
 		/** Medienzeit je Woche in Minuten (null: kein Konto) */
@@ -949,6 +960,8 @@ export const medications = pgTable(
 		/** Bei Bedarf: höchstens so oft in 24 Stunden */
 		maxPerDay: integer('max_per_day'),
 		note: text('note'),
+		/** Diskret (P20): am Tablet nur 🩺 und Uhrzeit, kein Name */
+		discreet: boolean('discreet').notNull().default(false),
 		/** Behandlungsplan (P20): nur an diesen Tagen (1 = Starttag), leer: täglich */
 		days: integer('days')
 			.array()
@@ -957,6 +970,26 @@ export const medications = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('medications_family_idx').on(t.familyId)]
+);
+
+/** Zeckenstich (P20): Nachschau nach 7, 14 und 28 Tagen */
+export const tickBites = pgTable(
+	'tick_bites',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		bittenOn: text('bitten_on').notNull(),
+		spot: text('spot'),
+		/** Nachschau abgeschlossen (oder zur Ärztin) */
+		closed: boolean('closed').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [index('tick_bites_family_idx').on(t.familyId)]
 );
 
 /** Hausapotheke (P20): was da ist, wann es abläuft, was angebrochen ist */

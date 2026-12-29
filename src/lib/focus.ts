@@ -8,8 +8,15 @@ import { selfcareContact, selfcareStep, selfcareTitle, type Selfcare } from './s
 import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
-import { alertIcon, alertTitle, alertWhen, type WeatherAlert } from './warnings.js';
-import { pollenFor, pollenText, uvWord, type DoseSlot, type PollenDay } from './health.js';
+import { alertIcon, alertKind, alertTitle, alertWhen, type WeatherAlert } from './warnings.js';
+import {
+	DISCREET_NAME,
+	pollenFor,
+	pollenText,
+	uvWord,
+	type DoseSlot,
+	type PollenDay
+} from './health.js';
 import { yearsAgoText } from './together.js';
 import { eventPackItems, type PackRuleLike } from './morning.js';
 
@@ -92,6 +99,9 @@ export type FocusInput = {
 	} | null;
 	/** Amtliche Wetterwarnungen (DWD), schwerste zuerst */
 	alerts?: WeatherAlert[];
+	/** P20: Schritte an Pollen- und Hitzetagen */
+	pollenSteps?: string[];
+	heatSteps?: string[];
 	/** Höchster UV-Index heute */
 	uv?: number | null;
 	/** Medikamente: feste Einnahmezeiten heute */
@@ -252,7 +262,10 @@ export function focusItems(input: FocusInput): FocusItem[] {
 			icon: alertIcon(a),
 			eyebrow: strong ? 'Amtliche Unwetterwarnung' : 'Amtliche Wetterwarnung',
 			title: alertTitle(a),
-			detail: alertWhen(a, input.now, input.timeZone),
+			detail:
+				alertKind(a.event) === 'heat' && input.heatSteps?.length
+					? `${alertWhen(a, input.now, input.timeZone)} · ${input.heatSteps.slice(0, 2).join(' · ')}`
+					: alertWhen(a, input.now, input.timeZone),
 			memberIds: [],
 			href: null
 		});
@@ -642,15 +655,17 @@ function healthItems(input: FocusInput, nowMin: number): FocusItem[] {
 		if (d.given || d.inMinutes > 30 || d.inMinutes < -120) continue;
 		const late = d.inMinutes < -15;
 		const now = d.inMinutes <= 15;
+		// Diskret (P20): nur 🩺 und Uhrzeit
+		const hide = input.discreet || d.name === DISCREET_NAME;
 		out.push({
 			key: `dose:${d.medicationId}:${d.time}`,
 			score: late ? 86 : now ? 78 : 56,
 			tone: late ? 'alert' : now ? 'warn' : 'info',
-			icon: '💊',
+			icon: d.name === DISCREET_NAME ? DISCREET_NAME : '💊',
 			eyebrow: late ? 'Medizin noch nicht gegeben' : now ? 'Jetzt Medizin' : 'Gleich Medizin',
-			title: input.discreet ? 'Medizin' : d.dose ? `${d.name} · ${d.dose}` : d.name,
-			detail: input.discreet ? `um ${d.time}` : `für ${name(d.memberId)} um ${d.time}`,
-			memberIds: input.discreet ? [] : [d.memberId],
+			title: hide ? 'Medizin' : d.dose ? `${d.name} · ${d.dose}` : d.name,
+			detail: hide ? `um ${d.time}` : `für ${name(d.memberId)} um ${d.time}`,
+			memberIds: hide ? [] : [d.memberId],
 			href: '/kiosk/health'
 		});
 	}
@@ -679,7 +694,9 @@ function healthItems(input: FocusInput, nowMin: number): FocusItem[] {
 					icon: '🤧',
 					eyebrow: evening ? 'Pollen morgen' : 'Pollen heute',
 					title: pollenText(list),
-					detail: `betrifft ${names(affected.map((a) => a.id))}`,
+					detail:
+						`betrifft ${names(affected.map((a) => a.id))}` +
+						(input.pollenSteps?.length ? ` · ${input.pollenSteps.slice(0, 2).join(' · ')}` : ''),
 					memberIds: affected.map((a) => a.id),
 					href: '/kiosk/health'
 				});

@@ -23,7 +23,8 @@ import {
 	pollenText,
 	regionsFor,
 	telHref,
-	uvWord
+	uvWord,
+	maskDiscreet
 } from './health';
 
 const dwd = {
@@ -298,5 +299,49 @@ describe('Temperatur (P7)', () => {
 		expect(feverLevel(377)).toBe('raised');
 		expect(feverLevel(369)).toBe('normal');
 		expect(feverLevel(401)).toBe('high');
+	});
+});
+
+describe('Diskrete Medikamente (P20)', () => {
+	const med = {
+		id: 'm1',
+		memberId: 'mama',
+		name: 'Sertralin',
+		dose: '50 mg',
+		note: 'morgens',
+		discreet: true
+	};
+	const slot = {
+		medicationId: 'm1',
+		memberId: 'mama',
+		name: 'Sertralin',
+		dose: '50 mg',
+		time: '08:00'
+	};
+	it('verbirgt Name, Menge und Hinweis für alle anderen', () => {
+		const out = maskDiscreet({ medications: [med], slots: [slot] }, null);
+		expect(out.medications[0]).toMatchObject({ name: '🩺', dose: null, note: null });
+		expect(out.slots[0]).toMatchObject({ name: '🩺', dose: null, time: '08:00' });
+		expect(
+			maskDiscreet({ medications: [med], slots: [slot] }, { id: 'ben', role: 'child' }).slots[0]
+				.name
+		).toBe('🩺');
+	});
+	it('zeigt es der Person selbst und Eltern', () => {
+		expect(
+			maskDiscreet({ medications: [med], slots: [slot] }, { id: 'mama', role: 'parent' }).slots[0]
+				.name
+		).toBe('Sertralin');
+		const child = { ...med, memberId: 'ben' };
+		expect(
+			maskDiscreet(
+				{ medications: [child], slots: [{ ...slot, memberId: 'ben' }] },
+				{ id: 'ben', role: 'child' }
+			).medications[0].name
+		).toBe('Sertralin');
+		expect(
+			maskDiscreet({ medications: [{ ...med, discreet: false }], slots: [slot] }, null).slots[0]
+				.name
+		).toBe('Sertralin');
 	});
 });

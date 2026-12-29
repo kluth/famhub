@@ -632,3 +632,35 @@ export function feverLevel(tenths: number): 'high' | 'fever' | 'raised' | 'norma
 	if (tenths < 355) return 'low';
 	return 'normal';
 }
+
+/** Diskret (P20): Name, Menge und Hinweis bleiben am Tablet verborgen */
+export const DISCREET_NAME = '🩺';
+
+type Maskable = { memberId: string; name: string; dose: string | null };
+
+/**
+ * Am Tablet sieht nur die Person selbst oder ein angemeldeter Elternteil, was es ist –
+ * alle anderen nur 🩺 und die Uhrzeit.
+ */
+export function maskDiscreet<
+	M extends Maskable & { id: string; discreet?: boolean; note?: string | null },
+	S extends Maskable & { medicationId: string }
+>(
+	d: { medications: M[]; slots: S[] },
+	viewer: { id: string; role: string } | null
+): { medications: M[]; slots: S[] } {
+	const hidden = new Set(
+		d.medications
+			.filter((m) => m.discreet && viewer?.role !== 'parent' && viewer?.id !== m.memberId)
+			.map((m) => m.id)
+	);
+	if (!hidden.size) return d;
+	return {
+		medications: d.medications.map((m) =>
+			hidden.has(m.id) ? { ...m, name: DISCREET_NAME, dose: null, note: null } : m
+		),
+		slots: d.slots.map((s) =>
+			hidden.has(s.medicationId) ? { ...s, name: DISCREET_NAME, dose: null } : s
+		)
+	};
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { HAYFEVER_LEVELS, HAYFEVER_PREFIX } from '#lib/health-year.js';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
@@ -313,6 +314,7 @@
 				<p class="text-sm text-muted">
 					{nameOf(m.memberId)} · {m.asNeeded ? 'bei Bedarf' : m.times.join(', ')} · {period(m)}
 				</p>
+				{#if m.discreet}<p class="text-sm text-muted">🔒 Am Tablet diskret</p>{/if}
 				{#if m.pattern}
 					<p class="text-sm" data-testid="med-pattern">
 						📅 Behandlungstage {m.pattern}{m.inRange && !m.active ? ' · heute Pause' : ''}
@@ -509,6 +511,12 @@
 				/>
 			</div>
 		{/if}
+		<label class="flex items-start gap-3 sm:col-span-2">
+			<input type="checkbox" name="discreet" class="mt-1 size-5" checked={m?.discreet ?? false} />
+			<span>
+				Diskret – am Tablet nur 🩺 und Uhrzeit, den Namen sehen nur die Person selbst und Eltern
+			</span>
+		</label>
 		<div class={m ? 'sm:col-span-2' : ''}>
 			<label class="label" for="med-note-{m?.id ?? 'new'}">Hinweis (optional)</label>
 			<input
@@ -549,6 +557,17 @@
 		<p class="px-4 pb-4 text-sm text-muted">Noch keine Kinder angelegt.</p>
 	{/if}
 </section>
+
+<a href="/app/health/vorsorge" class="flex items-center gap-3 card">
+	<span class="text-2xl" aria-hidden="true">📅</span>
+	<span class="grow">
+		<span class="block font-bold">Vorsorge & Jahreslauf</span>
+		<span class="text-sm text-muted">
+			Zahnarzt und Check-up für alle, Grippe, Zecken, Pollen- und Hitzetage, Gesundheitsbogen
+		</span>
+	</span>
+	<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+</a>
 
 <a href="/app/health/hausapotheke" class="flex items-center gap-3 card">
 	<span class="text-2xl" aria-hidden="true">🧰</span>
@@ -622,6 +641,33 @@
 			Gerade keine Vorhersage vom Deutschen Wetterdienst (außerhalb der Saison oder nicht
 			erreichbar).
 		</p>
+	{/if}
+
+	{#if Object.keys(data.hayfever).length}
+		<div class="space-y-2" data-testid="hayfever">
+			<h3 class="font-semibold">Heuschnupfen-Tagebuch</h3>
+			<p class="text-sm text-muted">
+				Wie geht's heute? Ein Tipp genügt – fürs Gespräch mit der Ärztin seht ihr, an welchen Tagen
+				es schlimm war und welche Pollen da flogen.
+			</p>
+			{#each data.people.filter((p) => data.hayfever[p.id]) as p (p.id)}
+				<div class="flex flex-wrap items-center gap-2" data-testid="hayfever-{p.displayName}">
+					<span class="w-24 font-semibold">{p.displayName}</span>
+					{#each HAYFEVER_LEVELS as level (level)}
+						<form method="POST" action="?/symptom" {@attach enhanced(from('pollen'))}>
+							<input type="hidden" name="memberId" value={p.id} />
+							<input type="hidden" name="text" value="{HAYFEVER_PREFIX} {level}" />
+							<button class="btn-secondary min-h-10 px-3 text-sm">{level}</button>
+						</form>
+					{/each}
+					<span class="text-sm text-muted">
+						{data.hayfever[p.id]
+							.map((h) => `${h.day} ${['', '🙂', '😐', '😣'][h.level]}`)
+							.join(' · ')}
+					</span>
+				</div>
+			{/each}
+		</div>
 	{/if}
 
 	{#if isParent}

@@ -16,7 +16,7 @@ import { readyMembers } from '#lib/server/biometrics.js';
 import { pendingEnroll } from '#lib/server/enroll.js';
 import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { travelFlags } from '#lib/server/travel.js';
-import { dosesToday, healthFlags } from '#lib/server/health.js';
+import { kioskDoses, healthFlags } from '#lib/server/health.js';
 import { babysitterActive } from '#lib/health.js';
 import { eveningPlansFor, togetherFlags } from '#lib/server/together.js';
 import { nightEndToday } from '#lib/server/time-profile.js';
@@ -77,7 +77,7 @@ export const load: LayoutServerLoad = async (event) => {
 			morningFor(family, today, events, null)
 		),
 		eveningPlansFor(family),
-		health.medications ? dosesToday(family) : Promise.resolve(null),
+		health.medications ? kioskDoses(family, device) : Promise.resolve(null),
 		nightEndToday(family)
 	]);
 	const leaving = morning.children.flatMap((c) => (c.leaveAt ? [c.leaveAt] : [])).sort();

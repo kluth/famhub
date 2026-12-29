@@ -7,16 +7,16 @@ import { listFamilyMembers } from '#lib/server/families.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, raw } from '#lib/server/validation.js';
 import { getWeather } from '#lib/server/weather.js';
-import { dosesToday, giveDose, pollenForecast, prnOverview, undoDose } from '#lib/server/health.js';
+import { kioskDoses, giveDose, pollenForecast, prnOverview, undoDose } from '#lib/server/health.js';
 import { liveKey } from '#lib/live-topics.js';
 import { babysitterActive, pollenDays } from '#lib/health.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireDevice(event);
+	const { family, device } = requireDevice(event);
 	event.depends(liveKey('health'), liveKey('members'));
 	const today = todayFor(family);
 	const [meds, people, forecast, weather] = await Promise.all([
-		dosesToday(family),
+		kioskDoses(family, device),
 		listFamilyMembers(family.id),
 		pollenForecast(family.pollenRegion),
 		getWeather(family.latitude, family.longitude, family.timezone)

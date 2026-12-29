@@ -1,3 +1,4 @@
+import { DEFAULT_HEAT_STEPS, DEFAULT_POLLEN_STEPS } from '#lib/health-year.js';
 import { daySleep } from '#lib/server/shifts.js';
 import { awayAdults } from '#lib/server/away.js';
 import { beliefLabel, cleanBeliefs } from '#lib/surprises.js';
@@ -53,7 +54,7 @@ import { inShowWindow } from '#lib/departures.js';
 import { parcelsToday } from '#lib/parcels.js';
 import { localTime } from '#lib/time.js';
 import {
-	dosesToday,
+	kioskDoses,
 	listCheckups,
 	listContacts,
 	listVaccinations,
@@ -135,7 +136,7 @@ export const load: PageServerLoad = async (event) => {
 	]);
 	const sitter = babysitterActive(family.babysitterUntil);
 	const [meds, forecast, done, vacc, contacts] = await Promise.all([
-		dosesToday(family),
+		kioskDoses(family, device),
 		pollenForecast(family.pollenRegion),
 		listCheckups(family.id),
 		listVaccinations(family.id),
@@ -273,6 +274,8 @@ export const load: PageServerLoad = async (event) => {
 			})),
 		uv: weather?.days[0]?.uvIndex ?? null,
 		alerts,
+		pollenSteps: family.pollenSteps.length ? family.pollenSteps : DEFAULT_POLLEN_STEPS,
+		heatSteps: family.heatSteps.length ? family.heatSteps : DEFAULT_HEAT_STEPS,
 		pollen: pollen && {
 			people: people
 				.filter((p) => p.pollenAllergies.length)

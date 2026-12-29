@@ -27,6 +27,7 @@ import { addSymptomFromForm, doctorText, removeSymptom, symptomLog } from '#lib/
 import { liveKey } from '#lib/live-topics.js';
 import { localTime } from '#lib/time.js';
 import { activeOn, doseSlots, pollenDays, regionsFor } from '#lib/health.js';
+import { hayfeverLevel } from '#lib/health-year.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
@@ -67,7 +68,27 @@ export const load: PageServerLoad = async (event) => {
 		};
 	});
 	const doseToday = doses.filter((d) => d.day === today);
+	// Heuschnupfen-Tagebuch (P20): die letzten Einträge je Person mit Allergie
+	const hayfever = Object.fromEntries(
+		people
+			.filter((p) => p.pollenAllergies.length && (member.role !== 'child' || p.id === member.id))
+			.map((p) => [
+				p.id,
+				log
+					.filter((e) => e.memberId === p.id && hayfeverLevel(e.text) !== null)
+					.slice(0, 7)
+					.map((e) => ({
+						level: hayfeverLevel(e.text)!,
+						day: new Intl.DateTimeFormat('de-DE', {
+							timeZone: family.timezone,
+							day: '2-digit',
+							month: '2-digit'
+						}).format(e.at)
+					}))
+			])
+	);
 	return {
+		hayfever,
 		today,
 		people: people.map((p) => ({ ...publicMember(p), pollenAllergies: p.pollenAllergies })),
 		medications: meds.map((m) => ({

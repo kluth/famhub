@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Vorsorge für alle, Zecken, Pollen- und Hitzetage',
+		text: 'Unter Gesundheit → Vorsorge & Jahreslauf erinnert FamHub an Zahnarzt, Check-up und Grippe-Impfung – für Erwachsene genauso wie für Kinder. Nach einem Zeckenstich sagt es nach 7, 14 und 28 Tagen Bescheid. An Pollen- und Hitzetagen zeigt das Tablet eure Schritte, Heuschnupfen haltet ihr mit einem Tipp fest, und den Gesundheitsbogen für die Klassenfahrt gibt es per Klick. Medikamente lassen sich als „Diskret“ markieren: Das Tablet zeigt dann nur 🩺 und die Uhrzeit.',
+		href: '/app/health/vorsorge'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Hausapotheke und „Darf wieder in die Schule?“',
 		text: 'Unter Gesundheit gibt es jetzt die Hausapotheke: was da ist, was bald abläuft und was nachgekauft werden muss. Medikamente können nur an bestimmten Tagen laufen (Läuse: Tag 1 und 9), und FamHub sagt aus dem Fieberprotokoll, ab wann ein Kind wieder hin darf – auch per Sprache.',
 		href: '/app/health/hausapotheke'

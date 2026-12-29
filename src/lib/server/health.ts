@@ -15,13 +15,17 @@ import {
 	noticeLog,
 	vaccinations,
 	type Family,
-	type Medication
+	type Medication,
+	type Device,
+	tickBites
 } from './db/schema.js';
 import { FormError, raw, str } from './validation.js';
 import { notify } from './notify.js';
 import { publish } from './events.js';
 import { todayFor } from './today.js';
 import { addDays } from '#lib/chores/schedule.js';
+import { getKioskMember } from './auth.js';
+import { sendYearNotices } from './health-year.js';
 import { parseDayPattern, patternEnd } from '#lib/pharmacy.js';
 import { isValidDate } from '#lib/special-days.js';
 import { hourIn, isNightHour, localTime, zonedToUtc } from '#lib/time.js';
@@ -45,7 +49,8 @@ import {
 	parsePollen,
 	parseTimes,
 	type ContactKind,
-	type PollenForecast
+	type PollenForecast,
+	maskDiscreet
 } from '#lib/health.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -186,6 +191,7 @@ export type MedicationInput = {
 	maxPerDay: number | null;
 	note: string | null;
 	days: number[];
+	discreet: boolean;
 };
 
 export async function parseMedicationForm(
@@ -245,7 +251,8 @@ export async function parseMedicationForm(
 		minHours,
 		maxPerDay,
 		note,
-		days: pattern
+		days: pattern,
+		discreet: form.get('discreet') === 'on'
 	};
 }
 
@@ -400,6 +407,16 @@ export async function dosesToday(family: Pick<Family, 'id' | 'timezone'>, now = 
 		doses,
 		slots: doseSlots(active, doses, today, localTime(now, family.timezone))
 	};
+}
+
+/** Fürs Tablet: diskrete Medikamente nur für die Person selbst oder Eltern lesbar (P20) */
+export async function kioskDoses(
+	family: Pick<Family, 'id' | 'timezone'>,
+	device: Device,
+	now = new Date()
+) {
+	const [d, viewer] = await Promise.all([dosesToday(family, now), getKioskMember(device)]);
+	return { ...d, ...maskDiscreet(d, viewer) };
 }
 
 // ── Vorsorge und Impfungen ────────────────────────────────────────────────────────────────────
@@ -712,7 +729,10 @@ export async function sendHealthNotices(now = new Date()) {
 			.where(
 				sql`exists (select 1 from ${medications} where ${medications.familyId} = ${families.id})
 					or exists (select 1 from ${members} where ${members.familyId} = ${families.id}
-						and ${members.role} = 'child' and ${members.birthday} is not null)
+						and ${members.birthday} is not null)
+					or exists (select 1 from ${tickBites} where ${tickBites.familyId} = ${families.id}
+						and ${tickBites.closed} = false)
+					or exists (select 1 from ${checkups} where ${checkups.familyId} = ${families.id})
 					or exists (select 1 from ${vaccinations} where ${vaccinations.familyId} = ${families.id}
 						and ${vaccinations.dueOn} is not null)`
 			);
@@ -728,6 +748,7 @@ export async function sendHealthNotices(now = new Date()) {
 				.where(eq(members.familyId, family.id));
 			await sendDoseReminders(family, people, now);
 			await sendCheckupReminders(family, people, now);
+			await sendYearNotices(family, now);
 		}
 	} catch (e) {
 		console.error('Gesundheits-Erinnerungen fehlgeschlagen', e);
