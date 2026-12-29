@@ -113,7 +113,8 @@
 		"src/lib/device-profile.ts",
 		"src/lib/local-url.ts",
 		"src/lib/csrf.ts",
-		"src/lib/feast.ts"
+		"src/lib/feast.ts",
+		"src/lib/candles.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

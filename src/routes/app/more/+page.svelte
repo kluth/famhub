@@ -4,6 +4,7 @@
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Ticket from '@lucide/svelte/icons/ticket';
+	import Megaphone from '@lucide/svelte/icons/megaphone';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import School from '@lucide/svelte/icons/school';
@@ -294,6 +295,13 @@
 					icon: Trophy,
 					hint: 'Vereine und Kurse mit Block-Ende, Mensa-Guthaben, Üben fürs Instrument',
 					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
+				},
+				{
+					href: '/app/durchsage',
+					label: 'Durchsage',
+					icon: Megaphone,
+					hint: '„Essen ist fertig!“ vom Handy aufs Tablet, Gong, Kerzen-Wächter',
+					keys: 'durchsage ansage gong rufen essen fertig kerzen advent waechter'
 				},
 				{
 					href: '/app/feste',

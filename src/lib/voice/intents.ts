@@ -1579,6 +1579,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	}
 	if (has('regel', 'regeln', 'familienregeln', 'familienregel', 'regelbuch') && !has('neue'))
 		return result({ kind: 'rules', topic: guessTopic(all.map((t) => t.raw).join(' ')) });
+	// Kerzen-Wächter: „Kerzen an“, „Die Kerzen sind aus“ (an/aus sind sonst Füllwörter)
+	if (has('kerze', 'kerzen', 'kerzenwaechter', 'teelicht', 'teelichter', 'adventskranz')) {
+		if (has('aus', 'ausgemacht', 'ausgepustet', 'ausgeblasen', 'geloescht', 'abschalten'))
+			return result({ kind: 'command', id: 'candles.off', args: [] });
+		if (
+			has('an', 'angezuendet', 'anzuenden', 'brennen', 'brennt', 'einschalten') &&
+			!has('noch', 'ob')
+		)
+			return result({ kind: 'command', id: 'candles.on', args: [] });
+	}
 	if (has('tuerchen', 'adventskalender')) return result({ kind: 'advent' });
 	if (has('schatzsuche')) return result({ kind: 'hunt' });
 	if (has('wichtel', 'wichteln', 'gewichtelt', 'wichtelpartner'))

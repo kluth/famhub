@@ -184,6 +184,60 @@
 			return null;
 		}
 	}
+	/** Durchsage vom Handy (DZ-17): einmal je Tablet abspielen, auch nach Neuladen nicht doppelt */
+	const ANNOUNCED_KEY = 'famhub.announced';
+	let announcement = $state<{ id: string; text: string; from: string } | null>(null);
+	let announceTimer: ReturnType<typeof setTimeout> | null = null;
+	function playedAnnouncements(): string[] {
+		try {
+			const v: unknown = JSON.parse(localStorage.getItem(ANNOUNCED_KEY) ?? '[]');
+			return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+		} catch {
+			return [];
+		}
+	}
+	function gong() {
+		try {
+			const ctx = new AudioContext();
+			[659, 523].forEach((f, i) => {
+				const o = ctx.createOscillator();
+				const g = ctx.createGain();
+				o.frequency.value = f;
+				g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.45);
+				g.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + i * 0.45 + 0.02);
+				g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.45 + 0.9);
+				o.connect(g).connect(ctx.destination);
+				o.start(ctx.currentTime + i * 0.45);
+				o.stop(ctx.currentTime + i * 0.45 + 1);
+			});
+			setTimeout(() => void ctx.close(), 2000);
+		} catch {
+			// Kein Ton möglich: dann nur anzeigen
+		}
+	}
+	$effect(() => {
+		const list = data.announcements;
+		const played = playedAnnouncements();
+		const next = list.find((a) => !played.includes(a.id));
+		if (!next) return;
+		localStorage.setItem(ANNOUNCED_KEY, JSON.stringify([...played, next.id].slice(-20)));
+		announcement = { id: next.id, text: next.text || '🔔 Gong', from: next.from };
+		wake();
+		if (next.gong) gong();
+		if (next.text && voiceControl && !data.deviceProfile.night) {
+			const say = `Durchsage von ${next.from}: ${next.text}`;
+			setTimeout(() => void voiceControl?.announce(say), next.gong ? 1400 : 0);
+		}
+		if (announceTimer) clearTimeout(announceTimer);
+		announceTimer = setTimeout(() => (announcement = null), 60_000);
+	});
+	async function candlesOut() {
+		await fetch('/kiosk/candles', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ on: false })
+		}).catch(() => {});
+	}
 	let pinFor = $state<string | null>(null);
 	/** Anmelden per Bestätigung auf dem Handy */
 	let phoneFor = $state<string | null>(null);
@@ -1147,6 +1201,17 @@
 									{/if}
 								</span>
 							{/if}
+							{#if data.candlesSince}
+								<button
+									type="button"
+									class="inline-flex items-center gap-1.5 rounded-full bg-tile-orange/25 px-3 py-0.5 text-base"
+									onclick={candlesOut}
+									data-testid="kiosk-candles"
+								>
+									🕯️ Kerzen seit {data.candlesSince} ·
+									<span class="font-bold underline">sind aus</span>
+								</button>
+							{/if}
 							{#if onLocal}
 								<span
 									class="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-0.5 text-base"
@@ -1384,6 +1449,20 @@
 			</footer>
 		</div>
 	</div>
+
+	{#if announcement}
+		<div
+			class="fixed inset-x-0 top-24 z-50 mx-auto w-fit max-w-3xl rounded-card border-2 border-accent bg-raised px-10 py-6 text-center shadow-2xl shadow-black/50"
+			role="status"
+			data-testid="kiosk-announcement"
+		>
+			<p class="text-lg text-muted">📣 Durchsage von {announcement.from}</p>
+			<p class="mt-1 text-5xl font-bold">{announcement.text}</p>
+			<button type="button" class="mt-4 btn-secondary" onclick={() => (announcement = null)}>
+				OK
+			</button>
+		</div>
+	{/if}
 
 	{#if saver}
 		<Screensaver

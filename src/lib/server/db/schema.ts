@@ -88,6 +88,9 @@ export const families = pgTable('families', {
 	voiceWakeWord: text('voice_wake_word').notNull().default('hallo tablet'),
 	/** Lokale Ausweichadresse im Heimnetz (P14), z. B. http://192.168.1.10:3000 */
 	localUrl: text('local_url'),
+	/** Kerzen-Wächter (DZ-08): seit wann Kerzen brennen, letzte Nachfrage */
+	candlesSince: tstz('candles_since'),
+	candlesNagAt: tstz('candles_nag_at'),
 	/** Spracherkennung: server (Whisper-Dienst) oder elevenlabs */
 	voiceStt: text('voice_stt').notNull().default('server'),
 	/** Sprachausgabe: server (Piper im Whisper-Dienst), elevenlabs oder tablet */

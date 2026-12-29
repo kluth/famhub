@@ -280,6 +280,20 @@ export const COMMANDS = [
 
 	// --- Pinnwand -----------------------------------------------------------------------
 	{
+		id: 'candles.on',
+		area: 'Zuhause',
+		label: 'Kerzen-Wächter an',
+		example: 'Kerzen angezündet',
+		phrases: ['kerzen angezuendet', 'kerzen brennen', 'kerzenwaechter einschalten']
+	},
+	{
+		id: 'candles.off',
+		area: 'Zuhause',
+		label: 'Kerzen-Wächter aus',
+		example: 'Kerzen ausgemacht',
+		phrases: ['kerzen ausgemacht', 'kerzen ausgepustet', 'kerzenwaechter abschalten']
+	},
+	{
 		id: 'board.post',
 		area: 'Pinnwand',
 		label: 'Nachricht an die Pinnwand',

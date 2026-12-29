@@ -6,6 +6,7 @@
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
 import { voiceCommandSettings, type Family, type Member } from '../db/schema.js';
+import { setCandles } from '../candles.js';
 import { FormError } from '../validation.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import type { ChangeUndo } from '#lib/changes.js';
@@ -398,6 +399,16 @@ async function execute(
 			return reply(`Ich sage ${name} leise Bescheid. 🌙`, { quiet: true });
 		}
 
+		case 'candles.on': {
+			await setCandles(family.id, true);
+			return reply(
+				'Okay, ich passe auf. Sehe ich zehn Minuten niemanden, frage ich nach den Kerzen.'
+			);
+		}
+		case 'candles.off': {
+			await setCandles(family.id, false);
+			return reply('Danke! Kerzen-Wächter ist aus.');
+		}
 		case 'board.post': {
 			const author = speaker ?? ctx.activeMember;
 			if (!author) return reply('Von wem ist die Nachricht? Sag bitte deinen Namen dazu.');

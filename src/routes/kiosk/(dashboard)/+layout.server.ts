@@ -25,6 +25,7 @@ import { eventsForDays } from '#lib/server/calendar.js';
 import { kioskViewer } from '#lib/server/secrets.js';
 import { companyMode } from '#lib/server/company.js';
 import { localTime } from '#lib/time.js';
+import { announcementsFor } from '#lib/server/announce.js';
 import { allowsMember, effectiveProfile, normalizeProfile } from '#lib/device-profile.js';
 
 export const load: LayoutServerLoad = async (event) => {
@@ -42,7 +43,8 @@ export const load: LayoutServerLoad = async (event) => {
 		liveKey('health'),
 		liveKey('together'),
 		liveKey('morning'),
-		liveKey('presence')
+		liveKey('presence'),
+		liveKey('announce')
 	);
 	const today = todayFor(family);
 	const [
@@ -127,6 +129,14 @@ export const load: LayoutServerLoad = async (event) => {
 		connections,
 		/** Lokale Ausweichadresse (P14) */
 		localUrl: family.localUrl,
+		announcements: announcementsFor(family.id, device.id).map((a) => ({
+			id: a.id,
+			text: a.text,
+			from: a.from,
+			gong: a.gong,
+			at: a.at
+		})),
+		candlesSince: family.candlesSince ? localTime(family.candlesSince, family.timezone) : null,
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
 		activeMemberId: stillActive && activeMember ? activeMember.id : null,

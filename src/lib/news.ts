@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Durchsage und Kerzen-Wächter',
+		text: '„Essen ist fertig!“ vom Handy aufs Tablet – mit Gong. Und sagt „Kerzen an“: Ist länger niemand im Raum, fragt FamHub nach.',
+		href: '/app/durchsage'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Festmenü mit Garplan',
 		text: 'Plant beim Fest die Gänge: FamHub warnt, wenn ein Gericht für jemanden am Tisch nicht passt, rechnet aus, wann was in den Ofen muss, und erinnert an Vorbestellungen beim Metzger oder Bäcker.',
 		href: '/app/feste'

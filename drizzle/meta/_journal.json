@@ -694,6 +694,13 @@
       "when": 1798571266722,
       "tag": "0098_festmenue",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798572915923,
+      "tag": "0099_kerzen",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,7 @@ import { pruneTimers, pushMissedTimers } from './timers.js';
 import { expireGuests } from './guests.js';
 import { pruneTrash } from './calendar.js';
 import { releaseHeldNotices } from './notify-budget.js';
+import { candleTick } from './candles.js';
 import { sendToUsers } from './push/index.js';
 
 const HOUR = 60 * 60 * 1000;
@@ -89,6 +90,7 @@ export function startMaintenance() {
 	minuteTimer = setInterval(() => {
 		pushMissedTimers().catch((e) => console.error('Timer-Prüfung fehlgeschlagen', e));
 		releaseScheduledPosts().catch((e) => console.error('Pinnwand fehlgeschlagen', e));
+		candleTick().catch((e) => console.error('Kerzen-Wächter fehlgeschlagen', e));
 		releaseHeldNotices((userId, n) => sendToUsers([userId], n)).catch((e) =>
 			console.error('Ruhezeit-Zusammenfassung fehlgeschlagen', e)
 		);

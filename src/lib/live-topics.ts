@@ -32,7 +32,9 @@ export const LIVE_TOPICS = [
 	/** Haushaltsbuch: Ausgaben, Rechnungen, Geräte */
 	'money',
 	/** Lern-Übungen am Tablet */
-	'learn'
+	'learn',
+	/** Durchsage vom Handy aufs Tablet */
+	'announce'
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
