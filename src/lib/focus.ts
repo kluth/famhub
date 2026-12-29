@@ -4,6 +4,7 @@
  * Termin, abends die Mülltonne, wer gleich abholt, der Geburtstag heute …
  */
 import { sleepsUntilBack } from './escort.js';
+import { selfcareContact, selfcareStep, selfcareTitle, type Selfcare } from './selfcare.js';
 import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
 import { isUnusual, schoolDayText, type SchoolDay } from './school.js';
@@ -116,6 +117,8 @@ export type FocusInput = {
 	away?: { memberId: string; reason: string; toDay: string; note: string | null }[];
 	/** Rückkehrtag nach „Wir sind verreist“: was lief und was ansteht */
 	welcome?: string[] | null;
+	/** Alle Eltern krank: Kinder-Selbstständig-Modus */
+	selfcare?: Selfcare | null;
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -455,7 +458,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...healthItems(input, nowMin),
 		...familyItems(input, nowMin),
 		...awayItems(input),
-		...welcomeItems(input)
+		...welcomeItems(input),
+		...selfcareItems(input, nowMin)
 	);
 
 	return items
@@ -821,6 +825,26 @@ export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] }
 }
 
 /** Wer ist unterwegs und wann wieder da? Kinder zählen die Nächte. */
+/** Kinder-Selbstständig-Modus (P16): ganz oben, Schritt je Tageszeit und Notfall-Kontakt */
+function selfcareItems(input: FocusInput, nowMin: number): FocusItem[] {
+	const s = input.selfcare;
+	if (!s) return [];
+	const meal = s.meal ?? (input.meal ? input.meal.title : null);
+	return [
+		{
+			key: 'selfcare',
+			score: 80,
+			tone: 'warn',
+			icon: '🤒',
+			eyebrow: selfcareContact(s.contact),
+			title: selfcareTitle(s.parents),
+			detail: selfcareStep(nowMin, meal),
+			memberIds: [],
+			href: null
+		}
+	];
+}
+
 /** Willkommen zurück (P16): am Rückkehrtag ganz oben, solange der Tag läuft */
 function welcomeItems(input: FocusInput): FocusItem[] {
 	if (!input.welcome) return [];

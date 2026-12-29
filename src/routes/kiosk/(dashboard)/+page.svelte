@@ -358,7 +358,8 @@
 		memory: data.memory,
 		packRules: data.packRules,
 		away: data.awayAdults,
-		welcome: data.trip.welcome
+		welcome: data.trip.welcome,
+		selfcare: data.selfcare
 	});
 	/** Das Wichtigste gerade – groß in der Mitte, dahinter bis zu drei weitere */
 	const focusedAll = $derived(focus(personalize(focusInput, view)));

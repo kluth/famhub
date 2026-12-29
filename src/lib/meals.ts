@@ -117,3 +117,20 @@ export function nextMeal<T extends { slot: MealSlot }>(list: T[], slot: MealSlot
 	}
 	return null;
 }
+
+/** Wer unterwegs oder im Urlaub ist, isst nicht mit (P16); krank zu Hause isst mit */
+export const NOT_EATING = new Set(['away', 'vacation']);
+
+/** Wie viele essen an `day` mit? */
+export function eatersOn(
+	memberIds: string[],
+	absences: { memberId: string; fromDay: string; toDay: string; reason: string }[],
+	day: string
+): number {
+	return memberIds.filter(
+		(id) =>
+			!absences.some(
+				(a) => a.memberId === id && NOT_EATING.has(a.reason) && a.fromDay <= day && day <= a.toDay
+			)
+	).length;
+}

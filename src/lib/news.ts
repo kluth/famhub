@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Alle krank? Das Tablet hilft den Kindern',
+		text: 'Liegen Mama und Papa beide krank im Bett, führt das Tablet die Kinder durch den Tag – Frühstück, Mittagessen, leise spielen, früh ins Bett – und zeigt, wen sie im Notfall anrufen. Außerdem rechnet „Zutaten auf die Liste“ im Essensplan jetzt mit den Essern des Tages: Wer unterwegs ist, isst nicht mit.',
+		href: '/app/meals'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Kita zu? Mehrere auf einmal fragen',
 		text: 'Unter Mehr → Notfall-Betreuung fragt ihr Oma, Tante und Nachbarn gleichzeitig – jede Person bekommt ihren eigenen Link, per WhatsApp mit fertigem Text. Die erste Zusage gewinnt, alle anderen sehen „schon geregelt“, und ihr bekommt sofort Bescheid.',
 		href: '/app/notfall'

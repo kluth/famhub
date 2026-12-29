@@ -242,7 +242,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - Notfall-Betreuung: Anfrage parallel an mehrere, erste Zusage gewinnt (FM-14).
 - Kinder-Selbstständig-Modus, wenn beide Eltern krank sind (FM-13); kindgerecht „Wo ist Mama?“ mit Countdown (FM-09).
 
-> Stand: Abwesenheit und Krankheit für Erwachsene mit Vertretung, offenen Bring-/Abhol-Slots, umgeleiteten Mitteilungen, Abendbericht und „Wo ist Mama?“ mit Countdown umgesetzt (SPEC Punkt 66). Übergabe-Briefing für Oma/Babysitter und Haussitter-Link mit Foto-Abhaken folgten (SPEC Punkt 67), dann „Wir sind verreist“ mit geschütztem Tablet, Rückkehr-Korb und Willkommen-zurück-Briefing (SPEC Punkt 68; Push wird für Aufgaben und Müll stumm geschaltet statt gebündelt). Notfall-Betreuung mit paralleler Anfrage und „erste Zusage gewinnt“ ist da (SPEC Punkt 69). Portionen im Essensplan richten sich noch nicht nach Abwesenden.
+> Stand: Abwesenheit und Krankheit für Erwachsene mit Vertretung, offenen Bring-/Abhol-Slots, umgeleiteten Mitteilungen, Abendbericht und „Wo ist Mama?“ mit Countdown umgesetzt (SPEC Punkt 66). Übergabe-Briefing für Oma/Babysitter und Haussitter-Link mit Foto-Abhaken folgten (SPEC Punkt 67), dann „Wir sind verreist“ mit geschütztem Tablet, Rückkehr-Korb und Willkommen-zurück-Briefing (SPEC Punkt 68; Push wird für Aufgaben und Müll stumm geschaltet statt gebündelt). Notfall-Betreuung mit paralleler Anfrage und „erste Zusage gewinnt“ ist da (SPEC Punkt 69). Kinder-Selbstständig-Modus, wenn alle Eltern krank sind, und Zutaten nach Essern des Tages folgten (SPEC Punkt 70).
 
 ### P17 · Geheimnisse und Kinderglaube ★★★
 

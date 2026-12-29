@@ -703,3 +703,23 @@ describe('Fokus: Willkommen zurück (P16)', () => {
 		expect(keys(input('10:00', { welcome: null }))).not.toContain('welcome');
 	});
 });
+
+describe('Fokus: Kinder-Selbstständig-Modus (P16)', () => {
+	it('steht ganz oben, mit Schritt je Tageszeit und Notfall-Kontakt', () => {
+		const selfcare = {
+			parents: ['Mama', 'Papa'],
+			meal: null,
+			contact: { name: 'Oma', phone: '0171 1' }
+		};
+		const [top] = focusItems(
+			input('12:00', { selfcare, meal: { slot: 'lunch', title: 'Nudeln', icon: '🍝' } })
+		);
+		expect(top).toMatchObject({
+			key: 'selfcare',
+			eyebrow: 'Im Notfall: Oma (0171 1) oder 112',
+			title: 'Mama und Papa sind krank – heute helft ihr mit!',
+			detail: 'Mittagessen: Nudeln. Fragt, ob jemand Tee oder Wasser braucht.'
+		});
+		expect(keys(input('12:00', { selfcare: null }))).not.toContain('selfcare');
+	});
+});

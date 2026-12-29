@@ -1,9 +1,12 @@
 /** Essensplan und Lieblingsgerichte einer Familie. */
 import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { dishes, meals, type Member } from './db/schema.js';
+import { dishes, meals, members, type Member } from './db/schema.js';
+import { listAbsences } from './escort.js';
 import { publish } from './events.js';
-import { addItem } from './shopping.js';
+import { addItem, addRecipeItems } from './shopping.js';
+import { dishIngredients } from '#lib/recipes/dish.js';
+import { shoppingQuantity } from '#lib/recipes/quantity.js';
 import { FormError, raw, str } from './validation.js';
 import { isValidDate } from '#lib/special-days.js';
 import {
@@ -12,6 +15,7 @@ import {
 	MAX_MEAL_TITLE,
 	MEAL_ICONS,
 	MEAL_SLOTS,
+	eatersOn,
 	guessMealIcon,
 	parseIngredients,
 	type MealSlot
@@ -203,14 +207,47 @@ export async function addIngredientsToList(opts: {
 }) {
 	const planned = await listMeals(opts.familyId, opts.from, opts.to);
 	const dishIds = [...new Set(planned.map((m) => m.dishId).filter((id): id is string => !!id))];
-	const linked = dishIds.length
-		? await db
-				.select({ ingredients: dishes.ingredients })
-				.from(dishes)
-				.where(and(eq(dishes.familyId, opts.familyId), inArray(dishes.id, dishIds)))
-		: [];
-	const ingredients = parseIngredients(linked.flatMap((d) => d.ingredients).join('\n'));
-	if (ingredients.length === 0) {
+	const [linked, people, away] = await Promise.all([
+		dishIds.length
+			? db
+					.select({ id: dishes.id, ingredients: dishes.ingredients, servings: dishes.servings })
+					.from(dishes)
+					.where(and(eq(dishes.familyId, opts.familyId), inArray(dishes.id, dishIds)))
+			: [],
+		db
+			.select({ id: members.id })
+			.from(members)
+			.where(and(eq(members.familyId, opts.familyId), inArray(members.role, ['parent', 'child']))),
+		listAbsences(opts.familyId, opts.from, opts.to)
+	]);
+	const memberIds = people.map((p) => p.id);
+	// Gerichte mit Portionsangabe: je Mahlzeit auf die Esser des Tages umrechnen (P16),
+	// ohne Angabe wie bisher einmal je Gericht
+	const scaled: { name: string; quantity: string | null }[] = [];
+	const plain = new Set<string>();
+	for (const meal of planned) {
+		const dish = linked.find((d) => d.id === meal.dishId);
+		if (!dish?.ingredients.length) continue;
+		if (!dish.servings) {
+			plain.add(dish.id);
+			continue;
+		}
+		const eaters = eatersOn(memberIds, away, meal.date);
+		if (eaters === 0) continue;
+		scaled.push(
+			...dishIngredients(dish.ingredients, dish.servings, eaters).map((i) => ({
+				name: i.name,
+				quantity: shoppingQuantity(i)
+			}))
+		);
+	}
+	const ingredients = parseIngredients(
+		linked
+			.filter((d) => plain.has(d.id))
+			.flatMap((d) => d.ingredients)
+			.join('\n')
+	);
+	if (ingredients.length === 0 && scaled.length === 0) {
 		throw new FormError(
 			'Für diese Tage sind keine Zutaten hinterlegt. Trag sie bei den Lieblingsgerichten ein.'
 		);
@@ -219,6 +256,16 @@ export async function addIngredientsToList(opts: {
 	for (const input of ingredients) {
 		const { merged } = await addItem({ ...opts, input });
 		if (!merged) added++;
+	}
+	if (scaled.length) {
+		const result = await addRecipeItems({
+			familyId: opts.familyId,
+			listId: opts.listId,
+			items: scaled,
+			memberId: opts.memberId
+		});
+		added += result.added;
+		return { added, total: ingredients.length + result.added + result.merged };
 	}
 	return { added, total: ingredients.length };
 }

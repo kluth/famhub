@@ -75,6 +75,25 @@ import {
 	weekendTip
 } from '#lib/server/together.js';
 
+/** Kinder-Selbstständig-Modus (P16): nur, wenn alle Eltern heute krank eingetragen sind */
+async function selfcareFor(
+	familyId: string,
+	people: { id: string; role: string; displayName: string }[],
+	away: { memberId: string; reason: string }[]
+) {
+	const parents = people.filter((p) => p.role === 'parent');
+	const sick = (id: string) => away.some((a) => a.memberId === id && a.reason === 'sick');
+	if (!parents.length || !parents.every((p) => sick(p.id))) return null;
+	const contacts = await listContacts(familyId);
+	const helper =
+		contacts.find((c) => c.kind === 'family') ?? contacts.find((c) => c.kind !== 'doctor');
+	return {
+		parents: parents.map((p) => p.displayName),
+		meal: null,
+		contact: helper ? { name: helper.name, phone: helper.phone } : null
+	};
+}
+
 export const load: PageServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
 	event.depends(liveKey('posts'), liveKey('family'), liveKey('chores'), liveKey('calendar'));
@@ -170,6 +189,7 @@ export const load: PageServerLoad = async (event) => {
 	const urgent = pantry.soon.filter((i) => daysLeft(i.expiresOn, today) <= PANTRY_SOON_DAYS);
 	const recipe = pantry.recipes.find((r) => r.uses.some((u) => urgent.some((i) => i.name === u)));
 	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
+	const adultsAway = await awayAdults(family.id, today);
 	// Wer holt heute wen ab? (Kinder fragen das gern)
 	const pickupsToday = plan.length
 		? escortDay(
@@ -341,12 +361,14 @@ export const load: PageServerLoad = async (event) => {
 		/** Abendroutine: Kinder, deren Zeit vor dem Schlafengehen gerade läuft */
 		evening,
 		/** Erwachsene unterwegs (P16): Countdown für die Kinder */
-		awayAdults: (await awayAdults(family.id, today)).map(({ memberId, reason, toDay, note }) => ({
+		awayAdults: adultsAway.map(({ memberId, reason, toDay, note }) => ({
 			memberId,
 			reason,
 			toDay,
 			note
 		})),
+		/** Alle Eltern krank (P16): Kinder-Selbstständig-Modus mit Notfall-Kontakt */
+		selfcare: await selfcareFor(family.id, people, adultsAway),
 		/** Stichwort-Regeln der Mitbringliste – für „Gleich: Schwimmkurs · Denk an Badesachen“ */
 		packRules: (await listPackRules(family.id))
 			.filter((r) => r.keyword)

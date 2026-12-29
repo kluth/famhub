@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { currentSlot, guessMealIcon, nextMeal, parseIngredients, planWeek } from './meals';
+import {
+	currentSlot,
+	eatersOn,
+	guessMealIcon,
+	nextMeal,
+	parseIngredients,
+	planWeek
+} from './meals';
 
 describe('guessMealIcon', () => {
 	it('erkennt typische Gerichte', () => {
@@ -54,5 +61,23 @@ describe('nextMeal', () => {
 		expect(nextMeal([dinner], 'lunch')).toBe(dinner);
 		expect(nextMeal([lunch, dinner], 'dinner')).toBe(dinner);
 		expect(nextMeal([lunch], 'dinner')).toBeNull();
+	});
+});
+
+describe('Esser je Tag (P16)', () => {
+	const away = [
+		{ memberId: 'mama', fromDay: '2027-03-01', toDay: '2027-03-03', reason: 'away' },
+		{ memberId: 'lina', fromDay: '2027-03-02', toDay: '2027-03-02', reason: 'sick' },
+		{ memberId: 'ben', fromDay: '2027-03-03', toDay: '2027-03-04', reason: 'vacation' }
+	];
+	const all = ['mama', 'papa', 'lina', 'ben'];
+
+	it('Unterwegs und Urlaub essen nicht mit, krank zu Hause schon', () => {
+		expect(eatersOn(all, away, '2027-02-28')).toBe(4);
+		expect(eatersOn(all, away, '2027-03-01')).toBe(3);
+		expect(eatersOn(all, away, '2027-03-02')).toBe(3);
+		expect(eatersOn(all, away, '2027-03-03')).toBe(2);
+		expect(eatersOn(all, away, '2027-03-04')).toBe(3);
+		expect(eatersOn(all, away, '2027-03-05')).toBe(4);
 	});
 });
