@@ -10,6 +10,7 @@
 	import FormError from '#lib/components/FormError.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { POLLEN_TYPES, levelWord, pollenLabel, pollenRegionName, uvWord } from '#lib/health.js';
+	import { TREATMENT_TEMPLATES, type TreatmentTemplate } from '#lib/pharmacy.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -18,8 +19,10 @@
 	let asNeeded = $state(false);
 
 	type Med = (typeof data.medications)[number];
-	const running = $derived(data.medications.filter((m) => m.active || m.future));
-	const ended = $derived(data.medications.filter((m) => !m.active && !m.future));
+	const running = $derived(data.medications.filter((m) => m.active || m.future || m.inRange));
+	const ended = $derived(data.medications.filter((m) => !m.active && !m.future && !m.inRange));
+	/** Vorlage fürs neue Medikament (Läuse, Wurmkur, …) */
+	let tpl = $state<TreatmentTemplate | null>(null);
 
 	function nameOf(id: string | null) {
 		return data.people.find((p) => p.id === id)?.displayName ?? '–';
@@ -275,8 +278,27 @@
 			>
 				<Plus class="size-4" aria-hidden="true" />Medikament eintragen
 			</summary>
-			<div class="px-4 pb-4">
-				{@render medForm(null)}
+			<div class="space-y-3 px-4 pb-4">
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Vorlage">
+					{#each TREATMENT_TEMPLATES as t (t.key)}
+						<button
+							type="button"
+							class="btn-secondary min-h-10 px-3 text-sm"
+							aria-pressed={tpl?.key === t.key}
+							onclick={() => (tpl = tpl?.key === t.key ? null : t)}
+						>
+							{t.label}
+						</button>
+					{/each}
+				</div>
+				{#if tpl}
+					<p class="text-sm text-muted">
+						Vorlage – was wirklich gilt, steht auf dem Beipackzettel oder sagt eure Ärztin.
+					</p>
+				{/if}
+				{#key tpl}
+					{@render medForm(null)}
+				{/key}
 			</div>
 		</details>
 	{/if}
@@ -291,6 +313,11 @@
 				<p class="text-sm text-muted">
 					{nameOf(m.memberId)} · {m.asNeeded ? 'bei Bedarf' : m.times.join(', ')} · {period(m)}
 				</p>
+				{#if m.pattern}
+					<p class="text-sm" data-testid="med-pattern">
+						📅 Behandlungstage {m.pattern}{m.inRange && !m.active ? ' · heute Pause' : ''}
+					</p>
+				{/if}
 				{#if m.note}<p class="text-sm">{m.note}</p>{/if}
 			</div>
 			{#if isParent}
@@ -352,7 +379,7 @@
 				name="name"
 				required
 				maxlength="60"
-				defaultValue={m?.name ?? ''}
+				defaultValue={m?.name ?? tpl?.name ?? ''}
 				enterkeyhint="next"
 			/>
 		</div>
@@ -376,7 +403,7 @@
 				placeholder="z. B. 8:00, 13:00, 20:00"
 				enterkeyhint="next"
 				aria-describedby="med-times-hint-{m?.id ?? 'new'}"
-				defaultValue={m?.times.join(', ') ?? ''}
+				defaultValue={m?.times.join(', ') ?? tpl?.times ?? ''}
 				disabled={m ? m.asNeeded : asNeeded}
 				aria-invalid={(at === medKey(m) && form?.field === 'times') || undefined}
 			/>
@@ -447,6 +474,26 @@
 			/>
 			{#if at === medKey(m)}<FieldError {form} name="endOn" />{/if}
 		</div>
+		{#if !m?.asNeeded}
+			<div>
+				<label class="label" for="med-pattern-{m?.id ?? 'new'}">
+					Nur an diesen Tagen (optional)
+				</label>
+				<input
+					class="input"
+					id="med-pattern-{m?.id ?? 'new'}"
+					name="pattern"
+					placeholder="z. B. 1, 8–10"
+					defaultValue={m?.pattern ?? tpl?.pattern ?? ''}
+					aria-describedby="med-pattern-hint-{m?.id ?? 'new'}"
+					aria-invalid={(at === medKey(m) && form?.field === 'pattern') || undefined}
+				/>
+				<p class="mt-1 text-sm text-muted" id="med-pattern-hint-{m?.id ?? 'new'}">
+					Tag 1 ist der Starttag. Leer: jeden Tag.
+				</p>
+				{#if at === medKey(m)}<FieldError {form} name="pattern" />{/if}
+			</div>
+		{/if}
 		{#if !m}
 			<div>
 				<label class="label" for="med-days-new">…oder so viele Tage</label>
@@ -470,11 +517,11 @@
 				name="note"
 				maxlength="200"
 				placeholder="z. B. nach dem Essen, im Kühlschrank"
-				defaultValue={m?.note ?? ''}
+				defaultValue={m?.note ?? tpl?.note ?? ''}
 			/>
 		</div>
 		{#if at === medKey(m) && form && 'error' in form}
-			<div class="sm:col-span-2"><FormError {form} fields={['times', 'endOn']} /></div>
+			<div class="sm:col-span-2"><FormError {form} fields={['times', 'endOn', 'pattern']} /></div>
 		{/if}
 		<div class="sm:col-span-2">
 			<button class="btn-primary w-full sm:w-auto">{m ? 'Speichern' : 'Eintragen'}</button>
@@ -502,6 +549,17 @@
 		<p class="px-4 pb-4 text-sm text-muted">Noch keine Kinder angelegt.</p>
 	{/if}
 </section>
+
+<a href="/app/health/hausapotheke" class="flex items-center gap-3 card">
+	<span class="text-2xl" aria-hidden="true">🧰</span>
+	<span class="grow">
+		<span class="block font-bold">Hausapotheke</span>
+		<span class="text-sm text-muted">
+			Bestand und Ablauf, „Darf wieder in die Schule?“, Notdienst
+		</span>
+	</span>
+	<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+</a>
 
 <a href="/app/health/babysitter" class="flex items-center gap-3 card">
 	<span class="text-2xl" aria-hidden="true">🧸</span>

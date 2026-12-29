@@ -294,6 +294,8 @@ _Stand:_ Nachweis-Stufen, Teilpunkte, Belohnungs-Grenzen, Gutscheine in der Übe
 - **Angehörige pflegen**: Bereich für Oma mit Fahrdienst, Medikamentenplan, Pflegekassen-Fristen, Pflegetagebuch (JA-07).
 - Haustier als eigene Mitgliedsart (Futter, Gassi, Impfungen, Tierarzt, Tiersitter); Ansage nur bei Menschen (JA-06, DZ-21).
 
+_Stand:_ P20a umgesetzt – Hausapotheke (Bestand, Ablauf, Anbruch, Nachkaufen, Notdienst 116117), Behandlungspläne mit Tagesmuster und Vorlagen, „Darf … wieder in die Schule?“ mit einstellbaren Regeln, beides auch per Sprache.
+
 ### P21 · Schule und Klassenchat ★★
 
 - **Teilen-Ziel „auswerten“** für Chat-Text und Bilder → Termin, Mitbringsel, Geld, Abholänderung (AS-06).

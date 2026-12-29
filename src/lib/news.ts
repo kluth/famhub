@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Hausapotheke und „Darf wieder in die Schule?“',
+		text: 'Unter Gesundheit gibt es jetzt die Hausapotheke: was da ist, was bald abläuft und was nachgekauft werden muss. Medikamente können nur an bestimmten Tagen laufen (Läuse: Tag 1 und 9), und FamHub sagt aus dem Fieberprotokoll, ab wann ein Kind wieder hin darf – auch per Sprache.',
+		href: '/app/health/hausapotheke'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Für die Kleinen: Vorlesen, Sparziel, Sprachruhe und Medienzeit',
 		text: 'Für Kinder, die noch nicht lesen, sagt das Tablet laut, was sie antippen, und auf „🔊 Was kommt jetzt?“ die nächste Aufgabe. Ist eine Belohnung zu teuer, wird sie zum Sparziel mit Balken. Wer an der Ampel bis Grün wartet, bekommt Sterne. Ein volles Familien-Glas tragt ihr gleich als Ausflug ein. Ab der Schlafenszeit gibt es für Kinder nur noch eine Geschichte, und das Medienzeit-Konto mit Sanduhr könnt ihr bei Belohnungen einschalten.',
 		href: '/app/chores/rewards#medienzeit'

@@ -3,6 +3,7 @@
  * Medikamente und die Nummern für den Babysitter.
  */
 import { addDays } from './chores/schedule.js';
+import { treatmentDay } from './pharmacy.js';
 
 // ── Pollen (DWD Pollenflug-Gefahrenindex) ────────────────────────────────────────────────────
 
@@ -384,13 +385,16 @@ export type MedicationLike = {
 	startOn: string;
 	endOn: string | null;
 	asNeeded: boolean;
+	/** Behandlungstage (1 = Starttag), leer: jeden Tag (P20) */
+	days?: number[];
 };
 
 export type DoseLike = { medicationId: string; day: string; time: string; givenAt: Date | string };
 
 /** Läuft die Einnahme an diesem Tag? */
 export function activeOn(m: MedicationLike, day: string): boolean {
-	return m.startOn <= day && (!m.endOn || m.endOn >= day);
+	if (!(m.startOn <= day && (!m.endOn || m.endOn >= day))) return false;
+	return !m.days?.length || m.days.includes(treatmentDay(m.startOn, day));
 }
 
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));

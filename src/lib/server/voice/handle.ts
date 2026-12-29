@@ -98,6 +98,8 @@ import { fillPicnicCart, getPicnicAccount, picnicMatches, type PicnicPick } from
 import { basketView } from '../picnic-basket.js';
 import { basketAnswer } from '#lib/picnic-basket.js';
 import { setChecked } from '../shopping.js';
+import { backToSchoolFor, listCabinet } from '../pharmacy.js';
+import { cabinetAnswer, backAnswer } from '#lib/pharmacy.js';
 import {
 	deadlinesAnswer,
 	departuresAnswer,
@@ -189,18 +191,20 @@ function beliefsOf(ctx: Ctx): string | null {
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
 	const today = todayFor(family);
-	const [members, board, lists, countdowns, activeMember, ai, turns, meds] = await Promise.all([
-		listFamilyMembers(family.id),
-		choreBoard(family.id, today),
-		listLists(family.id),
-		listCountdowns(family.id).then((list) =>
-			list.filter((c) => canSee(c, kioskViewer(device, family)))
-		),
-		getKioskMember(device),
-		aiAccess(family),
-		listTurns(family.id, today),
-		dosesToday(family).then((d) => d.medications)
-	]);
+	const [members, board, lists, countdowns, activeMember, ai, turns, meds, cabinet] =
+		await Promise.all([
+			listFamilyMembers(family.id),
+			choreBoard(family.id, today),
+			listLists(family.id),
+			listCountdowns(family.id).then((list) =>
+				list.filter((c) => canSee(c, kioskViewer(device, family)))
+			),
+			getKioskMember(device),
+			aiAccess(family),
+			listTurns(family.id, today),
+			dosesToday(family).then((d) => d.medications),
+			listCabinet(family.id)
+		]);
 	return {
 		family,
 		today,
@@ -221,6 +225,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 			specials: countdowns.map((c) => ({ key: `countdown:${c.id}`, title: c.title })),
 			turns: turns.map((t) => ({ id: t.id, title: t.title })),
 			meds: [...new Set(meds.map((m) => m.name))].map((name) => ({ name })),
+			cabinet: cabinet.map((c) => ({ name: c.name })),
 			wakeWord: family.voiceWakeWord
 		}
 	};
@@ -293,6 +298,8 @@ async function record(
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
+	'cabinet.query',
+	'back.school',
 	'hardDay',
 	'arrived',
 	'whereis',
@@ -349,6 +356,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 ]);
 /** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
 const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
+	'back.school',
 	'points',
 	'absence',
 	'absence.end',
@@ -1305,6 +1313,26 @@ async function runIntent(
 		case 'staple.level':
 		case 'staple.count':
 			return stockReply(ctx, intent, speaker ?? ctx.activeMember ?? null, reply);
+		case 'cabinet.query':
+			return reply(cabinetAnswer(await listCabinet(family.id), intent.query, today));
+		case 'back.school': {
+			const who =
+				ctx.members.find((m) => m.id === intent.memberId) ??
+				((speaker ?? ctx.activeMember)?.role === 'child' ? (speaker ?? ctx.activeMember) : null);
+			if (!who) return reply('Um wen geht es? Zum Beispiel: Darf Ben wieder in die Schule?');
+			const answer = await backToSchoolFor(family, who.id);
+			return reply(
+				backAnswer(
+					who.displayName,
+					answer,
+					(iso) => ({
+						day: localDate(new Date(iso), family.timezone),
+						time: localTime(new Date(iso), family.timezone)
+					}),
+					today
+				)
+			);
+		}
 		case 'media.query': {
 			const who = speaker ?? ctx.activeMember ?? null;
 			if (!family.mediaTime) return reply('Ein Medienzeit-Konto habt ihr nicht eingeschaltet.');

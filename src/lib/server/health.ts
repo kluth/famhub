@@ -22,6 +22,7 @@ import { notify } from './notify.js';
 import { publish } from './events.js';
 import { todayFor } from './today.js';
 import { addDays } from '#lib/chores/schedule.js';
+import { parseDayPattern, patternEnd } from '#lib/pharmacy.js';
 import { isValidDate } from '#lib/special-days.js';
 import { hourIn, isNightHour, localTime, zonedToUtc } from '#lib/time.js';
 import {
@@ -184,6 +185,7 @@ export type MedicationInput = {
 	minHours: number | null;
 	maxPerDay: number | null;
 	note: string | null;
+	days: number[];
 };
 
 export async function parseMedicationForm(
@@ -213,6 +215,12 @@ export async function parseMedicationForm(
 	if (!endOn && Number.isInteger(days) && days > 0 && days <= 365) {
 		endOn = addDays(startOn, days - 1);
 	}
+	// Behandlungsplan: nur an bestimmten Tagen („1, 8–10“), endet mit dem letzten Tag
+	const pattern = asNeeded ? [] : parseDayPattern(raw(form, 'pattern'));
+	if (!pattern) {
+		throw new FormError('Behandlungstage z. B. so angeben: „1, 8–10“.', 'pattern');
+	}
+	if (pattern.length && !endOn) endOn = patternEnd(startOn, pattern);
 	if (endOn && endOn < startOn) throw new FormError('„Bis“ liegt vor „Ab“.', 'endOn');
 	const note = str(form, 'note', { label: 'Hinweis', max: 200, optional: true }) || null;
 	const limit = (key: string, max: number, label: string) => {
@@ -236,7 +244,8 @@ export async function parseMedicationForm(
 		asNeeded,
 		minHours,
 		maxPerDay,
-		note
+		note,
+		days: pattern
 	};
 }
 

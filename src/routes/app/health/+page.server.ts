@@ -1,3 +1,4 @@
+import { formatDayPattern } from '#lib/pharmacy.js';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
@@ -73,6 +74,9 @@ export const load: PageServerLoad = async (event) => {
 			...m,
 			active: activeOn(m, today),
 			future: m.startOn > today,
+			/** Behandlungsplan läuft (auch an Tagen ohne Behandlung) */
+			inRange: m.startOn <= today && (!m.endOn || m.endOn >= today),
+			pattern: formatDayPattern(m.days),
 			lastGiven: doses.filter((d) => d.medicationId === m.id).at(-1) ?? null
 		})),
 		slots: doseSlots(active, doseToday, today, localTime(new Date(), family.timezone)),

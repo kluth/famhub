@@ -110,6 +110,14 @@ test('Vorschlag per Sprache am Tablet: „Das entscheiden Mama oder Papa“', as
 	const tablet = await newPage(browser, TABLET);
 	await pairTablet(mama, tablet);
 	await tablet.getByTestId('member-Ben').click();
+	// Erst weiter, wenn die Anmeldung gespeichert ist (unter Last kann die Sprache sonst schneller sein)
+	await expect
+		.poll(async () => {
+			const [d] = await sql<{ id: string | null }[]>`
+				select active_member_id as id from devices where family_id = ${familyId}`;
+			return d?.id;
+		})
+		.toBe(ids.Ben);
 	await sql`update families set voice_enabled = true where id = ${familyId}`;
 	try {
 		const res = await tablet.request.post('/kiosk/voice', {

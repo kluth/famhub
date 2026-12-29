@@ -1,4 +1,4 @@
-import { expect, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 export const SETUP_TOKEN = 'e2e-setup-token';
 export const ADMIN = { name: 'Mama', email: 'mama@example.test', password: 'sehr-geheim-123' };
@@ -42,6 +42,13 @@ export async function createFamily(
 	browser: Browser,
 	user: { name: string; email: string; password: string; family: string }
 ): Promise<Page> {
+	// Bei einer Wiederholung gibt es das Konto schon: neue Adresse (das Objekt teilen alle Tests der Datei)
+	const retry = test.info().retry;
+	if (retry > 0 && !user.email.includes('+r')) {
+		user.email = user.email.replace('@', `+r${retry}-${Date.now()}@`);
+		// Tests suchen ihre Familie per Name: sonst fänden sie die vom ersten Versuch
+		user.family = `${user.family} ${retry}`;
+	}
 	const admin = await newPage(browser);
 	await loginAdmin(admin);
 	await admin.goto('/admin');

@@ -91,7 +91,7 @@ test('Aufräumen: behalten oder archivieren', async () => {
 test('Zeitumstellung vorbereiten lässt sich je Kind einschalten', async () => {
 	await gotoReady(mama, '/app/evening');
 	await mama.getByText('Zeitumstellung vorbereiten').click();
-	await mama.getByRole('button', { name: 'Speichern' }).first().click();
+	await mama.getByRole('button', { name: 'Speichern', exact: true }).first().click();
 	await expect(mama.getByText('Abendroutine gespeichert.')).toBeVisible();
 	const [plan] = await sql<{ dst_ease: boolean }[]>`
 		select dst_ease from evening_plans where member_id = ${ids.Lina}`;

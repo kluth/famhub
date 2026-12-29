@@ -84,7 +84,7 @@ test('Ferien-Aufstehzeit gilt in den Ferien für die Ampel', async () => {
 	await mama.getByLabel('Aufstehen in den Ferien').fill('09:10');
 	await mama.getByLabel('Schlafenszeit vor freien Tagen').fill('20:40');
 	await mama.getByLabel('Eingewöhnung vor Schulstart (Tage)').fill('3');
-	await mama.getByRole('button', { name: 'Speichern' }).first().click();
+	await mama.getByRole('button', { name: 'Speichern', exact: true }).first().click();
 	await expect(mama.getByText('Abendroutine gespeichert.')).toBeVisible();
 	const [plan] = await sql<{ holiday_wake: string; holiday_bedtime: string; ease_days: number }[]>`
 		select holiday_wake, holiday_bedtime, ease_days from evening_plans where member_id = ${ids.Ben}`;

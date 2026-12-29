@@ -887,3 +887,36 @@ describe('Medienzeit per Sprache (P12)', () => {
 		expect(kind('Wie viele Punkte habe ich?').kind).toBe('points');
 	});
 });
+
+describe('Hausapotheke und Schule nach Krankheit (P20)', () => {
+	const kind = (text: string, extra: Partial<VoiceContext> = {}) =>
+		parseUtterance(text, { ...ctx, ...extra }).intent;
+	it('fragt die Hausapotheke', () => {
+		expect(kind('Haben wir noch Fiebersaft?')).toEqual({
+			kind: 'cabinet.query',
+			query: 'Fiebersaft'
+		});
+		expect(kind('Ist noch Nasenspray da?')).toEqual({ kind: 'cabinet.query', query: 'Nasenspray' });
+		expect(kind('Haben wir noch Bepanthen?', { cabinet: [{ name: 'Bepanthen' }] })).toEqual({
+			kind: 'cabinet.query',
+			query: 'Bepanthen'
+		});
+		expect(kind('Was ist in der Hausapotheke abgelaufen?')).toEqual({
+			kind: 'cabinet.query',
+			query: ''
+		});
+		// Unbekanntes bleibt beim Einkauf oder Vorrat
+		expect(kind('Haben wir noch Milch?').kind).not.toBe('cabinet.query');
+	});
+	it('fragt, ob ein Kind wieder hin darf', () => {
+		expect(kind('Darf Emma wieder in die Schule?')).toEqual({
+			kind: 'back.school',
+			memberId: 'emma'
+		});
+		expect(kind('Kann Paul morgen wieder in die Kita?')).toEqual({
+			kind: 'back.school',
+			memberId: 'paul'
+		});
+		expect(kind('Darf ich wieder in die Schule?')).toEqual({ kind: 'back.school', memberId: null });
+	});
+});

@@ -171,6 +171,10 @@ export type VoiceIntent =
 	| { kind: 'proposal'; text: string }
 	/** P12: „Wie viel Medienzeit habe ich noch?“ */
 	| { kind: 'media.query' }
+	/** P20: „Haben wir noch Fiebersaft?“ – Hausapotheke */
+	| { kind: 'cabinet.query'; query: string }
+	/** P20: „Darf Ben wieder in die Schule?“ */
+	| { kind: 'back.school'; memberId: string | null }
 	/** P9: „Was ist noch übrig?“ */
 	| { kind: 'stock.query' }
 	/** P9: „Mehl wird knapp“ – Grundvorrat */
@@ -196,6 +200,8 @@ export type VoiceContext = {
 	turns?: { id: string; title: string }[];
 	/** Laufende Medikamente (Namen zum Abhaken per Sprache) */
 	meds?: { name: string }[];
+	/** Hausapotheke (Namen) */
+	cabinet?: { name: string }[];
 	wakeWord?: string;
 };
 
@@ -921,6 +927,35 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			.replace(/^[\s:,-]*(dass\s+)?/i, '')
 			.trim();
 		if (text.length >= 3) return result({ kind: 'rule.add', text: text.slice(0, 300) });
+	}
+	// ── P20: Hausapotheke und „Darf … wieder in die Schule?“ ────────────────
+	if (
+		has('wieder') &&
+		has('darf', 'duerfen', 'kann', 'koennen') &&
+		has('schule', 'kita', 'kindergarten', 'hort', 'krippe')
+	) {
+		return result({ kind: 'back.school', memberId: mentions[0]?.id ?? null });
+	}
+	{
+		const ask =
+			/^(haben wir|habt ihr|ist|sind|gibt es) (noch |eigentlich |ueberhaupt )*(ein |eine |einen |etwas |welche[ns]? )?(.+?)( da| im haus| zu hause| im schrank| in der hausapotheke)?$/.exec(
+				s
+			);
+		const cabinetWord =
+			/hausapotheke|fieber|zaepfchen|pflaster|thermometer|nasenspray|elektrolyt|wundspray|schmerzmittel|hustensaft|ibuprofen|paracetamol|globuli|kuehlpack|verband/;
+		if (ask && ask[4].length >= 3) {
+			// Wie gesprochen (mit Umlauten): die Wörter nach dem Fragebeginn
+			const start = [ask[1], ask[2], ask[3]].join(' ').split(' ').filter(Boolean).length;
+			const query = all
+				.slice(start, start + ask[4].trim().split(' ').length)
+				.map((t) => t.raw)
+				.join(' ');
+			const known = (ctx.cabinet ?? []).some((c) => titleScore(c.name, all) >= 1);
+			if (known || cabinetWord.test(ask[4])) return result({ kind: 'cabinet.query', query });
+		}
+		if (has('hausapotheke') && has('was', 'welche', 'abgelaufen', 'leer')) {
+			return result({ kind: 'cabinet.query', query: '' });
+		}
 	}
 	// ── P2: Abfragen ───────────────────────────────────────────────────────
 	// „Wann hatte Lina zuletzt Ibuprofen?“ – vor Gesundheit (die Fragen dort nicht beantwortet)

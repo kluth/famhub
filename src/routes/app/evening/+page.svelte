@@ -87,7 +87,7 @@
 				jemand wach ist.
 			</span>
 		</label>
-		<button class="btn-secondary">Speichern</button>
+		<button class="btn-secondary">Sprachruhe speichern</button>
 	</form>
 {/if}
 

@@ -141,7 +141,7 @@ test('Medienzeit: Mama schaltet das Konto ein, Mia startet und stoppt die Sanduh
 test('Sprachruhe: nach der Schlafenszeit eine Geschichte, dann nur noch „Psst“', async () => {
 	await mama.goto('/app/evening');
 	await mama.getByLabel(/Nach der Schlafenszeit gibt das Tablet/).check();
-	await mama.getByRole('button', { name: 'Speichern' }).first().click();
+	await mama.getByRole('button', { name: 'Sprachruhe speichern' }).click();
 	await expect
 		.poll(async () => {
 			const [f] = await sql<{ kids_quiet: boolean }[]>`

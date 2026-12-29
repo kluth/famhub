@@ -512,6 +512,13 @@
       "when": 1798522856109,
       "tag": "0072_p12c_vorlesen_medienzeit",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798525331160,
+      "tag": "0073_p20a_hausapotheke",
+      "breakpoints": true
     }
   ]
 }

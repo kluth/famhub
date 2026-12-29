@@ -190,6 +190,9 @@ export const families = pgTable('families', {
 	kidsQuiet: boolean('kids_quiet').notNull().default(false),
 	/** Medienzeit-Konto (P12): Minuten je Woche, Sanduhr am Tablet – aus, bis Eltern es einschalten */
 	mediaTime: boolean('media_time').notNull().default(false),
+	/** Merkblatt der Schule (P20): so viele Stunden fieberfrei bzw. ohne Magen-Darm */
+	schoolFeverHours: integer('school_fever_hours').notNull().default(24),
+	schoolStomachHours: integer('school_stomach_hours').notNull().default(48),
 	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
 	sickDayLimit: integer('sick_day_limit').notNull().default(15),
 	/** Nachts (Nachtzeit oben) antwortet das Tablet nur auf dem Bildschirm, ohne Ton */
@@ -946,9 +949,36 @@ export const medications = pgTable(
 		/** Bei Bedarf: höchstens so oft in 24 Stunden */
 		maxPerDay: integer('max_per_day'),
 		note: text('note'),
+		/** Behandlungsplan (P20): nur an diesen Tagen (1 = Starttag), leer: täglich */
+		days: integer('days')
+			.array()
+			.notNull()
+			.default(sql`'{}'::integer[]`),
 		createdAt: createdAt()
 	},
 	(t) => [index('medications_family_idx').on(t.familyId)]
+);
+
+/** Hausapotheke (P20): was da ist, wann es abläuft, was angebrochen ist */
+export const medicineCabinet = pgTable(
+	'medicine_cabinet',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** „1 Flasche“, „noch halb voll“ */
+		amount: text('amount'),
+		expiresOn: text('expires_on'),
+		openedOn: text('opened_on'),
+		/** Nach dem Anbruch so viele Tage haltbar */
+		openDays: integer('open_days'),
+		low: boolean('low').notNull().default(false),
+		note: text('note'),
+		createdAt: createdAt()
+	},
+	(t) => [index('medicine_cabinet_family_idx').on(t.familyId)]
 );
 
 /** Gegebene Dosen: je Medikament, Tag und Uhrzeit einmal (bei Bedarf: tatsächliche Uhrzeit) */
