@@ -4,6 +4,9 @@
 import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
 import { earlyEnd } from '#lib/server/early.js';
 import { coursesVoice } from '#lib/server/courses.js';
+import { practicingNow, practiceVoice, startPractice, stopPractice } from '#lib/server/practice.js';
+import { addSize, listSizes, sizeSavedText } from '#lib/server/sizes.js';
+import { sizesSpeech } from '#lib/sizes.js';
 import { prepVoiceAsk, prepVoiceRead, schoolVoiceNote, schoolVoiceRead } from '#lib/server/prep.js';
 import { kidsQuietCheck, mediaAccounts } from '../little-ones.js';
 import { QUIET_REPLY, minutesWords } from '#lib/motivation/kids.js';
@@ -308,6 +311,11 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'pet.query',
 	'escort.early',
 	'course.query',
+	'practice.start',
+	'practice.stop',
+	'practice.query',
+	'size.set',
+	'size.query',
 	'prep.ask',
 	'prep.read',
 	'school.note',
@@ -485,6 +493,10 @@ export async function handleTranscript(
 
 	const memory = recall(ctx.deviceId);
 	const rules = parseUtterance(transcript, ctx.voice);
+	// Übe-Modus (P21c): solange ein Kind übt, hört das Tablet nur auf „fertig mit üben“
+	if (rules.intent.kind !== 'practice.stop' && (await practicingNow(ctx.family.id)).length) {
+		return silent();
+	}
 	let parsed = withContext(rules, transcript, memory, ctx.voice);
 	const fromContext = parsed !== rules;
 
@@ -1224,6 +1236,43 @@ async function runIntent(
 			return reply(
 				escortAnswer(lines, dayWords(intent.day, today), intent.escort, child?.displayName ?? null)
 			);
+		}
+		case 'practice.start': {
+			const id =
+				intent.memberId ??
+				(speaker?.role === 'child' ? speaker.id : null) ??
+				(ctx.activeMember?.role === 'child' ? ctx.activeMember.id : null);
+			if (!id) return reply('Wer übt denn? Sag zum Beispiel: Ben übt jetzt Klavier.');
+			const started = await startPractice(family, id);
+			if (!started.minutes) return reply(started.say);
+			const timer = await startTimer(
+				family.id,
+				ctx.deviceId,
+				started.minutes * 60,
+				started.instrument ? `${started.instrument} üben` : 'Üben'
+			);
+			return reply(started.say, { timer });
+		}
+		case 'practice.stop': {
+			const done = await stopPractice(family, null);
+			return reply(done?.say ?? 'Gerade übt niemand.');
+		}
+		case 'practice.query': {
+			const who = nameOf(ctx, intent.memberId) ?? speaker;
+			if (!who) return askSpeaker();
+			return reply(await practiceVoice(family, who.id, who.displayName));
+		}
+		case 'size.set': {
+			if (speaker && speaker.role !== 'parent')
+				return reply('Größen tragen am besten Mama oder Papa ein.');
+			const saved = await addSize(family, intent.memberId, intent.size, intent.value);
+			return reply(sizeSavedText(saved.child.displayName, saved.kind, saved.value));
+		}
+		case 'size.query': {
+			const who = nameOf(ctx, intent.memberId) ?? speaker;
+			if (!who) return askSpeaker();
+			const entries = (await listSizes(family.id)).filter((s) => s.memberId === who.id);
+			return reply(sizesSpeech(who.displayName, entries, intent.size));
 		}
 		case 'course.query':
 			return reply(await coursesVoice(family, intent.memberId));

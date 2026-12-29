@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Übe-Modus und Kleidergrößen',
+		text: '„Ben übt jetzt Klavier“: Das Tablet startet den Timer, sagt die Notiz der Lehrkraft und hört bis „fertig mit üben“ weg. Neu unter „Mehr“: Kleidergrößen je Kind mit Verlauf – auch Oma kann nachsehen.',
+		href: '/app/groessen'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Kurse & Mensa, Rad oder Bus',
 		text: 'Unter „Mehr“ gibt es jetzt „Kurse & Mensa“: Kurse mit Block-Ende und Anmeldefrist, Mensa-Tage mit Guthaben. Im Morgenplan wählt ihr je Tag Rad, Bus oder zu Fuß – der Helm steht dann auf der Liste.',
 		href: '/app/kurse'

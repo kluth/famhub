@@ -1045,3 +1045,45 @@ describe('Kurse per Sprache (P21c)', () => {
 		});
 	});
 });
+
+describe('Übe-Modus und Kleidergrößen per Sprache (P21c)', () => {
+	const intent = (t: string) => parseUtterance(t, ctx).intent;
+	it('startet, beendet und fragt das Üben', () => {
+		expect(intent('Ich übe jetzt Klavier')).toEqual({ kind: 'practice.start', memberId: null });
+		expect(intent('Paul übt jetzt Geige')).toEqual({ kind: 'practice.start', memberId: 'paul' });
+		expect(intent('Ich bin Emma, ich übe jetzt')).toEqual({
+			kind: 'practice.start',
+			memberId: 'emma'
+		});
+		expect(intent('Fertig mit Üben')).toEqual({ kind: 'practice.stop' });
+		expect(intent('Wie viel hat Paul diese Woche geübt?')).toEqual({
+			kind: 'practice.query',
+			memberId: 'paul'
+		});
+	});
+	it('trägt Größen ein und liest sie vor', () => {
+		expect(intent('Paul hat jetzt Schuhgröße 32')).toEqual({
+			kind: 'size.set',
+			memberId: 'paul',
+			size: 'shoes',
+			value: '32'
+		});
+		expect(intent('Emma trägt jetzt Größe 134/140')).toEqual({
+			kind: 'size.set',
+			memberId: 'emma',
+			size: 'clothes',
+			value: '134/140'
+		});
+		expect(intent('Welche Schuhgröße hat Paul?')).toEqual({
+			kind: 'size.query',
+			memberId: 'paul',
+			size: 'shoes'
+		});
+		expect(intent('Welche Größen hat Emma?')).toEqual({
+			kind: 'size.query',
+			memberId: 'emma',
+			size: null
+		});
+		expect(intent('Hose auf die Einkaufsliste').kind).not.toMatch(/^size/);
+	});
+});

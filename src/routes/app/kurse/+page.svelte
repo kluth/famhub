@@ -195,6 +195,91 @@
 		</form>
 	</section>
 
+	<section class="space-y-3 card" aria-labelledby="practice-heading">
+		<h2 id="practice-heading" class="text-lg font-bold">Üben fürs Instrument</h2>
+		<p class="text-sm text-muted">
+			Am Tablet: „Ich übe jetzt Klavier“ – der Timer läuft, das Tablet hört bis „fertig mit üben“
+			weg und sagt vorher die Notiz der Lehrkraft. Die Minuten zählen fürs Wochenziel.
+		</p>
+		{#each data.practice as p (p.childId)}
+			<form
+				method="POST"
+				action="?/practice"
+				class="grid gap-3 border-t border-line pt-3 sm:grid-cols-2"
+				{@attach enhanced(keep)}
+				data-testid="practice-{p.displayName}"
+			>
+				<h3 class="font-semibold sm:col-span-2">
+					{p.displayName}
+					{#if p.now}<span class="ml-2 text-sm text-accent">übt gerade 🎵</span>{/if}
+				</h3>
+				<input type="hidden" name="memberId" value={p.childId} />
+				<div>
+					<label class="label" for="inst-{p.childId}">Instrument</label>
+					<input
+						id="inst-{p.childId}"
+						name="instrument"
+						class="input"
+						maxlength="40"
+						value={p.instrument}
+						placeholder="Klavier"
+					/>
+				</div>
+				<div class="grid grid-cols-2 gap-2">
+					<div>
+						<label class="label" for="pm-{p.childId}">Minuten je Mal</label>
+						<input
+							id="pm-{p.childId}"
+							name="minutes"
+							type="number"
+							min="0"
+							max="120"
+							class="input"
+							value={p.minutes ?? ''}
+						/>
+					</div>
+					<div>
+						<label class="label" for="pg-{p.childId}">Wochenziel (Min.)</label>
+						<input
+							id="pg-{p.childId}"
+							name="weeklyGoal"
+							type="number"
+							min="0"
+							max="1000"
+							class="input"
+							value={p.weeklyGoal || ''}
+						/>
+					</div>
+				</div>
+				<div class="sm:col-span-2">
+					<label class="label" for="pn-{p.childId}">Notiz der Lehrkraft</label>
+					<textarea
+						id="pn-{p.childId}"
+						name="note"
+						class="input"
+						rows="2"
+						maxlength="300"
+						placeholder="Tonleiter G-Dur langsam, Stück 4 nur rechte Hand"
+						value={p.note}></textarea>
+				</div>
+				<p class="text-sm" data-testid="practice-week">
+					Diese Woche: {p.week}{p.weeklyGoal ? ` von ${p.weeklyGoal}` : ''} Minuten
+				</p>
+				<div class="flex justify-end"><button class="btn-primary">Übe-Plan speichern</button></div>
+				{#if msg(`practice-${p.childId}`)}
+					<p
+						class="sm:col-span-2 {msg(`practice-${p.childId}`)?.error
+							? 'alert-error'
+							: 'alert-success'}"
+						role={msg(`practice-${p.childId}`)?.error ? 'alert' : 'status'}
+					>
+						{msg(`practice-${p.childId}`)?.error ?? msg(`practice-${p.childId}`)?.saved}
+					</p>
+				{/if}
+			</form>
+		{/each}
+	</section>
+
 	<section class="space-y-3 card" aria-labelledby="mensa-heading">
 		<h2 id="mensa-heading" class="text-lg font-bold">Mensa</h2>
 		<p class="text-sm text-muted">

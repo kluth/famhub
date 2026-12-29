@@ -3108,3 +3108,55 @@ export const mensaPlans = pgTable('mensa_plans', {
 	orderTime: text('order_time'),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
+
+/** Übe-Modus fürs Instrument (P21c): Wochenziel, Notiz der Lehrkraft, laufende Einheit */
+export const practicePlans = pgTable('practice_plans', {
+	memberId: uuid('member_id')
+		.primaryKey()
+		.references(() => members.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	instrument: text('instrument'),
+	minutes: integer('minutes'),
+	weeklyGoal: integer('weekly_goal').notNull().default(0),
+	note: text('note'),
+	startedAt: tstz('started_at'),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});
+
+export const practiceLog = pgTable(
+	'practice_log',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		minutes: integer('minutes').notNull(),
+		createdAt: tstz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('practice_log_member_idx').on(t.memberId, t.day)]
+);
+
+/** Kleidergrößen je Kind mit Verlauf (P21c) */
+export const childSizes = pgTable(
+	'child_sizes',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		kind: text('kind').notNull(),
+		value: text('value').notNull(),
+		day: text('day').notNull(),
+		createdAt: tstz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('child_sizes_member_idx').on(t.memberId, t.kind)]
+);

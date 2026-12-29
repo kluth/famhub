@@ -561,6 +561,13 @@
       "when": 1798544858412,
       "tag": "0079_p21c_kurse_mensa",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798545647442,
+      "tag": "0080_p21c_ueben_groessen",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@
  * Versteht kurze deutsche Sätze von Kindern und Eltern am Tablet.
  * Bewusst regelbasiert: vorhersagbar, offline, schnell und testbar.
  */
+import { sizeKindIn, sizeValueIn, type SizeKind } from '#lib/sizes.js';
 import { guessTopic, tallyLabel, type RuleTopic } from '../rules.js';
 import type { MealSlot } from '#lib/meals.js';
 import { classifyWaste, type WasteType } from '#lib/waste.js';
@@ -149,6 +150,11 @@ export type VoiceIntent =
 	| { kind: 'escort.cant'; day: number; escort: 'bring' | 'pick' | null; memberId: string | null }
 	| { kind: 'escort.early'; day: number; memberId: string; time: string }
 	| { kind: 'course.query'; memberId: string | null }
+	| { kind: 'practice.start'; memberId: string | null }
+	| { kind: 'practice.stop' }
+	| { kind: 'practice.query'; memberId: string | null }
+	| { kind: 'size.set'; memberId: string; size: SizeKind; value: string }
+	| { kind: 'size.query'; memberId: string | null; size: SizeKind | null }
 	/** P2: „Welche Fristen sind offen?“ */
 	| { kind: 'deadlines' }
 	/** P2: „Wann hatte Lina zuletzt Ibuprofen?“ */
@@ -1069,6 +1075,41 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		(has('was') && has('faellig'))
 	)
 		return result({ kind: 'deadlines' });
+	// ── P21c: Übe-Modus – „Ich übe jetzt Klavier“, „Fertig mit Üben“, „Wie viel hat Ben geübt?“ ─
+	const PRACTICE = ['ueben', 'uebe', 'uebt', 'uebemodus', 'geuebt', 'ueberei'];
+	if (has(...PRACTICE)) {
+		const other = (mentions.find((m) => m.id !== speakerId) ?? mentions[0])?.id ?? null;
+		if (has('fertig', 'vorbei', 'aufhoeren', 'genug', 'beenden', 'stopp', 'stop', 'schluss'))
+			return result({ kind: 'practice.stop' });
+		if (has('wie', 'wieviel', 'viel', 'lange', 'oft') && has('geuebt', 'uebt', 'ueben'))
+			return result({ kind: 'practice.query', memberId: other });
+		if (
+			!has('geuebt') &&
+			has('jetzt', 'gleich', 'los', 'ich', 'starte', 'start', 'uebemodus', 'will', 'moechte')
+		)
+			return result({ kind: 'practice.start', memberId: other });
+	}
+	// ── P21c: Kleidergrößen – „Ben hat jetzt Schuhgröße 32“, „Welche Größe hat Lina?“ ─
+	const sizeKind = sizeKindIn(w);
+	if (
+		(sizeKind || has('groessen', 'kleidergroessen')) &&
+		!has('kaufen', 'kauf', 'einkaufsliste', 'liste', 'bestellen', 'wetter')
+	) {
+		const child = (mentions.find((m) => m.id !== speakerId) ?? mentions[0])?.id ?? null;
+		const value = sizeValueIn(w);
+		const question = has('welche', 'welcher', 'welches', 'wie', 'was', 'wieviel');
+		if (!question && sizeKind && value && child)
+			return {
+				...result({ kind: 'size.set', memberId: child, size: sizeKind, value }),
+				speakerId: speakerId === child ? null : speakerId
+			};
+		if (question && (child || firstPerson))
+			return result({
+				kind: 'size.query',
+				memberId: child,
+				size: has('groessen', 'kleidergroessen') ? null : sizeKind
+			});
+	}
 	// ── P21c: „Welche Kurse hat Ben?“, „Wann ist Training?“ ─
 	if (
 		has('kurs', 'kurse', 'kursen', 'verein', 'vereine', 'training', 'trainings') &&

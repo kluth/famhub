@@ -12,6 +12,7 @@
 	import TreePalm from '@lucide/svelte/icons/tree-palm';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 	import Trophy from '@lucide/svelte/icons/trophy';
+	import Shirt from '@lucide/svelte/icons/shirt';
 	import Package from '@lucide/svelte/icons/package';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 	import Cake from '@lucide/svelte/icons/cake';
@@ -287,8 +288,15 @@
 					href: '/app/kurse',
 					label: 'Kurse & Mensa',
 					icon: Trophy,
-					hint: 'Vereine und Kurse mit Block-Ende und Anmeldefrist, Mensa-Tage und Guthaben',
-					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben'
+					hint: 'Vereine und Kurse mit Block-Ende, Mensa-Guthaben, Üben fürs Instrument',
+					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
+				},
+				{
+					href: '/app/groessen',
+					label: 'Kleidergrößen',
+					icon: Shirt,
+					hint: 'Kleidung, Schuhe, Mütze je Kind mit Verlauf – auch für Oma',
+					keys: 'groesse schuhgroesse kleidung schuhe hose muetze geschenk'
 				},
 				{
 					href: '/app/parcels',

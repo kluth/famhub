@@ -45,6 +45,7 @@ const GUEST_PATHS = [
 	'/app/messages',
 	'/app/notifications',
 	'/app/more',
+	'/app/groessen',
 	'/app/no-family'
 ];
 
@@ -65,6 +66,7 @@ export const roleLabel = (role: string) =>
  */
 const CHILD_PATHS = [
 	'/app/ich',
+	'/app/groessen',
 	'/app/lernheft',
 	'/app/freunde',
 	'/app/calendar',

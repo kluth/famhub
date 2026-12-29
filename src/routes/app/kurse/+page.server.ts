@@ -16,17 +16,22 @@ import {
 } from '#lib/server/courses.js';
 import { courseText, endsIn } from '#lib/courses.js';
 import { liveKey } from '#lib/live-topics.js';
+import { listPractice, savePractice, weekMinutes } from '#lib/server/practice.js';
+import { practicing } from '#lib/practice.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireParent(event);
 	event.depends(liveKey('morning'));
 	const today = todayFor(family);
-	const [people, list, mensa, balances] = await Promise.all([
+	const [people, list, mensa, balances, practice, week] = await Promise.all([
 		listFamilyMembers(family.id),
 		listCourses(family.id),
 		listMensa(family.id),
-		mensaBalances(family)
+		mensaBalances(family),
+		listPractice(family.id),
+		weekMinutes(family)
 	]);
+	const now = new Date();
 	const kids = people.filter((p) => p.role === 'child');
 	return {
 		today,
@@ -46,6 +51,19 @@ export const load: PageServerLoad = async (event) => {
 				displayName: k.displayName,
 				plan,
 				balance: balances.get(k.id) ?? null
+			};
+		}),
+		practice: kids.map((k) => {
+			const plan = practice.find((p) => p.memberId === k.id) ?? null;
+			return {
+				childId: k.id,
+				displayName: k.displayName,
+				instrument: plan?.instrument ?? '',
+				minutes: plan?.minutes ?? null,
+				weeklyGoal: plan?.weeklyGoal ?? 0,
+				note: plan?.note ?? '',
+				week: week.get(k.id) ?? 0,
+				now: practicing(plan?.startedAt ?? null, plan?.minutes ?? null, now)
 			};
 		})
 	};
@@ -93,6 +111,17 @@ export const actions: Actions = {
 			return ok(`mensa-${raw(form, 'memberId')}`, 'Mensa gespeichert.');
 		} catch (e) {
 			return failAt(`mensa-${raw(form, 'memberId')}`, e);
+		}
+	},
+	practice: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const at = `practice-${raw(form, 'memberId')}`;
+		try {
+			await savePractice(family.id, form);
+			return ok(at, 'Übe-Plan gespeichert.');
+		} catch (e) {
+			return failAt(at, e);
 		}
 	},
 	balance: async (event) => {
