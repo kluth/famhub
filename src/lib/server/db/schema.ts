@@ -91,6 +91,8 @@ export const families = pgTable('families', {
 	/** Kerzen-Wächter (DZ-08): seit wann Kerzen brennen, letzte Nachfrage */
 	candlesSince: tstz('candles_since'),
 	candlesNagAt: tstz('candles_nag_at'),
+	/** Ideen-Glas (JJ-19): mitgelieferte Ideen verwenden */
+	boredomDefaults: boolean('boredom_defaults').notNull().default(true),
 	/** Spracherkennung: server (Whisper-Dienst) oder elevenlabs */
 	voiceStt: text('voice_stt').notNull().default('server'),
 	/** Sprachausgabe: server (Piper im Whisper-Dienst), elevenlabs oder tablet */
@@ -3618,4 +3620,34 @@ export const voiceCommandSettings = pgTable(
 		updatedAt: tstz('updated_at').notNull().defaultNow()
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.commandId] })]
+);
+
+/** Ideen-Glas gegen Langeweile (JJ-19): eigene Ideen der Familie */
+export const boredomIdeas = pgTable(
+	'boredom_ideas',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		place: text('place').$type<'inside' | 'outside' | 'any'>().notNull().default('any'),
+		minAge: integer('min_age').notNull().default(0),
+		createdAt: createdAt()
+	},
+	(t) => [index('boredom_ideas_family_idx').on(t.familyId)]
+);
+
+/** Müll-Zuständigkeit (AM-03): wer bringt welche Tonne raus – fest oder im Wechsel */
+export const wasteDuties = pgTable(
+	'waste_duties',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		type: wasteType('type').notNull(),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
+		turnId: uuid('turn_id').references(() => turns.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.type] })]
 );

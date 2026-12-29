@@ -80,6 +80,8 @@ import { privacyText, setCameraOff } from '../presence.js';
 import { pickupsBetween } from '../waste.js';
 import { listCountdowns, specialSources } from '../special-days.js';
 import { getWeather } from '../weather.js';
+import { drawIdea } from '../boredom.js';
+import { dutiesFor, dutySentence } from '../waste-duty.js';
 import { todayFor } from '../today.js';
 import { FormError } from '../validation.js';
 import { addDays, dayNumber } from '#lib/chores/schedule.js';
@@ -1194,6 +1196,9 @@ async function runIntent(
 			return reply(aloneGreeting(facts));
 		}
 
+		case 'boredom': {
+			return reply(await drawIdea(family, ctx.activeMember ?? ctx.voiceSpeaker, ctx.today));
+		}
 		case 'joke': {
 			const recent = recentJokes(family.id);
 			const flops = await dislikedAnswers(family.id);
@@ -2611,7 +2616,14 @@ async function wasteText(ctx: Ctx, type: Pickup['type'] | null): Promise<string>
 	const names = listJoin(sameDay.map(wasteName));
 	const verb = sameDay.length === 1 ? 'kommt' : 'kommen';
 	const tip = days === 1 ? ' Heute Abend also rausstellen!' : '';
-	return `${When} ${verb} ${names}.${tip}`;
+	const duty = dutySentence(
+		await dutiesFor(
+			ctx.family.id,
+			sameDay.map((p) => p.type),
+			first
+		)
+	);
+	return `${When} ${verb} ${names}.${tip}${duty ? ` ${duty}` : ''}`;
 }
 
 function choreListText(ctx: Ctx, speaker: Member | null): string {

@@ -551,7 +551,8 @@ export async function openItemCounts(familyId: string, listIds: string[]) {
 }
 
 /** So lange zurück zählen Käufe für den Rhythmus */
-const PURCHASE_HISTORY_DAYS = 365;
+/** Gut ein Jahr: auch Saisonartikel vom letzten Jahr (JA-20) */
+const PURCHASE_HISTORY_DAYS = 400;
 
 /** Was laut Kaufrhythmus wieder fällig ist und noch nicht offen auf der Liste steht */
 export async function restockSuggestions(
@@ -593,7 +594,7 @@ export async function restockSuggestions(
 /** „Nicht jetzt“: einen Vorschlag für eine Weile ausblenden */
 export async function snoozeRestock(familyId: string, key: string, days: number, now = new Date()) {
 	if (!key || key.length > 200) throw new FormError('Artikel nicht gefunden.');
-	const until = new Date(now.getTime() + Math.min(60, Math.max(1, Math.round(days))) * 86_400_000);
+	const until = new Date(now.getTime() + Math.min(200, Math.max(1, Math.round(days))) * 86_400_000);
 	await db
 		.insert(restockSnoozes)
 		.values({ familyId, key, until })

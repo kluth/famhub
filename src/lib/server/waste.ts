@@ -2,6 +2,7 @@
 import { and, asc, eq, gte, isNotNull, isNull, lt, lte, or } from 'drizzle-orm';
 import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
+import { advanceDutyTurns, dutiesFor, dutySentence } from './waste-duty.js';
 import { families, noticeLog, wasteRules, wastePickups, type Family } from './db/schema.js';
 import { publish } from './events.js';
 import { notify } from './notify.js';
@@ -201,8 +202,28 @@ export async function sendWasteNotices(now = new Date()) {
 		.where(isNull(families.disabledAt));
 	let sent = 0;
 	for (const family of list) {
+		// Am Abholtag selbst: in der Müll-Reihe ist danach die/der Nächste dran (einmal pro Tag)
+		const today = todayFor(family, now);
+		const todays = await pickupsBetween(family.id, today, today);
+		if (todays.length) {
+			const [first] = await db
+				.insert(noticeLog)
+				.values({ familyId: family.id, key: `waste-duty:${today}` })
+				.onConflictDoNothing()
+				.returning();
+			if (first)
+				await advanceDutyTurns(
+					family.id,
+					await dutiesFor(
+						family.id,
+						todays.map((p) => p.type),
+						today
+					),
+					today
+				);
+		}
 		if (hourIn(now, family.timezone) < DAILY_NOTICE_HOUR) continue;
-		const tomorrow = addDays(todayFor(family, now), 1);
+		const tomorrow = addDays(today, 1);
 		const pickups = await pickupsBetween(family.id, tomorrow, tomorrow);
 		if (pickups.length === 0) continue;
 		const [fresh] = await db
@@ -212,9 +233,23 @@ export async function sendWasteNotices(now = new Date()) {
 			.returning();
 		if (!fresh) continue;
 		sent++;
+		const notice = wasteNotice(pickups);
+		const duty = dutySentence(
+			await dutiesFor(
+				family.id,
+				pickups.map((p) => p.type),
+				tomorrow
+			)
+		);
 		notify(
 			{ familyId: family.id },
-			{ kind: 'waste', ...wasteNotice(pickups), url: '/app/waste', tag: 'waste' }
+			{
+				kind: 'waste',
+				...notice,
+				body: duty ? `${notice.body} ${duty}` : notice.body,
+				url: '/app/waste',
+				tag: 'waste'
+			}
 		);
 	}
 	return sent;

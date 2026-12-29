@@ -114,7 +114,8 @@
 		"src/lib/local-url.ts",
 		"src/lib/csrf.ts",
 		"src/lib/feast.ts",
-		"src/lib/candles.ts"
+		"src/lib/candles.ts",
+		"src/lib/boredom.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

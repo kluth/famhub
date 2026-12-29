@@ -701,6 +701,13 @@
       "when": 1798572915923,
       "tag": "0099_kerzen",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798573801124,
+      "tag": "0100_ideen_glas_muelldienst",
+      "breakpoints": true
     }
   ]
 }

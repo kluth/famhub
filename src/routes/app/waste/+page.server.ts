@@ -10,10 +10,11 @@ import {
 	syncWasteFeed
 } from '#lib/server/waste.js';
 import { db } from '#lib/server/db/index.js';
-import { families } from '#lib/server/db/schema.js';
+import { families, members, turns } from '#lib/server/db/schema.js';
+import { dutiesFor, listDutyChoices, setDuty } from '#lib/server/waste-duty.js';
 import { publish } from '#lib/server/events.js';
 import { todayFor } from '#lib/server/today.js';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { liveKey } from '#lib/live-topics.js';
@@ -23,15 +24,37 @@ export const load: PageServerLoad = async (event) => {
 	event.depends(liveKey('calendar'), liveKey('family'));
 	const today = todayFor(family);
 	const isParent = member.role === 'parent';
-	const [pickups, rules] = await Promise.all([
+	const [pickups, rules, dutyChoices, people, rows] = await Promise.all([
 		pickupsBetween(family.id, today, addDays(today, 55)),
-		listRules(family.id)
+		listRules(family.id),
+		listDutyChoices(family.id),
+		db
+			.select({ id: members.id, name: members.displayName, role: members.role })
+			.from(members)
+			.where(eq(members.familyId, family.id))
+			.orderBy(asc(members.createdAt)),
+		db
+			.select({ id: turns.id, title: turns.title, icon: turns.icon })
+			.from(turns)
+			.where(eq(turns.familyId, family.id))
 	]);
+	const next = pickups[0]?.date ?? null;
+	const nextDuties = next
+		? await dutiesFor(
+				family.id,
+				pickups.filter((p) => p.date === next).map((p) => p.type),
+				next
+			)
+		: [];
 	return {
 		today,
 		pickups,
 		rules,
 		isParent,
+		dutyChoices,
+		dutyPeople: people.filter((p) => p.role !== 'guest'),
+		dutyTurns: rows,
+		nextDuties: nextDuties.map((d) => ({ type: d.type, name: d.name, absent: d.absent })),
 		wasteShift: family.wasteShift,
 		hasState: !!family.state,
 		feed: isParent
@@ -45,6 +68,16 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
+	duty: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await setDuty(family.id, raw(form, 'type'), raw(form, 'value'));
+			return { saved: 'Zuständigkeit gespeichert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
 	feed: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();

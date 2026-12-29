@@ -5,6 +5,7 @@
 	import Bell from '@lucide/svelte/icons/bell';
 	import Ticket from '@lucide/svelte/icons/ticket';
 	import Megaphone from '@lucide/svelte/icons/megaphone';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import School from '@lucide/svelte/icons/school';
@@ -295,6 +296,13 @@
 					icon: Trophy,
 					hint: 'Vereine und Kurse mit Block-Ende, Mensa-Guthaben, Üben fürs Instrument',
 					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
+				},
+				{
+					href: '/app/ideen',
+					label: 'Ideen-Glas',
+					icon: Lightbulb,
+					hint: 'Gegen Langeweile: Ideen nach Wetter und Alter, am Tablet mit „Mir ist langweilig“',
+					keys: 'langeweile langweilig ideen spielen beschaeftigung ideenglas'
 				},
 				{
 					href: '/app/durchsage',

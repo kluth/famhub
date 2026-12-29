@@ -460,6 +460,13 @@ describe('Überraschungen', () => {
 	it('Adventskalender, Schatzsuche, Wichteln, Geschenke', () => {
 		expect(parseUtterance('Türchen öffnen', ctx).intent).toEqual({ kind: 'advent' });
 		const candle = (t: string) => parseUtterance(t, ctx).intent;
+		for (const t of [
+			'Mir ist langweilig',
+			'Was können wir machen?',
+			'Was soll ich jetzt spielen',
+			'Hast du eine Idee, was wir spielen können?'
+		])
+			expect(parseUtterance(t, ctx).intent).toEqual({ kind: 'boredom' });
 		expect(candle('Kerzen an')).toEqual({ kind: 'command', id: 'candles.on', args: [] });
 		expect(candle('Wir haben die Kerzen angezündet')).toMatchObject({ id: 'candles.on' });
 		expect(candle('Die Kerzen sind aus')).toMatchObject({ id: 'candles.off' });

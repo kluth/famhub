@@ -135,6 +135,7 @@ export type VoiceIntent =
 	/** Freie Wissensfrage („Warum ist der Himmel blau?“) – beantwortet die KI kindgerecht */
 	| { kind: 'ask'; question: string }
 	| { kind: 'joke' }
+	| { kind: 'boredom' }
 	/** „Ich habe einen schweren Tag“ (P18): kein Necken heute, einfühlsame Antwort */
 	| { kind: 'hardDay' }
 	/** „Ich bin zu Hause“ (P18): Kind ist angekommen – stille Push an die Eltern */
@@ -1641,6 +1642,15 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'arrived' });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
+	// Ideen-Glas: „Mir ist langweilig“, „Was kann ich machen?“, „Hast du eine Idee, was wir spielen?“
+	if (
+		has('langweilig', 'langeweile', 'ideenglas') ||
+		/^was (kann|koennen|koennte|koennten|soll|sollen) (ich|wir) (jetzt |denn |noch )?(machen|spielen|tun)$/.test(
+			s
+		) ||
+		/(hast du|weisst du) (noch )?(eine|ne|n) idee was (ich|wir) (machen|spielen|tun)/.test(s)
+	)
+		return result({ kind: 'boredom' });
 	if (
 		has('geschichte', 'gutenachtgeschichte', 'maerchen') &&
 		has('erzaehl', 'erzaehle', 'erzaehlst', 'erzaehlen', 'lies', 'vorlesen', 'liest', 'ausdenken')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { median, restockDue, rhythmText } from './restock.js';
+import { median, restockDue, rhythmText, seasonOf } from './restock.js';
 
 const day = (n: number, hour = 10) => new Date(Date.UTC(2026, 0, 1 + n, hour));
 
@@ -91,5 +91,34 @@ describe('rhythmText', () => {
 		expect(rhythmText(7)).toBe('jede Woche');
 		expect(rhythmText(14)).toBe('alle 2 Wochen');
 		expect(rhythmText(63)).toBe('alle 63 Tage');
+	});
+});
+
+describe('Saison im Nachkauf (JA-20)', () => {
+	const at = (iso: string) => new Date(`${iso}T10:00:00Z`);
+	it('kennt Saisonartikel', () => {
+		expect(seasonOf('Sonnencreme LSF 50')?.label).toBe('Sommer');
+		expect(seasonOf('Lebkuchen')?.label).toBe('Advent');
+		expect(seasonOf('Scheibenenteiser')?.label).toBe('Winter');
+		expect(seasonOf('Milch')).toBeNull();
+	});
+	it('außerhalb der Saison kein Vorschlag, auch bei fälligem Rhythmus', () => {
+		const h = {
+			key: 'sonnencreme',
+			name: 'Sonnencreme',
+			boughtAt: [at('2026-09-01'), at('2026-09-11'), at('2026-09-21')]
+		};
+		expect(restockDue([h], { now: at('2026-10-01') })).toEqual([]);
+		expect(restockDue([h], { now: at('2026-09-30') })).toHaveLength(1);
+	});
+	it('zu Saisonbeginn einmal erinnern, mit × bis Saisonende weg', () => {
+		const h = { key: 'sonnencreme', name: 'Sonnencreme', boughtAt: [at('2026-07-20')] };
+		expect(restockDue([h], { now: at('2027-03-30') })).toEqual([]);
+		const [s] = restockDue([h], { now: at('2027-04-02') });
+		expect(s).toMatchObject({ key: 'sonnencreme', season: 'wieder Sommer-Saison', everyDays: 0 });
+		expect(restockDue([h], { now: at('2027-04-02'), skip: new Set(['sonnencreme']) })).toEqual([]);
+		// Kürzlich gekauft: kein Saisonstart
+		expect(restockDue([h], { now: at('2026-08-20') })).toEqual([]);
+		expect(rhythmText(0)).toBe('zur Saison');
 	});
 });

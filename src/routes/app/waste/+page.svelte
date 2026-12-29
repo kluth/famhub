@@ -109,6 +109,65 @@
 	{/if}
 </section>
 
+{#if data.nextDuties.length}
+	<p class="card text-sm" data-testid="waste-duty-next">
+		🗑️ Nächste Abholung:
+		{#each data.nextDuties as d, i (d.type)}
+			{#if i > 0},
+			{/if}{WASTE_TYPES[d.type].label} –
+			<strong>{d.name ?? `${d.absent} ist nicht da, wer springt ein?`}</strong>
+		{/each}
+	</p>
+{/if}
+
+{#if data.isParent}
+	<section class="space-y-3 card" aria-labelledby="duty-h" data-testid="waste-duty">
+		<div>
+			<h2 id="duty-h" class="text-lg font-bold">Wer bringt raus?</h2>
+			<p class="text-sm text-muted">
+				Fest eine Person oder im Wechsel über eine Reihe aus
+				<a class="font-semibold text-accent" href="/app/turns">Wer ist dran?</a>. Der Name steht in
+				der Abend-Mitteilung; nach dem Abholtag ist in der Reihe die/der Nächste dran. Wer verreist
+				oder krank ist, wird übersprungen.
+			</p>
+		</div>
+		<ul class="divide-y divide-line">
+			{#each WASTE_TYPE_KEYS.filter((t) => t !== 'other') as t (t)}
+				<li class="py-2">
+					<form
+						method="POST"
+						action="?/duty"
+						class="flex flex-wrap items-center gap-3"
+						{@attach enhanced()}
+					>
+						<input type="hidden" name="type" value={t} />
+						<label class="w-40 font-semibold" for="duty-{t}">
+							{WASTE_TYPES[t].icon}
+							{WASTE_TYPES[t].label}
+						</label>
+						<select
+							class="input max-w-xs"
+							id="duty-{t}"
+							name="value"
+							value={data.dutyChoices.find((c) => c.type === t)?.value ?? ''}
+							onchange={(e) => e.currentTarget.form?.requestSubmit()}
+						>
+							<option value="">Nicht festgelegt</option>
+							{#each data.dutyTurns as r (r.id)}
+								<option value="t:{r.id}">{r.icon} Im Wechsel: {r.title}</option>
+							{/each}
+							{#each data.dutyPeople as m (m.id)}
+								<option value="m:{m.id}">{m.name}</option>
+							{/each}
+						</select>
+						<noscript><button class="btn-secondary">Speichern</button></noscript>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
 {#if data.isParent && data.feed}
 	<section class="space-y-4 card">
 		<div>

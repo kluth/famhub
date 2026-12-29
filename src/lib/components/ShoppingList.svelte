@@ -53,7 +53,13 @@
 		items: Item[];
 		suggestions: { key: string; name: string; category: string }[];
 		/** Laut Kaufrhythmus wieder fällig */
-		restock?: { key: string; name: string; everyDays: number; sinceDays: number }[];
+		restock?: {
+			key: string;
+			name: string;
+			everyDays: number;
+			sinceDays: number;
+			season?: string;
+		}[];
 		/** Große Bedienelemente fürs Tablet */
 		large?: boolean;
 		/** Preise und Angebote je offenem Artikel */
@@ -401,14 +407,22 @@
 								>
 									<span class="font-semibold">{r.name}</span>
 									<span class="text-muted {large ? 'text-base' : 'text-xs'}">
-										{rhythmText(r.everyDays)} · zuletzt vor {r.sinceDays}
-										{r.sinceDays === 1 ? 'Tag' : 'Tagen'}
+										{#if r.season}
+											🗓️ {r.season} · letztes Mal vor {Math.round(r.sinceDays / 30)} Monaten
+										{:else}
+											{rhythmText(r.everyDays)} · zuletzt vor {r.sinceDays}
+											{r.sinceDays === 1 ? 'Tag' : 'Tagen'}
+										{/if}
 									</span>
 								</button>
 							</form>
 							<form method="POST" action="?/snoozeRestock" {@attach enhanced(submit())}>
 								<input type="hidden" name="key" value={r.key} />
-								<input type="hidden" name="days" value={Math.max(2, Math.round(r.everyDays / 2))} />
+								<input
+									type="hidden"
+									name="days"
+									value={r.season ? 200 : Math.max(2, Math.round(r.everyDays / 2))}
+								/>
 								<button
 									class="flex items-center justify-center rounded-full text-subtle hover:bg-overlay hover:text-fg {large
 										? 'size-14 text-2xl'

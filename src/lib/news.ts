@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Ideen-Glas gegen Langeweile',
+		text: 'Sagt am Tablet „Mir ist langweilig“ – FamHub zieht eine Idee passend zu Wetter und Alter. Außerdem: wer welche Tonne rausbringt, und Saisonartikel im Nachkauf.',
+		href: '/app/ideen'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Durchsage und Kerzen-Wächter',
 		text: '„Essen ist fertig!“ vom Handy aufs Tablet – mit Gong. Und sagt „Kerzen an“: Ist länger niemand im Raum, fragt FamHub nach.',
 		href: '/app/durchsage'
