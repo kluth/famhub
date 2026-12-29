@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Haushaltsbuch, Rechnungen und Geräte-Akte',
+		text: 'Unter Mehr → Haushaltsbuch seht ihr, was diesen Monat ausgegeben wurde, und könnt ein Budget festlegen. Am Tablet reicht „Rewe 34,20“, Picnic-Lieferungen kommen nach dem Abgleich von selbst dazu. Rechnungen – auch fotografiert über „Elternbrief lesen“ – stehen mit Fälligkeit bei den Fristen; „Die Stadtwerke-Rechnung ist bezahlt“ trägt sie aus. In der Geräte-Akte merkt sich FamHub Modell und Garantie.',
+		href: '/app/haushalt'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Picnic: Korb, Bestellschluss und Lieferabgleich',
 		text: 'Auf der Picnic-Seite seht ihr jetzt den Korb mit Summe und was bis zum Mindestbestellwert fehlt – am Tablet auch auf „Was ist im Picnic-Korb?“. Abends kommt eine Erinnerung vor dem Bestellschluss. Nach der Lieferung hakt ihr kurz ab, was fehlt, und legt Haltbares in den Vorrat. Allergien aus den Gesundheitshinweisen werden markiert, Wünsche der Kinder bestellt ihr nur mit Häkchen mit.',
 		href: '/app/shopping/picnic'

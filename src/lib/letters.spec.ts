@@ -104,6 +104,51 @@ describe('Elternbrief', () => {
 		});
 	});
 
+	it('Rechnungen: Betrag in Cent, ohne Fälligkeit zwei Wochen, Unsinn fällt weg', () => {
+		n = 0;
+		const result = parseLetterAnswer(
+			{
+				readable: true,
+				title: 'Stadtwerke',
+				summary: 'Jahresabrechnung Strom.',
+				events: [],
+				items: [],
+				deadlines: [],
+				specials: [],
+				bills: [
+					{ payee: 'Stadtwerke', amount: 89.5, due: '2027-01-15' },
+					{ payee: 'Kita Sonnenschein', amount: 210, due: null },
+					{ payee: 'Nichts', amount: 0, due: null },
+					{ payee: '', amount: 12, due: null },
+					{ payee: 'Riesig', amount: 5_000_000, due: null },
+					{ payee: 'Vorbei', amount: 10, due: '2026-12-01' }
+				]
+			},
+			people,
+			TODAY,
+			id
+		);
+		expect(result?.proposals).toEqual([
+			{
+				id: 'p1',
+				kind: 'bill',
+				title: 'Stadtwerke',
+				date: '2027-01-15',
+				amountCents: 8950,
+				memberId: null
+			},
+			{
+				id: 'p2',
+				kind: 'bill',
+				title: 'Kita Sonnenschein',
+				date: '2027-01-05',
+				amountCents: 21000,
+				memberId: null
+			}
+		]);
+		expect(LETTER_SCHEMA.required).toContain('bills');
+	});
+
 	it('Sondertage: früher Schluss und Schließtag', () => {
 		n = 0;
 		const result = parseLetterAnswer(

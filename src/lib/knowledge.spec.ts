@@ -49,6 +49,7 @@ const base: Snapshot = {
 		}
 	],
 	deadlines: [{ title: 'Kfz-Steuer', due: '2027-01-15', who: null }],
+	appliances: ['Spülmaschine, Modell Bosch SMS4HVI33E, Garantie bis 2027-03-01'],
 	parcels: [{ label: 'Druckerpatronen', status: 'in Zustellung', expected: null }],
 	waste: [{ day: '2026-12-29', label: 'Papier' }],
 	wasteFeed: null,
@@ -92,6 +93,7 @@ describe('Familienwissen', () => {
 		expect(text).not.toContain('Fiebersaft');
 		expect(text).not.toContain('Nussallergie');
 		expect(text).not.toContain('Kfz-Steuer');
+		expect(text).not.toContain('SMS4HVI33E');
 		expect(text).not.toContain('Druckerpatronen');
 		expect(text).toContain('Schultag');
 		expect(text).toContain('frei: Weihnachtsferien');
@@ -107,6 +109,8 @@ describe('Familienwissen', () => {
 		const text = knowledgeText(base, parent, 'Wann zuletzt Fiebersaft?');
 		expect(text).toContain('Ben: Fiebersaft 5 ml bei Bedarf, zuletzt gegeben Mo., 28.12., 07:30');
 		expect(text).toContain('Kfz-Steuer');
+		expect(text).toContain('## Geräte (Quelle: Geräte-Akte in FamHub');
+		expect(text).toContain('- Spülmaschine, Modell Bosch SMS4HVI33E, Garantie bis 2027-03-01');
 		expect(text).toContain('zuletzt abgeglichen Sa., 26.12., 18:04');
 	});
 

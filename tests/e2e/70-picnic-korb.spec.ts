@@ -163,6 +163,10 @@ test('Lieferabgleich: Fehlendes zurück auf die Liste, mit Datum in den Vorrat, 
 	const [price] = await sql<{ price_cents: number }[]>`
 		select price_cents from shopping_catalog where family_id = ${familyId} and name = 'Milch'`;
 	expect(price.price_cents).toBe(119);
+	// Was wirklich kam, steht im Haushaltsbuch (die fehlende Creme erstattet Picnic)
+	const spent = await sql<{ store: string; amount_cents: number; source: string }[]>`
+		select store, amount_cents, source from expenses where family_id = ${familyId}`;
+	expect(spent).toEqual([{ store: 'Picnic', amount_cents: 119, source: 'picnic' }]);
 
 	await mama.reload();
 	await expect(mama.getByTestId('picnic-check')).toHaveCount(0);

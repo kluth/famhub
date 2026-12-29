@@ -7,7 +7,7 @@
 
 	let { data, form }: PageProps = $props();
 
-	const ICONS = { event: '📅', pack: '🎒', deadline: '✍️', special: '🏫' } as const;
+	const ICONS = { event: '📅', pack: '🎒', deadline: '✍️', special: '🏫', bill: '🧾' } as const;
 	const applied = $derived(data.scan.done || (!!form && 'saved' in form));
 
 	/** Abgewählte Vorschläge: Felder ruhen und werden nicht geprüft */
@@ -95,7 +95,13 @@
 		</label>
 		<div>
 			<label class="label" for="title-{p.id}">
-				{p.kind === 'pack' ? 'Was mitbringen?' : p.kind === 'deadline' ? 'Was erledigen?' : 'Titel'}
+				{p.kind === 'pack'
+					? 'Was mitbringen?'
+					: p.kind === 'deadline'
+						? 'Was erledigen?'
+						: p.kind === 'bill'
+							? 'An wen?'
+							: 'Titel'}
 			</label>
 			<input
 				class="input"
@@ -110,7 +116,13 @@
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div>
 				<label class="label" for="date-{p.id}">
-					{p.kind === 'deadline' ? 'Bis' : p.kind === 'pack' ? 'Am' : 'Datum'}
+					{p.kind === 'deadline'
+						? 'Bis'
+						: p.kind === 'bill'
+							? 'Fällig am'
+							: p.kind === 'pack'
+								? 'Am'
+								: 'Datum'}
 				</label>
 				<input
 					class="input"
@@ -123,15 +135,30 @@
 					disabled={skipped[p.id]}
 				/>
 			</div>
-			<div>
-				<label class="label" for="member-{p.id}">Für wen?</label>
-				<select class="input" id="member-{p.id}" name="member-{p.id}" disabled={skipped[p.id]}>
-					<option value="">{p.kind === 'deadline' ? 'Eltern' : 'Alle'}</option>
-					{#each data.people as m (m.id)}
-						<option value={m.id} selected={m.id === p.memberId}>{m.displayName}</option>
-					{/each}
-				</select>
-			</div>
+			{#if p.kind === 'bill'}
+				<div>
+					<label class="label" for="amount-{p.id}">Betrag in Euro</label>
+					<input
+						class="input"
+						id="amount-{p.id}"
+						name="amount-{p.id}"
+						inputmode="decimal"
+						value={(p.amountCents / 100).toFixed(2).replace('.', ',')}
+						required
+						disabled={skipped[p.id]}
+					/>
+				</div>
+			{:else}
+				<div>
+					<label class="label" for="member-{p.id}">Für wen?</label>
+					<select class="input" id="member-{p.id}" name="member-{p.id}" disabled={skipped[p.id]}>
+						<option value="">{p.kind === 'deadline' ? 'Eltern' : 'Alle'}</option>
+						{#each data.people as m (m.id)}
+							<option value={m.id} selected={m.id === p.memberId}>{m.displayName}</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
 			{#if p.kind === 'special'}
 				<div>
 					<label class="label" for="end-{p.id}">Abholen um (leer: ganz geschlossen)</label>

@@ -28,7 +28,9 @@ export const LIVE_TOPICS = [
 	/** Wer vor dem Tablet steht, Besuch und Party */
 	'presence',
 	/** Änderungsprotokoll */
-	'log'
+	'log',
+	/** Haushaltsbuch: Ausgaben, Rechnungen, Geräte */
+	'money'
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 

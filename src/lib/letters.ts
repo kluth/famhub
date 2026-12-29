@@ -27,6 +27,16 @@ export type LetterProposal =
 			/** Schluss bzw. Abholzeit HH:MM; null = ganz geschlossen */
 			end: string | null;
 			memberId: string | null;
+	  }
+	| {
+			id: string;
+			kind: 'bill';
+			/** Wer das Geld bekommt */
+			title: string;
+			/** Fällig am */
+			date: string;
+			amountCents: number;
+			memberId: null;
 	  };
 
 export type LetterResult = { title: string; summary: string; proposals: LetterProposal[] };
@@ -47,6 +57,8 @@ export type LetterType = (typeof LETTER_TYPES)[number];
 
 const MAX_PROPOSALS = 20;
 const TITLE_MAX = 80;
+/** Rechnungen darüber sind eher Lesefehler */
+const MAX_BILL_CENTS = 100_000_00;
 
 const nullableString = { type: ['string', 'null'] } as const;
 const DATE_DESC = 'Datum als YYYY-MM-DD';
@@ -56,7 +68,7 @@ const CHILD_DESC =
 export const LETTER_SCHEMA = {
 	type: 'object',
 	additionalProperties: false,
-	required: ['readable', 'title', 'summary', 'events', 'items', 'deadlines', 'specials'],
+	required: ['readable', 'title', 'summary', 'events', 'items', 'deadlines', 'specials', 'bills'],
 	properties: {
 		readable: {
 			type: 'boolean',
@@ -131,6 +143,28 @@ export const LETTER_SCHEMA = {
 					child: { ...nullableString, description: CHILD_DESC }
 				}
 			}
+		},
+		bills: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['payee', 'amount', 'due'],
+				properties: {
+					payee: {
+						type: 'string',
+						description: 'Wer das Geld bekommt, kurz, z. B. „Stadtwerke“ oder „Kita Sonnenschein“'
+					},
+					amount: {
+						type: 'number',
+						description: 'Zu zahlender Betrag in Euro, z. B. 89.5'
+					},
+					due: {
+						...nullableString,
+						description: `Fällig am, ${DATE_DESC}; null, wenn nicht genannt`
+					}
+				}
+			}
 		}
 	}
 } as const;
@@ -148,7 +182,11 @@ Die Fotos können schief, unscharf oder abgeschnitten sein. Entnimm nur, was wir
   end ist die Uhrzeit, ab der abgeholt werden muss; null, wenn den ganzen Tag geschlossen ist. Steht so ein
   Tag auch als Termin im Brief, trotzdem hier eintragen.
 - deadlines: Was die Eltern bis zu einem Datum erledigen müssen (Abschnitt unterschreiben, Geld überweisen,
-  anmelden). Steht kein Datum dabei, lass es weg.
+  anmelden). Steht kein Datum dabei, lass es weg. Kündigungsfristen von Verträgen gehören auch hierher
+  („Vertrag Handy kündigen bis …“).
+- bills: Rechnungen, Zahlungsaufforderungen und Beitragsbescheide (Kita-Beitrag, Stadtwerke, Handwerker,
+  Versicherung): wer das Geld bekommt, der Betrag in Euro und wann er fällig ist. Bereits bezahlte Beträge
+  (Quittung, Kassenbon) und reine Preisangaben gehören nicht hierher.
 
 Datumsangaben ohne Jahr beziehen sich auf das nächste passende Datum ab heute. Wochentage wie „nächsten
 Donnerstag“ rechnest du vom heutigen Datum aus. Sprache der Ausgabe: Deutsch.`;
@@ -261,6 +299,15 @@ export function parseLetterAnswer(
 			memberId: matchMember(e.child, members)
 		});
 	}
+	for (const e of list('bills')) {
+		const title = text(e.payee, 60);
+		const amount = typeof e.amount === 'number' ? Math.round(e.amount * 100) : 0;
+		if (!title || !(amount > 0) || amount > MAX_BILL_CENTS) continue;
+		// Ohne Fälligkeit: üblich sind zwei Wochen Zahlungsziel
+		const date = e.due === null || e.due === undefined ? addDays(today, 14) : e.due;
+		if (!inRange(date)) continue;
+		proposals.push({ id: newId(), kind: 'bill', title, date, amountCents: amount, memberId: null });
+	}
 	const title = text(a.title, 60) || 'Elternbrief';
 	const summary = text(a.summary, 400);
 	if (!summary && proposals.length === 0) return null;
@@ -279,7 +326,8 @@ export const PROPOSAL_LABELS: Record<LetterProposal['kind'], string> = {
 	event: 'Termin',
 	pack: 'Mitbringen',
 	deadline: 'Frist',
-	special: 'Sondertag'
+	special: 'Sondertag',
+	bill: 'Rechnung'
 };
 
 /** Bild für ein Mitbringsel aus dem Elternbrief: geraten nach Stichwort */

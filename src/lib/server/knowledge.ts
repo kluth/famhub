@@ -2,6 +2,7 @@
  * Familienwissen sammeln (P1): alles, was die KI für eine freie Frage braucht – nur lesend,
  * nach den Rechten der Person gefiltert (siehe `knowledgeText`).
  */
+import { applianceLines } from './money.js';
 import { and, asc, desc, eq, gte, isNull, lte, max, sql } from 'drizzle-orm';
 import { forPerson } from '#lib/presence.js';
 import { db } from './db/index.js';
@@ -106,7 +107,8 @@ export async function familySnapshot(
 		waste,
 		contacts,
 		rules,
-		tallyRows
+		tallyRows,
+		applianceRows
 	] = await Promise.all([
 		listEvents(
 			fid,
@@ -205,7 +207,8 @@ export async function familySnapshot(
 				)
 			)
 			.orderBy(asc(familyRules.topic)),
-		talliesThisWeek(fid, today)
+		talliesThisWeek(fid, today),
+		applianceLines(fid, today)
 	]);
 
 	const childIds = children.map((c) => c.id);
@@ -318,6 +321,7 @@ export async function familySnapshot(
 			note: m.note
 		})),
 		deadlines: openDeadlines.map((d) => ({ title: d.title, due: d.due, who: name(d.memberId) })),
+		appliances: applianceRows,
 		parcels: parcelRows
 			.filter((p) => forPerson(p, access.viewerId))
 			.map((p) => ({

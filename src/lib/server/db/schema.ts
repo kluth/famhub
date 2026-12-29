@@ -121,6 +121,8 @@ export const families = pgTable('families', {
 	dhlApiKey: text('dhl_api_key'),
 	/** Postleitzahl für Supermarkt-Angebote (marktguru); leer = aus */
 	offersZip: text('offers_zip'),
+	/** Haushaltsbudget je Monat in Cent (null: kein Budget) – nur Eltern sehen es */
+	budgetCents: integer('budget_cents'),
 	/** Gewählte Märkte (marktguru-Kennung, z. B. „lidl“); leer = alle */
 	offersRetailers: text('offers_retailers').array().notNull().default([]),
 	/** Postleitzahl für Flaschenpost; leer = die der Angebote */
@@ -2631,4 +2633,71 @@ export const eventRequests = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('event_requests_family_idx').on(t.familyId, t.status)]
+);
+
+/**
+ * Haushaltsbuch (P9) ohne Bankanbindung: Käufe per Hand oder Sprache („Rewe 34,20“),
+ * Picnic-Lieferungen aus dem Abgleich und bezahlte Rechnungen. Nur für Eltern.
+ */
+export const expenses = pgTable(
+	'expenses',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Tag des Kaufs (YYYY-MM-DD, Ortszeit) */
+		day: text('day').notNull(),
+		amountCents: integer('amount_cents').notNull(),
+		store: text('store').notNull(),
+		category: text('category').notNull(),
+		/** manual | voice | picnic | bill */
+		source: text('source').notNull(),
+		note: text('note'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('expenses_family_day_idx').on(t.familyId, t.day)]
+);
+
+/** Rechnungen: Betrag, Fälligkeit (als Frist), bezahlt per Knopf oder Eltern-Daumen */
+export const bills = pgTable(
+	'bills',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		payee: text('payee').notNull(),
+		amountCents: integer('amount_cents').notNull(),
+		/** Fällig am (YYYY-MM-DD) oder null */
+		dueOn: text('due_on'),
+		note: text('note'),
+		deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+		paidAt: tstz('paid_at'),
+		paidBy: uuid('paid_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('bills_family_idx').on(t.familyId, t.paidAt)]
+);
+
+/** Geräte-Akte: Modell, Kauf, Garantie (als Frist), Kundendienst */
+export const appliances = pgTable(
+	'appliances',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		model: text('model'),
+		boughtOn: text('bought_on'),
+		warrantyUntil: text('warranty_until'),
+		/** Kundendienst: Telefon, Webseite, Kundennummer */
+		service: text('service'),
+		note: text('note'),
+		deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('appliances_family_idx').on(t.familyId)]
 );

@@ -61,7 +61,8 @@ function parsePending(value: unknown): VoicePending | null {
 				p.action === 'mealshop' ||
 				p.action === 'absence' ||
 				p.action === 'event' ||
-				p.action === 'picnic')
+				p.action === 'picnic' ||
+				p.action === 'bill')
 		) {
 			return { need: 'confirm', action: p.action };
 		}

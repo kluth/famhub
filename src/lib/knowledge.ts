@@ -64,6 +64,8 @@ export type Snapshot = {
 		note: string | null;
 	}[];
 	deadlines: { title: string; due: string; who: string | null }[];
+	/** Geräte-Akte: Name, Modell, Garantie, Kundendienst – für Fragen zu Fehlercodes */
+	appliances: string[];
 	parcels: { label: string; status: string; expected: string | null }[];
 	waste: { day: string; label: string }[];
 	wasteFeed: { syncedAt: Date | null; error: string | null } | null;
@@ -292,6 +294,11 @@ export function knowledgeText(s: Snapshot, access: Access, question: string): st
 			s.deadlines.map(
 				(d) => `${d.title}${d.who ? ` (${d.who})` : ''}: fällig ${dayLabel(d.due, s.today)}`
 			)
+		);
+		add(
+			'Geräte',
+			'Quelle: Geräte-Akte in FamHub – bei Fehlercodes das Modell nennen',
+			s.appliances.map((a) => clip(a, 200))
 		);
 	}
 	if (access.level !== 'guest') {

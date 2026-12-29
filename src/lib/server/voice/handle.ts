@@ -23,7 +23,9 @@ import { balances, choreBoard, completeChore, type BoardChore } from '../chores.
 import { addItem, listItems, listLists } from '../shopping.js';
 import { mealsOn } from '../meals.js';
 import { eventsForDays, skipEvent } from '../calendar.js';
-import { titleScore, tokenize } from '#lib/voice/text.js';
+import { fold, similarity, titleScore, tokenize } from '#lib/voice/text.js';
+import { addExpense, markBillPaid, openBills, summaryFor } from '../money.js';
+import { budgetAnswer, euroText, spendingAnswer } from '#lib/money.js';
 import type { Viewer } from '#lib/calendar/filters.js';
 import { canSee } from '#lib/presence.js';
 import { kioskViewer } from '../secrets.js';
@@ -123,7 +125,7 @@ export type VoicePending =
 	| { need: 'speaker'; intent: VoiceIntent }
 	| { need: 'command'; speakerId: string }
 	/** Ja/Nein: Vorschläge eintragen bzw. Zutaten einkaufen (Einzelheiten merkt sich der Server) */
-	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' | 'event' | 'picnic' }
+	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' | 'event' | 'picnic' | 'bill' }
 	/** Schatzsuche läuft: der nächste Satz kann das Lösungswort sein */
 	| { need: 'hunt' };
 
@@ -329,7 +331,11 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'event.add',
 	'picnic.fill',
 	'picnic.cart',
-	'week.brief'
+	'week.brief',
+	'expense.add',
+	'budget.query',
+	'bills.open',
+	'bill.paid'
 ]);
 /** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
 const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
@@ -351,14 +357,22 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'escort.cant',
 	'tell',
 	'picnic.fill',
-	'picnic.cart'
+	'picnic.cart',
+	'expense.add',
+	'budget.query',
+	'bills.open',
+	'bill.paid'
 ]);
 /** Ohne „ich“ im Satz zählt trotzdem, wer am Tablet steht */
 const ACTOR_INTENTS = new Set<VoiceIntent['kind']>([
 	'tell',
 	'event.add',
 	'picnic.fill',
-	'picnic.cart'
+	'picnic.cart',
+	'expense.add',
+	'budget.query',
+	'bills.open',
+	'bill.paid'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -1243,6 +1257,11 @@ async function runIntent(
 				return reply('Picnic antwortet gerade nicht. Versuch es bitte später noch einmal.');
 			}
 		}
+		case 'expense.add':
+		case 'budget.query':
+		case 'bills.open':
+		case 'bill.paid':
+			return moneyReply(ctx, intent, speaker, reply);
 		case 'week.brief': {
 			const { start, days } = weekStart(today, intent.next);
 			const brief = weekBrief(await weekDays(family, ctx.members, ctx.viewer, start, days), today);
@@ -1254,6 +1273,98 @@ async function runIntent(
 				{ understood: false }
 			);
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Haushaltsbuch (P9): Geld bleibt bei den Eltern
+
+type MoneyIntent = Extract<
+	VoiceIntent,
+	{ kind: 'expense.add' | 'budget.query' | 'bills.open' | 'bill.paid' }
+>;
+
+async function moneyReply(
+	ctx: Ctx,
+	intent: MoneyIntent,
+	speaker: Member | null,
+	reply: Reply
+): Promise<VoiceReply> {
+	if (!speaker || speaker.role !== 'parent') {
+		return reply('Ums Haushaltsbuch kümmern sich Mama oder Papa – bitte kurz anmelden.');
+	}
+	if (intent.kind === 'budget.query') {
+		return reply(budgetAnswer(await summaryFor(ctx.family)));
+	}
+	if (intent.kind === 'bills.open') {
+		const open = await openBills(ctx.family.id);
+		if (!open.length) return reply('Es ist keine Rechnung offen.');
+		const parts = open
+			.slice(0, 4)
+			.map(
+				(b) =>
+					`${b.payee} über ${euroText(b.amountCents)}${b.dueOn ? `, fällig am ${dateWords(b.dueOn)}` : ''}`
+			);
+		return reply(
+			`${open.length === 1 ? 'Offen ist eine Rechnung' : `Offen sind ${open.length} Rechnungen`}: ${listJoin(parts)}${open.length > 4 ? ' und mehr' : ''}.`
+		);
+	}
+	if (!mayPlan(ctx, speaker)) {
+		return reply(
+			'Das trage ich nur ein, wenn ich sicher weiß, wer spricht – bitte kurz am Tablet anmelden.'
+		);
+	}
+	if (intent.kind === 'expense.add') {
+		let id: string;
+		try {
+			id = await addExpense(ctx.family, speaker.id, {
+				day: ctx.today,
+				amountCents: intent.cents,
+				store: intent.store,
+				source: 'voice'
+			});
+		} catch (e) {
+			if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+			throw e;
+		}
+		const undoId = await record(
+			ctx,
+			speaker,
+			'money',
+			`Ausgabe: ${euroText(intent.cents)} bei ${intent.store}`,
+			{ type: 'expense.remove', expenseId: id }
+		);
+		const sum = await summaryFor(ctx.family);
+		return reply(spendingAnswer(intent.store, intent.cents, sum), { undoId });
+	}
+	const open = await openBills(ctx.family.id);
+	if (!open.length) return reply('Es ist keine Rechnung offen.');
+	const wanted = fold(intent.query);
+	const scored = open
+		.map((b) => ({ b, score: wanted ? similarity(fold(b.payee), wanted) : 0 }))
+		.sort((a, b) => b.score - a.score);
+	const best = scored[0];
+	const near =
+		!!wanted &&
+		(best.score >= 0.6 ||
+			fold(best.b.payee).includes(wanted) ||
+			wanted.includes(fold(best.b.payee)));
+	const hit = near ? best.b : open.length === 1 && !wanted ? open[0] : null;
+	if (!hit) {
+		return reply(
+			`Welche Rechnung meinst du? Offen ${open.length === 1 ? 'ist' : 'sind'}: ${listJoin(open.slice(0, 4).map((b) => b.payee))}.`
+		);
+	}
+	saveOffer(ctx.deviceId, {
+		action: 'bill',
+		at: Date.now(),
+		speakerId: speaker.id,
+		billId: hit.id,
+		payee: hit.payee
+	});
+	return reply(
+		`Die Rechnung von ${hit.payee} über ${euroText(hit.amountCents)} als bezahlt eintragen? Daumen hoch reicht.`,
+		{ pending: { need: 'confirm', action: 'bill' } }
+	);
 }
 
 // ---------------------------------------------------------------------------
@@ -1289,7 +1400,8 @@ type Offer =
 			at: number;
 			speakerId: string;
 			picks: (PicnicPick & { itemId: string })[];
-	  };
+	  }
+	| { action: 'bill'; at: number; speakerId: string; billId: string; payee: string };
 
 /** Offene Rückfragen je Tablet – was eingetragen wird, entscheidet der Server, nicht das Tablet */
 const offers = new Map<string, Offer>();
@@ -1418,6 +1530,18 @@ async function confirmReply(
 			eventId: created.id
 		});
 		return reply(`Eingetragen: ${offer.event.title}.`, { undoId });
+	}
+	if (offer.action === 'bill') {
+		try {
+			await markBillPaid(ctx.family, speaker.id, offer.billId);
+		} catch (e) {
+			if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+			throw e;
+		}
+		const sum = await summaryFor(ctx.family);
+		return reply(
+			`Erledigt: ${offer.payee} ist bezahlt und steht im Haushaltsbuch. Diesen Monat sind es damit ${euroText(sum.totalCents)}.`
+		);
 	}
 	if (offer.action === 'picnic') {
 		let result: Awaited<ReturnType<typeof fillPicnicCart>>;

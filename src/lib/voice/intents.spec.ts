@@ -797,4 +797,29 @@ describe('P2: Aktionen per Sprache', () => {
 		expect(kind('Wie wird die nächste Woche?')).toEqual({ kind: 'week.brief', next: true });
 		expect(kind('Was sollen wir diese Woche kochen?').kind).toBe('mealplan');
 	});
+	it('Haushaltsbuch', () => {
+		expect(kind('Rewe 34,20')).toEqual({ kind: 'expense.add', store: 'Rewe', cents: 3420 });
+		expect(kind('Hey Famhub, Rewe 34,20 Euro')).toEqual({
+			kind: 'expense.add',
+			store: 'Rewe',
+			cents: 3420
+		});
+		expect(kind('Ich habe 12,99 bei dm ausgegeben')).toEqual({
+			kind: 'expense.add',
+			store: 'Dm',
+			cents: 1299
+		});
+		expect(kind('Emma 34,20').kind).not.toBe('expense.add');
+		expect(kind('Wie viel haben wir diesen Monat ausgegeben?')).toEqual({ kind: 'budget.query' });
+		expect(kind('Wie steht das Budget?')).toEqual({ kind: 'budget.query' });
+		expect(kind('Welche Rechnungen sind offen?')).toEqual({ kind: 'bills.open' });
+		expect(kind('Die Stadtwerke-Rechnung ist bezahlt')).toEqual({
+			kind: 'bill.paid',
+			query: 'Stadtwerke'
+		});
+		expect(kind('Ich habe die Rechnung von der Kita überwiesen')).toEqual({
+			kind: 'bill.paid',
+			query: 'Kita'
+		});
+	});
 });

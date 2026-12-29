@@ -31,12 +31,17 @@ export const actions: Actions = {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();
 		try {
-			const { events, items, deadlines, specials } = await applyScan(family, event.params.id, form);
+			const { events, items, deadlines, specials, bills } = await applyScan(
+				family,
+				event.params.id,
+				form
+			);
 			const parts = [
 				events && `${events} ${events === 1 ? 'Termin' : 'Termine'}`,
 				items && `${items} Mitbringsel`,
 				deadlines && `${deadlines} ${deadlines === 1 ? 'Frist' : 'Fristen'}`,
-				specials && `${specials} ${specials === 1 ? 'Sondertag' : 'Sondertage'}`
+				specials && `${specials} ${specials === 1 ? 'Sondertag' : 'Sondertage'}`,
+				bills && `${bills} ${bills === 1 ? 'Rechnung' : 'Rechnungen'} (Haushaltsbuch)`
 			].filter(Boolean);
 			return { saved: `Übernommen: ${parts.join(', ')}.` };
 		} catch (e) {

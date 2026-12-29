@@ -7,6 +7,7 @@ import type { MealSlot } from '#lib/meals.js';
 import { classifyWaste, type WasteType } from '#lib/waste.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { HOLIDAYS } from './holidays.js';
+import { parseSpending } from '#lib/money.js';
 import type { AbsenceReason } from '#lib/escort.js';
 import { fold, numberWord, similarity, titleScore, tokenize, type Token } from './text.js';
 
@@ -150,6 +151,14 @@ export type VoiceIntent =
 	| { kind: 'event.add'; day: number; time: string | null; title: string; memberIds: string[] }
 	| { kind: 'picnic.fill' }
 	| { kind: 'picnic.cart' }
+	/** P9: „Rewe 34,20“ – Ausgabe ins Haushaltsbuch */
+	| { kind: 'expense.add'; store: string; cents: number }
+	/** P9: „Wie viel haben wir diesen Monat ausgegeben?“ */
+	| { kind: 'budget.query' }
+	/** P9: „Welche Rechnungen sind offen?“ */
+	| { kind: 'bills.open' }
+	/** P9: „Die Stadtwerke-Rechnung ist bezahlt“ */
+	| { kind: 'bill.paid'; query: string }
 	| { kind: 'week.brief'; next: boolean }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
@@ -639,6 +648,22 @@ function matchTurns(tokens: Token[], turns: { id: string; title: string }[]): st
 	return scored.filter((t) => t.score === scored[0].score).map((t) => t.id);
 }
 
+// --- Haushaltsbuch -----------------------------------------------------------------
+
+/** Wörter, die beim Suchen der bezahlten Rechnung nicht zählen */
+const BILL_FILLER = new Set(
+	'die der das den dem ist sind ich wir habe hab haben von vom fuer an bei rechnung rechnungen gezahlt ueberwiesen beglichen schon jetzt gerade eben heute erledigt und mal bitte'.split(
+		' '
+	)
+);
+
+/** Die ersten `n` Wörter (Aktivierungswort, Füllwörter) aus dem Originaltext entfernen */
+function withoutLead(text: string, n: number): string {
+	let rest = text;
+	for (let i = 0; i < n; i++) rest = rest.replace(/^[^\p{L}\p{N}]*[\p{L}\p{N}]+/u, '');
+	return rest.replace(/^[^\p{L}\p{N}]+/u, '');
+}
+
 // --- Hauptfunktion ---------------------------------------------------------------
 
 /** So beginnen Wissensfragen (gefaltete Wörter) */
@@ -715,6 +740,32 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			kind: 'week.brief',
 			next: has('naechste', 'naechsten', 'kommende', 'kommenden')
 		});
+	// Haushaltsbuch: Rechnung bezahlt, offene Rechnungen, Budget, „Rewe 34,20“
+	const billWord = w.some((x) => x.endsWith('rechnung') || x.endsWith('rechnungen'));
+	if (
+		billWord &&
+		w.some(
+			(x) => x.startsWith('bezahl') || x === 'gezahlt' || x === 'ueberwiesen' || x === 'beglichen'
+		)
+	) {
+		const query = all
+			.filter((t) => !BILL_FILLER.has(t.norm) && !/^(bezahl|\d)/.test(t.norm))
+			.map((t) => t.raw.replace(/-?rechnung(en)?$/i, ''))
+			.filter(Boolean)
+			.join(' ');
+		return result({ kind: 'bill.paid', query });
+	}
+	if (billWord && has('offen', 'offene', 'welche', 'faellig', 'unbezahlt', 'unbezahlte'))
+		return result({ kind: 'bills.open' });
+	if (
+		has('budget', 'haushaltsbuch', 'haushaltskasse', 'haushaltsgeld') ||
+		(has('ausgegeben') && has('wie', 'wieviel', 'was', 'viel'))
+	)
+		return result({ kind: 'budget.query' });
+	if (!mentions.length) {
+		const spent = parseSpending(withoutLead(text, tokenize(text).length - all.length));
+		if (spent) return result({ kind: 'expense.add', store: spent.store, cents: spent.cents });
+	}
 	// „Was ist im Picnic-Korb?“, „Wie viel fehlt bis zum Mindestbestellwert?“
 	if (
 		(has('picnic') &&

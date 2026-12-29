@@ -51,8 +51,9 @@
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Elternbrief lesen</h1>
 <p class="text-sm text-muted">
-	Foto vom Elternbrief, Aushang oder Zettel machen – Claude liest ihn und schlägt Termine,
-	Mitbringsel und Fristen vor. Du prüfst alles und übernimmst nur, was passt.
+	Foto vom Elternbrief, Aushang, Zettel oder einer Rechnung machen – Claude liest ihn und schlägt
+	Termine, Mitbringsel, Fristen und Rechnungen fürs Haushaltsbuch vor. Du prüfst alles und
+	übernimmst nur, was passt.
 </p>
 
 {#if !data.hasKey}

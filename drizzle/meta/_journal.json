@@ -477,6 +477,13 @@
       "when": 1798514334611,
       "tag": "0067_p2b_termin_nachricht",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798517567832,
+      "tag": "0068_p9b_haushalt",
+      "breakpoints": true
     }
   ]
 }

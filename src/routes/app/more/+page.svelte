@@ -14,6 +14,7 @@
 	import Cake from '@lucide/svelte/icons/cake';
 	import Car from '@lucide/svelte/icons/car';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import Wallet from '@lucide/svelte/icons/wallet';
 	import ScanText from '@lucide/svelte/icons/scan-text';
 	import Repeat from '@lucide/svelte/icons/repeat';
 	import Images from '@lucide/svelte/icons/images';
@@ -243,6 +244,13 @@
 					icon: ClipboardCheck,
 					hint: 'Ausweis, TÜV, Verträge, Zettel unterschreiben',
 					keys: 'reisepass kündigen'
+				},
+				{
+					href: '/app/haushalt',
+					label: 'Haushaltsbuch',
+					icon: Wallet,
+					hint: 'Ausgaben, Budget, Rechnungen, Geräte & Garantie',
+					keys: 'geld euro kosten rechnung garantie kassenzettel einkauf'
 				},
 				{
 					href: '/app/letters',

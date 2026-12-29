@@ -1,3 +1,4 @@
+import { deleteExpense } from './money.js';
 import { and, desc, eq, gt, isNull, lt } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { changeLog, familyRules, members, type Family, type Member } from './db/schema.js';
@@ -193,6 +194,9 @@ export async function undoChange(
 				memberId: by?.id ?? null,
 				source: 'voice'
 			}).catch(() => undefined);
+			break;
+		case 'expense.remove':
+			await deleteExpense(family.id, undo.expenseId);
 			break;
 	}
 	const [done] = await db

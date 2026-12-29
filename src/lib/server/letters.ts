@@ -19,6 +19,8 @@ import { aiBudgetReached } from './ai/usage.js';
 import { createEvent, listCalendars, parseEventForm } from './calendar.js';
 import { addPackItem } from './morning.js';
 import { createDeadline } from './deadlines.js';
+import { addBill } from './money.js';
+import { parseAmount } from '#lib/money.js';
 import { todayFor } from './today.js';
 import { FormError, raw } from './validation.js';
 import { isoWeekday } from '#lib/chores/schedule.js';
@@ -223,14 +225,22 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 		}
 		const member = raw(form, `member-${p.id}`);
 		const memberId = memberIds.includes(member) ? member : null;
-		return { p, title: title.slice(0, 80), date, memberId };
+		let amountCents = p.kind === 'bill' ? p.amountCents : 0;
+		if (p.kind === 'bill') {
+			const typed = raw(form, `amount-${p.id}`);
+			const cents = typed ? parseAmount(typed) : amountCents;
+			if (!cents) throw new FormError(`„${title}“: Bitte einen Betrag angeben.`);
+			amountCents = cents;
+		}
+		return { p, title: title.slice(0, 80), date, memberId, amountCents };
 	});
 	let events = 0;
 	let items = 0;
 	let deadlines = 0;
 	let specials = 0;
-	const prepared = plans.map(({ p, title, date, memberId }) => {
-		if (p.kind !== 'event') return { p, title, date, memberId, event: null };
+	let bills = 0;
+	const prepared = plans.map(({ p, title, date, memberId, amountCents }) => {
+		if (p.kind !== 'event') return { p, title, date, memberId, amountCents, event: null };
 		if (!calendarId) throw new FormError('Es gibt keinen Kalender zum Eintragen.');
 		const start = raw(form, `start-${p.id}`);
 		const end = raw(form, `end-${p.id}`);
@@ -247,9 +257,9 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 		if (memberId) fd.set('memberIds', memberId);
 		fd.set('description', `Aus dem Elternbrief „${scan.title}“`);
 		const event = parseEventForm(fd, family.timezone, { calendarIds: [calendarId], memberIds });
-		return { p, title, date, memberId, event };
+		return { p, title, date, memberId, amountCents, event };
 	});
-	for (const { p, title, date, memberId, event } of prepared) {
+	for (const { p, title, date, memberId, amountCents, event } of prepared) {
 		if (event) {
 			await createEvent(family, event);
 			events++;
@@ -276,10 +286,18 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 				repeatMonths: null
 			});
 			deadlines++;
+		} else if (p.kind === 'bill') {
+			await addBill(family, {
+				payee: title,
+				amountCents,
+				dueOn: date,
+				note: `Aus dem Brief „${scan.title}“`
+			});
+			bills++;
 		}
 	}
 	await db.update(letterScans).set({ status: 'done' }).where(eq(letterScans.id, scan.id));
-	return { events, items, deadlines, specials };
+	return { events, items, deadlines, specials, bills };
 }
 
 /**

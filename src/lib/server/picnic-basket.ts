@@ -12,6 +12,8 @@ import { FormError } from './validation.js';
 import * as shopping from './shopping.js';
 import { addPantryItem } from './pantry.js';
 import { todayFor } from './today.js';
+import { addExpense } from './money.js';
+import { MAX_EXPENSE_CENTS } from '#lib/money.js';
 import {
 	lastPicnicDelivery,
 	picnicKeysFor,
@@ -149,9 +151,11 @@ export async function reconcileDelivery(
 	const byId = new Map(verdicts.map((v) => [v.productId, v]));
 	const missing: string[] = [];
 	const stored: string[] = [];
+	let refundCents = 0;
 	for (const line of delivery.lines) {
 		const v = byId.get(line.productId);
 		if (v?.missing) {
+			refundCents += line.priceCents;
 			await shopping.addItem({
 				familyId: family.id,
 				listId: lists[0].id,
@@ -186,8 +190,19 @@ export async function reconcileDelivery(
 		.insert(noticeLog)
 		.values({ familyId: family.id, key: checkedKey(delivery.id) })
 		.onConflictDoNothing();
+	// Ins Haushaltsbuch: was wirklich kam (Fehlendes erstattet Picnic)
+	const paid = delivery.totalCents - refundCents;
+	if (paid > 0) {
+		await addExpense(family, memberId, {
+			day: delivery.windowStart?.slice(0, 10) ?? today,
+			amountCents: Math.min(paid, MAX_EXPENSE_CENTS),
+			store: 'Picnic',
+			category: 'lebensmittel',
+			source: 'picnic'
+		}).catch((e: unknown) => console.error('Picnic-Ausgabe', e));
+	}
 	publish(family.id, 'shopping');
-	return { missing, stored, total: delivery.totalCents };
+	return { missing, stored, total: paid };
 }
 
 /** Familien nicht öfter als so bei Picnic nach dem Korb fragen */
