@@ -40,6 +40,16 @@ export const REPEAT_OPTIONS = [
 ] as const;
 
 export const TITLE_MAX = 60;
+
+/** Zettel, die unterschrieben zurück müssen (für die Erinnerung am Vorabend) */
+export function needsSignature(d: { title: string; icon: string }): boolean {
+	return (
+		d.icon === '✍️' ||
+		/unterschr|abschnitt|einverst|rueckmeld|rücklauf|ruecklauf|zettel|formular|erlaubnis/i.test(
+			d.title.replace(/ü/g, 'ue')
+		)
+	);
+}
 export const NOTE_MAX = 200;
 export const MAX_DEADLINES = 200;
 

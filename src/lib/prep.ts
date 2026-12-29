@@ -13,6 +13,11 @@ export function schoolYear(today: string): string {
 	return `${start}/${String((start + 1) % 100).padStart(2, '0')}`;
 }
 
+/** Erster Tag des laufenden Schuljahres (1. August) */
+export function schoolYearBegin(today: string): string {
+	return `${schoolYear(today).slice(0, 4)}-08-01`;
+}
+
 export const SCHOOL_TEXT_MAX = 4000;
 export const NOTE_MAX = 600;
 

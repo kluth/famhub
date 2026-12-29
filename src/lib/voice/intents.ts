@@ -54,7 +54,8 @@ export const KIOSK_PAGES = {
 	'/kiosk/garden': 'den Garten',
 	'/kiosk/geburtstag': 'die Geburtstagsseite',
 	'/kiosk/ueben': 'die Übungsseite',
-	'/kiosk/lesen': 'die Lese-Seite (Hör mir zu)'
+	'/kiosk/lesen': 'die Lese-Seite (Hör mir zu)',
+	'/kiosk/brief': 'Elternbrief fotografieren'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 
@@ -85,6 +86,10 @@ export type VoiceIntent =
 	| { kind: 'schoolwork.done'; subject: string; memberId: string | null }
 	/** P13 „Hör mir zu“: Buchseite vorlesen */
 	| { kind: 'reading.start' }
+	/** P13: Elternbrief am Tablet fotografieren („Ich hab einen Elternbrief“) */
+	| { kind: 'letter.scan' }
+	/** P13: In Elternbriefen nachsehen („Was stand im Elternbrief zum Sportfest?“); query leer = der neueste */
+	| { kind: 'letter.search'; query: string }
 	/** P13 Lern-Übungen am Tablet */
 	| { kind: 'drill.start'; mode: PracticeMode; memberId: string | null }
 	| { kind: 'drill.answer'; value: number | null }
@@ -914,6 +919,34 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
 	)
 		return result({ kind: 'party.query' });
+	// ── P13 Elternbriefe: fotografieren und durchsuchen ─
+	if (
+		/\b(ich (hab|habe)|wir (haben|habn)|hier ist|da ist) (einen |nen |ein |n )?(neuen |zettel |brief )?(eltern)?(brief|zettel)( (von|aus) der (schule|kita))?$/.test(
+			s
+		) ||
+		/\b(eltern)?brief (scannen|fotografieren|einlesen|lesen lassen)\b/.test(s)
+	)
+		return result({ kind: 'letter.scan' });
+	{
+		const at = w.findIndex((x) => /^(eltern)?brief(e|en)?$|^elternbriefen?$/.test(x));
+		if (
+			at >= 0 &&
+			(/\bwas (stand|steht|stehen|standen) (da )?(noch )?(im|in dem|in den|in einem)\b/.test(s) ||
+				/^(such|suche|durchsuch|durchsuche)\b/.test(s) ||
+				/\b(was war|was stand) (im|mit dem) /.test(s))
+		) {
+			const rest = all.slice(at + 1);
+			const from = rest.findIndex((t) =>
+				['ueber', 'zu', 'zum', 'zur', 'vom', 'von', 'wegen', 'nach', 'wann'].includes(t.norm)
+			);
+			const words = (from >= 0 ? rest.slice(from + 1) : [])
+				.filter(
+					(t) => !['das', 'den', 'die', 'dem', 'der', 'ein', 'eine', 'einem'].includes(t.norm)
+				)
+				.map((t) => t.raw);
+			return result({ kind: 'letter.search', query: words.join(' ').slice(0, 60) });
+		}
+	}
 	// ── P13 „Hör mir zu“: das Kind will vorlesen (nicht „lies mir vor“) ─
 	if (
 		/\bhoer(e)? mir (mal |bitte |doch )?zu\b/.test(s) ||

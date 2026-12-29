@@ -67,6 +67,12 @@ export async function handleStt(url, req, send, res) {
 		send(200, { queued: queue.length });
 		return true;
 	}
+	// Übrig gebliebene „Erkennungen“ früherer Tests verwerfen
+	if (url.pathname === '/mock/stt' && req.method === 'DELETE') {
+		queue.length = 0;
+		send(200, { queued: 0 });
+		return true;
+	}
 	if (url.pathname === '/mock/stt' && req.method === 'GET') {
 		send(200, received);
 		return true;

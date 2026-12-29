@@ -51,6 +51,31 @@ export type LetterProposal =
 	  }
 	| {
 			id: string;
+			/** Ausweichtermin: ein Termin wird verschoben (P13) */
+			kind: 'moved';
+			title: string;
+			/** Neuer Tag */
+			date: string;
+			start: string | null;
+			end: string | null;
+			/** Ursprünglicher Tag, falls genannt */
+			from: string | null;
+			memberId: string | null;
+			/** Vom Server gefüllt: dieser Termin im Kalender wird ersetzt */
+			existing?: { id: string; title: string } | null;
+	  }
+	| {
+			id: string;
+			/** Geld mitgeben (P13): kommt als Mitbringsel auf den Tag */
+			kind: 'money';
+			/** Wofür */
+			title: string;
+			date: string;
+			amountCents: number;
+			memberId: string | null;
+	  }
+	| {
+			id: string;
 			kind: 'bill';
 			/** Wer das Geld bekommt */
 			title: string;
@@ -106,7 +131,9 @@ export const LETTER_SCHEMA = {
 		'specials',
 		'bills',
 		'shopping',
-		'choices'
+		'choices',
+		'moved',
+		'money'
 	],
 	properties: {
 		readable: {
@@ -150,6 +177,39 @@ export const LETTER_SCHEMA = {
 					date: { type: 'string', description: DATE_DESC },
 					start: { type: 'string', description: 'Beginn HH:MM' },
 					end: { ...nullableString, description: 'Ende HH:MM oder null' },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		},
+		moved: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['title', 'from', 'date', 'start', 'end', 'child'],
+				properties: {
+					title: { type: 'string', description: 'Was verschoben wird, z. B. „Sportfest“' },
+					from: {
+						...nullableString,
+						description: `Ursprünglicher Tag, ${DATE_DESC}; null, wenn nicht genannt`
+					},
+					date: { type: 'string', description: `Neuer Tag (Ausweichtermin), ${DATE_DESC}` },
+					start: { ...nullableString, description: 'Beginn HH:MM oder null (ganztägig)' },
+					end: { ...nullableString, description: 'Ende HH:MM oder null' },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		},
+		money: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['purpose', 'amount', 'date', 'child'],
+				properties: {
+					purpose: { type: 'string', description: 'Wofür, kurz, z. B. „Ausflug Zoo“' },
+					amount: { type: 'number', description: 'Betrag in Euro, z. B. 5 oder 2.5' },
+					date: { type: 'string', description: `An welchem Tag mitgeben, ${DATE_DESC}` },
 					child: { ...nullableString, description: CHILD_DESC }
 				}
 			}
@@ -250,8 +310,13 @@ Die Fotos können schief, unscharf oder abgeschnitten sein. Entnimm nur, was wir
 - events: Termine mit Datum (Elternabend, Ausflug, Fotograf, Schließtag, Fest). Bei Uhrzeit start/end setzen,
   sonst null. Ein mehrtägiger Termin (z. B. Klassenfahrt) wird ein Eintrag pro Tag nur, wenn die Tage
   unterschiedlich ablaufen; sonst ein Eintrag am ersten Tag mit dem Zeitraum im Titel.
-- items: Was ein Kind an einem bestimmten Tag mitbringen muss (Turnbeutel, 5 € Ausflugsgeld, Brotdose,
-  Gummistiefel). Ein Eintrag pro Sache, kurz formuliert.
+- items: Was ein Kind an einem bestimmten Tag mitbringen muss (Turnbeutel, Brotdose, Gummistiefel). Ein
+  Eintrag pro Sache, kurz formuliert. Geld gehört zu money.
+- money: Bargeld, das ein Kind an einem Tag mitbringen soll (Ausflugsgeld, Kopiergeld, Eintritt): Betrag in
+  Euro, wofür und an welchem Tag. Überweisungen und Rechnungen gehören zu bills.
+- moved: Ausweichtermine – ein Termin wird verschoben oder findet bei schlechtem Wetter an einem anderen
+  Tag statt („Sportfest wird auf den 12.6. verlegt“, „Ausweichtermin bei Regen: Freitag“). from ist der
+  ursprüngliche Tag (null, wenn nicht genannt), date der neue. Den neuen Tag nicht zusätzlich unter events.
 - specials: Tage, an denen Kita oder Schule anders endet als sonst: früher Schluss („Unterricht endet um
   11:30“, „nach der 4. Stunde“ – dann die Uhrzeit, falls genannt), pädagogischer Tag, Schließtag, Streik.
   end ist die Uhrzeit, ab der abgeholt werden muss; null, wenn den ganzen Tag geschlossen ist. Steht so ein
@@ -400,6 +465,29 @@ export function parseLetterAnswer(
 			memberId: matchMember(e.child, members)
 		});
 	}
+	for (const e of list('moved')) {
+		const title = text(e.title, TITLE_MAX);
+		if (!title || !inRange(e.date)) continue;
+		const start = time(e.start);
+		let end = start ? time(e.end) : null;
+		if (end && start && end <= start) end = null;
+		const from = validDate(e.from) && e.from !== e.date ? e.from : null;
+		const memberId = matchMember(e.child, members);
+		proposals.push({ id: newId(), kind: 'moved', title, date: e.date, start, end, from, memberId });
+	}
+	for (const e of list('money')) {
+		const title = text(e.purpose, 40);
+		const amount = typeof e.amount === 'number' ? Math.round(e.amount * 100) : 0;
+		if (!title || !(amount > 0) || amount > MAX_CASH_CENTS || !inRange(e.date)) continue;
+		proposals.push({
+			id: newId(),
+			kind: 'money',
+			title,
+			date: e.date,
+			amountCents: amount,
+			memberId: matchMember(e.child, members)
+		});
+	}
 	for (const e of list('choices')) {
 		const title = text(e.title, TITLE_MAX);
 		const start = time(e.start);
@@ -435,8 +523,69 @@ export const PROPOSAL_LABELS: Record<LetterProposal['kind'], string> = {
 	special: 'Sondertag',
 	bill: 'Rechnung',
 	buy: 'Einkaufen',
-	choice: 'Zur Auswahl'
+	choice: 'Zur Auswahl',
+	moved: 'Ausweichtermin',
+	money: 'Geld mitgeben'
 };
+
+/** Bargeld fürs Kind: mehr als 200 € gibt man keinem Kind mit */
+export const MAX_CASH_CENTS = 20_000;
+
+/** „12.6.“ */
+export function shortDate(day: string): string {
+	return `${Number(day.slice(8, 10))}.${Number(day.slice(5, 7))}.`;
+}
+
+/** „5 €“, „2,50 €“ */
+export function cashLabel(cents: number): string {
+	return cents % 100 === 0 ? `${cents / 100} €` : `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+}
+
+/** Text fürs Mitbringsel: „5 € für Ausflug Zoo (passend)“ */
+export function moneyItem(cents: number, purpose: string): string {
+	return `${cashLabel(cents)} für ${purpose} (passend)`.slice(0, 80);
+}
+
+const STOP = new Set([
+	'der',
+	'die',
+	'das',
+	'und',
+	'fuer',
+	'mit',
+	'von',
+	'zum',
+	'zur',
+	'klasse',
+	'termin'
+]);
+function keyWords(title: string): string[] {
+	return title
+		.split(/[\s\-/,.;:()„“"]+/)
+		.map(fold)
+		.filter((w) => w.length >= 4 && !STOP.has(w));
+}
+
+/**
+ * Ausweichtermin: welcher Termin im Kalender wird verschoben? Gesucht wird am ursprünglichen
+ * Tag ein änderbarer, nicht wiederkehrender Termin mit einem gemeinsamen Stichwort.
+ */
+export function findMovedEvent<
+	T extends { title: string; date: string; writable: boolean; recurring: boolean }
+>(moved: { title: string; from: string | null }, events: T[]): T | null {
+	if (!moved.from) return null;
+	const words = keyWords(moved.title);
+	if (!words.length) return null;
+	return (
+		events.find(
+			(e) =>
+				e.date === moved.from &&
+				e.writable &&
+				!e.recurring &&
+				keyWords(e.title).some((w) => words.some((m) => w.includes(m) || m.includes(w)))
+		) ?? null
+	);
+}
 
 /**
  * Passt ein Zeitfenster? Überschneidung mit einem Termin der Familie, oder alle Eltern

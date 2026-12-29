@@ -1191,6 +1191,25 @@ describe('Fest-Planer per Sprache (P11)', () => {
 		expect(intent('Haben wir noch einen Gutschein?')).toEqual({ kind: 'voucher.query' });
 		expect(intent('Was habe ich auf?')).toEqual({ kind: 'schoolwork.query', memberId: null });
 		expect(intent('Hör mir zu')).toEqual({ kind: 'reading.start' });
+		expect(intent('Was stand im Elternbrief zum Sportfest?')).toEqual({
+			kind: 'letter.search',
+			query: 'Sportfest'
+		});
+		expect(intent('Was steht in dem Brief über die Klassenfahrt')).toEqual({
+			kind: 'letter.search',
+			query: 'Klassenfahrt'
+		});
+		expect(intent('Suche in den Elternbriefen nach Läusen')).toEqual({
+			kind: 'letter.search',
+			query: 'Läusen'
+		});
+		expect(intent('Was stand im letzten Elternbrief?')).toEqual({
+			kind: 'letter.search',
+			query: ''
+		});
+		expect(intent('Ich hab einen Elternbrief')).toEqual({ kind: 'letter.scan' });
+		expect(intent('Hier ist ein Zettel von der Schule')).toEqual({ kind: 'letter.scan' });
+		expect(intent('Elternbrief scannen')).toEqual({ kind: 'letter.scan' });
 		expect(intent('Ich will dir was vorlesen')).toEqual({ kind: 'reading.start' });
 		expect(intent('Darf ich dir vorlesen?')).toEqual({ kind: 'reading.start' });
 		expect(intent('Lesen üben')).toEqual({ kind: 'reading.start' });

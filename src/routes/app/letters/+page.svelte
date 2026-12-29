@@ -137,9 +137,36 @@
 	<button class="btn-primary">Auswerten</button>
 </form>
 
+<form
+	method="GET"
+	class="flex gap-2"
+	role="search"
+	data-sveltekit-keepfocus
+	data-sveltekit-replacestate
+>
+	<label class="sr-only" for="letter-q">In Briefen suchen</label>
+	<input
+		id="letter-q"
+		class="input grow"
+		name="q"
+		type="search"
+		maxlength="60"
+		value={data.q}
+		placeholder="In Briefen suchen, z. B. Sportfest"
+	/>
+	<button class="btn-secondary">Suchen</button>
+</form>
+{#if data.q && !data.scans.length}
+	<p class="card text-sm text-muted" data-testid="letter-none">
+		Kein Brief zu „{data.q}“ in diesem Schuljahr.
+	</p>
+{/if}
 {#if data.scans.length}
 	<section class="card p-0" aria-labelledby="scans-heading">
-		<h2 id="scans-heading" class="px-4 pt-4 text-lg font-bold">Zuletzt gelesen</h2>
+		<h2 id="scans-heading" class="px-4 pt-4 text-lg font-bold">
+			{data.q ? `Gefunden: „${data.q}“` : 'Zuletzt gelesen'}
+		</h2>
+		<p class="px-4 text-xs text-muted">Briefe bleiben bis zum Ende des Schuljahres hier.</p>
 		<ul class="divide-y divide-line">
 			{#each data.scans as scan (scan.id)}
 				<li>
@@ -152,6 +179,11 @@
 							<span class="block font-semibold break-words">
 								{scan.source === 'chat' ? '💬 ' : ''}{scan.title}{scan.sensitive ? ' 🔒' : ''}
 							</span>
+							{#if data.q && scan.summary}
+								<span class="block text-sm break-words" data-testid="letter-hit">
+									{scan.summary}
+								</span>
+							{/if}
 							<span class="block text-sm text-muted">
 								{dateFmt.format(new Date(scan.createdAt))} · {scan.status === 'done'
 									? 'übernommen'

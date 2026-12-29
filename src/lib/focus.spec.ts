@@ -60,6 +60,34 @@ describe('Fokus der Startseite', () => {
 		expect(inWords(200)).toBe('in 3 Std.');
 	});
 
+	it('Zettel zum Unterschreiben: am Vorabend vorn, morgens noch einmal', () => {
+		const signatures = [
+			{ id: 'z', title: 'Abschnitt Ausflug', memberId: 'lina', due: '2026-03-11' },
+			{ id: 'y', title: 'Einverständnis Fotos', memberId: null, due: '2026-03-10' },
+			{ id: 'x', title: 'Später', memberId: null, due: '2026-03-20' }
+		];
+		const evening = focus(input('19:00', { signatures }));
+		expect(evening.hero).toMatchObject({
+			key: 'sign:z',
+			eyebrow: 'Heute Abend unterschreiben',
+			title: 'Abschnitt Ausflug',
+			memberIds: ['lina'],
+			tone: 'warn'
+		});
+		// heute fällig, aber nach 9 Uhr: nicht mehr
+		expect(keys(input('19:00', { signatures }))).not.toContain('sign:y');
+		expect(keys(input('19:00', { signatures }))).not.toContain('sign:x');
+		const morning = focusItems(input('07:30', { signatures }));
+		expect(morning.find((i) => i.key === 'sign:y')).toMatchObject({
+			eyebrow: 'Heute abgeben',
+			score: 76
+		});
+		expect(morning.find((i) => i.key === 'sign:z')).toMatchObject({
+			eyebrow: 'Morgen abgeben',
+			score: 36
+		});
+	});
+
 	it('ohne alles: ein ruhiger Tag', () => {
 		const f = focus(input('10:00'));
 		expect(f.hero.key).toBe('calm');

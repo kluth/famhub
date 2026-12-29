@@ -365,7 +365,8 @@
 		away: data.awayAdults,
 		welcome: data.trip.welcome,
 		selfcare: data.selfcare,
-		sleep: data.sleep
+		sleep: data.sleep,
+		signatures: data.visitors ? [] : data.signatures
 	});
 	/** Das Wichtigste gerade – groß in der Mitte, dahinter bis zu drei weitere */
 	const focusedAll = $derived(focus(personalize(focusInput, view)));

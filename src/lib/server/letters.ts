@@ -3,7 +3,7 @@
  * Das Foto selbst wird nicht gespeichert. Übernommen wird nur, was die Eltern bestätigen.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	absences,
@@ -24,7 +24,7 @@ import * as shopping from './shopping.js';
 import { chatAnswer, MAX_CHAT } from '#lib/chat.js';
 import { aiConfig, createMessage } from './voice/ai.js';
 import { aiBudgetReached } from './ai/usage.js';
-import { createEvent, listCalendars, parseEventForm } from './calendar.js';
+import { createEvent, deleteEvent, listCalendars, parseEventForm } from './calendar.js';
 import { addPackItem } from './morning.js';
 import { createDeadline } from './deadlines.js';
 import { addBill } from './money.js';
@@ -40,8 +40,12 @@ import {
 	MAX_PAGES,
 	MAX_PAGE_BYTES,
 	MAX_PDF_BYTES,
+	MAX_CASH_CENTS,
 	choiceConflict,
+	findMovedEvent,
 	letterPrompt,
+	moneyItem,
+	shortDate,
 	packIcon,
 	parseLetterAnswer,
 	type LetterProposal,
@@ -102,7 +106,7 @@ function content(pages: Page[], prompt: string): Anthropic.Beta.BetaContentBlock
 /** Claude liest den Brief. Wirft FormError mit einer verständlichen Meldung. */
 export async function readLetter(
 	family: Family,
-	member: Pick<Member, 'id'>,
+	member: Pick<Member, 'id'> | null,
 	pages: Page[]
 ): Promise<string> {
 	if (family.voiceAiKey && (await aiBudgetReached(family))) {
@@ -180,7 +184,7 @@ async function askClaude(
 
 async function saveScan(
 	family: Family,
-	member: Pick<Member, 'id'>,
+	member: Pick<Member, 'id'> | null,
 	answer: unknown,
 	people: { id: string; displayName: string }[],
 	source: 'letter' | 'chat'
@@ -195,7 +199,7 @@ async function saveScan(
 	}
 	const [scan] = await db
 		.insert(letterScans)
-		.values({ familyId: family.id, createdBy: member.id, ...result, source })
+		.values({ familyId: family.id, createdBy: member?.id ?? null, ...result, source })
 		.returning({ id: letterScans.id });
 	return scan.id;
 }
@@ -254,8 +258,12 @@ export async function withConflicts(
 	family: Family,
 	proposals: LetterProposal[]
 ): Promise<LetterProposal[]> {
+	const targets = await movedTargets(family, proposals);
+	const withMoved = proposals.map((p) =>
+		p.kind === 'moved' ? { ...p, existing: targets.get(p.id) ?? null } : p
+	);
 	const choices = proposals.filter((p) => p.kind === 'choice');
-	if (!choices.length) return proposals;
+	if (!choices.length) return withMoved;
 	const today = todayFor(family);
 	const last = choices.reduce((m, c) => (c.date > m ? c.date : m), today);
 	const span = Math.min(400, Math.round((Date.parse(last) - Date.parse(today)) / 86_400_000) + 1);
@@ -284,25 +292,99 @@ export async function withConflicts(
 		// Nur ein Konflikt, wenn alle Eltern verhindert sind
 		return parents.length && why.every(Boolean) ? (why as string[]) : null;
 	};
-	return proposals.map((p) =>
+	return withMoved.map((p) =>
 		p.kind === 'choice' ? { ...p, conflict: choiceConflict(p, busy, parentsBusy) } : p
 	);
 }
 
-export function listScans(familyId: string) {
+/** Ausweichtermine: welcher Termin am alten Tag wird ersetzt? (Vorschlags-ID → Termin) */
+async function movedTargets(family: Family, proposals: LetterProposal[]) {
+	const out = new Map<string, { id: string; title: string }>();
+	const moved = proposals.filter(
+		(p): p is Extract<LetterProposal, { kind: 'moved' }> => p.kind === 'moved' && !!p.from
+	);
+	if (!moved.length) return out;
+	const froms = moved.map((m) => m.from as string).toSorted();
+	const first = froms[0];
+	const span = Math.min(
+		400,
+		Math.round((Date.parse(froms[froms.length - 1]) - Date.parse(first)) / 86_400_000) + 1
+	);
+	const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: family.timezone });
+	const list = (await eventsForDays(family, first, span, KIOSK_VIEWER)).map((e) => ({
+		id: e.id,
+		title: e.title,
+		date: e.allDay && e.startDate ? e.startDate : fmt.format(e.startAt),
+		writable: e.writable,
+		recurring: e.recurring
+	}));
+	for (const m of moved) {
+		const hit = findMovedEvent(m, list);
+		if (hit) out.set(m.id, { id: hit.id, title: hit.title });
+	}
+	return out;
+}
+
+/** Briefe der Familie, neueste zuerst; mit Suchwort in Titel und Zusammenfassung */
+/**
+ * Elternbrief am Tablet fotografiert (P13): Claude liest ihn, die Eltern bekommen eine
+ * Mitteilung zum Prüfen. Am Tablet steht nur, was alle sehen dürfen.
+ */
+export async function readLetterAtTablet(
+	family: Family,
+	member: Pick<Member, 'id' | 'displayName'> | null,
+	pages: Page[]
+) {
+	const id = await readLetter(family, member, pages);
+	const scan = await getScan(family.id, id);
+	if (!scan) throw new FormError('Brief nicht gefunden.');
+	const parents = (await familyPeople(family.id)).filter((p) => p.role === 'parent');
+	notify(
+		{ familyId: family.id, memberIds: parents.map((p) => p.id) },
+		{
+			kind: 'orga',
+			title: scan.sensitive ? '🔒 Vertraulicher Elternbrief' : `📄 ${scan.title}`,
+			body: `Am Tablet fotografiert${member ? ` von ${member.displayName}` : ''} – ${
+				scan.proposals.length
+					? `${scan.proposals.length} ${scan.proposals.length === 1 ? 'Vorschlag' : 'Vorschläge'} zum Prüfen`
+					: 'bitte kurz ansehen'
+			}.`,
+			url: `/app/letters/${scan.id}`,
+			tag: `letter-${scan.id}`
+		}
+	);
+	return scan.sensitive
+		? { sensitive: true as const, title: null, summary: null, count: scan.proposals.length }
+		: {
+				sensitive: false as const,
+				title: scan.title,
+				summary: scan.summary,
+				count: scan.proposals.length
+			};
+}
+
+export function listScans(familyId: string, query = '') {
+	const q = query.trim().slice(0, 60);
+	const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 	return db
 		.select({
 			id: letterScans.id,
 			title: letterScans.title,
+			summary: letterScans.summary,
 			status: letterScans.status,
 			sensitive: letterScans.sensitive,
 			source: letterScans.source,
 			createdAt: letterScans.createdAt
 		})
 		.from(letterScans)
-		.where(eq(letterScans.familyId, familyId))
+		.where(
+			and(
+				eq(letterScans.familyId, familyId),
+				q ? or(ilike(letterScans.title, like), ilike(letterScans.summary, like)) : undefined
+			)
+		)
 		.orderBy(desc(letterScans.createdAt))
-		.limit(20);
+		.limit(q ? 50 : 20);
 }
 
 export async function getScan(familyId: string, id: string) {
@@ -348,11 +430,14 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 		}
 		const member = raw(form, `member-${p.id}`);
 		const memberId = memberIds.includes(member) ? member : null;
-		let amountCents = p.kind === 'bill' ? p.amountCents : 0;
-		if (p.kind === 'bill') {
+		let amountCents = p.kind === 'bill' || p.kind === 'money' ? p.amountCents : 0;
+		if (p.kind === 'bill' || p.kind === 'money') {
 			const typed = raw(form, `amount-${p.id}`);
 			const cents = typed ? parseAmount(typed) : amountCents;
 			if (!cents) throw new FormError(`„${title}“: Bitte einen Betrag angeben.`);
+			if (p.kind === 'money' && cents > MAX_CASH_CENTS) {
+				throw new FormError(`„${title}“: So viel Bargeld gibt man keinem Kind mit.`);
+			}
 			amountCents = cents;
 		}
 		return { p, title: title.slice(0, 80), date, memberId, amountCents };
@@ -370,8 +455,14 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 	if (plans.some(({ p }) => p.kind === 'buy') && !lists.length) {
 		throw new FormError('Für die Einkäufe fehlt noch eine Einkaufsliste.');
 	}
+	const targets = plans.some(({ p }) => p.kind === 'moved')
+		? await movedTargets(
+				family,
+				plans.filter(({ p }) => form.has(`replace-${p.id}`)).map(({ p }) => p)
+			)
+		: new Map<string, { id: string; title: string }>();
 	const prepared = plans.map(({ p, title, date, memberId, amountCents }) => {
-		if (p.kind !== 'event' && p.kind !== 'choice')
+		if (p.kind !== 'event' && p.kind !== 'choice' && p.kind !== 'moved')
 			return { p, title, date, memberId, amountCents, event: null };
 		if (!calendarId) throw new FormError('Es gibt keinen Kalender zum Eintragen.');
 		const start = raw(form, `start-${p.id}`);
@@ -387,9 +478,13 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 			fd.set('allDay', 'on');
 		}
 		if (memberId) fd.set('memberIds', memberId);
+		const source =
+			scan.source === 'chat' ? 'Aus dem Klassenchat' : `Aus dem Elternbrief „${scan.title}“`;
 		fd.set(
 			'description',
-			scan.source === 'chat' ? 'Aus dem Klassenchat' : `Aus dem Elternbrief „${scan.title}“`
+			p.kind === 'moved'
+				? `Ausweichtermin${p.from ? ` (vorher ${shortDate(p.from)})` : ''} – ${source}`
+				: source
 		);
 		const event = parseEventForm(fd, family.timezone, { calendarIds: [calendarId], memberIds });
 		// Vertraulich: die Kinder sehen den Termin nicht (auch nicht am Tablet)
@@ -398,8 +493,19 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 	});
 	for (const { p, title, date, memberId, amountCents, event } of prepared) {
 		if (event) {
+			// Ausweichtermin: der alte Termin wandert in den Papierkorb (wiederherstellbar)
+			const old = p.kind === 'moved' ? targets.get(p.id) : undefined;
+			if (old) await deleteEvent(family.id, old.id).catch(() => null);
 			await createEvent(family, event);
 			events++;
+		} else if (p.kind === 'money') {
+			await addPackItem(family.id, {
+				memberId,
+				day: date,
+				item: moneyItem(amountCents, title),
+				icon: '💶'
+			});
+			items++;
 		} else if (p.kind === 'pack') {
 			await addPackItem(family.id, { memberId, day: date, item: title, icon: packIcon(title) });
 			items++;

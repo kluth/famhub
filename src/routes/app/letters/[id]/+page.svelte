@@ -2,7 +2,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import FormError from '#lib/components/FormError.svelte';
-	import { PROPOSAL_LABELS, type LetterProposal } from '#lib/letters.js';
+	import { PROPOSAL_LABELS, shortDate, type LetterProposal } from '#lib/letters.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -14,7 +14,9 @@
 		special: '🏫',
 		bill: '🧾',
 		buy: '🛒',
-		choice: '🗳️'
+		choice: '🗳️',
+		moved: '🔁',
+		money: '💶'
 	} as const;
 	const applied = $derived(data.scan.done || (!!form && 'saved' in form));
 
@@ -121,13 +123,15 @@
 			<label class="label" for="title-{p.id}">
 				{p.kind === 'pack'
 					? 'Was mitbringen?'
-					: p.kind === 'buy'
-						? 'Was kaufen?'
-						: p.kind === 'deadline'
-							? 'Was erledigen?'
-							: p.kind === 'bill'
-								? 'An wen?'
-								: 'Titel'}
+					: p.kind === 'money'
+						? 'Wofür?'
+						: p.kind === 'buy'
+							? 'Was kaufen?'
+							: p.kind === 'deadline'
+								? 'Was erledigen?'
+								: p.kind === 'bill'
+									? 'An wen?'
+									: 'Titel'}
 			</label>
 			<input
 				class="input"
@@ -146,9 +150,11 @@
 						? 'Bis'
 						: p.kind === 'bill'
 							? 'Fällig am'
-							: p.kind === 'pack'
-								? 'Am'
-								: 'Datum'}
+							: p.kind === 'pack' || p.kind === 'money'
+								? 'Mitgeben am'
+								: p.kind === 'moved'
+									? 'Neuer Tag'
+									: 'Datum'}
 				</label>
 				<input
 					class="input"
@@ -161,7 +167,7 @@
 					disabled={skipped[p.id]}
 				/>
 			</div>
-			{#if p.kind === 'bill'}
+			{#if p.kind === 'bill' || p.kind === 'money'}
 				<div>
 					<label class="label" for="amount-{p.id}">Betrag in Euro</label>
 					<input
@@ -215,7 +221,46 @@
 					{p.conflict ? `⚠️ ${p.conflict}` : '✓ Passt – nichts im Kalender, Eltern frei'}
 				</p>
 			{/if}
-			{#if p.kind === 'event' || p.kind === 'choice'}
+			{#if p.kind === 'money'}
+				<div>
+					<label class="label" for="member-{p.id}">Für wen?</label>
+					<select class="input" id="member-{p.id}" name="member-{p.id}" disabled={skipped[p.id]}>
+						<option value="">Alle Kinder</option>
+						{#each data.people as m (m.id)}
+							<option value={m.id} selected={m.id === p.memberId}>{m.displayName}</option>
+						{/each}
+					</select>
+				</div>
+				<p class="text-sm text-muted sm:col-span-2">
+					Kommt auf die Mitbringliste – am Vorabend erinnert FamHub daran, passend.
+				</p>
+			{/if}
+			{#if p.kind === 'moved'}
+				{#if p.existing}
+					<label
+						class="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:col-span-2"
+						data-testid="moved-replace"
+					>
+						<input
+							type="checkbox"
+							name="replace-{p.id}"
+							class="size-5 accent-accent"
+							checked
+							disabled={skipped[p.id]}
+						/>
+						<span>
+							„{p.existing.title}“ am {shortDate(p.from ?? p.date)} ersetzen (kommt in den Papierkorb)
+						</span>
+					</label>
+				{:else}
+					<p class="text-sm text-muted sm:col-span-2">
+						{p.from
+							? `Am ${shortDate(p.from)} habe ich keinen passenden Termin gefunden – es kommt nur der neue dazu.`
+							: 'Der neue Termin kommt in den Kalender.'}
+					</p>
+				{/if}
+			{/if}
+			{#if p.kind === 'event' || p.kind === 'choice' || p.kind === 'moved'}
 				<div>
 					<label class="label" for="start-{p.id}">Beginn (leer: ganztägig)</label>
 					<input

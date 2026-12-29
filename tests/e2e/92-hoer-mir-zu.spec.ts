@@ -88,7 +88,8 @@ test('Buchseite vorlesen: Lob, markierte Wörter, Übungswörter', async ({ brow
 	await tablet.getByTestId('book-photo').setInputFiles('tests/e2e/fixtures/foto-wald.jpg');
 	await expect(tablet.getByTestId('book-text')).toHaveText(PAGE);
 
-	// Ben liest vor, lässt „Fridolin“ aus und verliest sich bei „Höhle“
+	// Ben liest vor, lässt „Fridolin“ aus und verliest sich bei „Höhle“ (Reste früherer Tests weg)
+	await mock.delete(`${MOCK_URL}/mock/stt`);
 	await mock.post(`${MOCK_URL}/mock/stt`, {
 		data: { text: 'Der kleine Drache wohnte in einer Hülle. Jeden Morgen flog er über den Wald.' }
 	});

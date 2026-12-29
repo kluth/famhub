@@ -139,6 +139,8 @@ export type FocusInput = {
 	selfcare?: Selfcare | null;
 	/** Tagschlaf nach dem Nachtdienst (P16): „Papa schläft bis 13:00 – bitte leise“ */
 	sleep?: string | null;
+	/** P13: Zettel zum Unterschreiben, fällig heute oder morgen (aus dem Fristenwächter) */
+	signatures?: { id: string; title: string; memberId: string | null; due: string }[];
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -484,7 +486,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...awayItems(input),
 		...welcomeItems(input),
 		...selfcareItems(input, nowMin),
-		...sleepItems(input)
+		...sleepItems(input),
+		...signatureItems(input, nowMin)
 	);
 
 	return items
@@ -865,6 +868,48 @@ export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] }
 		.filter((i) => !i.key.startsWith('event:') || i.score >= FOCUS_EVENT_MIN)
 		.slice(0, FOCUS_MORE);
 	return { hero: hero ?? CALM, more };
+}
+
+/**
+ * Unterschreib-Erinnerung (P13): am Vorabend ab 16 Uhr ganz vorn, morgens vor 9 noch einmal
+ * („in den Ranzen?“). Was noch weiter weg ist, steht im Fristenwächter.
+ */
+function signatureItems(input: FocusInput, nowMin: number): FocusItem[] {
+	return (input.signatures ?? []).flatMap((d): FocusItem[] => {
+		const ids = d.memberId ? [d.memberId] : [];
+		if (d.due === input.tomorrow) {
+			const evening = nowMin >= 16 * 60;
+			return [
+				{
+					key: `sign:${d.id}`,
+					score: evening ? 84 : 36,
+					tone: evening ? 'warn' : 'info',
+					icon: '✍️',
+					eyebrow: evening ? 'Heute Abend unterschreiben' : 'Morgen abgeben',
+					title: d.title,
+					detail: evening ? 'Gleich unterschreiben und in den Ranzen' : null,
+					memberIds: ids,
+					href: null
+				}
+			];
+		}
+		if (d.due === input.today && nowMin < 9 * 60) {
+			return [
+				{
+					key: `sign:${d.id}`,
+					score: 76,
+					tone: 'warn',
+					icon: '✍️',
+					eyebrow: 'Heute abgeben',
+					title: d.title,
+					detail: 'Unterschrieben im Ranzen?',
+					memberIds: ids,
+					href: null
+				}
+			];
+		}
+		return [];
+	});
 }
 
 /** Wer ist unterwegs und wann wieder da? Kinder zählen die Nächte. */

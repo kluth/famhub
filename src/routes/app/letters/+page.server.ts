@@ -11,9 +11,11 @@ const limiter = new RateLimiter(20, 60 * 60 * 1000);
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireParent(event);
+	const q = (event.url.searchParams.get('q') ?? '').trim().slice(0, 60);
 	return {
 		hasKey: !!family.voiceAiKey,
-		scans: (await listScans(family.id)).map((s) => ({
+		q,
+		scans: (await listScans(family.id, q)).map((s) => ({
 			...s,
 			createdAt: s.createdAt.toISOString()
 		}))

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LETTER_SCHEMA, letterPrompt, matchMember, packIcon, parseLetterAnswer } from './letters';
+import {
+	LETTER_SCHEMA,
+	cashLabel,
+	findMovedEvent,
+	letterPrompt,
+	matchMember,
+	moneyItem,
+	packIcon,
+	parseLetterAnswer
+} from './letters';
 
 const TODAY = '2026-12-22';
 const people = [
@@ -241,6 +250,127 @@ describe('Elternbrief', () => {
 		expect(
 			parseLetterAnswer({ title: 'T', summary: 'S', events }, people, TODAY, id)?.proposals
 		).toHaveLength(20);
+	});
+
+	it('Ausweichtermin und Geld mitgeben', () => {
+		n = 0;
+		const result = parseLetterAnswer(
+			{
+				readable: true,
+				title: 'Sportfest',
+				summary: 'Das Sportfest wird verschoben.',
+				moved: [
+					{
+						title: 'Sportfest',
+						from: '2027-06-05',
+						date: '2027-06-12',
+						start: '08:30',
+						end: '08:00',
+						child: 'Lina'
+					},
+					// gleicher Tag zählt nicht als „vorher“
+					{
+						title: 'Lesenacht',
+						from: '2027-01-08',
+						date: '2027-01-08',
+						start: null,
+						end: null,
+						child: null
+					},
+					{ title: 'Alt', from: null, date: '2026-12-01', start: null, end: null, child: null }
+				],
+				money: [
+					{ purpose: 'Ausflug Zoo', amount: 5, date: '2027-01-10', child: 'Mats' },
+					{ purpose: 'Kopiergeld', amount: 2.5, date: '2027-01-11', child: null },
+					{ purpose: 'Zu viel', amount: 900, date: '2027-01-11', child: null },
+					{ purpose: 'Nichts', amount: 0, date: '2027-01-11', child: null },
+					{ purpose: 'Vorbei', amount: 3, date: '2026-12-01', child: null }
+				]
+			},
+			people,
+			TODAY,
+			id
+		);
+		expect(result?.proposals).toEqual([
+			{
+				id: 'p1',
+				kind: 'moved',
+				title: 'Sportfest',
+				date: '2027-06-12',
+				start: '08:30',
+				end: null,
+				from: '2027-06-05',
+				memberId: 'lina'
+			},
+			{
+				id: 'p2',
+				kind: 'moved',
+				title: 'Lesenacht',
+				date: '2027-01-08',
+				start: null,
+				end: null,
+				from: null,
+				memberId: null
+			},
+			{
+				id: 'p3',
+				kind: 'money',
+				title: 'Ausflug Zoo',
+				date: '2027-01-10',
+				amountCents: 500,
+				memberId: 'mats'
+			},
+			{
+				id: 'p4',
+				kind: 'money',
+				title: 'Kopiergeld',
+				date: '2027-01-11',
+				amountCents: 250,
+				memberId: null
+			}
+		]);
+		expect(LETTER_SCHEMA.required).toEqual(expect.arrayContaining(['moved', 'money']));
+		expect(cashLabel(500)).toBe('5 €');
+		expect(cashLabel(250)).toBe('2,50 €');
+		expect(moneyItem(500, 'Ausflug Zoo')).toBe('5 € für Ausflug Zoo (passend)');
+	});
+
+	it('findet den Termin, der verschoben wird', () => {
+		const events = [
+			{ id: 'a', title: 'Elternabend', date: '2027-06-05', writable: true, recurring: false },
+			{
+				id: 'b',
+				title: 'Sportfest Klasse 3',
+				date: '2027-06-04',
+				writable: true,
+				recurring: false
+			},
+			{
+				id: 'c',
+				title: 'Bundesjugendspiele / Sportfest',
+				date: '2027-06-05',
+				writable: false,
+				recurring: false
+			},
+			{
+				id: 'd',
+				title: 'Sportfest Grundschule',
+				date: '2027-06-05',
+				writable: true,
+				recurring: false
+			}
+		];
+		expect(findMovedEvent({ title: 'Sportfest', from: '2027-06-05' }, events)?.id).toBe('d');
+		// Wortteile zählen: „Sportfest“ steckt in „Schulsportfest“
+		expect(findMovedEvent({ title: 'Schulsportfest', from: '2027-06-05' }, events)?.id).toBe('d');
+		expect(findMovedEvent({ title: 'Sportfest', from: null }, events)).toBe(null);
+		expect(findMovedEvent({ title: 'Lesenacht', from: '2027-06-05' }, events)).toBe(null);
+		expect(findMovedEvent({ title: 'Der Termin', from: '2027-06-05' }, events)).toBe(null);
+		expect(
+			findMovedEvent({ title: 'Sportfest', from: '2027-06-05' }, [
+				{ id: 'r', title: 'Sportfest', date: '2027-06-05', writable: true, recurring: true }
+			])
+		).toBe(null);
 	});
 
 	it('rät ein Bild für Mitbringsel', () => {

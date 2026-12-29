@@ -7,6 +7,7 @@ import {
 	dueLabel,
 	leadPreset,
 	leadValue,
+	needsSignature,
 	nextDue,
 	reminderLead,
 	reminderText,
@@ -16,6 +17,13 @@ import {
 const TODAY = '2026-12-22';
 
 describe('Fristen', () => {
+	it('erkennt Zettel zum Unterschreiben', () => {
+		expect(needsSignature({ title: 'Abschnitt Ausflug', icon: '📝' })).toBe(true);
+		expect(needsSignature({ title: 'Rückmeldung Elternabend', icon: '📌' })).toBe(true);
+		expect(needsSignature({ title: 'Irgendwas', icon: '✍️' })).toBe(true);
+		expect(needsSignature({ title: 'TÜV Auto', icon: '🚗' })).toBe(false);
+	});
+
 	it('zählt Tage bis zur Frist', () => {
 		expect(daysUntil(TODAY, '2026-12-22')).toBe(0);
 		expect(daysUntil(TODAY, '2027-01-01')).toBe(10);

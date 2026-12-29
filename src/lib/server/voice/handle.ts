@@ -29,6 +29,7 @@ import { partyVoice } from '#lib/server/parties.js';
 import { birthdayScene } from '../birthday.js';
 import { voucherVoice } from '../vouchers.js';
 import { finishHomeworkBySubject, listSchoolWork } from '../schoolwork.js';
+import { listScans } from '../letters.js';
 import { examSpeech, homeworkSpeech, type Work } from '#lib/schoolwork.js';
 import {
 	answerDrill,
@@ -356,6 +357,8 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'homework',
 	'schoolwork.query',
 	'reading.start',
+	'letter.search',
+	'letter.scan',
 	'exam.query',
 	'schoolwork.done',
 	'practice.start',
@@ -718,6 +721,31 @@ async function runIntent(
 				);
 			}
 			return reply(await moveCook(family.id, ctx.deviceId, intent.delta));
+		case 'letter.scan':
+			return reply(
+				'Gern! Leg den Brief flach hin und tippe auf „Brief fotografieren“. Die Eltern prüfen die Vorschläge danach in der App.',
+				{ navigate: '/kiosk/brief' }
+			);
+		case 'letter.search': {
+			// Am Tablet hört jeder mit: Vertrauliches nie, und nur als Eltern Genaueres
+			const found = (await listScans(family.id, intent.query)).filter((x) => !x.sensitive);
+			const hit = found[0];
+			if (!hit) {
+				return reply(
+					intent.query
+						? `Zu „${intent.query}“ habe ich in den Briefen dieses Schuljahres nichts gefunden.`
+						: 'Ich habe noch keinen Elternbrief gelesen. Fotografiere einen unter Schule → Elternbrief.'
+				);
+			}
+			const day = new Intl.DateTimeFormat('de-DE', {
+				day: 'numeric',
+				month: 'long',
+				timeZone: family.timezone
+			}).format(hit.createdAt);
+			const open =
+				hit.status === 'done' ? '' : ' Die Vorschläge daraus sind noch nicht übernommen.';
+			return reply(`Im Brief „${hit.title}“ vom ${day}: ${hit.summary}${open}`);
+		}
 		case 'reading.start':
 			return reply(
 				'Super, ich höre dir gern zu! Fotografiere zuerst die Buchseite, dann tippst du auf „Ich lese vor“.',

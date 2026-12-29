@@ -3,6 +3,8 @@ import { PET_SPECIES } from '#lib/pets.js';
 import { DEFAULT_HEAT_STEPS, DEFAULT_POLLEN_STEPS } from '#lib/health-year.js';
 import { daySleep } from '#lib/server/shifts.js';
 import { awayAdults } from '#lib/server/away.js';
+import { listDeadlines } from '#lib/server/deadlines.js';
+import { needsSignature } from '#lib/deadlines.js';
 import { beliefLabel, cleanBeliefs } from '#lib/surprises.js';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
@@ -388,6 +390,9 @@ export const load: PageServerLoad = async (event) => {
 		selfcare: await selfcareFor(family.id, people, adultsAway),
 		/** Schichtdienst (P16): jemand schläft nach dem Nachtdienst */
 		sleep: await daySleep(family),
+		signatures: (await listDeadlines(family.id))
+			.filter((d) => !d.doneAt && (d.due === today || d.due === tomorrow) && needsSignature(d))
+			.map((d) => ({ id: d.id, title: d.title, memberId: d.memberId, due: d.due })),
 		/** Stichwort-Regeln der Mitbringliste – für „Gleich: Schwimmkurs · Denk an Badesachen“ */
 		packRules: (await listPackRules(family.id))
 			.filter((r) => r.keyword)

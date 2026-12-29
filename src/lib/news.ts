@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Elternbriefe: Tablet-Kamera, Ausweichtermin, Geld, Suche',
+		text: 'Briefe aus dem Ranzen lassen sich jetzt direkt am Tablet fotografieren. Ein Ausweichtermin ersetzt den alten Termin, mitzugebendes Geld kommt auf die Mitbringliste, Zettel zum Unterschreiben erscheinen am Vorabend. Alle Briefe des Schuljahres sind durchsuchbar.',
+		href: '/app/letters'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Hör mir zu',
 		text: 'Kinder können dem Tablet eine Buchseite vorlesen: Seite fotografieren, laut lesen – FamHub lobt und nennt ein paar Wörter zum Üben. Gespeichert wird nichts. Am Tablet: Schule → „Hör mir zu“.'
 	},
