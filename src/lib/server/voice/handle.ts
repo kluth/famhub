@@ -81,6 +81,8 @@ import { pickupsBetween } from '../waste.js';
 import { listCountdowns, specialSources } from '../special-days.js';
 import { getWeather } from '../weather.js';
 import { drawIdea } from '../boredom.js';
+import { listBeds, listStays } from '../sleepover.js';
+import { findStay, nights } from '#lib/sleepover.js';
 import { dutiesFor, dutySentence } from '../waste-duty.js';
 import { todayFor } from '../today.js';
 import { FormError } from '../validation.js';
@@ -1196,6 +1198,19 @@ async function runIntent(
 			return reply(aloneGreeting(facts));
 		}
 
+		case 'sleepWhere': {
+			const stays = await listStays(family.id, ctx.today);
+			const stay = findStay(stays, intent.name, ctx.today);
+			if (!stay) return reply('Dazu steht nichts im Übernachtungsplan.');
+			const bed = stay.bedId ? (await listBeds(family.id)).find((b) => b.id === stay.bedId) : null;
+			const n = nights(stay).length;
+			const span = `vom ${dateWords(stay.arrive)} bis ${dateWords(stay.depart)}, ${n === 1 ? 'eine Nacht' : `${n} Nächte`}`;
+			return reply(
+				bed
+					? `${stay.guest} schläft ${span}, im Schlafplatz „${bed.name}“.`
+					: `${stay.guest} kommt ${span} – ein Schlafplatz ist noch nicht festgelegt.`
+			);
+		}
 		case 'boredom': {
 			return reply(await drawIdea(family, ctx.activeMember ?? ctx.voiceSpeaker, ctx.today));
 		}

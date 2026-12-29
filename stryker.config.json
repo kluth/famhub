@@ -115,7 +115,10 @@
 		"src/lib/csrf.ts",
 		"src/lib/feast.ts",
 		"src/lib/candles.ts",
-		"src/lib/boredom.ts"
+		"src/lib/boredom.ts",
+		"src/lib/sleepover.ts",
+		"src/lib/load.ts",
+		"src/lib/waste-duty.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

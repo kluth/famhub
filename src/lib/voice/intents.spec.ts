@@ -460,6 +460,17 @@ describe('Überraschungen', () => {
 	it('Adventskalender, Schatzsuche, Wichteln, Geschenke', () => {
 		expect(parseUtterance('Türchen öffnen', ctx).intent).toEqual({ kind: 'advent' });
 		const candle = (t: string) => parseUtterance(t, ctx).intent;
+		expect(parseUtterance('Wo schläft Oma?', ctx).intent).toEqual({
+			kind: 'sleepWhere',
+			name: 'oma'
+		});
+		expect(parseUtterance('Wo schläft eigentlich Tante Eva', ctx).intent).toEqual({
+			kind: 'sleepWhere',
+			name: 'tante eva'
+		});
+		expect(parseUtterance('Wo schlafen wir im Urlaub', ctx).intent).not.toMatchObject({
+			kind: 'sleepWhere'
+		});
 		for (const t of [
 			'Mir ist langweilig',
 			'Was können wir machen?',

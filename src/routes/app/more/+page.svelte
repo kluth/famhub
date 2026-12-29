@@ -6,6 +6,8 @@
 	import Ticket from '@lucide/svelte/icons/ticket';
 	import Megaphone from '@lucide/svelte/icons/megaphone';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
+	import BedDouble from '@lucide/svelte/icons/bed-double';
+	import Scale from '@lucide/svelte/icons/scale';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import School from '@lucide/svelte/icons/school';
@@ -296,6 +298,27 @@
 					icon: Trophy,
 					hint: 'Vereine und Kurse mit Block-Ende, Mensa-Guthaben, Üben fürs Instrument',
 					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
+				},
+				{
+					href: '/app/anlaesse',
+					label: 'Anlässe von anderen',
+					icon: Gift,
+					hint: 'Kindergeburtstag bei Freunden, Einschulung: Geschenk, Budget, Zusage',
+					keys: 'einladung kindergeburtstag geschenk zusage einschulung anlass freunde'
+				},
+				{
+					href: '/app/belastung',
+					label: 'Wer trägt was?',
+					icon: Scale,
+					hint: 'Termine, Fahrten und Fristen je Elternteil – mit Vorschlag zum Verteilen',
+					keys: 'belastung verteilen ueberlastung fahrten termine eltern fair'
+				},
+				{
+					href: '/app/uebernachtung',
+					label: 'Übernachtungen',
+					icon: BedDouble,
+					hint: 'Besuch: wer schläft wann wo, Bett beziehen',
+					keys: 'besuch gaeste schlafen bett gaestezimmer uebernachten schlafplatz'
 				},
 				{
 					href: '/app/ideen',

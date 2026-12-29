@@ -708,6 +708,20 @@
       "when": 1798573801124,
       "tag": "0100_ideen_glas_muelldienst",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798574466366,
+      "tag": "0101_uebernachtungsplan",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798574770311,
+      "tag": "0102_anlaesse",
+      "breakpoints": true
     }
   ]
 }

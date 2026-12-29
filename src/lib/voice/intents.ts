@@ -136,6 +136,7 @@ export type VoiceIntent =
 	| { kind: 'ask'; question: string }
 	| { kind: 'joke' }
 	| { kind: 'boredom' }
+	| { kind: 'sleepWhere'; name: string }
 	/** „Ich habe einen schweren Tag“ (P18): kein Necken heute, einfühlsame Antwort */
 	| { kind: 'hardDay' }
 	/** „Ich bin zu Hause“ (P18): Kind ist angekommen – stille Push an die Eltern */
@@ -1642,6 +1643,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'arrived' });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
+	// Übernachtungsplan: „Wo schläft Oma?“, „Wo schlafen Onkel Tom und Tante Eva?“
+	{
+		const m =
+			/^wo (?:schlaeft|schlafen|pennt|uebernachtet|uebernachten) (?:denn |eigentlich |nochmal )?(?:die |der )?([a-z]+(?: [a-z]+)*)$/.exec(
+				s
+			);
+		const first = m?.[1].split(' ')[0];
+		if (m && first && !['ich', 'du', 'wir', 'ihr', 'man', 'heute', 'morgen'].includes(first))
+			return result({ kind: 'sleepWhere', name: m[1] });
+	}
 	// Ideen-Glas: „Mir ist langweilig“, „Was kann ich machen?“, „Hast du eine Idee, was wir spielen?“
 	if (
 		has('langweilig', 'langeweile', 'ideenglas') ||

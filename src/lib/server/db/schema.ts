@@ -3651,3 +3651,69 @@ export const wasteDuties = pgTable(
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.type] })]
 );
+
+/** Übernachtungsplan (DZ-19): Schlafplätze im Haus */
+export const sleepBeds = pgTable(
+	'sleep_beds',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		places: integer('places').notNull().default(1),
+		createdAt: createdAt()
+	},
+	(t) => [index('sleep_beds_family_idx').on(t.familyId)]
+);
+
+/** Übernachtungsplan: wer wann wo schläft (Abreisetag = erster Tag ohne Nacht) */
+export const sleepStays = pgTable(
+	'sleep_stays',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		guest: text('guest').notNull(),
+		bedId: uuid('bed_id').references(() => sleepBeds.id, { onDelete: 'set null' }),
+		arrive: text('arrive').notNull(),
+		depart: text('depart').notNull(),
+		/** Erinnerung „Bett beziehen“ im Fristenwächter */
+		deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('sleep_stays_family_idx').on(t.familyId, t.arrive)]
+);
+
+/** Anlässe Außenstehender (AS-20): Kindergeburtstag von Freunden, Einschulung … */
+export const occasions = pgTable(
+	'occasions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Für wen: „Mila (Kita-Freundin)“ */
+		person: text('person').notNull(),
+		/** Was: „7. Geburtstag“, „Einschulung“ */
+		title: text('title').notNull(),
+		date: text('date').notNull(),
+		/** Wer aus der Familie ist eingeladen/geht hin */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		gift: text('gift'),
+		/** Budget in ganzen Euro */
+		budget: integer('budget'),
+		rsvp: text('rsvp').$type<'open' | 'yes' | 'no'>().notNull().default('open'),
+		rsvpBy: text('rsvp_by'),
+		giftDone: boolean('gift_done').notNull().default(false),
+		giftDeadlineId: uuid('gift_deadline_id').references(() => deadlines.id, {
+			onDelete: 'set null'
+		}),
+		rsvpDeadlineId: uuid('rsvp_deadline_id').references(() => deadlines.id, {
+			onDelete: 'set null'
+		}),
+		createdAt: createdAt()
+	},
+	(t) => [index('occasions_family_idx').on(t.familyId, t.date)]
+);

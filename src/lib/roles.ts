@@ -47,6 +47,7 @@ const GUEST_PATHS = [
 	'/app/more',
 	'/app/groessen',
 	'/app/durchsage',
+	'/app/uebernachtung',
 	'/app/no-family'
 ];
 
@@ -81,6 +82,7 @@ const CHILD_PATHS = [
 	'/app/turns',
 	'/app/countdowns',
 	'/app/durchsage',
+	'/app/uebernachtung',
 	'/app/more',
 	// Teilen → FamHub: Klassenchat an die Eltern weitergeben, Pinnwand
 	'/app/share',
