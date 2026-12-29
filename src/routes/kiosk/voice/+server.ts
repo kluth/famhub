@@ -8,6 +8,7 @@ import { requireDevice } from '#lib/server/auth.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { rememberSpoken, transcribeFor } from '#lib/server/voice/speech.js';
 import { SttError } from '#lib/server/voice/stt.js';
+import { learnFromTurn } from '#lib/server/voice/dictionary.js';
 import {
 	handleTranscript,
 	sttPrompt,
@@ -196,5 +197,9 @@ export const POST: RequestHandler = async (event) => {
 		error(415, 'Aufnahme oder JSON erwartet');
 	}
 
-	return reply(await handleTranscript(ctx, transcript, pending, { followUp }));
+	const result = await handleTranscript(ctx, transcript, pending, { followUp });
+	// Familien-Wörterbuch (P14): aus „nicht verstanden – anders gesagt“ lernen
+	if (!result.silent)
+		await learnFromTurn(family.id, device.id, transcript, result.understood !== false);
+	return reply(result);
 };

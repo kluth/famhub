@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Familien-Wörterbuch',
+		text: 'Sagt ihr „Brötle“ statt „Brötchen“? Unter „Sprachbefehle“ bringt ihr dem Tablet eure Wörter bei. Wenn es etwas erst beim zweiten Anlauf versteht, schlägt es das Wortpaar selbst vor.',
+		href: '/app/sprachbefehle'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Ruhezeit für Mitteilungen',
 		text: 'Unter „Mitteilungen“ stellt ihr eine Ruhezeit ein: Was in der Zeit kommt, gibt es danach als eine Zusammenfassung. Dazu: höchstens ein paar laute Meldungen pro Stunde und Feiertage ohne Ton.',
 		href: '/app/notifications'

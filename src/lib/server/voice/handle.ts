@@ -1,6 +1,8 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { familyDictionary } from './dictionary.js';
+import { applyDictionary } from '#lib/voice/dictionary.js';
 import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
 import { earlyEnd } from '#lib/server/early.js';
 import { coursesVoice } from '#lib/server/courses.js';
@@ -527,6 +529,9 @@ export async function handleTranscript(
 	const silent = (): VoiceReply => ({ transcript, say: '', understood: false, silent: true });
 	// Beim Nachhören: den mitgehörten Rest der eigenen Antwort abschneiden
 	if (opts.followUp) transcript = stripEcho(transcript, recall(ctx.deviceId)?.say);
+	// Familien-Wörterbuch (P14): Dialekt und Familienwörter vor dem Verstehen übersetzen
+	const dictionary = await familyDictionary(ctx.family.id);
+	if (dictionary.length) transcript = applyDictionary(transcript, dictionary);
 
 	if (!transcript.trim()) {
 		if (opts.followUp) return silent();

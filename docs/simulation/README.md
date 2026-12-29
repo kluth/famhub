@@ -228,7 +228,7 @@ _Stand:_ Nachweis-Stufen, Teilpunkte, Belohnungs-Grenzen, Gutscheine in der Übe
 - **Geräteprofile** für ein zweites Tablet (Raum, Bereiche, Personen, Nachtruhe, Kamera/Mikro); „ersetzt Tablet X“ (GF-22, GF-23).
 - Lokale Ausweichadresse, wenn das Internet weg ist (GF-17); „Handy verloren“: Sitzungen und Push einzeln beenden, auch durch den Partner (GF-24).
 
-> _Stand:_ Leise-/Call-Modus per App und Sprache mit stillen Nachrichten vom Tablet und „Kannst du kommen?“ als leise Push umgesetzt (SPEC 108). Geräte-Übersicht und „Handy verloren“ (auch durch den Partner) umgesetzt (SPEC 109). Barrierefreiheitsprofil je Person (Schrift, Tempo, Lautstärke, Antworten länger) umgesetzt (SPEC 110). Meldungs-Budget mit Ruhezeit, Zusammenfassung, Stundenbudget und ruhigen Feiertagen umgesetzt (SPEC 111). Offen: Familien-Wörterbuch, Geräteprofile, Ausweichadresse.
+> _Stand:_ Leise-/Call-Modus per App und Sprache mit stillen Nachrichten vom Tablet und „Kannst du kommen?“ als leise Push umgesetzt (SPEC 108). Geräte-Übersicht und „Handy verloren“ (auch durch den Partner) umgesetzt (SPEC 109). Barrierefreiheitsprofil je Person (Schrift, Tempo, Lautstärke, Antworten länger) umgesetzt (SPEC 110). Meldungs-Budget mit Ruhezeit, Zusammenfassung, Stundenbudget und ruhigen Feiertagen umgesetzt (SPEC 111). Familien-Wörterbuch mit Lernen aus Korrekturen umgesetzt (SPEC 112). Offen: Geräteprofile, Ausweichadresse.
 
 ### P15 · Gültig ab/bis: Schuljahr, Halbjahr, Saison, Alter ★★★
 

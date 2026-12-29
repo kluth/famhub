@@ -108,7 +108,8 @@
 		"src/lib/voice/commands.ts",
 		"src/lib/quiet.ts",
 		"src/lib/a11y.ts",
-		"src/lib/notify-budget.ts"
+		"src/lib/notify-budget.ts",
+		"src/lib/voice/dictionary.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

@@ -84,6 +84,72 @@
 	</section>
 {/if}
 
+<section class="space-y-3 card" aria-labelledby="words-heading" data-testid="voice-words">
+	<h2 id="words-heading" class="text-lg font-bold">📖 Familien-Wörterbuch</h2>
+	<p class="text-muted">
+		Dialekt, Kosenamen und eure eigenen Wörter: Was links gehört wird, versteht das Tablet wie das
+		Wort rechts („Brötle“ → „Brötchen“, „Mimi“ → „Lina“). Sagt jemand etwas gleich noch einmal
+		anders, schlägt FamHub das Wortpaar hier vor.
+	</p>
+	{#if data.words.some((w) => !w.confirmed)}
+		<ul class="space-y-2" aria-label="Vorschläge aus Korrekturen">
+			{#each data.words.filter((w) => !w.confirmed) as w (w.id)}
+				<li
+					class="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2"
+					data-testid="word-suggestion"
+				>
+					<span class="grow">💡 „{w.heard}“ heißt wohl „{w.means}“</span>
+					{#if data.isParent}
+						<form method="POST" action="?/wordConfirm" {@attach enhanced(keep)}>
+							<input type="hidden" name="id" value={w.id} />
+							<button class="btn-primary" aria-label="Merken: {w.heard} heißt {w.means}">
+								Merken
+							</button>
+						</form>
+						<form method="POST" action="?/wordRemove" {@attach enhanced(keep)}>
+							<input type="hidden" name="id" value={w.id} />
+							<button class="btn-ghost" aria-label="Verwerfen: {w.heard}">Verwerfen</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	{#if data.words.some((w) => w.confirmed)}
+		<ul class="divide-y divide-line">
+			{#each data.words.filter((w) => w.confirmed) as w (w.id)}
+				<li class="flex items-center gap-2 py-2" data-testid="word">
+					<span class="grow"><strong>{w.heard}</strong> → {w.means}</span>
+					{#if data.isParent}
+						<form method="POST" action="?/wordRemove" {@attach enhanced(keep)}>
+							<input type="hidden" name="id" value={w.id} />
+							<button class="btn-ghost" aria-label="Entfernen: {w.heard}">Entfernen</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	{#if data.isParent}
+		<form
+			method="POST"
+			action="?/wordAdd"
+			class="flex flex-wrap items-end gap-2"
+			{@attach enhanced()}
+		>
+			<div>
+				<label class="label" for="word-heard">Gehört</label>
+				<input class="input" id="word-heard" name="heard" maxlength="40" required />
+			</div>
+			<div>
+				<label class="label" for="word-means">Gemeint</label>
+				<input class="input" id="word-means" name="means" maxlength="40" required />
+			</div>
+			<button class="btn-secondary" data-testid="word-add">Eintragen</button>
+		</form>
+	{/if}
+</section>
+
 <label class="block">
 	<span class="label">Befehl suchen</span>
 	<input class="input" type="search" bind:value={query} placeholder="z. B. Frist, Punkte, Essen" />

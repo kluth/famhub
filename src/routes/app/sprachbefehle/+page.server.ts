@@ -9,6 +9,7 @@ import {
 	setOwnPhrases
 } from '#lib/server/voice/commands.js';
 import { formFail, raw } from '#lib/server/validation.js';
+import { addWord, confirmWord, listWords, removeWord } from '#lib/server/voice/dictionary.js';
 import { COMMANDS, commandAreas, type CommandDef } from '#lib/voice/commands.js';
 
 /**
@@ -24,6 +25,7 @@ export const load: PageServerLoad = async (event) => {
 		isParent: member.role === 'parent',
 		ai: aiConfigured(family),
 		voice: family.voiceEnabled,
+		words: await listWords(family.id),
 		areas: commandAreas().map((area) => ({
 			area,
 			commands: all
@@ -51,6 +53,32 @@ function parentOnly(role: string) {
 }
 
 export const actions: Actions = {
+	wordAdd: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const denied = parentOnly(member.role);
+		if (denied) return denied;
+		const form = await event.request.formData();
+		const ok = await addWord(family.id, raw(form, 'heard'), raw(form, 'means'));
+		if (!ok)
+			return fail(400, {
+				error: 'Bitte zwei verschiedene Wörter eintragen (höchstens 200 Einträge).'
+			});
+		return { saved: 'Ins Wörterbuch eingetragen.' };
+	},
+	wordConfirm: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const denied = parentOnly(member.role);
+		if (denied) return denied;
+		await confirmWord(family.id, raw(await event.request.formData(), 'id'));
+		return { saved: 'Gemerkt – das Tablet versteht es jetzt.' };
+	},
+	wordRemove: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const denied = parentOnly(member.role);
+		if (denied) return denied;
+		await removeWord(family.id, raw(await event.request.formData(), 'id'));
+		return { saved: 'Aus dem Wörterbuch entfernt.' };
+	},
 	toggle: async (event) => {
 		const { family, member } = requireFamilyMember(event);
 		const denied = parentOnly(member.role);

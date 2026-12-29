@@ -666,6 +666,13 @@
       "when": 1798568315002,
       "tag": "0094_meldungsbudget",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798568859986,
+      "tag": "0095_woerterbuch",
+      "breakpoints": true
     }
   ]
 }

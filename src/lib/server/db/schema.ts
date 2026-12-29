@@ -3517,6 +3517,23 @@ export const childQuestions = pgTable(
  * Sprachbefehle je Familie: Alternativwörter (von der KI oder von Hand) und abgeschaltete
  * Befehle aus dem Befehlsregister (`#lib/voice/commands.ts`).
  */
+/** Familien-Wörterbuch (P14): gehört → gemeint; Vorschläge aus Korrekturen erst nach Bestätigung */
+export const voiceWords = pgTable(
+	'voice_words',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		heard: text('heard').notNull(),
+		means: text('means').notNull(),
+		/** false: aus einer Korrektur vorgeschlagen, wartet auf Eltern */
+		confirmed: boolean('confirmed').notNull().default(true),
+		createdAt: tstz('created_at').notNull().defaultNow()
+	},
+	(t) => [uniqueIndex('voice_words_family_heard').on(t.familyId, t.heard)]
+);
+
 export const voiceCommandSettings = pgTable(
 	'voice_command_settings',
 	{
