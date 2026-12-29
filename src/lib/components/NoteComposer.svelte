@@ -76,6 +76,11 @@
 		}
 	}
 
+	/** Per Sprache („Mach ein Foto für die Pinnwand“): gleich die Kamera öffnen */
+	export function startCamera() {
+		pickPhoto();
+	}
+
 	function pickPhoto() {
 		if (camera === 'live') capturing = true;
 		else fileInput?.click();

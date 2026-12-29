@@ -77,6 +77,9 @@
 				Brief aus dem Ranzen? Fotografiere ihn – die Eltern prüfen die Vorschläge in der App.
 			</p>
 		</div>
+		<a href="/kiosk/steuer" class="btn-ghost flex min-h-14 items-center px-6 text-xl">
+			🧾 Beleg für die Steuer
+		</a>
 		{#if done}
 			<button
 				type="button"

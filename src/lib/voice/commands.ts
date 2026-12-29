@@ -620,6 +620,70 @@ export const COMMANDS = [
 		],
 		strong: true
 	},
+	// „Babysitter-Modus aus“ trifft auch „Babysitter-Modus“: bei Gleichstand gewinnt der erste
+	{
+		id: 'babysitter.stop',
+		area: 'Gesundheit',
+		label: 'Babysitter-Modus beenden',
+		example: 'Babysitter-Modus aus',
+		phrases: [
+			'babysitter modus +aus',
+			'babysitter modus beenden',
+			'babysittermodus +aus',
+			'babysitter ist weg',
+			'babysitter ist gegangen'
+		],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'babysitter.start',
+		area: 'Gesundheit',
+		label: 'Babysitter-Modus einschalten',
+		example: 'Babysitter-Modus bis 23 Uhr',
+		phrases: [
+			'babysitter modus',
+			'babysittermodus',
+			'babysitter kommt',
+			'der babysitter ist da',
+			'die babysitterin ist da',
+			'wir gehen aus'
+		],
+		params: [{ name: 'time', type: 'time', ask: 'Bis wann? Zum Beispiel „bis 23 Uhr“.' }],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'board.photo',
+		area: 'Pinnwand',
+		label: 'Foto für die Pinnwand',
+		example: 'Mach ein Foto für die Pinnwand',
+		phrases: [
+			'foto fuer die pinnwand',
+			'foto an die pinnwand',
+			'foto notiz',
+			'fotonotiz',
+			'mach ein foto',
+			'foto machen'
+		],
+		strong: true
+	},
+	{
+		id: 'tax.photo',
+		area: 'Verwaltung',
+		label: 'Beleg für die Steuer fotografieren',
+		example: 'Beleg für die Steuer fotografieren',
+		phrases: [
+			'beleg fuer die steuer',
+			'beleg fotografieren',
+			'quittung fotografieren',
+			'rechnung fuer die steuer',
+			'steuerbeleg',
+			'in die steuer mappe'
+		],
+		parentOnly: true,
+		strong: true
+	},
 	{
 		id: 'routines.list',
 		area: 'Familie',

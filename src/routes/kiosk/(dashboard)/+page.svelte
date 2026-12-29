@@ -55,7 +55,8 @@
 
 	let composing = $state(false);
 	let photoBusy = $state(false);
-	let composer: { attach: (form: FormData) => void } | undefined = $state();
+	let composer: { attach: (form: FormData) => void; startCamera: () => void } | undefined =
+		$state();
 	let now = $state(new Date());
 	/** „Übersicht“ gedrückt: bis morgen nicht wieder in die Morgenansicht */
 	let morningClosed = $state<string | null>(null);
@@ -430,6 +431,21 @@
 	// Bei automatischer Abmeldung offene Dialoge schließen
 	$effect(() => {
 		if (!activeMember) composing = false;
+	});
+
+	/** Sprachbefehl „Mach ein Foto für die Pinnwand“ kommt als /kiosk?notiz=foto */
+	const photoWanted = $derived(page.url.searchParams.get('notiz') === 'foto');
+	let cameraNext = $state(false);
+	$effect(() => {
+		if (!photoWanted || !activeMember) return;
+		composing = true;
+		cameraNext = true;
+		void goto('/kiosk', { replaceState: true });
+	});
+	$effect(() => {
+		if (!cameraNext || !composer) return;
+		cameraNext = false;
+		composer.startCamera();
 	});
 
 	function startCompose() {

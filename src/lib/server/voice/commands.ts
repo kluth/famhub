@@ -63,6 +63,7 @@ import { saveSchoolWork } from '../schoolwork.js';
 import { clearChecked, deleteItem, listItems, setChecked } from '../shopping.js';
 import { createCountdown, parseCountdownForm } from '../special-days.js';
 import { listRoutines } from '../routines.js';
+import { startBabysitter, stopBabysitter } from '../health.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 
 /* ---------- Einstellungen der Familie ---------- */
@@ -659,6 +660,37 @@ async function execute(
 
 		case 'occasions.query':
 			return reply(occasionsAnswer(await listOccasions(family.id, today), today));
+
+		case 'babysitter.start': {
+			const until = str(p.time);
+			if (!until) return reply('Bis wann? Zum Beispiel „bis 23 Uhr“.');
+			const end = await startBabysitter(family, until);
+			const at = localTime(end, family.timezone);
+			await record(actor, 'babysitter.start', `Babysitter-Modus bis ${at}`, null);
+			return reply(
+				`Babysitter-Modus ist an bis ${at} Uhr. Das Tablet zeigt Notfallnummern und die Infos zu den Kindern. Viel Spaß!`,
+				{ navigate: '/kiosk/health' }
+			);
+		}
+
+		case 'babysitter.stop':
+			if (!family.babysitterUntil) return reply('Der Babysitter-Modus ist gar nicht an.');
+			await stopBabysitter(family.id);
+			await record(actor, 'babysitter.stop', 'Babysitter-Modus beendet', null);
+			return reply('Willkommen zurück! Der Babysitter-Modus ist aus.');
+
+		case 'board.photo':
+			if (!ctx.activeMember) {
+				return reply('Wer schreibt? Tippe unten auf dein Bild, dann mache ich die Kamera an.');
+			}
+			return reply('Kamera an – lächeln! Danach kannst du noch etwas dazuschreiben.', {
+				navigateTo: '/kiosk?notiz=foto'
+			});
+
+		case 'tax.photo':
+			return reply('Halt den Beleg vor die Kamera und tipp auf „Beleg fotografieren“.', {
+				navigateTo: '/kiosk/steuer'
+			});
 
 		case 'routines.list': {
 			const on = (await listRoutines(family.id)).filter((r) => r.enabled);
