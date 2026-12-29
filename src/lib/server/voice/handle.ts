@@ -38,7 +38,7 @@ import { FormError } from '../validation.js';
 import { addDays, dayNumber } from '#lib/chores/schedule.js';
 import { currentSlot, nextMeal, type MealSlot } from '#lib/meals.js';
 import { nextOccurrence, upcomingDays } from '#lib/special-days.js';
-import { hourIn, localTime } from '#lib/time.js';
+import { hourIn, localDate, localTime } from '#lib/time.js';
 import { pickupLabel, WASTE_TYPES, type Pickup } from '#lib/waste.js';
 import { HOLIDAYS, nextHoliday } from '#lib/voice/holidays.js';
 import { aiPrompt, toUnderstanding } from '#lib/voice/ai.js';
@@ -68,12 +68,28 @@ import { listTurns } from '../turns.js';
 import { dosesToday, giveDose } from '../health.js';
 import { addSymptom, spokenSummary, symptomLog } from '../symptoms.js';
 import { formatTemperature } from '#lib/health.js';
-import { addAbsenceDays, endAbsence, listAbsences } from '../escort.js';
+import { addAbsenceDays, changeEscort, endAbsence, listAbsences } from '../escort.js';
 import { whereIsText, type AbsenceReason } from '#lib/escort.js';
 import { openJar } from '../jar.js';
 import { jarSentence } from '#lib/motivation/jar.js';
 import { turnSentence } from '#lib/motivation/turns.js';
 import { recall, remember } from './memory.js';
+import {
+	departureBoards,
+	escortLines,
+	lessonsFor,
+	medLines,
+	missedItems,
+	openDeadlines
+} from './queries.js';
+import {
+	deadlinesAnswer,
+	departuresAnswer,
+	escortAnswer,
+	lastDoseAnswer,
+	missedAnswer,
+	scheduleAnswer
+} from '#lib/voice/answers.js';
 import {
 	dayWords,
 	KIOSK_PAGES,
@@ -289,7 +305,14 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'rule.add',
 	'rules',
 	'tally',
-	'undo'
+	'undo',
+	'schedule',
+	'departures',
+	'escort.query',
+	'escort.cant',
+	'deadlines',
+	'dose.last',
+	'missed'
 ]);
 /** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
 const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
@@ -304,7 +327,11 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'gifts.missing',
 	'wichtel',
 	'ask',
-	'jar'
+	'jar',
+	'deadlines',
+	'dose.last',
+	'missed',
+	'escort.cant'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -1064,6 +1091,86 @@ async function runIntent(
 			return reply(`Okay, umgebucht: Das zählt jetzt für ${target.displayName}.`);
 		}
 
+		// ── P2: Abfragen ─────────────────────────────────────────────────────
+		case 'schedule': {
+			const who =
+				ctx.members.find((m) => m.id === intent.memberId) ??
+				(speaker?.role === 'child' ? speaker : null) ??
+				(ctx.members.filter((m) => m.role === 'child').length === 1
+					? ctx.members.find((m) => m.role === 'child')!
+					: null);
+			if (!who) return reply('Für wen? Sag zum Beispiel: Was hat Lina morgen für Stunden?');
+			const day = addDays(today, intent.day);
+			return reply(
+				scheduleAnswer(
+					who.displayName,
+					dayWords(intent.day, today),
+					await lessonsFor(family.id, who.id, day)
+				)
+			);
+		}
+		case 'departures': {
+			const list = await departureBoards(family.id, (speaker ?? ctx.activeMember)?.id ?? null);
+			return reply(departuresAnswer(list, new Date()));
+		}
+		case 'escort.query': {
+			const lines = await escortLines(family, ctx.members, addDays(today, intent.day));
+			const child = ctx.members.find((m) => m.id === intent.memberId && m.role === 'child');
+			return reply(
+				escortAnswer(lines, dayWords(intent.day, today), intent.escort, child?.displayName ?? null)
+			);
+		}
+		case 'escort.cant': {
+			if (!speaker) return askSpeaker();
+			if (speaker.role === 'child') return reply('Das klären am besten die Erwachsenen.');
+			const me = speaker;
+			const day = addDays(today, intent.day);
+			const lines = (await escortLines(family, ctx.members, day)).filter(
+				(l) =>
+					l.escortId === me.id &&
+					l.status !== 'off' &&
+					(!intent.escort || l.kind === intent.escort) &&
+					(!intent.memberId || l.childId === intent.memberId)
+			);
+			const when = dayWords(intent.day, today);
+			if (!lines.length) {
+				return reply(`${speaker.displayName}, du bist ${when} dafür gar nicht eingetragen.`);
+			}
+			for (const l of lines) {
+				const form = new FormData();
+				form.set('memberId', l.childId);
+				form.set('day', day);
+				form.set('kind', l.kind);
+				form.set('action', 'cant');
+				await changeEscort(family, speaker, form);
+			}
+			const what = listJoin(
+				lines.map(
+					(l) => `${l.child} ${l.kind === 'bring' ? 'bringen' : 'abholen'} um ${timeWords(l.time)}`
+				)
+			);
+			return reply(`Okay, ${what} ist ${when} jetzt offen. Ich frage die anderen Erwachsenen.`);
+		}
+		case 'deadlines':
+			return reply(deadlinesAnswer(await openDeadlines(family.id, ctx.members, today), today));
+		case 'dose.last': {
+			const person = ctx.members.find((m) => m.id === intent.memberId)?.displayName ?? null;
+			const tz = family.timezone;
+			return reply(
+				lastDoseAnswer(
+					await medLines(family.id, ctx.members, today),
+					{ med: intent.name, person },
+					new Date(),
+					(at) => ({ day: localDate(at, tz), time: localTime(at, tz) }),
+					today
+				)
+			);
+		}
+		case 'missed': {
+			const who = speaker ?? ctx.activeMember;
+			if (!who) return askSpeaker();
+			return reply(missedAnswer(who.displayName, await missedItems(family, who, ctx.members)));
+		}
 		case 'unknown':
 			return reply(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',

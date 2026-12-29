@@ -71,7 +71,8 @@
 		"src/lib/shifts.ts",
 		"src/lib/child-self.ts",
 		"src/lib/learn.ts",
-		"src/lib/reward-rules.ts"
+		"src/lib/reward-rules.ts",
+		"src/lib/voice/answers.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

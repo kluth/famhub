@@ -90,6 +90,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 - „Füll den Picnic-Korb“ mit Zusammenfassung und Eltern-Daumen (W1-08, W3-05, GF-31).
 - **Wochenbriefing** sonntags und auf Zuruf, gesprochen ~30 s plus Wochenband; Tagesrückblick „Was hab ich verpasst?“ (W1-25, W2-26, W3-26, W4-26).
 
+> Stand: Abfragen umgesetzt (SPEC Punkt 78): Wer holt ab, „Ich kann nicht abholen“, Stundenplan, Abfahrten, Fristen, Medizin zuletzt, „Was hab ich verpasst?“. Termin anlegen, „Sag Papa …“, Picnic-Korb und Wochenbriefing folgen.
+
 ### P3 · Vertrauen: Protokoll, Rückgängig, Wächter ★★★
 
 - **Änderungsprotokoll**: wer (mit Erkennungssicherheit), Kanal, vorher/nachher, je Zeile rückgängig (GF-30).

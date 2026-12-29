@@ -667,3 +667,72 @@ describe('P18: Schwerer Tag und Ankommen', () => {
 		expect(kind('Ich bin daheim')).toEqual({ kind: 'arrived' });
 	});
 });
+
+describe('P2: Abfragen per Sprache', () => {
+	const kind = (text: string) =>
+		parseUtterance(text, { ...ctx, meds: [{ name: 'Ibuprofen' }] }).intent;
+	it('Stundenplan', () => {
+		expect(kind('Was hat Emma morgen für Fächer?')).toEqual({
+			kind: 'schedule',
+			day: 1,
+			memberId: 'emma'
+		});
+		expect(kind('Wann ist heute die Schule aus?')).toEqual({
+			kind: 'schedule',
+			day: 0,
+			memberId: null
+		});
+		expect(kind('Wie viele Stunden hat Paul am Mittwoch?')).toEqual({
+			kind: 'schedule',
+			day: 2,
+			memberId: 'paul'
+		});
+		expect(kind('Stell einen Timer auf 2 Stunden').kind).not.toBe('schedule');
+	});
+	it('Abfahrten', () => {
+		expect(kind('Wann fährt der nächste Bus?')).toEqual({ kind: 'departures' });
+		expect(kind('Wann kommt die Straßenbahn?')).toEqual({ kind: 'departures' });
+	});
+	it('Wer bringt, wer holt ab – und „ich kann nicht“', () => {
+		expect(kind('Wer holt Emma heute ab?')).toEqual({
+			kind: 'escort.query',
+			day: 0,
+			escort: 'pick',
+			memberId: 'emma'
+		});
+		expect(kind('Wer bringt morgen Paul?')).toEqual({
+			kind: 'escort.query',
+			day: 1,
+			escort: 'bring',
+			memberId: 'paul'
+		});
+		expect(kind('Ich kann heute nicht abholen')).toEqual({
+			kind: 'escort.cant',
+			day: 0,
+			escort: 'pick',
+			memberId: null
+		});
+		expect(kind('Ich schaffe es morgen nicht, Paul zu bringen')).toEqual({
+			kind: 'escort.cant',
+			day: 1,
+			escort: 'bring',
+			memberId: 'paul'
+		});
+	});
+	it('Fristen, Medizin, Verpasstes', () => {
+		expect(kind('Welche Fristen sind offen?')).toEqual({ kind: 'deadlines' });
+		expect(kind('Was ist diese Woche fällig?')).toEqual({ kind: 'deadlines' });
+		expect(kind('Wann hatte Emma zuletzt Ibuprofen?')).toEqual({
+			kind: 'dose.last',
+			name: 'Ibuprofen',
+			memberId: 'emma'
+		});
+		expect(kind('Wann hat Paul das letzte Mal Medizin bekommen?')).toEqual({
+			kind: 'dose.last',
+			name: null,
+			memberId: 'paul'
+		});
+		expect(kind('Was hab ich verpasst?')).toEqual({ kind: 'missed' });
+		expect(kind('Was gibt es Neues?')).toEqual({ kind: 'missed' });
+	});
+});

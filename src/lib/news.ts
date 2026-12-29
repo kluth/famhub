@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Fragt das Tablet',
+		text: '„Wer holt Lina heute ab?“, „Wann fährt der nächste Bus?“, „Welche Fristen sind offen?“, „Wann hatte Ben zuletzt Fiebersaft?“ oder „Was hab ich verpasst?“ – das Tablet antwortet, auch ohne KI. Und „Ich kann heute nicht abholen“ fragt gleich die anderen Erwachsenen.',
+		href: '/app/escort'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Lernheft, Freunde und eigene Stimme',
 		text: 'Große Kinder führen ihr Lernheft selbst und teilen nur, was sie wollen. Freunde mit Eltern-Telefon, Verabredungen mit einem Tipp auf Ja, Nachrichten unter Geschwistern – und in Abstimmungen bleibt geheim, was ein Kind gewählt hat. Belohnungen gelten jetzt je Kind, ab einem Alter oder als Privileg ohne Punkte.',
 		href: '/app/lernheft'

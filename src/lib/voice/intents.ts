@@ -132,6 +132,20 @@ export type VoiceIntent =
 	| { kind: 'gifts.missing' }
 	/** „Wo ist Mama?“, „Wann kommt Papa wieder?“ (P16): Abwesenheit kindgerecht mit Countdown */
 	| { kind: 'whereis'; memberId: string | null; word: 'mama' | 'papa' | null }
+	/** P2: „Was hat Lina morgen für Stunden?“ */
+	| { kind: 'schedule'; day: number; memberId: string | null }
+	/** P2: „Wann fährt der nächste Bus?“ */
+	| { kind: 'departures' }
+	/** P2: „Wer holt Lina heute ab?“ */
+	| { kind: 'escort.query'; day: number; escort: 'bring' | 'pick' | null; memberId: string | null }
+	/** P2: „Ich kann heute nicht abholen“ */
+	| { kind: 'escort.cant'; day: number; escort: 'bring' | 'pick' | null; memberId: string | null }
+	/** P2: „Welche Fristen sind offen?“ */
+	| { kind: 'deadlines' }
+	/** P2: „Wann hatte Lina zuletzt Ibuprofen?“ */
+	| { kind: 'dose.last'; name: string | null; memberId: string | null }
+	/** P2: „Was hab ich verpasst?“ */
+	| { kind: 'missed' }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
 	| { kind: 'unknown' };
@@ -771,6 +785,81 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			.replace(/^[\s:,-]*(dass\s+)?/i, '')
 			.trim();
 		if (text.length >= 3) return result({ kind: 'rule.add', text: text.slice(0, 300) });
+	}
+	// ── P2: Abfragen ───────────────────────────────────────────────────────
+	// „Wann hatte Lina zuletzt Ibuprofen?“ – vor Gesundheit (die Fragen dort nicht beantwortet)
+	if (has('wann') && has('zuletzt', 'letzte', 'letztes', 'letzten', 'letztmals')) {
+		const med = (ctx.meds ?? [])
+			.map((m) => ({ name: m.name, score: titleScore(m.name, all) }))
+			.filter((m) => m.score >= 1)
+			.sort((a, b) => b.name.length - a.name.length)[0];
+		if (med || has('medizin', 'medikament', 'medikamente', 'tablette', 'saft', 'tropfen')) {
+			return {
+				...result({
+					kind: 'dose.last',
+					name: med?.name ?? null,
+					memberId: mentions[0]?.id ?? null
+				}),
+				speakerId: null
+			};
+		}
+	}
+	if (
+		has('verpasst', 'verpassen') ||
+		hasPhrase(w, 'was gibts neues') ||
+		hasPhrase(w, 'was gibt es neues')
+	)
+		return result({ kind: 'missed' });
+	if (
+		has('frist', 'fristen', 'deadline', 'deadlines', 'abgabetermin') ||
+		(has('was') && has('faellig'))
+	)
+		return result({ kind: 'deadlines' });
+	{
+		const escort = has('holt', 'abholen', 'abgeholt', 'holen')
+			? ('pick' as const)
+			: has('bringt', 'bringen', 'gebracht')
+				? ('bring' as const)
+				: null;
+		const day = mentionedDay(w, ctx.today) ?? 0;
+		const memberId = mentions[0]?.id ?? null;
+		// „Ich kann heute nicht abholen“, „Ich schaffe es morgen nicht, Ben zu bringen“
+		if (escort && has('nicht') && has('kann', 'koennen', 'schaffe', 'schaff', 'schaffen'))
+			return {
+				...result({ kind: 'escort.cant', day, escort, memberId }),
+				speakerId: firstPerson ? speakerId : null
+			};
+		if (escort && w[0] === 'wer')
+			return { ...result({ kind: 'escort.query', day, escort, memberId }), speakerId: null };
+	}
+	if (
+		has('bus', 'bahn', 'tram', 'strassenbahn', 'zug', 'sbahn', 'ubahn', 'abfahrt', 'abfahrten') &&
+		has(
+			'wann',
+			'naechste',
+			'naechster',
+			'naechsten',
+			'faehrt',
+			'fahren',
+			'kommt',
+			'abfahrt',
+			'abfahrten'
+		)
+	)
+		return result({ kind: 'departures' });
+	if (
+		has('stundenplan', 'faecher', 'unterricht', 'schulstunden') ||
+		(has('stunden') && has('welche', 'viele', 'wieviele') && has('hat', 'habe', 'haben', 'hab')) ||
+		(has('schule') && has('aus', 'schluss', 'vorbei') && has('wann'))
+	) {
+		return {
+			...result({
+				kind: 'schedule',
+				day: mentionedDay(w, ctx.today) ?? 0,
+				memberId: mentions[0]?.id ?? null
+			}),
+			speakerId: firstPerson ? speakerId : null
+		};
 	}
 	// Fieber, Beschwerden, Medizin – vor Strichliste („hat Ibuprofen bekommen“) und „krank“
 	const health = mentions.length > 0 || has('ich') ? parseHealth(all, w, ctx.meds ?? []) : null;
