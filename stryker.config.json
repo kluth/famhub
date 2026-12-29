@@ -101,7 +101,9 @@
 		"src/lib/drill.ts",
 		"src/lib/schoolwork.ts",
 		"src/lib/reading.ts",
-		"src/lib/calendar/merge.ts"
+		"src/lib/calendar/merge.ts",
+		"src/lib/schoolchange.ts",
+		"src/lib/topics.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

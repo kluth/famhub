@@ -14,6 +14,18 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Schulwechsel',
+		text: 'Schulen zur Auswahl vergleichen: Schulweg, Tag der offenen Tür im Kalender, Anmeldefrist im Fristenwächter, Notizen und Daumen vom Kind und eine Checkliste bis zum ersten Schultag.',
+		href: '/app/schulwechsel'
+	},
+	{
+		date: '2026-12-29',
+		title: 'Was beschäftigt …?',
+		text: 'Auf Wunsch je Kind: FamHub merkt sich die Wissensfragen am Tablet und zeigt die Themen der letzten vier Wochen. Das Kind sieht dieselbe Liste und kann Fragen löschen. Standardmäßig aus.',
+		href: '/app/themen'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Elternbriefe: Tablet-Kamera, Ausweichtermin, Geld, Suche',
 		text: 'Briefe aus dem Ranzen lassen sich jetzt direkt am Tablet fotografieren. Ein Ausweichtermin ersetzt den alten Termin, mitzugebendes Geld kommt auf die Mitbringliste, Zettel zum Unterschreiben erscheinen am Vorabend. Alle Briefe des Schuljahres sind durchsuchbar.',
 		href: '/app/letters'

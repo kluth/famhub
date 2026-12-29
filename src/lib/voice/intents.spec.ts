@@ -306,6 +306,7 @@ describe('Witze, Geschichten, Wissensfragen', () => {
 		expect(kind('Wie funktioniert ein Regenbogen').kind).toBe('ask');
 		expect(kind('Was ist ein Vulkan?').kind).toBe('ask');
 		expect(kind('Wo leben Pinguine?').kind).toBe('ask');
+		expect(kind('Wann lebten die Dinosaurier?').kind).toBe('ask');
 		expect(kind('Was gibt es heute zu essen?').kind).toBe('meal');
 		expect(kind('Wie spät ist es?').kind).toBe('time');
 		expect(kind('Wie lange noch bis Weihnachten?').kind).toBe('countdown');

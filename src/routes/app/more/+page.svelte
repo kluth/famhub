@@ -6,6 +6,8 @@
 	import Ticket from '@lucide/svelte/icons/ticket';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+	import School from '@lucide/svelte/icons/school';
+	import MessageCircleQuestion from '@lucide/svelte/icons/message-circle-question';
 	import Heart from '@lucide/svelte/icons/heart';
 	import HandHeart from '@lucide/svelte/icons/hand-heart';
 	import PawPrint from '@lucide/svelte/icons/paw-print';
@@ -306,6 +308,20 @@
 					icon: NotebookPen,
 					hint: 'Je Kind, mit Countdown und Lernplan – auch vom Wochenplan-Foto',
 					keys: 'hausaufgaben klassenarbeit arbeit test probe schulaufgabe lernplan wochenplan schule'
+				},
+				{
+					href: '/app/schulwechsel',
+					label: 'Schulwechsel',
+					icon: School,
+					hint: 'Schulen vergleichen: Schulweg, Tag der offenen Tür, Anmeldefrist, Checkliste',
+					keys: 'schulwechsel weiterfuehrende schule gymnasium anmeldung offene tuer schulweg'
+				},
+				{
+					href: '/app/themen',
+					label: 'Was beschäftigt …?',
+					icon: MessageCircleQuestion,
+					hint: 'Themen aus den Wissensfragen am Tablet – je Kind einschaltbar',
+					keys: 'themen fragen wissensfragen interessen beschaeftigt neugier'
 				},
 				{
 					href: '/app/lernen',

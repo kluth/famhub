@@ -8,6 +8,7 @@ import { refreshWasteFeeds } from './waste.js';
 import { refreshFeeds } from './calendar-feeds.js';
 import { prunePurchases } from './shopping.js';
 import { cleanupParties } from './parties.js';
+import { cleanupQuestions } from './topics.js';
 import { voucherTick } from './vouchers.js';
 import { schoolWorkTick } from './schoolwork.js';
 import { cleanupTogether } from './together.js';
@@ -69,6 +70,7 @@ export function startMaintenance() {
 		pruneTrash().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		pruneTimers().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		cleanupParties().catch((e) => console.error('Feste aufräumen fehlgeschlagen', e));
+		cleanupQuestions().catch((e) => console.error('Fragen aufräumen fehlgeschlagen', e));
 		voucherTick().catch((e) => console.error('Gutschein-Erinnerung fehlgeschlagen', e));
 		schoolWorkTick().catch((e) => console.error('Hausaufgaben-Erinnerung fehlgeschlagen', e));
 		expireGuests().catch((e) => console.error('Gäste aufräumen fehlgeschlagen', e));

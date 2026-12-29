@@ -859,7 +859,7 @@ function withoutLead(text: string, n: number): string {
 
 /** So beginnen Wissensfragen (gefaltete Wörter) */
 const KNOWLEDGE =
-	/^(warum|wieso|weshalb|wie (funktioniert|funktionieren|entsteht|entstehen|macht|machen|kommt|kommen|gross|hoch|weit|alt|schwer|schnell|tief|viele)|was (ist|sind|war|waren) (ein|eine|einer|der|die|das)|was bedeutet|was heisst|wer (war|erfand|hat erfunden|hat die|hat den|hat das)|wo (liegt|leben|lebt|wohnen|wohnt|kommt|kommen)|woraus|wovon|wie lange (lebt|leben|dauert|braucht))\b/;
+	/^(warum|wieso|weshalb|wie (funktioniert|funktionieren|entsteht|entstehen|macht|machen|kommt|kommen|gross|hoch|weit|alt|schwer|schnell|tief|viele)|was (ist|sind|war|waren) (ein|eine|einer|der|die|das)|was bedeutet|was heisst|wer (war|erfand|hat erfunden|hat die|hat den|hat das)|wo (liegt|leben|lebt|wohnen|wohnt|kommt|kommen)|wann (lebten|lebte|gab es|wurde|wurden|entstand|entstanden)|woraus|wovon|wie lange (lebt|leben|dauert|braucht))\b/;
 
 export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance {
 	const all = stripLeading(tokenize(text), ctx.wakeWord);

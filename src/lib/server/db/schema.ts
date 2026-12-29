@@ -285,6 +285,8 @@ export const members = pgTable(
 		startTopics: text('start_topics').array(),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
 		voiceByName: boolean('voice_by_name').notNull().default(false),
+		/** P13: Themen der Wissensfragen für die Eltern merken (nur Kinder, aus bis die Eltern es einschalten) */
+		topicsEnabled: boolean('topics_enabled').notNull().default(false),
 		/** Kinderglaube: woran das Kind (noch) glaubt – das Tablet verrät es nie */
 		beliefs: text('beliefs')
 			.array()
@@ -3407,4 +3409,69 @@ export const schoolWork = pgTable(
 		createdAt: tstz('created_at').notNull().defaultNow()
 	},
 	(t) => [index('school_work_member_idx').on(t.memberId, t.dueOn)]
+);
+
+/**
+ * Schulwechsel (P13): Schulen zur Auswahl je Kind – Schulweg, Tag der offenen Tür, Anmeldefrist,
+ * Notizen der Eltern und des Kindes. Termin und Frist landen auf Wunsch im Kalender/Fristenwächter.
+ */
+export const schoolOptions = pgTable(
+	'school_options',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** Schulweg in Worten („Bus 12, 3 Stationen“) und Minuten */
+		way: text('way').notNull().default(''),
+		wayMinutes: integer('way_minutes'),
+		openDay: text('open_day'),
+		openTime: text('open_time'),
+		registerBy: text('register_by'),
+		parentNote: text('parent_note').notNull().default(''),
+		childNote: text('child_note').notNull().default(''),
+		/** Wie findet das Kind die Schule? -1, 0, 1 */
+		childVote: integer('child_vote').notNull().default(0),
+		eventId: uuid('event_id'),
+		deadlineId: uuid('deadline_id'),
+		createdAt: tstz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('school_options_member_idx').on(t.memberId)]
+);
+
+/** Schulwechsel-Checkliste je Kind: erledigte Punkte */
+export const schoolChange = pgTable('school_change', {
+	memberId: uuid('member_id')
+		.primaryKey()
+		.references(() => members.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	done: text('done').array().notNull().default([]),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});
+
+/**
+ * „Themen, die … beschäftigen“ (P13): Wissensfragen eines Kindes, nur wenn die Eltern es für
+ * das Kind eingeschaltet haben. Das Kind sieht dieselbe Liste und kann Fragen löschen; nach
+ * acht Wochen wird aufgeräumt.
+ */
+export const childQuestions = pgTable(
+	'child_questions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		question: text('question').notNull(),
+		askedAt: tstz('asked_at').notNull().defaultNow()
+	},
+	(t) => [index('child_questions_member_idx').on(t.memberId, t.askedAt)]
 );

@@ -48,6 +48,7 @@ import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
 import { guessTopic, topicLabel } from '#lib/rules.js';
 import { familyKnowledge } from '#lib/server/knowledge.js';
+import { rememberQuestion } from '../topics.js';
 import type { Device, Family, Member } from '../db/schema.js';
 import { getKioskMember } from '../auth.js';
 import { listFamilyMembers } from '../families.js';
@@ -809,6 +810,12 @@ async function runIntent(
 				tutorPrompt(intent.question, listenerOf(ctx, speaker))
 			);
 			const answer = raw ? cleanSpoken(raw, MAX_ANSWER) : null;
+			// „Themen, die … beschäftigen“: nur wenn die Eltern es für dieses Kind eingeschaltet haben
+			if (answer) {
+				await rememberQuestion(speaker ?? ctx.activeMember, intent.question).catch((e: unknown) => {
+					console.error('Frage merken', e);
+				});
+			}
 			return answer
 				? reply(answer)
 				: reply('Das kann ich gerade nicht erklären. Frag doch mal deine Eltern!', {
@@ -1111,6 +1118,12 @@ async function runIntent(
 				askPrompt(intent.question, listenerOf(ctx, speaker), facts, beliefsOf(ctx))
 			);
 			const answer = raw ? cleanSpoken(raw, MAX_ANSWER) : null;
+			// „Themen, die … beschäftigen“: nur wenn die Eltern es für dieses Kind eingeschaltet haben
+			if (answer) {
+				await rememberQuestion(who, intent.question).catch((e: unknown) => {
+					console.error('Frage merken', e);
+				});
+			}
 			return answer
 				? reply(answer)
 				: reply('Darauf weiß ich gerade keine Antwort. Frag doch mal deine Eltern!', {
