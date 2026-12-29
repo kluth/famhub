@@ -8,6 +8,7 @@ import {
 	askNotice,
 	escortDay,
 	escortGaps,
+	earlyText,
 	escortReason,
 	escortSentence,
 	escortsDone,
@@ -90,6 +91,24 @@ describe('Bringen und Abholen', () => {
 		expect(escortGaps(day).map((e) => e.memberId)).toEqual(['lina']);
 		// Freie Kinder fallen weg
 		expect(escortDay(['lina', 'tom'], plan, changes, MON, new Set(['lina']))).toHaveLength(1);
+		// … außer im Ferienprogramm: nur die ausdrücklichen Ferien-Einträge, nicht der Plan
+		const camp = [
+			...changes,
+			{
+				memberId: 'lina',
+				day: TUE,
+				kind: 'bring',
+				status: 'open',
+				escortId: null,
+				time: '08:30',
+				holiday: true
+			}
+		];
+		expect(
+			escortDay(['lina'], plan, camp, TUE, new Set(['lina'])).map(
+				(e) => `${e.kind}:${e.status}:${e.time}`
+			)
+		).toEqual(['bring:open:08:30']);
 	});
 
 	it('formuliert Sätze und Mitteilungen', () => {
@@ -400,5 +419,18 @@ describe('Fahrgemeinschaft im Wechsel (P16)', () => {
 			driver: null
 		});
 		expect(resolveEscort(plan, [], 'tom', b, 'pick')).toMatchObject({ escortId: 'papa' });
+	});
+});
+
+describe('Früher Schluss (P21c)', () => {
+	it('sagt, wer frei wäre', () => {
+		expect(earlyText('Ben', '11:30', 0, ['Papa'], 2)).toBe(
+			'Okay, Ben hat heute schon um 11:30 Schluss – das Abholen ist umgelegt. Frei wäre Papa. Ich frage nach.'
+		);
+		expect(earlyText('Ben', '09:45', 1, ['Mama', 'Papa'], 2)).toBe(
+			'Okay, Ben hat morgen schon um 9:45 Schluss – das Abholen ist umgelegt. Frei wären Mama und Papa. Ich frage nach.'
+		);
+		expect(earlyText('Ben', '12:00', 3, [], 2)).toMatch(/an dem Tag .* alle Eltern verplant/);
+		expect(earlyText('Ben', '12:00', 0, [], 0)).toMatch(/Wer holt ab\?$/);
 	});
 });

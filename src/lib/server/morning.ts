@@ -25,6 +25,8 @@ import { absentOn, resolveEscort } from '#lib/escort.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { hourIn, localDate, localTime, zonedToUtc } from '#lib/time.js';
 import { todayFor } from './today.js';
+import * as shopping from './shopping.js';
+import { packPrep, prepNotice } from '#lib/pack-prep.js';
 import {
 	KEYWORD_MAX,
 	MAX_PACK_RULES,
@@ -91,8 +93,55 @@ export async function addPackItem(
 	if (input.memberId && !(await memberOf(familyId, input.memberId))) {
 		throw new FormError('Unbekanntes Familienmitglied.');
 	}
-	await db.insert(packItems).values({ familyId, ...input });
+	const prep = packPrep(input.item);
+	await db.insert(packItems).values({ familyId, ...input, prep });
 	publish(familyId, 'morning');
+	// Vorlauf (P21c): Zu Besorgendes gleich auf die erste Einkaufsliste
+	if (prep === 'buy') {
+		const [list] = await shopping.listLists(familyId);
+		if (list) {
+			await shopping
+				.addItem({ familyId, listId: list.id, input: input.item, memberId: null })
+				.catch(() => null);
+		}
+	}
+}
+
+/** Am Vorabend (P21c): „Heute Abend vorbereiten: Kuchen (Lina)“ an die Eltern */
+export async function sendPackPrep(now = new Date()) {
+	const list = await db
+		.select({ id: families.id, timezone: families.timezone })
+		.from(families)
+		.where(isNull(families.disabledAt));
+	let sent = 0;
+	for (const family of list) {
+		if (hourIn(now, family.timezone) < DAILY_NOTICE_HOUR) continue;
+		const tomorrow = addDays(todayFor(family, now), 1);
+		const rows = await db
+			.select({ id: packItems.id, item: packItems.item, child: members.displayName })
+			.from(packItems)
+			.leftJoin(members, eq(members.id, packItems.memberId))
+			.where(
+				and(
+					eq(packItems.familyId, family.id),
+					eq(packItems.day, tomorrow),
+					eq(packItems.prep, 'bake')
+				)
+			);
+		if (!rows.length) continue;
+		const [fresh] = await db
+			.insert(noticeLog)
+			.values({ familyId: family.id, key: `pack-prep:${tomorrow}` })
+			.onConflictDoNothing()
+			.returning();
+		if (!fresh) continue;
+		sent++;
+		notify(
+			{ familyId: family.id, onlyParents: true },
+			{ kind: 'orga', ...prepNotice(rows), url: '/app/morning', tag: `pack-prep-${tomorrow}` }
+		);
+	}
+	return sent;
 }
 
 export async function deletePackItem(familyId: string, id: string) {

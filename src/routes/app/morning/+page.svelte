@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PACK_PREP_LABELS } from '#lib/pack-prep.js';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
@@ -165,6 +166,11 @@
 						<span class="block text-sm text-muted">
 							{nameOf(item.memberId)} · {dateLabel(item.day)}
 						</span>
+						{#if item.prep === 'buy' || item.prep === 'bake'}
+							<span class="block text-sm text-accent" data-testid="pack-prep">
+								{PACK_PREP_LABELS[item.prep]}
+							</span>
+						{/if}
 					</span>
 					{#if isParent}
 						<form method="POST" action="?/removeItem" {@attach enhanced(from('pack'))}>

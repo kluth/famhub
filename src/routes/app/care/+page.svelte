@@ -58,7 +58,7 @@
 					: `${data.plan.openCount} ${data.plan.openCount === 1 ? 'Tag' : 'Tage'} offen`}
 			</p>
 		</div>
-		{#if form && 'saved' in form && !('token' in form)}
+		{#if form && 'saved' in form && !('token' in form) && !('camp' in form)}
 			<p class="alert-success" role="status">{form.saved}</p>
 		{/if}
 		<FormError {form} />
@@ -135,6 +135,58 @@
 			</div>
 		{/if}
 	</section>
+
+	{#if data.isParent && data.plan.camp.length && data.holiday}
+		<section class="space-y-3 card" aria-labelledby="camp-heading" data-testid="care-camp">
+			<h2 id="camp-heading" class="text-lg font-bold">Ferienprogramm wie ein Schultag</h2>
+			<p class="text-sm text-muted">
+				Mit Zeiten erscheint das Programm bei Bringen & Abholen und im Morgenplan – wer sonst an dem
+				Wochentag fährt, ist schon eingetragen.
+			</p>
+			{#each data.plan.camp as c (c.childId)}
+				<form
+					method="POST"
+					action="?/camp"
+					class="flex flex-wrap items-end gap-3"
+					{@attach enhanced()}
+				>
+					<input type="hidden" name="childId" value={c.childId} />
+					<input type="hidden" name="from" value={data.holiday.start} />
+					<input type="hidden" name="to" value={data.holiday.end} />
+					<p class="w-full font-semibold">
+						{c.displayName}
+						<span class="text-sm font-normal text-muted">({c.days} Programmtage)</span>
+					</p>
+					<div>
+						<label class="label" for="camp-bring-{c.childId}">Hinbringen um</label>
+						<input
+							id="camp-bring-{c.childId}"
+							name="bring"
+							type="time"
+							class="input"
+							value={c.bring}
+						/>
+					</div>
+					<div>
+						<label class="label" for="camp-pick-{c.childId}">Abholen um</label>
+						<input
+							id="camp-pick-{c.childId}"
+							name="pick"
+							type="time"
+							class="input"
+							value={c.pick}
+						/>
+					</div>
+					<button class="btn-primary">Zeiten übernehmen</button>
+				</form>
+			{/each}
+			{#if form && 'camp' in form}
+				<p class="alert-success" role="status">{form.saved}</p>
+			{:else if form && 'error' in form && form.error}
+				<p class="alert-error" role="alert">{form.error}</p>
+			{/if}
+		</section>
+	{/if}
 
 	{#if data.isParent && data.plan.children.length}
 		<section class="space-y-3 card" aria-labelledby="ask-heading" data-testid="care-ask">

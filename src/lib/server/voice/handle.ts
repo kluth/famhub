@@ -2,6 +2,7 @@
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
 import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
+import { earlyEnd } from '#lib/server/early.js';
 import { prepVoiceAsk, prepVoiceRead, schoolVoiceNote, schoolVoiceRead } from '#lib/server/prep.js';
 import { kidsQuietCheck, mediaAccounts } from '../little-ones.js';
 import { QUIET_REPLY, minutesWords } from '#lib/motivation/kids.js';
@@ -304,6 +305,7 @@ async function record(
 const PLAIN = new Set<VoiceIntent['kind']>([
 	'pet.done',
 	'pet.query',
+	'escort.early',
 	'prep.ask',
 	'prep.read',
 	'school.note',
@@ -1220,6 +1222,11 @@ async function runIntent(
 			return reply(
 				escortAnswer(lines, dayWords(intent.day, today), intent.escort, child?.displayName ?? null)
 			);
+		}
+		case 'escort.early': {
+			const who = speaker ?? ctx.activeMember;
+			if (who?.role === 'child') return reply('Das sagen am besten Mama oder Papa.');
+			return reply(await earlyEnd(family, who ?? null, intent.memberId, intent.day, intent.time));
 		}
 		case 'escort.cant': {
 			if (!speaker) return askSpeaker();

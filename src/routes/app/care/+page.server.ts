@@ -1,6 +1,12 @@
 import type { Actions, PageServerLoad } from './$types';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
-import { carePlan, newCareRequest, setCare, stopCareRequest } from '#lib/server/holiday-care.js';
+import {
+	carePlan,
+	newCareRequest,
+	setCampTimes,
+	setCare,
+	stopCareRequest
+} from '#lib/server/holiday-care.js';
 import { schoolHolidaysFor } from '#lib/server/holidays.js';
 import { todayFor } from '#lib/server/today.js';
 import { formFail, raw } from '#lib/server/validation.js';
@@ -49,7 +55,7 @@ export const load: PageServerLoad = async (event) => {
 	};
 	return {
 		...base,
-		holiday: { start: holiday.start, label: holidayLabel(holiday) },
+		holiday: { start: holiday.start, end: holiday.end, label: holidayLabel(holiday) },
 		plan: {
 			children: plan.children.map((c) => ({ id: c.id, displayName: c.displayName })),
 			caregivers: plan.caregivers.map((c) => ({ id: c.id, displayName: c.displayName })),
@@ -59,6 +65,21 @@ export const load: PageServerLoad = async (event) => {
 				label: careDayLabel(day),
 				cells: plan.children.map((c) => ({ childId: c.id, ...cell(c.id, day) }))
 			})),
+			// Ferienprogramm wie ein Schultag: Zeiten je Kind
+			camp: plan.children.flatMap((c) => {
+				const days = plan.entries.filter((e) => e.childId === c.id && e.kind === 'camp');
+				if (!days.length) return [];
+				const timed = days.find((d) => d.bringTime || d.pickTime);
+				return [
+					{
+						childId: c.id,
+						displayName: c.displayName,
+						days: days.length,
+						bring: timed?.bringTime ?? '',
+						pick: timed?.pickTime ?? ''
+					}
+				];
+			}),
 			requests: plan.requests.map((r) => ({
 				id: r.id,
 				name: r.name,
@@ -75,6 +96,18 @@ export const actions: Actions = {
 		try {
 			await setCare(family.id, await event.request.formData());
 			return { saved: 'Eingetragen.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	camp: async (event) => {
+		const { family } = requireParent(event);
+		try {
+			const n = await setCampTimes(family.id, await event.request.formData());
+			return {
+				camp: true,
+				saved: `Zeiten für ${n} ${n === 1 ? 'Tag' : 'Tage'} übernommen – sie stehen jetzt bei Bringen & Abholen.`
+			};
 		} catch (e) {
 			return formFail(e);
 		}

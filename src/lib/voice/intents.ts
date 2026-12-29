@@ -147,6 +147,7 @@ export type VoiceIntent =
 	| { kind: 'escort.query'; day: number; escort: 'bring' | 'pick' | null; memberId: string | null }
 	/** P2: „Ich kann heute nicht abholen“ */
 	| { kind: 'escort.cant'; day: number; escort: 'bring' | 'pick' | null; memberId: string | null }
+	| { kind: 'escort.early'; day: number; memberId: string; time: string }
 	/** P2: „Welche Fristen sind offen?“ */
 	| { kind: 'deadlines' }
 	/** P2: „Wann hatte Lina zuletzt Ibuprofen?“ */
@@ -1067,6 +1068,31 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		(has('was') && has('faellig'))
 	)
 		return result({ kind: 'deadlines' });
+	// ── P21c: früher Schluss – „Ben hat heute um halb zwölf aus“, „Lina hat morgen um 12 Schluss“ ─
+	if (
+		mentions.length &&
+		has('aus', 'schluss', 'unterrichtsschluss', 'schulschluss') &&
+		has('hat', 'haben', 'ist') &&
+		!has('licht', 'fernseher', 'musik', 'radio', 'tablet', 'handy', 'ausschalten', 'ausmachen')
+	) {
+		for (let i = 0; i < w.length; i++) {
+			const at = w[i] === 'um' ? i + 1 : w[i] === 'halb' || w[i] === 'viertel' ? i : -1;
+			const c = at >= 0 ? spokenClock(w, at) : null;
+			if (!c || c.h > 23) continue;
+			const h = c.h < 7 ? c.h + 12 : c.h;
+			// „Ich bin Mama. Ben hat …“: das Kind ist der andere Name; „Ben hat …“ spricht nicht Ben
+			const child = (mentions.find((m) => m.id !== speakerId) ?? mentions[0]).id;
+			return {
+				...result({
+					kind: 'escort.early',
+					day: mentionedDay(w, ctx.today) ?? 0,
+					memberId: child,
+					time: `${String(h).padStart(2, '0')}:${String(c.m).padStart(2, '0')}`
+				}),
+				speakerId: speakerId === child ? null : speakerId
+			};
+		}
+	}
 	{
 		const escort = has('holt', 'abholen', 'abgeholt', 'holen')
 			? ('pick' as const)

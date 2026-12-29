@@ -16,7 +16,7 @@ import { sendWarningNotices } from './warnings.js';
 import { sendCommuteNotices } from './departures.js';
 import { sendSchoolYearNotices } from './timetable.js';
 import { sendReviewNotices } from './review.js';
-import { listPackRules, sendPackNotices } from './morning.js';
+import { listPackRules, sendPackNotices, sendPackPrep } from './morning.js';
 import { eventPackItems, joinList } from '#lib/morning.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendWeekBriefs } from './week-brief.js';
@@ -139,6 +139,7 @@ export function startReminders() {
 			console.error('Motivationstrend fehlgeschlagen', e)
 		);
 		sendEveningNotices().catch((e: unknown) => console.error('Tages-Hinweise fehlgeschlagen', e));
+		sendPackPrep().catch((e: unknown) => console.error('Mitbringsel-Vorlauf fehlgeschlagen', e));
 		sendWasteNotices().catch((e: unknown) => console.error('Müll-Hinweise fehlgeschlagen', e));
 		sendHolidayHeadsUp().catch((e: unknown) => console.error('Ferien-Hinweis fehlgeschlagen', e));
 		sendCareGaps().catch((e: unknown) => console.error('Ferienbetreuung fehlgeschlagen', e));

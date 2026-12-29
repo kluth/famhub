@@ -35,6 +35,8 @@ export type EscortChangeLike = {
 	note?: string | null;
 	/** Sondertag: andere Uhrzeit als geplant */
 	time?: string | null;
+	/** Gilt auch an freien Tagen – Ferienprogramm (P21c) */
+	holiday?: boolean;
 };
 
 export type EscortStatus = 'planned' | 'taken' | 'open' | 'off';
@@ -111,9 +113,13 @@ export function escortDay(
 ): EscortEntry[] {
 	const out: EscortEntry[] = [];
 	for (const id of childIds) {
-		if (free.has(id)) continue;
+		// Freie Kinder: nur, was ausdrücklich auch in den Ferien gilt (Ferienprogramm)
+		const own = free.has(id)
+			? changes.filter((c) => c.holiday && c.memberId === id && c.day === day)
+			: changes;
+		if (free.has(id) && !own.length) continue;
 		for (const kind of ESCORT_KINDS) {
-			const e = resolveEscort(plan, changes, id, day, kind);
+			const e = resolveEscort(free.has(id) ? [] : plan, own, id, day, kind);
 			if (e) out.push(e);
 		}
 	}
@@ -372,4 +378,24 @@ export function reportText(input: {
 	if (input.doses.due > 0)
 		parts.push(`Medizin ${input.doses.given} von ${input.doses.due} gegeben`);
 	return parts.length ? parts.join(' · ') : null;
+}
+
+/** Antwort auf „Ben hat heute um halb zwölf aus“ (P21c) */
+export function earlyText(
+	child: string,
+	time: string,
+	offset: number,
+	free: string[],
+	parents: number
+): string {
+	const when = offset === 0 ? 'heute' : offset === 1 ? 'morgen' : 'an dem Tag';
+	const at = time.replace(/^0/, '');
+	const head = `Okay, ${child} hat ${when} schon um ${at} Schluss – das Abholen ist umgelegt.`;
+	if (free.length === 1) return `${head} Frei wäre ${free[0]}. Ich frage nach.`;
+	if (free.length > 1) {
+		return `${head} Frei wären ${free.slice(0, -1).join(', ')} und ${free.at(-1)}. Ich frage nach.`;
+	}
+	return parents
+		? `${head} Laut Kalender sind alle Eltern verplant – vielleicht kann Oma oder die Fahrgemeinschaft? Ich gebe euch Bescheid.`
+		: `${head} Wer holt ab?`;
 }

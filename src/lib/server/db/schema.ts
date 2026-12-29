@@ -1764,6 +1764,8 @@ export const escortChanges = pgTable(
 		absenceId: uuid('absence_id').references((): AnyPgColumn => absences.id, {
 			onDelete: 'cascade'
 		}),
+		/** Gilt auch an freien Tagen (Ferienprogramm, P21c) */
+		holiday: boolean('holiday').notNull().default(false),
 		updatedAt: tstz('updated_at').notNull().defaultNow()
 	},
 	(t) => [
@@ -1820,6 +1822,9 @@ export const holidayCare = pgTable(
 		/** Name bei „andere“ oder wer über den Anfrage-Link zugesagt hat */
 		name: text('name'),
 		requestId: uuid('request_id').references(() => careRequests.id, { onDelete: 'set null' }),
+		/** Ferienprogramm wie ein Schultag (P21c): hinbringen und abholen */
+		bringTime: text('bring_time'),
+		pickTime: text('pick_time'),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -1904,6 +1909,8 @@ export const packItems = pgTable(
 		day: text('day').notNull(),
 		item: text('item').notNull(),
 		icon: text('icon').notNull(),
+		/** Vorlauf (P21c): buy = vorher besorgen, bake = am Vortag backen */
+		prep: text('prep'),
 		createdAt: createdAt()
 	},
 	(t) => [index('pack_items_family_idx').on(t.familyId, t.day)]

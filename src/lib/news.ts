@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Früher Schluss, Ferienprogramm und Mitbringsel mit Vorlauf',
+		text: 'Sagt am Tablet „Ben hat heute um halb zwölf aus“ – FamHub legt das Abholen um und sagt, wer frei wäre. Ferienprogramm mit Zeiten steht wie ein Schultag bei Bringen & Abholen, und Kuchen oder Kostüm fürs Fest erinnern rechtzeitig.',
+		href: '/app/care'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Schulakte und Fragen für den Elternabend',
 		text: 'Neu unter Mehr → Schulakte: Klasse, Lehrkräfte, Elternvertreter, Regeln, Kosten und Notizen je Kind und Schuljahr. An jedem Termin könnt ihr Fragen sammeln – auch per Sprache: „Frage für den Elternabend: Wann ist die Klassenfahrt?“ Danach Ergebnis festhalten, Folgefrist anlegen und der Partner bekommt Bescheid.',
 		href: '/app/schule'

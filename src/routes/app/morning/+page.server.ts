@@ -53,7 +53,14 @@ export const load: PageServerLoad = async (event) => {
 			validFrom,
 			validUntil
 		})),
-		items: items.map(({ id, memberId, day, item, icon }) => ({ id, memberId, day, item, icon })),
+		items: items.map(({ id, memberId, day, item, icon, prep }) => ({
+			id,
+			memberId,
+			day,
+			item,
+			icon,
+			prep
+		})),
 		today,
 		preview,
 		settings: {

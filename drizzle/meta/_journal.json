@@ -547,6 +547,13 @@
       "when": 1798542578319,
       "tag": "0077_p21b_schulakte",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798543820044,
+      "tag": "0078_p21c_ferien_mitbringsel",
+      "breakpoints": true
     }
   ]
 }

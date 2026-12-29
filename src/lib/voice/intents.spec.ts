@@ -1006,3 +1006,29 @@ describe('Schulakte und Termine vorbereiten (P21b)', () => {
 		});
 	});
 });
+
+describe('Früher Schluss per Sprache (P21c)', () => {
+	const kind = (text: string) => parseUtterance(text, ctx).intent;
+	it('legt das Abholen um', () => {
+		expect(kind('Emma hat heute um halb zwölf aus')).toEqual({
+			kind: 'escort.early',
+			day: 0,
+			memberId: 'emma',
+			time: '11:30'
+		});
+		expect(kind('Paul hat morgen schon um 12 Schluss')).toEqual({
+			kind: 'escort.early',
+			day: 1,
+			memberId: 'paul',
+			time: '12:00'
+		});
+		expect(kind('Bei Emma ist heute um 1 Schluss')).toMatchObject({ time: '13:00' });
+		const p = parseUtterance('Ich bin Paul. Emma hat morgen um 12 aus', ctx);
+		expect(p.intent).toMatchObject({ memberId: 'emma' });
+		expect(p.speakerId).toBe('paul');
+		expect(parseUtterance('Emma hat heute um 12 aus', ctx).speakerId).toBeNull();
+	});
+	it('verwechselt das nicht mit Geräten', () => {
+		expect(kind('Paul macht um 8 das Licht aus').kind).not.toBe('escort.early');
+	});
+});

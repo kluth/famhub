@@ -175,7 +175,9 @@ const NUMBER_WORDS: Record<string, number> = {
 	sieben: 7,
 	acht: 8,
 	neun: 9,
-	zehn: 10
+	zehn: 10,
+	elf: 11,
+	zwoelf: 12
 };
 export function numberWord(norm: string): number | null {
 	if (/^\d+$/.test(norm)) return Number(norm);

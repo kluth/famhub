@@ -3,11 +3,13 @@
  * Oma oder die Nachbarin offene Tage ohne Konto übernehmen kann.
  */
 import { randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
 import {
 	careRequests,
+	escortChanges,
+	escortPlan,
 	families,
 	holidayCare,
 	members,
@@ -20,7 +22,7 @@ import { publish } from './events.js';
 import { todayFor } from './today.js';
 import { listAbsences } from './escort.js';
 import { schoolHolidaysFor } from './holidays.js';
-import { addDays } from '#lib/chores/schedule.js';
+import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { hourIn } from '#lib/time.js';
 import {
 	CARE_KINDS,
@@ -93,6 +95,94 @@ export async function carePlan(family: Pick<Family, 'id' | 'state'>, holiday: Sc
 	};
 }
 
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Ferienprogramm wie ein Schultag (P21c): Bringen und Abholen zu den Zeiten des Programms.
+ * Wer sonst an dem Wochentag fährt, ist vorgeschlagen; sonst ist es offen („wer übernimmt?“).
+ */
+async function syncCampEscort(
+	familyId: string,
+	childId: string,
+	day: string,
+	times: { bring: string | null; pick: string | null } | null
+) {
+	await db
+		.delete(escortChanges)
+		.where(
+			and(
+				eq(escortChanges.memberId, childId),
+				eq(escortChanges.day, day),
+				eq(escortChanges.holiday, true)
+			)
+		);
+	if (!times) return;
+	const plan = await db
+		.select()
+		.from(escortPlan)
+		.where(and(eq(escortPlan.memberId, childId), eq(escortPlan.weekday, isoWeekday(day))));
+	for (const [kind, time] of [
+		['bring', times.bring],
+		['pick', times.pick]
+	] as const) {
+		if (!time) continue;
+		const usual = plan.find((p) => p.kind === kind);
+		const escortId = usual?.escortId ?? null;
+		const driver = escortId ? null : (usual?.driver ?? null);
+		const values = {
+			status: escortId || driver ? 'taken' : 'open',
+			escortId,
+			driver,
+			time,
+			note: 'Ferienprogramm',
+			holiday: true
+		};
+		await db
+			.insert(escortChanges)
+			.values({ familyId, memberId: childId, day, kind, ...values })
+			.onConflictDoUpdate({
+				target: [escortChanges.memberId, escortChanges.day, escortChanges.kind],
+				set: { ...values, updatedAt: new Date() }
+			});
+	}
+}
+
+/** Zeiten des Ferienprogramms für alle Programmtage eines Kindes in den gezeigten Ferien */
+export async function setCampTimes(familyId: string, form: FormData) {
+	const childId = raw(form, 'childId');
+	const from = raw(form, 'from');
+	const to = raw(form, 'to');
+	const bring = raw(form, 'bring') || null;
+	const pick = raw(form, 'pick') || null;
+	if (!UUID.test(childId) || !DAY_RE.test(from) || !DAY_RE.test(to)) {
+		throw new FormError('Kind oder Ferien fehlen.');
+	}
+	if ((bring && !HM.test(bring)) || (pick && !HM.test(pick))) {
+		throw new FormError('Bitte Uhrzeiten wie 08:00 angeben.');
+	}
+	if (bring && pick && pick <= bring) throw new FormError('Abholen liegt vor dem Bringen.');
+	const rows = await db
+		.update(holidayCare)
+		.set({ bringTime: bring, pickTime: pick })
+		.where(
+			and(
+				eq(holidayCare.familyId, familyId),
+				eq(holidayCare.childId, childId),
+				eq(holidayCare.kind, 'camp'),
+				gte(holidayCare.day, from),
+				lte(holidayCare.day, to)
+			)
+		)
+		.returning({ day: holidayCare.day });
+	if (!rows.length) throw new FormError('Erst Tage mit Ferienprogramm eintragen.');
+	for (const r of rows) {
+		await syncCampEscort(familyId, childId, r.day, bring || pick ? { bring, pick } : null);
+	}
+	publish(familyId, 'calendar');
+	publish(familyId, 'morning');
+	return rows.length;
+}
+
 /** Einen Tag einteilen: „member:<id>“, eine Art aus CARE_KINDS oder leer (wieder offen) */
 export async function setCare(familyId: string, form: FormData) {
 	const childId = raw(form, 'childId');
@@ -107,6 +197,7 @@ export async function setCare(familyId: string, form: FormData) {
 	await db
 		.delete(holidayCare)
 		.where(and(eq(holidayCare.childId, childId), eq(holidayCare.day, day)));
+	await syncCampEscort(familyId, childId, day, null);
 	if (value) {
 		let caregiverId: string | null = null;
 		let kind: string | null = null;
@@ -126,9 +217,36 @@ export async function setCare(familyId: string, form: FormData) {
 			if (value === 'other')
 				name = str(form, 'name', { label: 'Wer', max: 40, optional: true }) || null;
 		} else throw new FormError('Bitte aus der Liste wählen.');
-		await db.insert(holidayCare).values({ familyId, childId, day, caregiverId, kind, name });
+		// Ferienprogramm: die Zeiten des letzten Programmtags übernehmen
+		const [last] =
+			kind === 'camp'
+				? await db
+						.select({ bring: holidayCare.bringTime, pick: holidayCare.pickTime })
+						.from(holidayCare)
+						.where(
+							and(
+								eq(holidayCare.childId, childId),
+								eq(holidayCare.kind, 'camp'),
+								isNotNull(holidayCare.pickTime)
+							)
+						)
+						.orderBy(desc(holidayCare.day))
+						.limit(1)
+				: [];
+		await db.insert(holidayCare).values({
+			familyId,
+			childId,
+			day,
+			caregiverId,
+			kind,
+			name,
+			bringTime: last?.bring ?? null,
+			pickTime: last?.pick ?? null
+		});
+		if (last) await syncCampEscort(familyId, childId, day, last);
 	}
 	publish(familyId, 'calendar');
+	publish(familyId, 'morning');
 }
 
 /** Anfrage-Link anlegen: an wen, für welche Tage und Kinder */
