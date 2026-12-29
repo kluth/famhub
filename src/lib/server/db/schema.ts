@@ -3204,3 +3204,65 @@ export const cookSessions = pgTable('cook_sessions', {
 	approved: integer('approved').array().notNull().default([]),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
+
+/** Fest-Planer (P11): Geburtstagsfeier o. Ä. mit Ablauf, Mitgebseln und eigener Einkaufsliste */
+export const parties = pgTable(
+	'parties',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		/** Für wen (Geburtstagskind) */
+		forMemberId: uuid('for_member_id').references(() => members.id, { onDelete: 'set null' }),
+		/** YYYY-MM-DD */
+		day: text('day').notNull(),
+		startTime: text('start_time'),
+		endTime: text('end_time'),
+		place: text('place'),
+		/** Ablauf, eine Zeile je Punkt */
+		schedule: text('schedule').notNull().default(''),
+		favors: text('favors'),
+		note: text('note'),
+		listId: uuid('list_id').references(() => shoppingLists.id, { onDelete: 'set null' }),
+		/** Gastdaten gelöscht (nur die Zahl bleibt) */
+		cleanedAt: tstz('cleaned_at'),
+		guestCount: integer('guest_count'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('parties_family_idx').on(t.familyId, t.day)]
+);
+
+/** Gast eines Festes – mit eigenem Zusage-Link für die Eltern des Gastes */
+export const partyGuests = pgTable(
+	'party_guests',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		partyId: uuid('party_id')
+			.notNull()
+			.references(() => parties.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** open | yes | no | maybe */
+		rsvp: text('rsvp').notNull().default('open'),
+		allergies: text('allergies'),
+		/** Wer holt ab (und wann) */
+		pickupBy: text('pickup_by'),
+		pickupAt: text('pickup_at'),
+		/** Fahrdienst („bringt Paul mit“) */
+		ride: text('ride'),
+		contact: text('contact'),
+		note: text('note'),
+		token: text('token').notNull(),
+		answeredAt: tstz('answered_at'),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('party_guests_party_idx').on(t.partyId),
+		uniqueIndex('party_guests_token_idx').on(t.token)
+	]
+);

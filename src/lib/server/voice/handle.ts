@@ -25,6 +25,7 @@ import { runningTimers, startTimer, stopTimers } from '../timers.js';
 import { matchTimers, timerQueryText } from '#lib/timers.js';
 import { approveCook, cookAmount, endCook, getCook, moveCook } from '#lib/server/cooking.js';
 import { rateByVoice } from '#lib/server/meal-ratings.js';
+import { partyVoice } from '#lib/server/parties.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
@@ -323,6 +324,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'cook.approve',
 	'cook.end',
 	'meal.rate',
+	'party.query',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -685,6 +687,8 @@ async function runIntent(
 					speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null
 				)
 			);
+		case 'party.query':
+			return reply(await partyVoice(family));
 		case 'meal.rate': {
 			const who = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null;
 			if (!who) return askSpeaker();

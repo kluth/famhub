@@ -1147,3 +1147,12 @@ describe('Essen bewerten per Sprache (P10)', () => {
 		expect(intent('Was gibt es heute zu essen?').kind).not.toBe('meal.rate');
 	});
 });
+
+describe('Fest-Planer per Sprache (P11)', () => {
+	const intent = (t: string) => parseUtterance(t, ctx).intent;
+	it('fragt nach Gästen', () => {
+		expect(intent('Wer kommt zum Geburtstag?')).toEqual({ kind: 'party.query' });
+		expect(intent('Wer hat für die Party zugesagt?')).toEqual({ kind: 'party.query' });
+		expect(intent('Wann hat Ben Geburtstag?').kind).not.toBe('party.query');
+	});
+});

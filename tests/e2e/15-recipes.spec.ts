@@ -200,14 +200,16 @@ test('Rezeptbuch: Zutaten neu umrechnen und einkaufen; am Tablet nachlesen', asy
 	await tablet.getByRole('link', { name: 'Rezept für Lasagne al forno' }).click();
 	await expect(tablet).toHaveURL(/\/kiosk\/meals\/rezept\//);
 	await expect(tablet.getByRole('heading', { name: 'Lasagne al forno' })).toBeVisible();
+	// Heute auf dem Plan: so viele Portionen, wie mitessen (P10) – hier die beiden Eltern
+	await expect(tablet.getByTestId('kiosk-portions')).toHaveText('2 Port.');
+	await expect(
+		tablet.getByTestId('kiosk-ingredient').filter({ hasText: 'Rinderhack' })
+	).toContainText('250 g');
+	await tablet.getByRole('button', { name: 'Eine Portion mehr' }).click();
+	await expect(tablet.getByTestId('kiosk-portions')).toHaveText('3 Port.');
 	await expect(
 		tablet.getByTestId('kiosk-ingredient').filter({ hasText: 'Rinderhack' })
 	).toContainText('375 g');
-	await tablet.getByRole('button', { name: 'Eine Portion mehr' }).click();
-	await expect(tablet.getByTestId('kiosk-portions')).toHaveText('4 Port.');
-	await expect(
-		tablet.getByTestId('kiosk-ingredient').filter({ hasText: 'Rinderhack' })
-	).toContainText('500 g');
 	const step = tablet.getByRole('button', { name: /Heat the oil/ });
 	await step.click();
 	await expect(step).toHaveAttribute('aria-pressed', 'true');

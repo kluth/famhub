@@ -292,6 +292,13 @@
 					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
 				},
 				{
+					href: '/app/feste',
+					label: 'Feste',
+					icon: PartyPopper,
+					hint: 'Geburtstagsfeier: Gäste mit Zusage-Link, Allergien, Abholer, Mitgebsel, Ablauf',
+					keys: 'geburtstag party feier kindergeburtstag einladung gaeste mitgebsel'
+				},
+				{
 					href: '/app/groessen',
 					label: 'Kleidergrößen',
 					icon: Shirt,

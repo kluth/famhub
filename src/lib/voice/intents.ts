@@ -71,6 +71,7 @@ export type VoiceIntent =
 	| { kind: 'cook.approve' }
 	| { kind: 'cook.end' }
 	| { kind: 'meal.rate'; rating: number }
+	| { kind: 'party.query' }
 	| { kind: 'greet' }
 	| { kind: 'navigate'; page: KioskPage }
 	| { kind: 'time' }
@@ -882,6 +883,12 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'cancel' });
 	if (/^(danke|dankeschoen|danke schoen|vielen dank|super danke|toll danke)$/.test(s))
 		return result({ kind: 'thanks' });
+	// ── P11 Fest-Planer: „Wer kommt zum Geburtstag?“ ─
+	if (
+		has('geburtstag', 'geburtstagsfeier', 'kindergeburtstag', 'party', 'feier', 'fest') &&
+		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
+	)
+		return result({ kind: 'party.query' });
 	// ── P10 Essen bewerten: „Das war lecker“, „Hat mir nicht geschmeckt“ ─
 	const rs = s.replace(/^(ich bin|hier ist|hier spricht) [a-z]+ /, '');
 	if (

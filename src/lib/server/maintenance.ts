@@ -7,6 +7,7 @@ import { noticeLog, posts } from './db/schema.js';
 import { refreshWasteFeeds } from './waste.js';
 import { refreshFeeds } from './calendar-feeds.js';
 import { prunePurchases } from './shopping.js';
+import { cleanupParties } from './parties.js';
 import { cleanupTogether } from './together.js';
 import { sendAiNotices, sendOpsAlerts } from './ops.js';
 import { pruneRecognitionLog } from './biometrics.js';
@@ -65,6 +66,7 @@ export function startMaintenance() {
 		pruneChanges().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		pruneTrash().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		pruneTimers().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
+		cleanupParties().catch((e) => console.error('Feste aufräumen fehlgeschlagen', e));
 		expireGuests().catch((e) => console.error('Gäste aufräumen fehlgeschlagen', e));
 		checkConnections().catch((e) => console.error('Verbindungswächter fehlgeschlagen', e));
 		checkOps();

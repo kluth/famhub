@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Fest-Planer für den Kindergeburtstag',
+		text: 'Unter „Mehr → Feste“: Gäste eintragen, jedem einen Zusage-Link schicken, Allergien und Abholer auf einen Blick, Mitgebsel und eigene Einkaufsliste. Eine Woche danach werden die Gastdaten gelöscht.',
+		href: '/app/feste'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Wer isst mit – und war es lecker?',
 		text: 'Der Essensplan zählt, wer mitisst (Abwesende, Mensa, Gäste), und das Tablet rechnet die Portionen. 👍/👎 oder „Das war lecker“ fließen in die Vorschläge ein – und am Geburtstag gibt es das Lieblingsessen.',
 		href: '/app/meals'

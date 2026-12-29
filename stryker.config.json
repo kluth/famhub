@@ -93,7 +93,8 @@
 		"src/lib/sizes.ts",
 		"src/lib/timers.ts",
 		"src/lib/cooking.ts",
-		"src/lib/eaters.ts"
+		"src/lib/eaters.ts",
+		"src/lib/party.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,
