@@ -100,12 +100,7 @@
 	"ignoreStatic": true,
 	"incremental": true,
 	"incrementalFile": "reports/stryker-incremental.json",
-	"reporters": [
-		"clear-text",
-		"progress",
-		"html",
-		"json"
-	],
+	"reporters": ["clear-text", "progress", "html", "json"],
 	"htmlReporter": {
 		"fileName": "reports/mutation/index.html"
 	},
