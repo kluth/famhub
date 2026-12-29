@@ -10,6 +10,7 @@ import { publish } from '#lib/server/events.js';
 import { identify, limitsFor, parseVectors } from '#lib/biometrics.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { setCameraOff } from '#lib/server/presence.js';
+import { presenceOf, TRACK_PROBES } from '#lib/presence.js';
 
 const limiter = new RateLimiter(600, 60 * 60_000);
 /** Höchstens so viele Gesichter je Bild */
@@ -17,8 +18,8 @@ const MAX_FACES = 6;
 
 /**
  * Wer ist im Raum? (P4) Drei Aufgaben, je nach Inhalt:
- * - `faces`: Merkmale der Gesichter eines Bilds → wer ist wer (`null` = unbekannt). Nichts wird
- *   gespeichert oder protokolliert.
+ * - `faces`: Merkmale der Gesichter (je Gesicht die letzten Bilder) → wer ist wer (`null` mit
+ *   `unsure` = Familie, aber nicht sicher wer; ohne = fremd). Nichts wird gespeichert.
  * - `state`: die beruhigte Anwesenheit des Tablets (`ids`, `strangers`) – für „Geheim vor …“.
  * - `cameraOff`: Kamera und Mikro für so viele Minuten aus (0 = wieder an).
  */
@@ -40,13 +41,20 @@ export const POST: RequestHandler = async (event) => {
 			(family.disguiseUntil && family.disguiseUntil > now) ||
 			(family.partyUntil && family.partyUntil > now);
 		const known = blind ? [] : await profiles(family.id, 'face');
-		const ids = faces.map((f) => {
-			const vectors = parseVectors([(f as { vector?: unknown })?.vector], 'face', 1);
-			if (blind || !limits || vectors.length === 0) return null;
-			const match = identify(vectors, known, limits);
-			return match.ok ? match.memberId : null;
+		// Wer die Erkennung pausiert hat (P18), wird nicht genannt – ist aber auch nicht fremd
+		const paused = new Set(
+			(await listFamilyMembers(family.id)).filter((m) => m.recognitionPaused).map((m) => m.id)
+		);
+		const result = faces.map((f) => {
+			const face = f as { vector?: unknown; vectors?: unknown };
+			const vectors = Array.isArray(face?.vectors)
+				? parseVectors(face.vectors, 'face', TRACK_PROBES)
+				: parseVectors([face?.vector], 'face', 1);
+			if (blind || !limits || vectors.length === 0) return { memberId: null, unsure: true };
+			const seen = presenceOf(identify(vectors, known, limits), limits.min);
+			return seen.memberId && paused.has(seen.memberId) ? { memberId: null, unsure: true } : seen;
 		});
-		return json({ ids });
+		return json({ ids: result.map((r) => r.memberId), unsure: result.map((r) => r.unsure) });
 	}
 
 	if ('state' in body) {

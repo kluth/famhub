@@ -103,7 +103,8 @@
 		"src/lib/reading.ts",
 		"src/lib/calendar/merge.ts",
 		"src/lib/schoolchange.ts",
-		"src/lib/topics.ts"
+		"src/lib/topics.ts",
+		"src/lib/presence.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

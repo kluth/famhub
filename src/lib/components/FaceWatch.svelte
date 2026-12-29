@@ -10,7 +10,7 @@
 	import { cameraError } from '#lib/camera.js';
 	import { detectFaces, loadFaceEngine } from '#lib/face/engine.js';
 	import { checkShot } from '#lib/face/quality.js';
-	import { isNear } from '#lib/presence.js';
+	import { FaceTracks, isNear, usableFace } from '#lib/presence.js';
 	import { GestureGate, faceCounts, type GestureEvent, type GestureKind } from '#lib/gestures.js';
 
 	let {
@@ -30,7 +30,7 @@
 		/** Irgendjemand ist vor der Kamera (z. B. Bildschirmschoner beenden) */
 		onpresence?: () => void;
 		/** Alle Gesichter im Bild, etwa alle 3 Sekunden (auch leer) – für „Wer ist im Raum?“ */
-		onfaces?: (faces: { embedding: number[]; near: boolean }[]) => void;
+		onfaces?: (faces: { vectors: number[][]; near: boolean }[]) => void;
 		/** Mehrere im Raum: nur wer nah dran ist, wird persönlich erkannt und angemeldet */
 		group?: boolean;
 		/** Antippen schaltet Kamera und Mikro aus */
@@ -96,6 +96,7 @@
 					let quietUntil = 0;
 					let reportedAt = 0;
 					const gate = new GestureGate();
+					const tracks = new FaceTracks();
 					let holding = false;
 					while (!stopped) {
 						const faces = video ? await detectFaces(engine, video).catch(() => []) : [];
@@ -103,9 +104,9 @@
 						const now = Date.now();
 						if (onfaces && now - reportedAt >= PRESENCE_MS) {
 							reportedAt = now;
-							onfaces(
-								faces.map((f) => ({ embedding: f.embedding, near: isNear(f.box[2], f.width) }))
-							);
+							// Nur brauchbare Gesichter, je Gesicht die letzten Bilder (sonst gilt Papa im
+							// Gegenlicht als fremd)
+							onfaces(tracks.update(faces.filter(usableFace), now));
 						}
 						// Gesten nur, wenn jemand in Reichweite herschaut – sonst kostet das Handmodell nur Strom
 						const watching =

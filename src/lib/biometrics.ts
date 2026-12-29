@@ -308,3 +308,35 @@ export function noteText(note: RecognitionNote, name: string): string {
 			return `${name}: Nach einem Update passen die alten Aufnahmen (${what}) nicht mehr – bitte neu einlernen.`;
 	}
 }
+
+/* ---------- Aus Korrekturen lernen ---------- */
+
+/** So weit unter der Schwelle darf eine Aufnahme liegen, die nach der PIN dazugelernt wird */
+export const CORRECTION_GAP = 0.15;
+/** So lange nach einem Fehlversuch zählt eine PIN-Anmeldung als Korrektur */
+export const CORRECTION_MS = 2 * 60_000;
+
+/**
+ * Gesicht nicht erkannt, dann mit PIN als `memberId` angemeldet: Soll eine Aufnahme dazugelernt
+ * werden? Nur, wenn sie der Person schon recht ähnlich ist und niemand anderem ähnlicher – so
+ * lernt das Tablet neues Licht oder eine neue Brille, aber nie ein Geschwisterkind dazu.
+ */
+export function correctionProbe(
+	probes: readonly number[][],
+	profiles: readonly Profile[],
+	memberId: string,
+	limits: { min: number }
+): number[] | null {
+	const own = profiles.find((p) => p.memberId === memberId);
+	if (!own || own.samples.length < MIN_SAMPLES || probes.length === 0) return null;
+	const score = personScore(probes, own.samples);
+	if (score < limits.min - CORRECTION_GAP) return null;
+	const rival = Math.max(
+		0,
+		...profiles
+			.filter((p) => p.memberId !== memberId && p.samples.length >= MIN_SAMPLES)
+			.map((p) => personScore(probes, p.samples))
+	);
+	if (rival >= score) return null;
+	return bestProbe(probes, own.samples);
+}

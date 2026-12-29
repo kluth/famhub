@@ -222,3 +222,29 @@ test('Anmelde-Kamera pausiert die Wache, Ausschalten nimmt sie weg', async () =>
 	});
 	await expect(tablet.getByTestId('face-watch')).toHaveCount(0, { timeout: 10_000 });
 });
+
+test('Wer ist im Raum: schlechtes Bild von Mia ist nicht fremd, wirklich Fremde schon', async () => {
+	const vec = (mia: number, other: number) => {
+		const v = new Array<number>(1024).fill(0);
+		v[0] = mia;
+		v[700] = other;
+		return v;
+	};
+	const ask = async (vectors: number[][]) => {
+		const res = await tablet.request.post('/kiosk/presence', {
+			data: { faces: [{ vectors, near: true }] }
+		});
+		expect(res.ok()).toBe(true);
+		return (await res.json()) as { ids: (string | null)[]; unsure: boolean[] };
+	};
+	// Klar Mia (über mehrere Bilder)
+	const clear = await ask([vec(1, 0.05), vec(1, 0.1), vec(1, 0)]);
+	expect(clear.ids[0]).not.toBeNull();
+	expect(clear.unsure[0]).toBe(false);
+	// Mia im Gegenlicht: knapp unter der Schwelle – Familie, aber kein Name und nicht fremd
+	const dim = await ask([vec(0.55, 0.84)]);
+	expect(dim).toEqual({ ids: [null], unsure: [true] });
+	// Wirklich fremd
+	const stranger = await ask([vec(0, 1)]);
+	expect(stranger).toEqual({ ids: [null], unsure: [false] });
+});

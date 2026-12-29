@@ -6,6 +6,8 @@ import {
 	DRIFT_DAYS,
 	MIN_SAMPLES,
 	bestProbe,
+	correctionProbe,
+	CORRECTION_MS,
 	identify,
 	recognitionNotes,
 	shouldRefresh,
@@ -252,7 +254,7 @@ async function recentHits(familyId: string, now: Date): Promise<RecognitionEntry
 		.from(recognitionLog)
 		.where(and(eq(recognitionLog.familyId, familyId), gte(recognitionLog.createdAt, since)));
 	return rows
-		.filter((r) => r.kind === 'face' || r.kind === 'voice')
+		.filter((r) => (r.kind === 'face' || r.kind === 'voice') && r.outcome !== 'corrected')
 		.map((r) => ({
 			memberId: r.memberId,
 			kind: r.kind as BiometricKind,
@@ -278,7 +280,7 @@ export async function recognitionSummary(familyId: string, now = new Date()) {
 		.select({
 			memberId: recognitionLog.memberId,
 			kind: recognitionLog.kind,
-			tries: sql<number>`count(*)::int`,
+			tries: sql<number>`count(*) filter (where ${recognitionLog.outcome} <> 'corrected')::int`,
 			ok: sql<number>`count(*) filter (where ${recognitionLog.outcome} = 'ok')::int`,
 			learned: sql<number>`count(*) filter (where ${recognitionLog.learned})::int`,
 			avg: sql<
@@ -295,4 +297,49 @@ export async function pruneRecognitionLog(now = new Date()) {
 	await db
 		.delete(recognitionLog)
 		.where(lt(recognitionLog.createdAt, new Date(now.getTime() - 90 * 86_400_000)));
+}
+
+/* ---------- Aus Korrekturen lernen ---------- */
+
+/** Letzter fehlgeschlagener Gesichtsversuch je Tablet (nur im Speicher, kurz) */
+const misses = new Map<string, { probes: number[][]; at: number }>();
+
+/** Gesicht nicht erkannt: Merkmale kurz merken, falls gleich die PIN folgt */
+export function rememberMiss(deviceId: string, probes: number[][], now = Date.now()) {
+	for (const [id, m] of misses) if (now - m.at > CORRECTION_MS) misses.delete(id);
+	if (probes.length) misses.set(deviceId, { probes, at: now });
+}
+
+/**
+ * Nach der PIN-Anmeldung: War kurz davor das Gesicht nicht erkannt worden, lernt das Tablet
+ * eine passende Aufnahme dazu. Gibt zurück, ob gelernt wurde.
+ */
+export async function learnFromPin(
+	family: Family,
+	deviceId: string,
+	memberId: string,
+	now = Date.now()
+): Promise<boolean> {
+	const miss = misses.get(deviceId);
+	misses.delete(deviceId);
+	if (!miss || now - miss.at > CORRECTION_MS) return false;
+	const limits = limitsFor('face', levelOf(family, 'face'));
+	if (!limits) return false;
+	const probe = correctionProbe(miss.probes, await profiles(family.id, 'face'), memberId, limits);
+	if (!probe) return false;
+	const learned = (await addSamples(family.id, memberId, 'face', [probe])) > 0;
+	try {
+		await db.insert(recognitionLog).values({
+			familyId: family.id,
+			memberId,
+			kind: 'face',
+			source: 'login',
+			outcome: 'corrected',
+			score: 0,
+			learned
+		});
+	} catch (e) {
+		console.warn('Trefferprotokoll nicht gespeichert', e);
+	}
+	return learned;
 }

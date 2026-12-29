@@ -619,19 +619,22 @@
 	let room = $state<Presence>(EMPTY_PRESENCE);
 	let roomSent = '';
 	let roomSentAt = 0;
-	async function faces(list: { embedding: number[]; near: boolean }[]) {
+	async function faces(list: { vectors: number[][]; near: boolean }[]) {
 		let ids: (string | null)[] = [];
+		let unsure: boolean[] = [];
 		if (list.length) {
 			const res = await fetch('/kiosk/presence', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ faces: list.map((f) => ({ vector: f.embedding, near: f.near })) })
+				body: JSON.stringify({ faces: list.map((f) => ({ vectors: f.vectors, near: f.near })) })
 			}).catch(() => null);
 			if (!res?.ok) return;
-			ids = ((await res.json()) as { ids: (string | null)[] }).ids;
+			const answer = (await res.json()) as { ids: (string | null)[]; unsure?: boolean[] };
+			ids = answer.ids;
+			unsure = answer.unsure ?? [];
 		}
 		room = tracker.update(
-			list.map((f, i) => ({ memberId: ids[i] ?? null, near: f.near })),
+			list.map((f, i) => ({ memberId: ids[i] ?? null, near: f.near, unsure: unsure[i] ?? false })),
 			Date.now()
 		);
 		const key = JSON.stringify([room.members, room.strangers]);

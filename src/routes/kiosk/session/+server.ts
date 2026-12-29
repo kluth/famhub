@@ -9,7 +9,7 @@ import {
 import { getFamilyMember } from '#lib/server/families.js';
 import { checkMemberPin } from '#lib/server/pin.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
-import { disguised, recognize } from '#lib/server/biometrics.js';
+import { disguised, learnFromPin, recognize, rememberMiss } from '#lib/server/biometrics.js';
 import { forgetFaceSignIn, noteFaceSignIn } from '#lib/server/greeting.js';
 import { MAX_PROBES, noMatchText, parseVectors } from '#lib/biometrics.js';
 
@@ -66,6 +66,7 @@ export const POST: RequestHandler = async (event) => {
 		const probes = parseVectors(kind === 'face' ? body.face : body.voice, kind, MAX_PROBES);
 		const result = await recognize(family, kind, probes, memberId || undefined);
 		if (!result.ok) {
+			if (kind === 'face' && !memberId) rememberMiss(device.id, probes);
 			const target = memberId ? await getFamilyMember(family.id, memberId) : null;
 			const error =
 				target && (result.reason === 'unknown' || result.reason === 'unsure')
@@ -117,7 +118,9 @@ export const POST: RequestHandler = async (event) => {
 		return json({ ok: false, error: message }, { status: 400 });
 	}
 	await setKioskMember(device.id, member.id, 'pin');
-	return json({ ok: true });
+	// Gesicht eben nicht erkannt, dann PIN: das Tablet lernt das Gesicht von eben dazu
+	const learned = await learnFromPin(family, device.id, member.id).catch(() => false);
+	return json({ ok: true, learned });
 };
 
 /** Hält die Anmeldung aktiv, solange am Tablet etwas passiert. */

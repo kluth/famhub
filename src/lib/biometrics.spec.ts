@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	correctionProbe,
 	MIN_SAMPLES,
 	THRESHOLDS,
 	cosine,
@@ -167,5 +168,22 @@ describe('Einstellungen und Texte', () => {
 		expect(noMatchText('voice', 'no-probe')).toBe('Ich habe nichts gehört.');
 		expect(noMatchText('face', 'no-profiles')).toContain('kein Gesicht eingelernt');
 		expect(noMatchText('voice', 'no-profiles')).toContain('keine Stimme eingelernt');
+	});
+});
+
+describe('aus Korrekturen lernen', () => {
+	const v = (a: number, b: number) => [a, b, ...new Array<number>(1022).fill(0)];
+	const papa = { memberId: 'papa', samples: [v(1, 0), v(0.98, 0.2), v(0.97, 0.25)] };
+	const ben = { memberId: 'ben', samples: [v(0, 1), v(0.2, 0.98), v(0.25, 0.97)] };
+	it('lernt nur, was der Person schon ähnlich ist und niemand anderem mehr', () => {
+		const limits = { min: 0.95 };
+		// Papa bei anderem Licht: knapp unter der Schwelle
+		expect(correctionProbe([v(0.85, 0.53)], [papa, ben], 'papa', limits)).not.toBeNull();
+		// Sieht eher wie Ben aus: nie Papa zuordnen
+		expect(correctionProbe([v(0.4, 0.9)], [papa, ben], 'papa', limits)).toBeNull();
+		// Ganz anders: nichts lernen
+		expect(correctionProbe([v(-1, 0)], [papa, ben], 'papa', limits)).toBeNull();
+		// Ohne eingelerntes Gesicht: nichts
+		expect(correctionProbe([v(1, 0)], [ben], 'papa', limits)).toBeNull();
 	});
 });
