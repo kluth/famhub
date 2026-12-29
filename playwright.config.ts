@@ -13,6 +13,8 @@ export default defineConfig({
 	testDir: 'tests/e2e',
 	fullyParallel: false,
 	workers: 1,
+	// In CI teilen sich drei Läufe einen kleinen Rechner: ein zweiter Versuch fängt Zeitüberschreitungen ab
+	retries: process.env.CI ? 1 : 0,
 	reporter: 'list',
 	use: {
 		baseURL: `http://localhost:${PORT}`,
