@@ -16,7 +16,8 @@ export type ChangeUndo =
 	| { type: 'tally.remove'; tallyId: string }
 	| { type: 'event.restore'; trashId: string }
 	| { type: 'event.remove'; eventId: string }
-	| { type: 'expense.remove'; expenseId: string };
+	| { type: 'expense.remove'; expenseId: string }
+	| { type: 'pantry.remove'; itemId: string };
 
 /** „Zurück!“ per Sprache gilt so lange nach der Änderung */
 export const UNDO_MINUTES = 10;

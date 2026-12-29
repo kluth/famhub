@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Reste, Grundvorrat und Einräum-Modus',
+		text: 'Sagt am Tablet „Reste Bolognese“ oder „Die Sahne ist angebrochen“ – FamHub schätzt, wie lange es hält, und schlägt die Reste zuerst zum Essen vor. Mehl, Reis und Klopapier stehen im Grundvorrat mit Füllstand; „Mehl wird knapp“ setzt es auf die Liste. Zum Einräumen nach dem Einkauf: Einräum-Modus starten und Packung für Packung scannen.',
+		href: '/app/shopping/vorrat'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Haushaltsbuch, Rechnungen und Geräte-Akte',
 		text: 'Unter Mehr → Haushaltsbuch seht ihr, was diesen Monat ausgegeben wurde, und könnt ein Budget festlegen. Am Tablet reicht „Rewe 34,20“, Picnic-Lieferungen kommen nach dem Abgleich von selbst dazu. Rechnungen – auch fotografiert über „Elternbrief lesen“ – stehen mit Fälligkeit bei den Fristen; „Die Stadtwerke-Rechnung ist bezahlt“ trägt sie aus. In der Geräte-Akte merkt sich FamHub Modell und Garantie.',
 		href: '/app/haushalt'

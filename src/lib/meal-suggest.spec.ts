@@ -89,6 +89,22 @@ describe('rateDish', () => {
 		const late = rateDish(CARBO, { ...ctx, pantry: [{ name: 'Sahne', expiresOn: '2026-12-21' }] });
 		expect(late.usesUp).toEqual([]);
 	});
+	it('Reste vom selben Gericht: erst aufessen, auch wenn es gerade erst gab', () => {
+		const history = [{ date: '2026-12-21', dishId: 'bolo', title: 'Spaghetti Bolognese' }];
+		const withRest = rateDish(BOLO, {
+			...ctx,
+			history,
+			pantry: [{ name: 'Reste Bolognese', expiresOn: '2026-12-23' }]
+		});
+		expect(withRest.reasons[0]).toBe('Reste aufessen (bis 23.12.)');
+		expect(withRest.usesUp).toEqual(['Reste Bolognese']);
+		expect(withRest.score).toBeGreaterThan(rateDish(BOLO, { ...ctx, history }).score + 10);
+		const old = rateDish(BOLO, {
+			...ctx,
+			pantry: [{ name: 'Reste Bolognese', expiresOn: '2026-12-21' }]
+		});
+		expect(old.usesUp).toEqual([]);
+	});
 	it('vor Kurzem gegessen: lieber nicht; lange her oder beliebt: gern', () => {
 		const recent = rateDish(BOLO, {
 			...ctx,

@@ -2,6 +2,7 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import type { SubmitFunction } from '$app/forms';
 	import Pantry from '#lib/components/Pantry.svelte';
+	import StockExtras from '#lib/components/StockExtras.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -43,3 +44,5 @@
 	recipeHref={(id) => `/app/meals/rezeptbuch/${id}`}
 	{submit}
 />
+
+<StockExtras stock={data.stock} today={data.today} showStock={false} {submit} />

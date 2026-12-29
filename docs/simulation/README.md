@@ -163,7 +163,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 ### P9 · Einkauf, Picnic und Geld ★★★
 
-> Stand: Picnic-Korb lesen, nichts doppelt, Bestellschluss-Erinnerung, Lieferabgleich, Allergie-Hinweise und Kinderwünsche umgesetzt (SPEC Punkt 80); Haushaltsbuch mit Budget, Rechnungen aus dem Brief-Scanner und Geräte-Akte ebenso (SPEC Punkt 81). Reste, Grundvorrat-Füllstand und Einräum-Modus folgen.
+> Stand: Picnic-Korb lesen, nichts doppelt, Bestellschluss-Erinnerung, Lieferabgleich, Allergie-Hinweise und Kinderwünsche umgesetzt (SPEC Punkt 80); Haushaltsbuch mit Budget, Rechnungen aus dem Brief-Scanner und Geräte-Akte ebenso (SPEC Punkt 81); Reste, Angebrochenes, Grundvorrat mit Füllstand und Bestand, Besuch zieht den Nachkauf vor, Einräum-Modus (SPEC Punkt 82). P9 ist damit vollständig.
 
 - **Picnic-Korb lesen**: Inhalt, Summe, Lücke zum Mindestbestellwert, keine Doppelten; Bestellschluss-Erinnerung am Vorabend (W3-03, W3-04).
 - **Lieferabgleich**: Geliefertes abhaken (mit Preis), in den Vorrat einräumen, Fehlendes zurück auf die Liste; **Ersatzartikel gegen Allergien prüfen** (W3-01, W3-02).

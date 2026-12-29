@@ -526,12 +526,40 @@ export const pantryItems = pgTable(
 		barcode: text('barcode'),
 		/** Mindestens haltbar bis (YYYY-MM-DD, Ortszeit der Familie) */
 		expiresOn: text('expires_on').notNull(),
+		/** item = eingeräumt mit MHD, leftover = Reste, opened = angebrochen (P9) */
+		kind: text('kind', { enum: ['item', 'leftover', 'opened'] })
+			.notNull()
+			.default('item'),
 		addedByMemberId: uuid('added_by_member_id').references(() => members.id, {
 			onDelete: 'set null'
 		}),
 		createdAt: createdAt()
 	},
 	(t) => [index('pantry_items_family_idx').on(t.familyId, t.expiresOn)]
+);
+
+/**
+ * Grundvorrat ohne MHD (P9): Mehl, Reis, Klopapier – mit Füllstand oder Stückzahl. Wird es
+ * knapp, landet es auf der Einkaufsliste; abgehakt auf der Liste heißt wieder voll.
+ */
+export const staples = pgTable(
+	'staples',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		level: text('level', { enum: ['full', 'half', 'low', 'empty'] })
+			.notNull()
+			.default('full'),
+		/** Dauerartikel mit Bestand: Stückzahl und ab wann nachkaufen (beides optional) */
+		count: integer('count'),
+		minCount: integer('min_count'),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('staples_family_name_idx').on(t.familyId, t.name)]
 );
 
 /** Gelernte Strichcodes: einmal benannt, beim nächsten Scan sofort erkannt (auch ohne Netz). */

@@ -822,4 +822,44 @@ describe('P2: Aktionen per Sprache', () => {
 			query: 'Kita'
 		});
 	});
+
+	it('Reste, Angebrochenes und Grundvorrat', () => {
+		expect(kind('Reste Bolognese')).toEqual({
+			kind: 'stock.add',
+			stock: 'leftover',
+			name: 'Bolognese'
+		});
+		expect(kind('Hey Famhub, es ist noch Suppe übrig')).toEqual({
+			kind: 'stock.add',
+			stock: 'leftover',
+			name: 'Suppe'
+		});
+		expect(kind('Die Sahne ist angebrochen')).toEqual({
+			kind: 'stock.add',
+			stock: 'opened',
+			name: 'Sahne'
+		});
+		expect(kind('Ich habe die Milch aufgemacht')).toEqual({
+			kind: 'stock.add',
+			stock: 'opened',
+			name: 'Milch'
+		});
+		expect(kind('Was ist noch übrig?')).toEqual({ kind: 'stock.query' });
+		expect(kind('Welche Reste haben wir?')).toEqual({ kind: 'stock.query' });
+		expect(kind('Mehl wird knapp')).toEqual({ kind: 'staple.level', name: 'Mehl', level: 'low' });
+		expect(kind('Das Klopapier ist fast leer')).toEqual({
+			kind: 'staple.level',
+			name: 'Klopapier',
+			level: 'low'
+		});
+		expect(kind('Wir haben noch 3 Rollen Klopapier')).toEqual({
+			kind: 'staple.count',
+			name: 'Klopapier',
+			count: 3
+		});
+		// Bleibt, was es war
+		expect(kind('Der Kaffee ist alle').kind).toBe('shopping.add');
+		expect(kind('Noch 5 Minuten').kind).not.toBe('staple.count');
+		expect(kind('Emma hat ihr Zimmer aufgeräumt').kind).not.toBe('stock.add');
+	});
 });

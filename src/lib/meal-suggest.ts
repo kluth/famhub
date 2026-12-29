@@ -67,6 +67,8 @@ const LONG_AGO_DAYS = 21;
 const USE_UP_DAYS = 6;
 
 const WEEKDAY_SHORT = ['', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+/** So beginnen Reste im Vorrat („Reste Bolognese“, siehe #lib/stock.ts) */
+const LEFTOVER_PREFIX = 'Reste ';
 
 /** Zutatenname ohne Menge: „500 g Hackfleisch“ → „Hackfleisch“ */
 export function ingredientName(line: string): string {
@@ -108,9 +110,23 @@ export function rateDish(
 	let score = 0;
 	const key = keyIngredients(dish);
 
+	// Reste vom selben Gericht (P9): erst aufessen, dann neu kochen
+	const leftover = ctx.pantry.find(
+		(p) =>
+			p.expiresOn >= ctx.date &&
+			p.name.startsWith(LEFTOVER_PREFIX) &&
+			usesItem(dish.name, p.name.slice(LEFTOVER_PREFIX.length))
+	);
+	if (leftover) {
+		score += 12;
+		reasons.push(`Reste aufessen (bis ${shortDate(leftover.expiresOn)})`);
+	}
+
 	// Vorräte aufbrauchen – nur was am Kochtag noch gut ist
 	const usesUp = ctx.pantry
-		.filter((p) => p.expiresOn >= ctx.date && key.some((k) => usesItem(k, p.name)))
+		.filter(
+			(p) => p !== leftover && p.expiresOn >= ctx.date && key.some((k) => usesItem(k, p.name))
+		)
 		.map((p) => p);
 	if (usesUp.length) {
 		score += 4 * Math.min(usesUp.length, 2);
@@ -118,6 +134,8 @@ export function rateDish(
 			`Verbraucht ${list(usesUp.slice(0, 2).map((p) => `${p.name} (bis ${shortDate(p.expiresOn)})`))}`
 		);
 	}
+	// Reste werden nur einmal eingeplant (wie Vorräte)
+	if (leftover) usesUp.unshift(leftover);
 
 	// Angebote
 	const hits = key
@@ -146,7 +164,7 @@ export function rateDish(
 	const last = past.reduce<string | null>((max, m) => (!max || m.date > max ? m.date : max), null);
 	if (last) {
 		const ago = dayNumber(ctx.date) - dayNumber(last);
-		if (ago < RECENT_DAYS) score -= 8 - ago * 0.5;
+		if (ago < RECENT_DAYS && !leftover) score -= 8 - ago * 0.5;
 		else if (ago >= LONG_AGO_DAYS) {
 			score += 1.5;
 			reasons.push(`Lange nicht gegessen (zuletzt vor ${Math.round(ago / 7)} Wochen)`);

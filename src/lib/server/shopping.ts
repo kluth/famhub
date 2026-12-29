@@ -4,6 +4,7 @@ import type { Viewer } from '#lib/calendar/filters.js';
 import { db } from './db/index.js';
 import {
 	restockSnoozes,
+	staples,
 	shoppingCatalog,
 	shoppingItems,
 	shoppingLists,
@@ -23,6 +24,7 @@ import { itemKey, parseItemInput } from '#lib/shopping/parse.js';
 import { addQuantities } from '#lib/recipes/quantity.js';
 import { restockDue, type RestockSuggestion } from '#lib/shopping/restock.js';
 import { tzOffsetMs } from '#lib/time.js';
+import { sameStaple } from '#lib/stock.js';
 
 const MAX_ITEM_LENGTH = 80;
 const MAX_LISTS = 12;
@@ -292,6 +294,8 @@ export async function setChecked(familyId: string, itemId: string, checked: bool
 	} else {
 		await db.delete(shoppingPurchases).where(eq(shoppingPurchases.itemId, item.id));
 	}
+	// Grundvorrat gekauft: wieder voll
+	if (checked) await stapleBought(familyId, item.name);
 	// Im Angebot gekauft: Preis fürs nächste Mal merken
 	if (checked && item.offerPriceCents !== null) {
 		// Der Preis gilt für die Packung des Angebots, nicht für die Menge auf der Liste
@@ -299,6 +303,20 @@ export async function setChecked(familyId: string, itemId: string, checked: bool
 	}
 	publish(familyId, 'shopping');
 	return true;
+}
+
+/** Auf der Liste abgehakt: passender Grundvorrat (P9) ist wieder voll */
+async function stapleBought(familyId: string, itemName: string) {
+	const rows = await db
+		.select({ id: staples.id, name: staples.name, level: staples.level, count: staples.count })
+		.from(staples)
+		.where(eq(staples.familyId, familyId));
+	const hit = rows.find((s) => sameStaple(s.name, itemName));
+	if (!hit || (hit.level === 'full' && hit.count === null)) return;
+	await db
+		.update(staples)
+		.set({ level: 'full', count: null, updatedAt: new Date() })
+		.where(eq(staples.id, hit.id));
 }
 
 /** Selbst bezahlte Preise (Katalog) zu Artikelnamen */

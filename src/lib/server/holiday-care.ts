@@ -3,7 +3,7 @@
  * Oma oder die Nachbarin offene Tage ohne Konto übernehmen kann.
  */
 import { randomBytes } from 'node:crypto';
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
 import {
@@ -63,7 +63,12 @@ function entriesBetween(familyId: string, from: string, to: string) {
 export async function carePlan(family: Pick<Family, 'id' | 'state'>, holiday: SchoolHoliday) {
 	const days = careDays([holiday], holiday.start, holiday.end, family.state);
 	const [people, entries, away, requests] = await Promise.all([
-		db.select().from(members).where(eq(members.familyId, family.id)),
+		// Feste Reihenfolge, sonst tauschen die Spalten der Kinder zwischen zwei Aufrufen
+		db
+			.select()
+			.from(members)
+			.where(eq(members.familyId, family.id))
+			.orderBy(asc(members.createdAt), asc(members.id)),
 		entriesBetween(family.id, holiday.start, holiday.end),
 		awayEntries(family.id, holiday.start, holiday.end),
 		db

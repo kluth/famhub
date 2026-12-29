@@ -25,6 +25,8 @@ import { mealsOn } from '../meals.js';
 import { eventsForDays, skipEvent } from '../calendar.js';
 import { fold, similarity, titleScore, tokenize } from '#lib/voice/text.js';
 import { addExpense, markBillPaid, openBills, summaryFor } from '../money.js';
+import { addStock, listStock, speakStaple, staplesOnList } from '../staples.js';
+import type { StapleLevel } from '#lib/stock.js';
 import { budgetAnswer, euroText, spendingAnswer } from '#lib/money.js';
 import type { Viewer } from '#lib/calendar/filters.js';
 import { canSee } from '#lib/presence.js';
@@ -335,7 +337,11 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'expense.add',
 	'budget.query',
 	'bills.open',
-	'bill.paid'
+	'bill.paid',
+	'stock.add',
+	'stock.query',
+	'staple.level',
+	'staple.count'
 ]);
 /** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
 const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
@@ -372,7 +378,10 @@ const ACTOR_INTENTS = new Set<VoiceIntent['kind']>([
 	'expense.add',
 	'budget.query',
 	'bills.open',
-	'bill.paid'
+	'bill.paid',
+	'stock.add',
+	'staple.level',
+	'staple.count'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
@@ -767,6 +776,8 @@ async function runIntent(
 				parts.push(
 					`${listJoin(already)} ${already.length === 1 ? 'stand' : 'standen'} schon drauf.`
 				);
+			// „Mehl ist alle“: der Grundvorrat weiß es dann auch
+			await staplesOnList(family.id, [...added, ...already]).catch(() => null);
 			const who = speaker ?? ctx.activeMember;
 			const undoId = addedIds.length
 				? await record(
@@ -1262,6 +1273,11 @@ async function runIntent(
 		case 'bills.open':
 		case 'bill.paid':
 			return moneyReply(ctx, intent, speaker, reply);
+		case 'stock.add':
+		case 'stock.query':
+		case 'staple.level':
+		case 'staple.count':
+			return stockReply(ctx, intent, speaker ?? ctx.activeMember ?? null, reply);
 		case 'week.brief': {
 			const { start, days } = weekStart(today, intent.next);
 			const brief = weekBrief(await weekDays(family, ctx.members, ctx.viewer, start, days), today);
@@ -1272,6 +1288,77 @@ async function runIntent(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
 				{ understood: false }
 			);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Reste, Angebrochenes und Grundvorrat (P9): darf jeder sagen, wie beim Einkaufszettel
+
+type StockIntent = Extract<
+	VoiceIntent,
+	{ kind: 'stock.add' | 'stock.query' | 'staple.level' | 'staple.count' }
+>;
+
+function untilWords(expiresOn: string, today: string): string {
+	const offset = Math.round((Date.parse(expiresOn) - Date.parse(today)) / 86_400_000);
+	if (offset < 0) return 'eigentlich schon drüber';
+	if (offset <= 6) return `bis ${dayWords(offset, today)}`.replace('bis am ', 'bis ');
+	return `bis zum ${dateWords(expiresOn)}`;
+}
+
+async function stockReply(
+	ctx: Ctx,
+	intent: StockIntent,
+	who: Member | null,
+	reply: Reply
+): Promise<VoiceReply> {
+	try {
+		if (intent.kind === 'stock.query') {
+			const rows = await listStock(ctx.family.id, ctx.today);
+			if (!rows.length) return reply('Es sind keine Reste und nichts Angebrochenes eingetragen.');
+			const parts = rows.slice(0, 5).map((r) => `${r.name} ${untilWords(r.expiresOn, ctx.today)}`);
+			return reply(
+				`Im Kühlschrank: ${listJoin(parts)}${rows.length > 5 ? ' und mehr' : ''}. Zuerst weg sollte ${rows[0].name}.`
+			);
+		}
+		if (intent.kind === 'stock.add') {
+			const item = await addStock(ctx.family, who?.id ?? null, {
+				name: intent.name,
+				kind: intent.stock
+			});
+			const undoId = await record(ctx, who, 'shopping', `${item.name} im Vorrat`, {
+				type: 'pantry.remove',
+				itemId: item.id
+			});
+			const eat = intent.stock === 'leftover' ? 'aufessen' : 'aufbrauchen';
+			return reply(
+				`Notiert: ${item.name}, am besten ${untilWords(item.expiresOn, ctx.today)} ${eat}. Ich erinnere daran.`,
+				{ undoId }
+			);
+		}
+		const done = await speakStaple(ctx.family, who?.id ?? null, {
+			name: intent.name,
+			...(intent.kind === 'staple.level' ? { level: intent.level } : { count: intent.count })
+		});
+		if (!done) {
+			return reply(
+				`${intent.name} steht noch nicht im Grundvorrat. Leg es einmal unter Vorrat an, dann zähle ich mit.`
+			);
+		}
+		const listed = done.listed ? ` Steht jetzt auf der Liste ${done.listed}.` : '';
+		if (intent.kind === 'staple.count') {
+			return reply(`Notiert: noch ${intent.count} ${done.name}.${listed}`);
+		}
+		const state: Record<StapleLevel, string> = {
+			full: 'ist wieder voll',
+			half: 'ist halb voll',
+			low: 'wird knapp',
+			empty: 'ist leer'
+		};
+		return reply(`Okay, ${done.name} ${state[intent.level]}.${listed}`);
+	} catch (e) {
+		if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+		throw e;
 	}
 }
 

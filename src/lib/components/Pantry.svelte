@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
 	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
+	import PackagePlus from '@lucide/svelte/icons/package-plus';
+	import X from '@lucide/svelte/icons/x';
 	import type { SubmitFunction } from '$app/forms';
 	import { deserialize } from '$app/forms';
 	import { enhanced } from '#lib/forms.js';
@@ -61,6 +63,21 @@
 		ok: 'border-line bg-raised text-muted'
 	} as const;
 
+	/** Name zum Strichcode: aus dem Gedächtnis der Familie oder Open Food Facts */
+	async function fetchName(code: string): Promise<{ name: string; quantity: string } | null> {
+		const body = new FormData();
+		body.set('barcode', code);
+		const res = await fetch('?/lookup', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' }
+		});
+		const result = deserialize(await res.text());
+		const data = result.type === 'success' ? (result.data as Record<string, unknown>) : null;
+		if (typeof data?.name !== 'string' || !data.name) return null;
+		return { name: data.name, quantity: typeof data.quantity === 'string' ? data.quantity : '' };
+	}
+
 	async function lookup(code: string) {
 		const clean = cleanBarcode(code);
 		if (!clean) {
@@ -71,18 +88,10 @@
 		looking = true;
 		note = null;
 		try {
-			const body = new FormData();
-			body.set('barcode', clean);
-			const res = await fetch('?/lookup', {
-				method: 'POST',
-				body,
-				headers: { 'x-sveltekit-action': 'true' }
-			});
-			const result = deserialize(await res.text());
-			const data = result.type === 'success' ? (result.data as Record<string, unknown>) : null;
-			if (typeof data?.name === 'string' && data.name) {
-				name = data.name;
-				quantity = typeof data.quantity === 'string' ? data.quantity : quantity;
+			const hit = await fetchName(clean);
+			if (hit) {
+				name = hit.name;
+				quantity = hit.quantity || quantity;
 				note = `Erkannt: ${name}. Jetzt noch die Haltbarkeit wählen.`;
 			} else {
 				note =
@@ -94,6 +103,42 @@
 		} finally {
 			looking = false;
 		}
+	}
+
+	// --- Einräum-Modus: Packung für Packung scannen, am Ende alles auf einmal ---------
+	type Queued = {
+		key: number;
+		barcode: string;
+		name: string;
+		quantity: string;
+		days: number | null;
+	};
+	let bulk = $state(false);
+	let queue = $state<Queued[]>([]);
+	let nextKey = 0;
+	const queueReady = $derived(
+		queue.length > 0 && queue.every((q) => q.name.trim() && q.days !== null)
+	);
+
+	function scannedBulk(code: string) {
+		const entry: Queued = { key: nextKey++, barcode: code, name: '', quantity: '', days: null };
+		queue.push(entry);
+		const key = entry.key;
+		void fetchName(code)
+			.then((hit) => {
+				const row = queue.find((q) => q.key === key);
+				if (row && hit && !row.name) {
+					row.name = hit.name;
+					row.quantity = hit.quantity;
+				}
+			})
+			.catch(() => {});
+	}
+
+	function afterBulk(data: Record<string, unknown> | undefined) {
+		const n = Number(data?.addedMany ?? queue.length);
+		note = n === 1 ? 'Eine Packung ist im Vorrat.' : `${n} Packungen sind im Vorrat.`;
+		queue = [];
 	}
 
 	function scanned(code: string) {
@@ -115,6 +160,81 @@
 		? 'grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6'
 		: 'flex flex-col gap-4'}
 >
+	{#if queue.length > 0}
+		<form
+			method="POST"
+			action="?/addMany"
+			class="flex flex-col gap-3 {large ? 'col-span-2' : 'card'}"
+			{@attach enhanced(submit(afterBulk))}
+			aria-labelledby="bulk-title"
+			data-testid="bulk-queue"
+		>
+			<h2 id="bulk-title" class="font-bold {large ? 'text-2xl' : 'text-lg'}">
+				Gescannt: {queue.length}
+				{queue.length === 1 ? 'Packung' : 'Packungen'}
+			</h2>
+			<input
+				type="hidden"
+				name="items"
+				value={JSON.stringify(
+					queue.map((q) => ({
+						barcode: q.barcode,
+						name: q.name,
+						quantity: q.quantity,
+						days: q.days
+					}))
+				)}
+			/>
+			<ul class="divide-y divide-line rounded-card border border-line">
+				{#each queue as q, i (q.key)}
+					<li class="flex flex-wrap items-center gap-2 px-3 py-2" data-testid="bulk-row">
+						<input
+							class="input min-w-40 grow {large ? 'min-h-14 text-xl' : ''}"
+							bind:value={q.name}
+							maxlength="80"
+							placeholder="Was ist das?"
+							aria-label="Name für Packung {i + 1}"
+						/>
+						<span
+							class="flex flex-wrap gap-1"
+							role="group"
+							aria-label="Haltbar für Packung {i + 1}"
+						>
+							{#each SHELF_LIVES as s (s.days)}
+								<button
+									type="button"
+									class="rounded-full border {q.days === s.days
+										? 'border-accent bg-accent text-on-accent'
+										: 'border-line bg-raised'} {large ? 'px-3 py-2 text-lg' : 'px-3 py-1 text-sm'}"
+									aria-pressed={q.days === s.days}
+									onclick={() => (q.days = s.days)}
+								>
+									{s.label}
+								</button>
+							{/each}
+						</span>
+						<button
+							type="button"
+							class="btn-ghost size-11 p-0"
+							aria-label="Packung {i + 1} weglassen"
+							onclick={() => queue.splice(i, 1)}
+						>
+							<X class="size-5" aria-hidden="true" />
+						</button>
+					</li>
+				{/each}
+			</ul>
+			<div class="flex flex-wrap gap-2">
+				<button class="btn-primary {large ? 'min-h-14 text-xl' : ''}" disabled={!queueReady}>
+					Alle einräumen ({queue.length})
+				</button>
+				<button type="button" class="btn-secondary" onclick={() => (bulk = true)}>
+					Weiter scannen
+				</button>
+			</div>
+		</form>
+	{/if}
+
 	<form
 		method="POST"
 		action="?/add"
@@ -123,15 +243,26 @@
 		aria-labelledby="pantry-add"
 	>
 		<h2 id="pantry-add" class="font-bold {large ? 'text-2xl' : 'text-lg'}">Einräumen</h2>
-		<button
-			type="button"
-			class="btn-secondary {large ? 'min-h-14 text-xl' : ''}"
-			onclick={() => (scanning = true)}
-			disabled={looking}
-		>
-			<ScanBarcode class={large ? 'size-7' : 'size-5'} aria-hidden="true" />
-			{looking ? 'Schaue nach …' : 'Strichcode scannen'}
-		</button>
+		<div class="grid grid-cols-2 gap-2">
+			<button
+				type="button"
+				class="btn-secondary {large ? 'min-h-14 text-xl' : ''}"
+				onclick={() => (scanning = true)}
+				disabled={looking}
+			>
+				<ScanBarcode class={large ? 'size-7' : 'size-5'} aria-hidden="true" />
+				{looking ? 'Schaue nach …' : 'Strichcode scannen'}
+			</button>
+			<button
+				type="button"
+				class="btn-secondary {large ? 'min-h-14 text-xl' : ''}"
+				onclick={() => (bulk = true)}
+				data-testid="bulk-start"
+			>
+				<PackagePlus class={large ? 'size-7' : 'size-5'} aria-hidden="true" />
+				Einräum-Modus
+			</button>
+		</div>
 		<div class="flex gap-2">
 			<label class="block grow">
 				<span class="label">Strichcode (oder eintippen)</span>
@@ -335,4 +466,12 @@
 
 {#if scanning}
 	<BarcodeScanner onscan={scanned} onclose={() => (scanning = false)} />
+{/if}
+{#if bulk}
+	<BarcodeScanner
+		continuous
+		seen={queue.map((q) => q.name || q.barcode)}
+		onscan={scannedBulk}
+		onclose={() => (bulk = false)}
+	/>
 {/if}

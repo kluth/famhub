@@ -8,6 +8,12 @@ import { classifyWaste, type WasteType } from '#lib/waste.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { HOLIDAYS } from './holidays.js';
 import { parseSpending } from '#lib/money.js';
+import {
+	parseStapleCount,
+	parseStapleLevel,
+	parseStockSpeech,
+	type StapleLevel
+} from '#lib/stock.js';
 import type { AbsenceReason } from '#lib/escort.js';
 import { fold, numberWord, similarity, titleScore, tokenize, type Token } from './text.js';
 
@@ -159,6 +165,14 @@ export type VoiceIntent =
 	| { kind: 'bills.open' }
 	/** P9: „Die Stadtwerke-Rechnung ist bezahlt“ */
 	| { kind: 'bill.paid'; query: string }
+	/** P9: „Reste Bolognese“, „Die Sahne ist angebrochen“ */
+	| { kind: 'stock.add'; stock: 'leftover' | 'opened'; name: string }
+	/** P9: „Was ist noch übrig?“ */
+	| { kind: 'stock.query' }
+	/** P9: „Mehl wird knapp“ – Grundvorrat */
+	| { kind: 'staple.level'; name: string; level: StapleLevel }
+	/** P9: „Wir haben noch 3 Rollen Klopapier“ */
+	| { kind: 'staple.count'; name: string; count: number }
 	| { kind: 'week.brief'; next: boolean }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
@@ -765,6 +779,21 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	if (!mentions.length) {
 		const spent = parseSpending(withoutLead(text, tokenize(text).length - all.length));
 		if (spent) return result({ kind: 'expense.add', store: spent.store, cents: spent.cents });
+	}
+	// Reste, Angebrochenes, Grundvorrat
+	if (
+		(has('reste') && has('welche', 'was', 'haben', 'gibt') && w.length <= 6 && !has('von')) ||
+		/^(was|welche) (ist|sind|haben wir) (noch )?(uebrig|angebrochen|offen im kuehlschrank)$/.test(s)
+	)
+		return result({ kind: 'stock.query' });
+	if (!mentions.length) {
+		const plain = withoutLead(text, tokenize(text).length - all.length);
+		const stock = parseStockSpeech(plain);
+		if (stock) return result({ kind: 'stock.add', stock: stock.kind, name: stock.name });
+		const level = parseStapleLevel(plain);
+		if (level) return result({ kind: 'staple.level', name: level.name, level: level.level });
+		const count = parseStapleCount(plain);
+		if (count) return result({ kind: 'staple.count', name: count.name, count: count.count });
 	}
 	// „Was ist im Picnic-Korb?“, „Wie viel fehlt bis zum Mindestbestellwert?“
 	if (

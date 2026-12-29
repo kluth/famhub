@@ -74,7 +74,8 @@
 		"src/lib/reward-rules.ts",
 		"src/lib/voice/answers.ts",
 		"src/lib/picnic-basket.ts",
-		"src/lib/money.ts"
+		"src/lib/money.ts",
+		"src/lib/stock.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,
