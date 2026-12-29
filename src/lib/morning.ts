@@ -191,6 +191,11 @@ export function freeReason(
 	return free ? free.title : null;
 }
 
+/** Losgehzeit fürs Ferienprogramm (P21c): Hinbringzeit minus Wegzeit und Wetterpuffer */
+export function campLeave(bring: string, travel: number, buffer: number): string {
+	return timeOf(Math.max(0, minutesOf(bring) - travel - buffer));
+}
+
 export type LeavePlan = {
 	/** Losgehzeit (HH:MM) oder null = heute nicht */
 	leaveAt: string | null;
@@ -472,6 +477,9 @@ export type MorningChildView = {
 	free: string | null;
 	/** Wegen Regen, Schnee oder Glätte so viele Minuten früher (0: nicht) */
 	buffer: number;
+	/** Verkehrsmittel heute (P21c) und ggf. „Heute lieber Bus …“ */
+	mode?: { icon: string; label: string } | null;
+	modeHint?: string | null;
 	steps: (MorningStep & { done: boolean })[];
 	pack: (PackItem & { done: boolean })[];
 	/** Wer heute bringt (null: niemand eingetragen) */

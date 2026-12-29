@@ -166,6 +166,12 @@
 					<p class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
 						{dayLabel(day, data.today)}
 					</p>
+					{#if data.mensaHints[day]}
+						<p class="mb-2 text-sm text-muted" data-testid="meal-mensa">
+							<span aria-hidden="true">🍽️</span>
+							{data.mensaHints[day]}
+						</p>
+					{/if}
 					{@render slots(day)}
 				{/if}
 			</li>

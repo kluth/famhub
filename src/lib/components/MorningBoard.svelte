@@ -156,6 +156,16 @@
 					{#if child.buffer}<span class="block text-base" data-testid="morning-buffer">
 							🌧️ {child.buffer} Min. früher wegen des Wetters
 						</span>{/if}
+					{#if child.mode}<span class="block text-base" data-testid="morning-mode">
+							<span aria-hidden="true">{child.mode.icon}</span>
+							{child.mode.label}
+						</span>{/if}
+					{#if child.modeHint}<span
+							class="block text-base font-semibold text-warn"
+							data-testid="morning-mode-hint"
+						>
+							{child.modeHint}
+						</span>{/if}
 				</p>
 				{#if child.bring && child.bring.status !== 'off'}
 					<p

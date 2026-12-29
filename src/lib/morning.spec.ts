@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	validOn,
 	badWeather,
+	campLeave,
 	eventPackItems,
 	announcement,
 	freeReason,
@@ -397,5 +398,13 @@ describe('Gültig ab/bis (P15)', () => {
 		expect(
 			eventPackItems('Schwimmen', [], [{ ...rule, keyword: 'Schwimmen' }], '2027-08-10')
 		).toEqual([]);
+	});
+});
+
+describe('Ferienprogramm am Morgen (P21c)', () => {
+	it('rechnet die Losgehzeit aus der Hinbringzeit', () => {
+		expect(campLeave('08:30', 15, 0)).toBe('08:15');
+		expect(campLeave('08:30', 15, 10)).toBe('08:05');
+		expect(campLeave('00:10', 30, 0)).toBe('00:00');
 	});
 });

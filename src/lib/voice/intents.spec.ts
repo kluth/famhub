@@ -1032,3 +1032,16 @@ describe('Früher Schluss per Sprache (P21c)', () => {
 		expect(kind('Paul macht um 8 das Licht aus').kind).not.toBe('escort.early');
 	});
 });
+
+describe('Kurse per Sprache (P21c)', () => {
+	it('fragt nach Kursen', () => {
+		expect(parseUtterance('Welche Kurse hat Paul?', ctx).intent).toEqual({
+			kind: 'course.query',
+			memberId: 'paul'
+		});
+		expect(parseUtterance('Wann ist Training', ctx).intent).toEqual({
+			kind: 'course.query',
+			memberId: null
+		});
+	});
+});

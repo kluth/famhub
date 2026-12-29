@@ -1627,6 +1627,8 @@ export const morningPlans = pgTable('morning_plans', {
 		.references(() => families.id, { onDelete: 'cascade' }),
 	leaveTimes: text('leave_times').array().notNull().default(['', '', '', '', '', '', '']),
 	travelMinutes: integer('travel_minutes').notNull().default(15),
+	/** Verkehrsmittel je Wochentag Mo–So (P21c): foot, bike, scooter, bus, car oder leer */
+	modes: text('modes').array().notNull().default(['', '', '', '', '', '', '']),
 	/** In den Schulferien frei (Schulkind); aus für Kita-Kinder */
 	holidayFree: boolean('holiday_free').notNull().default(true),
 	steps: jsonb('steps').$type<MorningStep[]>().notNull().default([]),
@@ -3059,4 +3061,50 @@ export const eventPrep = pgTable('event_prep', {
 	deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
 	doneAt: timestamp('done_at', { withTimezone: true }),
 	doneBy: uuid('done_by').references(() => members.id, { onDelete: 'set null' })
+});
+
+/** Kurse und Vereine je Kind (P21c): Wochentag, Zeiten, Block mit Ende, Anmeldefrist, Mitbringen */
+export const courses = pgTable(
+	'courses',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		weekday: integer('weekday').notNull(),
+		start: text('start').notNull(),
+		end: text('end').notNull(),
+		place: text('place'),
+		fromDay: text('from_day').notNull(),
+		untilDay: text('until_day'),
+		signupBy: text('signup_by'),
+		deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+		bring: text('bring'),
+		createdAt: createdAt()
+	},
+	(t) => [index('courses_family_idx').on(t.familyId)]
+);
+
+/** Mensa je Kind (P21c): Tage, Preis, Guthaben, Bestellfrist */
+export const mensaPlans = pgTable('mensa_plans', {
+	memberId: uuid('member_id')
+		.primaryKey()
+		.references(() => members.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	weekdays: integer('weekdays').array().notNull().default([]),
+	fromTimetable: boolean('from_timetable').notNull().default(false),
+	priceCents: integer('price_cents').notNull().default(0),
+	balanceCents: integer('balance_cents'),
+	balanceDay: text('balance_day'),
+	lowMeals: integer('low_meals').notNull().default(3),
+	orderWeekday: integer('order_weekday'),
+	orderTime: text('order_time'),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
 });

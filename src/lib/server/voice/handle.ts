@@ -3,6 +3,7 @@
  */
 import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
 import { earlyEnd } from '#lib/server/early.js';
+import { coursesVoice } from '#lib/server/courses.js';
 import { prepVoiceAsk, prepVoiceRead, schoolVoiceNote, schoolVoiceRead } from '#lib/server/prep.js';
 import { kidsQuietCheck, mediaAccounts } from '../little-ones.js';
 import { QUIET_REPLY, minutesWords } from '#lib/motivation/kids.js';
@@ -306,6 +307,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'pet.done',
 	'pet.query',
 	'escort.early',
+	'course.query',
 	'prep.ask',
 	'prep.read',
 	'school.note',
@@ -1223,6 +1225,8 @@ async function runIntent(
 				escortAnswer(lines, dayWords(intent.day, today), intent.escort, child?.displayName ?? null)
 			);
 		}
+		case 'course.query':
+			return reply(await coursesVoice(family, intent.memberId));
 		case 'escort.early': {
 			const who = speaker ?? ctx.activeMember;
 			if (who?.role === 'child') return reply('Das sagen am besten Mama oder Papa.');

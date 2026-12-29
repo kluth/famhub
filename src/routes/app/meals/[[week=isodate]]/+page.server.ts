@@ -21,17 +21,29 @@ import { addDays } from '#lib/chores/schedule.js';
 import { liveKey } from '#lib/live-topics.js';
 import { MEAL_SLOTS, planWeek, type MealSlot } from '#lib/meals.js';
 import { isValidDate } from '#lib/special-days.js';
+import { listMensa, mensaDays } from '#lib/server/courses.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { dinnerHint } from '#lib/mensa.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('meals'), liveKey('shopping'));
 	const today = todayFor(family);
 	const days = planWeek(event.params.week ?? today);
-	const [mealList, dishList, lists] = await Promise.all([
+	const [mealList, dishList, lists, mensa, people] = await Promise.all([
 		listMeals(family.id, days[0], days[6]),
 		listDishes(family.id),
-		listLists(family.id)
+		listLists(family.id),
+		listMensa(family.id).then((plans) => mensaDays(family, plans, days[0], days[6])),
+		listFamilyMembers(family.id)
 	]);
+	// Mittags Mensa (P21c): abends reicht etwas Leichtes
+	const mensaHints = Object.fromEntries(
+		[...mensa].map(([day, ids]) => [
+			day,
+			dinnerHint(ids.map((id) => people.find((p) => p.id === id)?.displayName ?? ''))
+		])
+	);
 	return {
 		today,
 		days,
@@ -42,7 +54,8 @@ export const load: PageServerLoad = async (event) => {
 		lists: lists.map((l) => ({ id: l.id, name: l.name, icon: l.icon })),
 		canPlan: member.role === 'parent',
 		ai: aiConfigured(family),
-		offersZip: !!family.offersZip
+		offersZip: !!family.offersZip,
+		mensaHints
 	};
 };
 

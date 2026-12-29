@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { PACK_PREP_LABELS } from '#lib/pack-prep.js';
+	import { TRANSPORT_MODES } from '#lib/transport.js';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
@@ -454,6 +455,31 @@
 						<p class="text-sm text-muted">Leer lassen, wenn an dem Tag niemand losmuss.</p>
 						<button type="button" class="btn-secondary" onclick={copyMonday}>Mo für Di–Fr</button>
 					</div>
+				</fieldset>
+				<fieldset>
+					<legend class="label">Unterwegs mit</legend>
+					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+						{#each WEEKDAYS as d, i (d.value)}
+							<label class="text-sm">
+								<span class="mb-0.5 block text-muted">{d.short}</span>
+								<select
+									class="input px-2"
+									name="mode{d.value}"
+									value={planOf(person.id)?.modes[i] ?? ''}
+									aria-label="{d.long} unterwegs mit"
+								>
+									<option value="">–</option>
+									{#each Object.entries(TRANSPORT_MODES) as [value, m] (value)}
+										<option {value}>{m.icon} {m.label}</option>
+									{/each}
+								</select>
+							</label>
+						{/each}
+					</div>
+					<p class="mt-1 text-sm text-muted">
+						Mit Rad oder Roller kommt der Helm auf die Liste, mit dem Bus die Fahrkarte – und bei
+						Regen oder Glätte schlägt FamHub vor, das Rad stehen zu lassen.
+					</p>
 				</fieldset>
 				<div>
 					<label class="label" for="travel-{person.id}">Wegzeit zu Terminen (Minuten)</label>

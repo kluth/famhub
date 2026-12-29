@@ -85,7 +85,10 @@
 		"src/lib/pets.ts",
 		"src/lib/chat.ts",
 		"src/lib/prep.ts",
-		"src/lib/pack-prep.ts"
+		"src/lib/pack-prep.ts",
+		"src/lib/transport.ts",
+		"src/lib/courses.ts",
+		"src/lib/mensa.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

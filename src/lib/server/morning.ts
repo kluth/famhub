@@ -27,6 +27,9 @@ import { hourIn, localDate, localTime, zonedToUtc } from '#lib/time.js';
 import { todayFor } from './today.js';
 import * as shopping from './shopping.js';
 import { packPrep, prepNotice } from '#lib/pack-prep.js';
+import { coursesOn, listCourses } from './courses.js';
+import { courseItems } from '#lib/courses.js';
+import { isTransportMode, modeHint, modeItems, modeOn, TRANSPORT_MODES } from '#lib/transport.js';
 import {
 	KEYWORD_MAX,
 	MAX_PACK_RULES,
@@ -36,6 +39,7 @@ import {
 	STEP_LABEL_MAX,
 	announcement,
 	badWeather,
+	campLeave,
 	inWindow,
 	isTime,
 	joinList,
@@ -58,6 +62,7 @@ export async function listPlans(familyId: string) {
 			memberId: morningPlans.memberId,
 			leaveTimes: morningPlans.leaveTimes,
 			travelMinutes: morningPlans.travelMinutes,
+			modes: morningPlans.modes,
 			holidayFree: morningPlans.holidayFree,
 			steps: morningPlans.steps
 		})
@@ -198,7 +203,11 @@ export function parsePlanForm(form: FormData) {
 	}
 	// Alte Formulare ohne das Häkchen: Schulferien gelten als frei
 	const holidayFree = raw(form, 'holidayFreeShown') ? form.has('holidayFree') : true;
-	return { leaveTimes, travelMinutes: travel, holidayFree, steps };
+	const modes = Array.from({ length: 7 }, (_, i) => {
+		const value = raw(form, `mode${i + 1}`);
+		return isTransportMode(value) ? value : '';
+	});
+	return { leaveTimes, travelMinutes: travel, modes, holidayFree, steps };
 }
 
 export async function savePlan(
@@ -361,7 +370,7 @@ export async function morningFor(
 	weather: Weather | null,
 	now = new Date()
 ): Promise<MorningView> {
-	const [plans, rules, progress, school, dated, escortPlan, escortChanges, away, lessons] =
+	const [plans, rules, progress, school, dated, escortPlan, escortChanges, away, lessons, kurse] =
 		await Promise.all([
 			listPlans(family.id),
 			listPackRules(family.id),
@@ -374,7 +383,8 @@ export async function morningFor(
 			listEscortPlan(family.id),
 			listEscortChanges(family.id, day, day),
 			listAbsences(family.id, day, day),
-			lessonsBetween(family.id, day, day)
+			lessonsBetween(family.id, day, day),
+			listCourses(family.id)
 		]);
 	const absent = absentOn(away, day);
 	const today = weather?.days.find((d) => d.date === day) ?? null;
@@ -384,21 +394,45 @@ export async function morningFor(
 		// Stundenplan aus WebUntis: später Beginn, Ausfall, Fächer für die Mitbringliste
 		const mine = lessons.filter((l) => l.memberId === plan.memberId);
 		const summary = schoolDay(mine, day);
-		const leave = leavePlan(day, plan.leaveTimes, plan.travelMinutes, [...own, ...shared], {
+		const planned = leavePlan(day, plan.leaveTimes, plan.travelMinutes, [...own, ...shared], {
 			state: family.state,
 			school: plan.holidayFree ? school : [],
 			absent: absent.get(plan.memberId) ?? null,
 			lessons: summary ? { start: summary.start, regularStart: summary.regularStart } : null,
 			weatherBuffer: buffer
 		});
+		// Ferienprogramm mit Zeit (P21c): wie ein Schultag, los um Hinbringzeit minus Wegzeit
+		const camp = escortChanges.find(
+			(c) => c.holiday && c.memberId === plan.memberId && c.kind === 'bring' && c.time
+		);
+		const leave =
+			planned.free && camp && !absent.has(plan.memberId)
+				? {
+						leaveAt: campLeave(camp.time ?? '', plan.travelMinutes, buffer),
+						source: 'event' as const,
+						eventTitle: 'Ferienprogramm',
+						free: null,
+						buffer: buffer || undefined
+					}
+				: planned;
 		const done = progress.find((p) => p.memberId === plan.memberId);
 		const subjects = mine
 			.filter((l) => l.status !== 'cancelled')
 			.map((l) => [l.subject, l.subjectLong].filter(Boolean).join(' '));
-		const pack = leave.leaveAt
+		const mode = modeOn(plan.modes, day);
+		const listed = leave.leaveAt
 			? packList(day, plan.memberId, rules, own, family.morningWeather ? today : null, dated, [
 					...new Set(subjects)
 				])
+			: [];
+		// Helm, Regenhose oder Fahrkarte je nach Verkehrsmittel (P21c)
+		// … und was die Kurse des Tages brauchen (Badesachen fürs Schwimmen)
+		const extra = [
+			...modeItems(mode, today),
+			...coursesOn(kurse, plan.memberId, day).flatMap(courseItems)
+		];
+		const pack = leave.leaveAt
+			? [...listed, ...extra.filter((m) => !listed.some((p) => p.key === m.key))]
 			: [];
 		const bring = leave.leaveAt
 			? resolveEscort(escortPlan, escortChanges, plan.memberId, day, 'bring')
@@ -412,6 +446,8 @@ export async function morningFor(
 			eventTitle: leave.source === 'plan' ? null : leave.eventTitle,
 			buffer: leave.buffer ?? 0,
 			free: leave.free,
+			mode: leave.leaveAt && mode ? TRANSPORT_MODES[mode] : null,
+			modeHint: leave.leaveAt ? modeHint(mode, today) : null,
 			steps: plan.steps.map((s) => ({ ...s, done: !!done?.steps.includes(s.id) })),
 			pack: pack.map((p) => ({ ...p, done: !!done?.packed.includes(p.key) })),
 			bring: bring

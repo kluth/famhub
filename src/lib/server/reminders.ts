@@ -8,6 +8,7 @@ import { listFilters } from './calendar-filters.js';
 import { privateOwner, type CalendarFilter } from '#lib/calendar/filters.js';
 import { notify } from './notify.js';
 import { sendEveningNotices } from './special-days.js';
+import { sendCourseNotices, sendMensaNotices } from './courses.js';
 import { sendWasteNotices } from './waste.js';
 import { sendHolidayHeadsUp } from './holidays.js';
 import { sendCareGaps } from './holiday-care.js';
@@ -140,6 +141,8 @@ export function startReminders() {
 		);
 		sendEveningNotices().catch((e: unknown) => console.error('Tages-Hinweise fehlgeschlagen', e));
 		sendPackPrep().catch((e: unknown) => console.error('Mitbringsel-Vorlauf fehlgeschlagen', e));
+		sendCourseNotices().catch((e: unknown) => console.error('Kurs-Hinweis fehlgeschlagen', e));
+		sendMensaNotices().catch((e: unknown) => console.error('Mensa-Hinweis fehlgeschlagen', e));
 		sendWasteNotices().catch((e: unknown) => console.error('Müll-Hinweise fehlgeschlagen', e));
 		sendHolidayHeadsUp().catch((e: unknown) => console.error('Ferien-Hinweis fehlgeschlagen', e));
 		sendCareGaps().catch((e: unknown) => console.error('Ferienbetreuung fehlgeschlagen', e));

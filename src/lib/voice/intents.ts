@@ -148,6 +148,7 @@ export type VoiceIntent =
 	/** P2: „Ich kann heute nicht abholen“ */
 	| { kind: 'escort.cant'; day: number; escort: 'bring' | 'pick' | null; memberId: string | null }
 	| { kind: 'escort.early'; day: number; memberId: string; time: string }
+	| { kind: 'course.query'; memberId: string | null }
 	/** P2: „Welche Fristen sind offen?“ */
 	| { kind: 'deadlines' }
 	/** P2: „Wann hatte Lina zuletzt Ibuprofen?“ */
@@ -1068,6 +1069,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		(has('was') && has('faellig'))
 	)
 		return result({ kind: 'deadlines' });
+	// ── P21c: „Welche Kurse hat Ben?“, „Wann ist Training?“ ─
+	if (
+		has('kurs', 'kurse', 'kursen', 'verein', 'vereine', 'training', 'trainings') &&
+		has('welche', 'welcher', 'wann', 'was', 'hat', 'haben')
+	) {
+		return {
+			...result({ kind: 'course.query', memberId: mentions[0]?.id ?? null }),
+			speakerId: null
+		};
+	}
 	// ── P21c: früher Schluss – „Ben hat heute um halb zwölf aus“, „Lina hat morgen um 12 Schluss“ ─
 	if (
 		mentions.length &&

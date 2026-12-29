@@ -11,6 +11,7 @@
 	import Bus from '@lucide/svelte/icons/bus';
 	import TreePalm from '@lucide/svelte/icons/tree-palm';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+	import Trophy from '@lucide/svelte/icons/trophy';
 	import Package from '@lucide/svelte/icons/package';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
 	import Cake from '@lucide/svelte/icons/cake';
@@ -281,6 +282,13 @@
 					icon: GraduationCap,
 					hint: 'Je Kind und Schuljahr: Lehrkräfte, Elternvertreter, Regeln, Kosten, Notizen',
 					keys: 'schule klasse lehrerin lehrer elternabend elternvertreter klassenkasse'
+				},
+				{
+					href: '/app/kurse',
+					label: 'Kurse & Mensa',
+					icon: Trophy,
+					hint: 'Vereine und Kurse mit Block-Ende und Anmeldefrist, Mensa-Tage und Guthaben',
+					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben'
 				},
 				{
 					href: '/app/parcels',
