@@ -4,6 +4,8 @@
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Heart from '@lucide/svelte/icons/heart';
+	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+	import Handshake from '@lucide/svelte/icons/handshake';
 	import Bus from '@lucide/svelte/icons/bus';
 	import TreePalm from '@lucide/svelte/icons/tree-palm';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
@@ -18,7 +20,6 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import History from '@lucide/svelte/icons/history';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
-	import Handshake from '@lucide/svelte/icons/handshake';
 	import Luggage from '@lucide/svelte/icons/luggage';
 	import Siren from '@lucide/svelte/icons/siren';
 	import Clock8 from '@lucide/svelte/icons/clock-8';
@@ -111,6 +112,20 @@
 					icon: Heart,
 					hint: 'Schwerer Tag, Erkennung am Tablet, allein zu Hause, Punkte',
 					keys: 'ich selbst traurig kummer gesicht vergessen allein punkte ausblenden'
+				},
+				{
+					href: '/app/lernheft',
+					label: 'Lernheft',
+					icon: NotebookPen,
+					hint: 'Noten und Lernnotizen – privat, selbst geteilt',
+					keys: 'noten schule arbeit test klassenarbeit schnitt lernen'
+				},
+				{
+					href: '/app/freunde',
+					label: 'Freunde',
+					icon: Handshake,
+					hint: 'Freunde mit Eltern-Kontakt, Verabredungen',
+					keys: 'verabredung spielen playdate freundin besuch'
 				},
 				{
 					href: '/app/messages',

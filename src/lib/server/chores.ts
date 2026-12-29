@@ -33,6 +33,8 @@ import { checkBloom, hasBloomed, undoBloom } from './garden.js';
 import { checkJar } from './jar.js';
 import { absentOnDay } from './escort.js';
 import { assigneeOn } from '#lib/absence.js';
+import { isPrivilege, rewardFits } from '#lib/reward-rules.js';
+import { todayFor } from './today.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
@@ -547,38 +549,65 @@ export function parseRewardForm(form: FormData) {
 	if (!title || title.length > 60)
 		throw new FormError('Bitte einen Namen (max. 60 Zeichen) angeben.', 'title');
 	const cost = Number(raw(form, 'cost'));
-	if (!Number.isInteger(cost) || cost < 1 || cost > 100_000) {
-		throw new FormError('Kosten: eine ganze Zahl ab 1.', 'cost');
+	if (!Number.isInteger(cost) || cost < 0 || cost > 100_000) {
+		throw new FormError('Kosten: eine ganze Zahl ab 0 (0 = Privileg).', 'cost');
 	}
 	const icon = raw(form, 'icon');
-	return { title, cost, icon: REWARD_ICONS.includes(icon) ? icon : '🎁' };
+	// Nur für bestimmte Kinder / erst ab einem Alter (P18)
+	const memberIds = [...new Set(form.getAll('memberIds').map(String))].filter((id) =>
+		UUID.test(id)
+	);
+	const age = raw(form, 'minAge').trim();
+	const minAge = age === '' ? null : Number(age);
+	if (minAge !== null && (!Number.isInteger(minAge) || minAge < 1 || minAge > 21)) {
+		throw new FormError('Alter: eine ganze Zahl von 1 bis 21.', 'minAge');
+	}
+	return { title, cost, icon: REWARD_ICONS.includes(icon) ? icon : '🎁', memberIds, minAge };
+}
+
+type RewardInput = ReturnType<typeof parseRewardForm>;
+
+/** Nur Kinder dieser Familie dürfen in „Nur für“ stehen */
+async function onlyKids(familyId: string, input: RewardInput): Promise<RewardInput> {
+	if (!input.memberIds.length) return input;
+	const kids = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(
+			and(
+				eq(members.familyId, familyId),
+				eq(members.role, 'child'),
+				inArray(members.id, input.memberIds)
+			)
+		);
+	return { ...input, memberIds: kids.map((k) => k.id) };
 }
 
 export async function listRewards(familyId: string) {
 	return db
-		.select({ id: rewards.id, title: rewards.title, icon: rewards.icon, cost: rewards.cost })
+		.select({
+			id: rewards.id,
+			title: rewards.title,
+			icon: rewards.icon,
+			cost: rewards.cost,
+			memberIds: rewards.memberIds,
+			minAge: rewards.minAge
+		})
 		.from(rewards)
 		.where(and(eq(rewards.familyId, familyId), isNull(rewards.archivedAt)))
 		.orderBy(rewards.cost, rewards.title);
 }
 
-export async function createReward(
-	familyId: string,
-	input: { title: string; cost: number; icon: string }
-) {
-	await db.insert(rewards).values({ familyId, ...input });
+export async function createReward(familyId: string, input: RewardInput) {
+	await db.insert(rewards).values({ familyId, ...(await onlyKids(familyId, input)) });
 	publish(familyId, 'chores');
 }
 
-export async function updateReward(
-	familyId: string,
-	id: string,
-	input: { title: string; cost: number; icon: string }
-) {
+export async function updateReward(familyId: string, id: string, input: RewardInput) {
 	if (!UUID.test(id)) throw new FormError('Belohnung nicht gefunden.');
 	await db
 		.update(rewards)
-		.set(input)
+		.set(await onlyKids(familyId, input))
 		.where(and(eq(rewards.id, id), eq(rewards.familyId, familyId)));
 	publish(familyId, 'chores');
 }
@@ -602,6 +631,19 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 			and(eq(rewards.id, rewardId), eq(rewards.familyId, familyId), isNull(rewards.archivedAt))
 		);
 	if (!reward) throw new FormError('Belohnung nicht gefunden.');
+	if (isPrivilege(reward)) {
+		throw new FormError('Das ist ein Privileg – das darfst du einfach, ohne Punkte.');
+	}
+	if (member.role === 'child') {
+		const [me] = await db
+			.select({ id: members.id, birthday: members.birthday })
+			.from(members)
+			.where(eq(members.id, member.id));
+		const [fam] = await db.select().from(families).where(eq(families.id, familyId));
+		if (!me || !fam || !rewardFits(reward, me, todayFor(fam))) {
+			throw new FormError('Diese Belohnung gilt nicht für dich.');
+		}
+	}
 
 	const redemptionId = await db.transaction(async (tx) => {
 		// Gleichzeitiges Einlösen desselben Mitglieds serialisieren

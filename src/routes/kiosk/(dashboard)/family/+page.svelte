@@ -234,26 +234,32 @@
 									></span>
 									<span class="relative grow break-words hyphens-auto">{option}</span>
 									<span class="relative flex -space-x-2">
-										{#each p.votes.filter((v) => v.choice === i) as v (v.memberId)}
+										{#each p.votes.filter((v) => v.choice === i && v.memberId) as v, n (n)}
 											{#if memberOf(v.memberId)}<Avatar
 													member={memberOf(v.memberId)!}
 													size="sm"
 												/>{/if}
 										{/each}
 									</span>
+									<!-- Kinderstimmen nur gezählt, nie mit Namen (P18) -->
+									{#if p.votes.some((v) => v.choice === i && !v.memberId)}
+										<span class="relative text-xl text-muted">
+											🧒 {p.votes.filter((v) => v.choice === i && !v.memberId).length}
+										</span>
+									{/if}
 								</button>
 							{/each}
 						</div>
 						<div class="flex items-center gap-3">
 							<span class="flex -space-x-2" aria-hidden="true">
-								{#each data.members.filter((m) => !p.votes.some((v) => v.memberId === m.id)) as m (m.id)}
+								{#each data.members.filter((m) => !p.voters.includes(m.id)) as m (m.id)}
 									<Avatar member={m} size="sm" />
 								{/each}
 							</span>
 							<p class="text-xl text-muted">
 								Noch nicht abgestimmt:
 								{data.members
-									.filter((m) => !p.votes.some((v) => v.memberId === m.id))
+									.filter((m) => !p.voters.includes(m.id))
 									.map((m) => m.displayName)
 									.join(', ') || 'niemand'}
 							</p>

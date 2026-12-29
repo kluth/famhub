@@ -12,6 +12,7 @@ import {
 	minutesUntil,
 	parseOptions,
 	pollOpen,
+	shieldKidVotes,
 	rainyDay,
 	resultText,
 	sameDaysBefore,
@@ -271,5 +272,29 @@ describe('Abendroutine und Ampel', () => {
 		expect(ampelState(none, 0, '2026-12-27', '19:00')).toEqual({ state: 'red', wake: '06:30' });
 		expect(ampelState(none, 0, '2026-12-28', '06:29')?.state).toBe('red');
 		expect(ampelState(none, 0, '2026-12-28', '06:30')?.state).toBe('green');
+	});
+});
+
+describe('Kinderstimmen bleiben privat (P18)', () => {
+	const votes = [
+		{ memberId: 'mama', choice: 0 },
+		{ memberId: 'lina', choice: 1 },
+		{ memberId: 'ben', choice: 1 }
+	];
+	it('andere sehen nur, dass ein Kind abgestimmt hat', () => {
+		expect(shieldKidVotes(votes, ['lina', 'ben'], 'mama')).toEqual({
+			voters: ['mama', 'lina', 'ben'],
+			votes: [
+				{ memberId: 'mama', choice: 0, kid: false },
+				{ memberId: null, choice: 1, kid: true },
+				{ memberId: null, choice: 1, kid: true }
+			]
+		});
+	});
+	it('das Kind sieht die eigene Wahl', () => {
+		const shown = shieldKidVotes(votes, ['lina', 'ben'], 'lina').votes;
+		expect(shown[1]).toEqual({ memberId: 'lina', choice: 1, kid: true });
+		expect(shown[2].memberId).toBeNull();
+		expect(shieldKidVotes(votes, ['lina'], null).votes[1].memberId).toBeNull();
 	});
 });

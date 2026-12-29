@@ -226,11 +226,13 @@ export const load: PageServerLoad = async (event) => {
 		today,
 		shopping,
 		openChores,
-		rewards: (await listRewards(family.id)).map((r) => ({
-			title: r.title,
-			icon: r.icon,
-			cost: r.cost
-		})),
+		rewards: (await listRewards(family.id))
+			.filter((r) => !r.memberIds.length && r.minAge === null && r.cost > 0)
+			.map((r) => ({
+				title: r.title,
+				icon: r.icon,
+				cost: r.cost
+			})),
 		events,
 		waste: pickupHint(pickups, today),
 		meal: nextMeal(todayMeals, currentSlot(hourIn(new Date(), family.timezone))),

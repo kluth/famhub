@@ -9,11 +9,13 @@
 	import FamilyJar from '#lib/components/FamilyJar.svelte';
 	import { JAR_GOAL_MAX, JAR_GOAL_MIN, JAR_ICONS, JAR_TITLE_MAX } from '#lib/motivation/jar.js';
 	import { REWARD_ICONS } from '#lib/chores/icons.js';
+	import { isPrivilege, rewardScope } from '#lib/reward-rules.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	const isParent = $derived(data.member?.role === 'parent');
+	const kids = $derived(data.members.filter((m) => m.role === 'child'));
 	const memberById = $derived(new Map(data.members.map((m) => [m.id, m])));
 	const open = $derived(data.redemptions.filter((r) => !r.fulfilledAt));
 	const done = $derived(data.redemptions.filter((r) => r.fulfilledAt));
@@ -198,8 +200,22 @@
 					<details class="group">
 						<summary class="flex cursor-pointer list-none items-center gap-3">
 							<span class="text-2xl" aria-hidden="true">{reward.icon}</span>
-							<span class="grow font-semibold">{reward.title}</span>
-							<span class="font-bold text-star tabular-nums">⭐ {reward.cost}</span>
+							<span class="grow">
+								<span class="font-semibold">{reward.title}</span>
+								{#if isParent && rewardScope(reward, name)}
+									<span class="block text-sm text-muted">{rewardScope(reward, name)}</span>
+								{/if}
+							</span>
+							{#if isPrivilege(reward)}
+								<span
+									class="rounded-full bg-accent-soft px-2 py-0.5 text-sm font-semibold text-accent"
+									data-testid="privilege"
+								>
+									Privileg
+								</span>
+							{:else}
+								<span class="font-bold text-star tabular-nums">⭐ {reward.cost}</span>
+							{/if}
 							{#if isParent}<Pencil
 									class="size-4 text-subtle group-open:text-accent"
 									aria-label="Bearbeiten"
@@ -213,7 +229,13 @@
 								{@attach enhanced()}
 							>
 								<input type="hidden" name="id" value={reward.id} />
-								{@render rewardFields(reward.title, reward.cost, reward.icon)}
+								{@render rewardFields(
+									reward.title,
+									reward.cost,
+									reward.icon,
+									reward.memberIds,
+									reward.minAge
+								)}
 								<div class="flex gap-2">
 									<button class="btn-primary">Speichern</button>
 									<button class="btn-danger" formaction="?/archiveReward" formnovalidate>
@@ -237,14 +259,20 @@
 		>
 			<h3 class="font-bold">Neue Belohnung</h3>
 			{#key formKey}
-				{@render rewardFields('', 50, '📱')}
+				{@render rewardFields('', 50, '📱', [], null)}
 			{/key}
 			<button class="btn-primary">Belohnung anlegen</button>
 		</form>
 	{/if}
 </section>
 
-{#snippet rewardFields(title: string, cost: number, icon: string)}
+{#snippet rewardFields(
+	title: string,
+	cost: number,
+	icon: string,
+	only: string[],
+	minAge: number | null
+)}
 	<div class="grid grid-cols-3 gap-3">
 		<label class="col-span-2 block">
 			<span class="label">Belohnung</span>
@@ -259,9 +287,25 @@
 		</label>
 		<label class="block">
 			<span class="label">Kostet Punkte</span>
-			<input class="input" type="number" name="cost" min="1" value={cost} required />
+			<input class="input" type="number" name="cost" min="0" value={cost} required />
 		</label>
 	</div>
+	<p class="text-sm text-muted">0 Punkte = Privileg: Das darf man einfach, ohne einzulösen.</p>
+	{#if kids.length}
+		<fieldset class="flex flex-wrap items-center gap-3">
+			<legend class="label">Nur für (leer: alle)</legend>
+			{#each kids as k (k.id)}
+				<label class="flex items-center gap-1.5">
+					<input type="checkbox" name="memberIds" value={k.id} checked={only.includes(k.id)} />
+					{k.displayName}
+				</label>
+			{/each}
+		</fieldset>
+	{/if}
+	<label class="block w-40">
+		<span class="label">Erst ab Alter</span>
+		<input class="input" type="number" name="minAge" min="1" max="21" value={minAge ?? ''} />
+	</label>
 	<div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Bild">
 		{#each REWARD_ICONS as i (i)}
 			<label

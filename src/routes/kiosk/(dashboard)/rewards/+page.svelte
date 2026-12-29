@@ -21,6 +21,7 @@
 	const me = $derived(ctx.activeMember);
 	const myPoints = $derived(me ? (data.points[me.id] ?? 0) : 0);
 	const confirmReward = $derived(data.rewards.find((r) => r.id === confirmId) ?? null);
+	const shown = $derived(data.rewards.filter((r) => (me ? r.forIds.includes(me.id) : r.open)));
 	const memberById = $derived(new Map(data.members.map((m) => [m.id, m])));
 
 	$effect(() => {
@@ -31,7 +32,9 @@
 		ctx.withMember(
 			() => {
 				const points = ctx.activeMember ? (data.points[ctx.activeMember.id] ?? 0) : 0;
-				if (points < reward.cost) {
+				if (reward.privilege) {
+					ctx.notify(`„${reward.title}“ ist ein Privileg – das darfst du einfach. 🎉`);
+				} else if (points < reward.cost) {
 					ctx.notify(`Noch ${reward.cost - points} Punkte bis „${reward.title}“ – weiter so! 💪`);
 				} else confirmId = reward.id;
 			},
@@ -68,7 +71,7 @@
 			{/if}
 		</div>
 
-		{#if data.rewards.length === 0}
+		{#if shown.length === 0}
 			<KioskEmpty
 				icon="🎁"
 				title="Noch keine Belohnungen."
@@ -77,20 +80,23 @@
 			/>
 		{:else}
 			<ScrollMore class="grid grid-cols-3 content-start gap-4 p-1">
-				{#each data.rewards as reward (reward.id)}
+				{#each shown as reward (reward.id)}
 					<button
 						type="button"
 						class="relative flex flex-col items-center gap-2 rounded-card border-2 bg-surface p-5 transition-transform active:scale-95 {me &&
+						!reward.privilege &&
 						myPoints >= reward.cost
 							? 'border-star/80 bg-warn-soft'
 							: 'border-line'}"
 						onclick={() => choose(reward)}
-						aria-label="{reward.title}, {reward.cost} Punkte{me && myPoints >= reward.cost
+						aria-label="{reward.title}, {reward.privilege
+							? 'Privileg'
+							: `${reward.cost} Punkte`}{me && !reward.privilege && myPoints >= reward.cost
 							? ', kannst du einlösen'
 							: ''}"
 						data-testid="kiosk-reward"
 					>
-						{#if me && myPoints >= reward.cost}
+						{#if me && !reward.privilege && myPoints >= reward.cost}
 							<span
 								class="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full bg-star text-on-accent"
 								aria-hidden="true"
@@ -102,8 +108,12 @@
 						<span class="text-center text-xl leading-tight font-semibold break-words hyphens-auto">
 							{reward.title}
 						</span>
-						<span class="text-xl font-bold text-star tabular-nums">⭐ {reward.cost}</span>
-						{#if me}
+						{#if reward.privilege}
+							<span class="text-xl font-bold text-accent">Privileg</span>
+						{:else}
+							<span class="text-xl font-bold text-star tabular-nums">⭐ {reward.cost}</span>
+						{/if}
+						{#if me && !reward.privilege}
 							<span
 								class="mt-auto h-3 w-full overflow-hidden rounded-full bg-overlay"
 								role="progressbar"

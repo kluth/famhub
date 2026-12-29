@@ -23,7 +23,8 @@ import { isAbsenceReason } from '#lib/escort.js';
 import { addDays } from '#lib/chores/schedule.js';
 
 const PARENTS_ONLY = 'Das tragen Mama oder Papa ein.';
-import { giftIdeasFor, isOver, tally, wishForViewer } from '#lib/together.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { giftIdeasFor, isOver, shieldKidVotes, tally, wishForViewer } from '#lib/together.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, device } = requireDevice(event);
@@ -39,6 +40,9 @@ export const load: PageServerLoad = async (event) => {
 		listAbsences(family.id, today, addDays(today, 60))
 	]);
 	const tip = await weekendTip(family, today, outings);
+	const kidIds = (await listFamilyMembers(family.id))
+		.filter((m) => m.role === 'child')
+		.map((m) => m.id);
 	return {
 		today,
 		/** Wer fällt ab heute aus (je Kind der nächste Eintrag) */
@@ -54,7 +58,7 @@ export const load: PageServerLoad = async (event) => {
 			question: p.question,
 			options: p.options,
 			open: p.open,
-			votes: p.votes,
+			...shieldKidVotes(p.votes, kidIds, viewer?.id ?? null),
 			tally: tally(p.options, p.votes)
 		})),
 		outings: outings

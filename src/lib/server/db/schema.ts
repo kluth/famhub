@@ -1024,6 +1024,13 @@ export const rewards = pgTable(
 		title: text('title').notNull(),
 		icon: text('icon').notNull(),
 		cost: integer('cost').notNull(),
+		/** Nur für diese Kinder (leer: alle) – Belohnungen je Kind (P18) */
+		memberIds: uuid('member_ids')
+			.array()
+			.notNull()
+			.default(sql`'{}'::uuid[]`),
+		/** Erst ab diesem Alter (null: jedes Alter); mit Kosten 0 ein Privileg */
+		minAge: integer('min_age'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},
@@ -2502,3 +2509,98 @@ export const shiftPlans = pgTable('shift_plans', {
 	sleepHours: integer('sleep_hours').notNull().default(7),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
+
+/** Lernheft (P18): Noten und Lernnotizen – führt das Kind selbst, teilt es selbst */
+export const learnEntries = pgTable(
+	'learn_entries',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** grade | note */
+		kind: text('kind').notNull(),
+		subject: text('subject').notNull(),
+		title: text('title').notNull(),
+		grade: text('grade'),
+		/** YYYY-MM-DD */
+		day: text('day').notNull(),
+		note: text('note'),
+		/** Mit den Eltern geteilt (sonst nur für das Kind) */
+		shared: boolean('shared').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [index('learn_entries_member_idx').on(t.memberId, t.day)]
+);
+
+/** Freunde eines Kindes mit Kontakt der Eltern (P18) */
+export const friends = pgTable(
+	'friends',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		parentName: text('parent_name'),
+		parentPhone: text('parent_phone'),
+		notes: text('notes'),
+		createdAt: createdAt()
+	},
+	(t) => [index('friends_member_idx').on(t.memberId)]
+);
+
+/** Verabredung: Kind fragt, Eltern sagen ja oder nein; ja trägt den Termin ein (P18) */
+export const playdates = pgTable(
+	'playdates',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		friendId: uuid('friend_id')
+			.notNull()
+			.references(() => friends.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		fromTime: text('from_time').notNull(),
+		toTime: text('to_time').notNull(),
+		/** here | there */
+		place: text('place').notNull(),
+		/** asked | yes | no */
+		status: text('status').notNull().default('asked'),
+		decidedBy: uuid('decided_by').references(() => members.id, { onDelete: 'set null' }),
+		eventId: uuid('event_id'),
+		createdAt: createdAt()
+	},
+	(t) => [index('playdates_family_idx').on(t.familyId, t.day)]
+);
+
+/** Kurze Nachricht von Kind zu Kind (P18) – nur Absender und Empfänger sehen sie */
+export const kidMessages = pgTable(
+	'kid_messages',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		fromMemberId: uuid('from_member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		toMemberId: uuid('to_member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		readAt: tstz('read_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('kid_messages_to_idx').on(t.toMemberId, t.createdAt)]
+);

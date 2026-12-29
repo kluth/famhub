@@ -3,7 +3,8 @@ import { requireFamilyMember } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { sampleCounts } from '#lib/server/biometrics.js';
 import { liveKey } from '#lib/live-topics.js';
-import { raw } from '#lib/server/validation.js';
+import { formFail, raw } from '#lib/server/validation.js';
+import { kidInbox, markKidMessagesRead, sendKidMessage } from '#lib/server/kids.js';
 import {
 	forgetMe,
 	setAloneHome,
@@ -19,12 +20,16 @@ import { KUMMER, hardDayActive, trustedPeople } from '#lib/child-self.js';
  */
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
-	event.depends(liveKey('members'));
+	event.depends(liveKey('members'), liveKey('together'));
 	const [people, counts] = await Promise.all([
 		listFamilyMembers(family.id),
 		sampleCounts(family.id)
 	]);
 	const mine = counts[member.id] ?? { face: 0, voice: 0 };
+	const child = member.role === 'child';
+	const inbox = child ? await kidInbox(family.id, member) : [];
+	if (child) await markKidMessagesRead(family.id, member);
+	const nameOf = (id: string) => people.find((p) => p.id === id)?.displayName ?? '';
 	return {
 		me: {
 			name: member.displayName,
@@ -37,6 +42,20 @@ export const load: PageServerLoad = async (event) => {
 			voice: mine.voice
 		},
 		trusted: trustedPeople(people, member.id),
+		/** Nachrichten von Kind zu Kind – nur Absender und Empfänger sehen sie */
+		siblings: child
+			? people
+					.filter((p) => p.role === 'child' && p.id !== member.id)
+					.map((p) => ({ id: p.id, name: p.displayName }))
+			: [],
+		messages: inbox.map((m) => ({
+			id: m.id,
+			mine: m.fromMemberId === member.id,
+			other: nameOf(m.fromMemberId === member.id ? m.toMemberId : m.fromMemberId),
+			text: m.text,
+			unread: !m.readAt && m.toMemberId === member.id,
+			at: m.createdAt.toISOString()
+		})),
 		kummer: KUMMER
 	};
 };
@@ -65,6 +84,16 @@ export const actions: Actions = {
 		const { family, member } = requireFamilyMember(event);
 		await setAloneHome(family, member, on(await event.request.formData()));
 		return { saved: 'alone' };
+	},
+	message: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await sendKidMessage(family, member, form);
+			return { saved: 'sent' };
+		} catch (e) {
+			return formFail(e, { text: String(raw(form, 'text')) });
+		}
 	},
 	points: async (event) => {
 		const { family, member } = requireFamilyMember(event);

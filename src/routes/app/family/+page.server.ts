@@ -20,10 +20,10 @@ import {
 	weekendTip
 } from '#lib/server/together.js';
 import { liveKey } from '#lib/live-topics.js';
-import { isOver, tally, weekendOf } from '#lib/together.js';
+import { isOver, shieldKidVotes, tally, weekendOf } from '#lib/together.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('together'), liveKey('members'));
 	const today = todayFor(family);
 	const [people, polls, outings] = await Promise.all([
@@ -32,6 +32,7 @@ export const load: PageServerLoad = async (event) => {
 		listOutings(family.id)
 	]);
 	const tip = await weekendTip(family, today, outings);
+	const kidIds = people.filter((m) => m.role === 'child').map((m) => m.id);
 	return {
 		today,
 		people: people.map(publicMember),
@@ -42,7 +43,8 @@ export const load: PageServerLoad = async (event) => {
 			createdBy: p.createdBy,
 			closesAt: p.closesAt?.toISOString() ?? null,
 			open: p.open,
-			votes: p.votes,
+			// Was Kinder gewählt haben, sieht nur das Kind selbst (P18)
+			...shieldKidVotes(p.votes, kidIds, member.id),
 			tally: tally(p.options, p.votes)
 		})),
 		outings: outings.filter((o) => !isOver(o, today)),

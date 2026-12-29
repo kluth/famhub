@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { enhanced } from '#lib/forms.js';
+	import FormError from '#lib/components/FormError.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -11,9 +12,10 @@
 		resumed: 'Das Tablet erkennt dich wieder.',
 		forgotten: 'Gesicht und Stimme sind gelöscht.',
 		alone: 'Gespeichert.',
-		points: 'Gespeichert.'
+		points: 'Gespeichert.',
+		sent: 'Nachricht geschickt.'
 	};
-	const saved = $derived(form && 'saved' in form ? MESSAGES[form.saved] : null);
+	const saved = $derived(form && 'saved' in form && form.saved ? MESSAGES[form.saved] : null);
 </script>
 
 <svelte:head><title>Für mich · FamHub</title></svelte:head>
@@ -21,8 +23,41 @@
 <h1 class="text-2xl font-bold">Für mich</h1>
 <p class="text-muted">Das bestimmst du selbst, {data.me.name}. Es gilt nur für dich.</p>
 
+<FormError {form} />
 {#if saved}
 	<p class="alert-success" role="status" data-testid="me-saved">{saved}</p>
+{/if}
+
+{#if data.siblings.length}
+	<section class="space-y-3 card" aria-labelledby="msg-heading" data-testid="kid-messages">
+		<h2 id="msg-heading" class="text-lg font-bold">💬 Nachrichten</h2>
+		<p class="text-sm text-muted">Nur zwischen euch Kindern – die Eltern lesen nicht mit.</p>
+		{#if data.messages.length}
+			<ul class="divide-y divide-line">
+				{#each data.messages as m (m.id)}
+					<li class="py-2" data-testid="kid-message">
+						<span class="text-sm text-muted">
+							{m.mine ? `An ${m.other}` : `Von ${m.other}`}{m.unread ? ' · neu' : ''}
+						</span>
+						<span class="block break-words">{m.text}</span>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<form method="POST" action="?/message" class="space-y-2" {@attach enhanced()}>
+			<label class="label">
+				An
+				<select class="input" name="to">
+					{#each data.siblings as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+				</select>
+			</label>
+			<label class="label">
+				Nachricht
+				<textarea class="input" name="text" rows="2" maxlength="300" required></textarea>
+			</label>
+			<button class="btn-primary">Schicken</button>
+		</form>
+	</section>
 {/if}
 
 <section class="space-y-3 card" aria-labelledby="hard-heading" data-testid="me-hard-day">

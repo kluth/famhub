@@ -152,7 +152,7 @@
 		<div>
 			<p class="font-semibold break-words">{p.question}</p>
 			<p class="text-sm text-muted">
-				{p.votes.length} von {data.people.length} abgestimmt · gefragt von {personOf(p.createdBy)
+				{p.voters.length} von {data.people.length} abgestimmt · gefragt von {personOf(p.createdBy)
 					?.displayName ?? '–'}
 			</p>
 		</div>
@@ -185,12 +185,17 @@
 							></span>
 							<span class="relative grow">{option}</span>
 							<span class="relative flex -space-x-1.5">
-								{#each p.votes.filter((v) => v.choice === i) as v (v.memberId)}
+								{#each p.votes.filter((v) => v.choice === i && v.memberId) as v, n (n)}
 									{#if personOf(v.memberId)}
 										<Avatar member={personOf(v.memberId)!} size="xs" />
 									{/if}
 								{/each}
 							</span>
+							{#if p.votes.some((v) => v.choice === i && !v.memberId)}
+								<span class="relative text-sm text-muted" data-testid="kid-votes">
+									🧒 {p.votes.filter((v) => v.choice === i && !v.memberId).length}
+								</span>
+							{/if}
 							{#if chose(p, i)}<Check class="relative size-4 text-accent" aria-hidden="true" />{/if}
 						</button>
 					</form>

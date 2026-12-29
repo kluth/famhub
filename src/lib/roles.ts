@@ -65,6 +65,8 @@ export const roleLabel = (role: string) =>
  */
 const CHILD_PATHS = [
 	'/app/ich',
+	'/app/lernheft',
+	'/app/freunde',
 	'/app/calendar',
 	'/app/chores',
 	'/app/board',

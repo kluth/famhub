@@ -69,7 +69,9 @@
 		"src/lib/pwa/share.ts",
 		"src/lib/post-photo.ts",
 		"src/lib/shifts.ts",
-		"src/lib/child-self.ts"
+		"src/lib/child-self.ts",
+		"src/lib/learn.ts",
+		"src/lib/reward-rules.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

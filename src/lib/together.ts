@@ -58,6 +58,30 @@ export function pollOpen(poll: PollLike, now = new Date()): boolean {
 	return !poll.closesAt || new Date(poll.closesAt).getTime() > now.getTime();
 }
 
+export type ShownVote = { memberId: string | null; choice: number; kid: boolean };
+
+/**
+ * Meinung der Kinder bleibt privat (P18): Wer abgestimmt hat, sehen alle; was ein Kind gewählt
+ * hat, sieht nur das Kind selbst. Die anderen sehen Kinderstimmen nur getrennt gezählt.
+ */
+export function shieldKidVotes(
+	votes: { memberId: string; choice: number }[],
+	kidIds: readonly string[],
+	viewerId: string | null
+): { votes: ShownVote[]; voters: string[] } {
+	return {
+		voters: votes.map((v) => v.memberId),
+		votes: votes.map((v) => {
+			const kid = kidIds.includes(v.memberId);
+			return {
+				memberId: kid && v.memberId !== viewerId ? null : v.memberId,
+				choice: v.choice,
+				kid
+			};
+		})
+	};
+}
+
 /** Haben alle Stimmberechtigten abgestimmt? */
 export function everyoneVoted(voterIds: string[], votes: { memberId: string }[]): boolean {
 	if (!voterIds.length) return false;

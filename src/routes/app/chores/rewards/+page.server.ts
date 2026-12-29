@@ -26,9 +26,11 @@ import {
 	updateJar
 } from '#lib/server/jar.js';
 import { liveKey } from '#lib/live-topics.js';
+import { rewardsFor } from '#lib/reward-rules.js';
+import { todayFor } from '#lib/server/today.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('chores'), liveKey('members'));
 	const [familyMembers, rewardList, redemptionList, points, history, jar, jars] = await Promise.all(
 		[
@@ -43,7 +45,8 @@ export const load: PageServerLoad = async (event) => {
 	);
 	return {
 		members: familyMembers.map(publicMember),
-		rewards: rewardList,
+		// Kinder sehen nur, was für sie gilt (P18)
+		rewards: rewardsFor(rewardList, member, todayFor(family)),
 		redemptions: redemptionList,
 		points,
 		history,
