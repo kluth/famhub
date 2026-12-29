@@ -72,8 +72,12 @@ test('Festmenü: Allergene gegen Esser, Garplan, Vorbestellung als Frist', async
 		await add.getByLabel('Dauer gesamt (Min.)').fill(cook);
 		await add.getByLabel('davon im Ofen (Min.)').fill(oven);
 		await add.getByLabel('Ofen °C').fill(temp);
+		const before = await menu.getByTestId('feast-course').count();
 		await add.getByTestId('feast-course-add').click();
 		await expect(oma.getByRole('status')).toHaveText('Gang eingetragen.');
+		// Die Meldung steht schon vom letzten Gang da: erst weiter, wenn der neue Gang steht
+		await expect(menu.getByTestId('feast-course')).toHaveCount(before + 1);
+		await expect(add.getByLabel('Gericht')).toHaveValue('');
 	}
 	await course('Hauptgang', 'Gänsebraten', '18:00', '240', '180', '160');
 	await course('Beilage', 'Kartoffelgratin mit Sahne', '18:00', '60', '45', '200');

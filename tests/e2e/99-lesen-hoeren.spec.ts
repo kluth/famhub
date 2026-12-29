@@ -63,6 +63,8 @@ test('Profil: große Schrift in der App, langsam und groß am Tablet', async ({ 
 	// Am Tablet ist Opa erkannt: Antwort groß, Ansage langsam
 	const tablet = await newPage(browser, TABLET);
 	await pairTablet(opa, tablet);
+	// Nachts antwortet das Tablet nur leise auf dem Bildschirm – der Test soll zu jeder Uhrzeit laufen
+	await sql`update families set whisper_at_night = false where id = ${fam.id}`;
 	await sql`update devices set active_member_id = ${id('Opa')}, active_member_via = 'pin',
 		active_member_expires_at = now() + interval '5 minutes' where family_id = ${fam.id}`;
 	await tablet.goto('/kiosk');
