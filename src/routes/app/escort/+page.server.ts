@@ -29,7 +29,9 @@ import {
 	removeAbsence,
 	listEscortChanges,
 	listEscortPlan,
-	saveEscortPlan
+	saveEscortPlan,
+	homesToday,
+	markHome
 } from '#lib/server/escort.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { schoolHolidaysFor } from '#lib/server/holidays.js';
@@ -39,6 +41,7 @@ import { formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { absentOn, escortDay, passengerIds } from '#lib/escort.js';
 import { holidayName, schoolHolidayOn } from '#lib/holidays.js';
+import { weekLetter } from '#lib/escort.js';
 import { liveKey } from '#lib/live-topics.js';
 
 const DAYS = 14;
@@ -88,14 +91,22 @@ export const load: PageServerLoad = async (event) => {
 			})),
 		sick,
 		people: people.map(publicMember),
-		plan: plan.map(({ memberId, weekday, kind, escortId, driver, time }) => ({
-			memberId,
-			weekday,
-			kind,
-			escortId,
-			driver,
-			time
-		})),
+		plan: plan.map(
+			({ memberId, weekday, kind, escortId, driver, altEscortId, altDriver, time }) => ({
+				memberId,
+				weekday,
+				kind,
+				escortId,
+				driver,
+				altEscortId,
+				altDriver,
+				time
+			})
+		),
+		/** Fahrgemeinschaft im Wechsel: Ist diese Woche eine A- oder B-Woche? */
+		weekLetter: weekLetter(today),
+		/** „Wieder zu Hause“ heute (P16) */
+		homes: await homesToday(family),
 		drivers: family.escortDrivers,
 		days
 	};
@@ -280,6 +291,18 @@ export const actions: Actions = {
 				time: raw(form, 'time'),
 				note: raw(form, 'note')
 			});
+		}
+	},
+	/** „Wieder zu Hause“ (P16): Eltern und Gäste melden die Rückkehr */
+	home: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		if (member.role === 'child') return fail(403, { error: 'Nur für Erwachsene.' });
+		const form = await event.request.formData();
+		try {
+			const fresh = await markHome(family, member, form);
+			return { saved: fresh ? 'Danke – alle wissen Bescheid.' : 'Schon gemeldet.' };
+		} catch (e) {
+			return formFail(e);
 		}
 	},
 	change: async (event) => {

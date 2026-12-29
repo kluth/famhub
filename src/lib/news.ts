@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Fahrgemeinschaft im Wechsel',
+		text: 'Im Wochenplan fährt in B-Wochen jemand anderes – etwa Familie Kaya jeden zweiten Dienstag. Und wer Oma vom Arzt zurückbringt, meldet mit „Wieder zu Hause“ allen, dass sie gut angekommen ist.',
+		href: '/app/escort'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Schichtdienst',
 		text: 'Schichtmuster wie FFSSNN-- eintragen: FamHub zeigt, wo Bringen und Abholen mit der Schicht kollidiert, schlägt vor, wer übernimmt, hält das Tablet nach dem Nachtdienst still und kauft nur für die ein, die mitessen.',
 		href: '/app/schicht'

@@ -1512,6 +1512,9 @@ export const escortPlan = pgTable(
 		/** Familienmitglied – oder null mit `driver` (Fahrgemeinschaft ohne Konto, P16) */
 		escortId: uuid('escort_id').references(() => members.id, { onDelete: 'cascade' }),
 		driver: text('driver'),
+		/** Fahrgemeinschaft im Wechsel (P16): in B-Wochen fährt diese Person bzw. dieser Fahrer */
+		altEscortId: uuid('alt_escort_id').references(() => members.id, { onDelete: 'set null' }),
+		altDriver: text('alt_driver'),
 		time: text('time').notNull().default('')
 	},
 	(t) => [primaryKey({ columns: [t.memberId, t.weekday, t.kind] })]

@@ -99,3 +99,50 @@ test('Oma zum Arzt: offen, dann übernimmt die Fahrgemeinschaft', async () => {
 	const results = await new AxeBuilder({ page: mama }).analyze();
 	expect(results.violations).toEqual([]);
 });
+
+test('Fahrgemeinschaft im Wechsel: jede zweite Woche fährt Familie Kaya', async () => {
+	await mama.goto('/app/escort');
+	await expect(mama.getByTestId('week-letter')).toHaveText(/^[AB]-Woche$/);
+	const plan = mama.getByTestId('escort-plan-Lina');
+	await plan.locator('summary').click();
+	await plan
+		.getByLabel('Dienstag: Abholen', { exact: true })
+		.selectOption({ label: 'Mama Fahrdienst' });
+	await plan
+		.getByLabel('Dienstag: Abholen in B-Wochen')
+		.selectOption({ label: 'B-Wochen: 🚗 Familie Kaya' });
+	await plan.getByRole('button', { name: 'Speichern' }).click();
+	await expect(mama.getByText('Wochenplan gespeichert.')).toBeVisible();
+	const rows = await sql<{ escort_id: string | null; alt_driver: string | null }[]>`
+		select p.escort_id, p.alt_driver from escort_plan p join members m on m.id = p.member_id
+		where m.display_name = 'Lina' and p.weekday = 2 and p.kind = 'pick'`;
+	expect(rows).toHaveLength(1);
+	expect(rows[0].escort_id).not.toBeNull();
+	expect(rows[0].alt_driver).toBe('Familie Kaya');
+	await expect(
+		mama.getByTestId('escort-plan-Lina').getByLabel('Dienstag: Abholen in B-Wochen')
+	).toHaveValue('ext:Familie Kaya');
+});
+
+test('Wieder zu Hause: Mama meldet, dass Oma zurück ist', async () => {
+	const today = berlinDay(0);
+	const [oma] = await sql<{ id: string; family_id: string }[]>`
+		select id, family_id from members where display_name = 'Oma Rita'`;
+	const [me] = await sql<{ id: string }[]>`
+		select id from members where display_name = ${MAMA.name}`;
+	await sql`insert into escort_changes (member_id, family_id, day, kind, status, escort_id, time, note)
+		values (${oma.id}, ${oma.family_id}, ${today}, 'pick', 'taken', ${me.id}, '11:30', 'Physio')
+		on conflict (member_id, day, kind) do update set status = 'taken', escort_id = ${me.id}`;
+	await mama.goto('/app/escort');
+	const entry = mama
+		.getByTestId('escort-entry')
+		.filter({ has: mama.getByText('Oma Rita abholen', { exact: false }) })
+		.first();
+	await entry.getByRole('button', { name: '🏠 Wieder zu Hause' }).click();
+	await expect(entry.getByText(/✓ Wieder zu Hause · \d\d:\d\d/)).toBeVisible();
+	const log = await sql`select key from notice_log
+		where family_id = ${oma.family_id} and key = ${`home:${oma.id}:${today}:pick`}`;
+	expect(log).toHaveLength(1);
+	const results = await new AxeBuilder({ page: mama }).analyze();
+	expect(results.violations).toEqual([]);
+});

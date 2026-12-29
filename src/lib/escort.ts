@@ -2,7 +2,7 @@
  * Wer bringt, wer holt ab: fester Wochenplan je Kind und Ausnahmen für einzelne Tage.
  * Reine Logik ohne Datenbank.
  */
-import { isoWeekday } from '#lib/chores/schedule.js';
+import { dayNumber, weekStart, isoWeekday } from '#lib/chores/schedule.js';
 
 export const ESCORT_KINDS = ['bring', 'pick'] as const;
 export type EscortKind = (typeof ESCORT_KINDS)[number];
@@ -17,6 +17,9 @@ export type EscortPlanLike = {
 	/** null: Fahrer ohne Konto in `driver` (P16) */
 	escortId: string | null;
 	driver?: string | null;
+	/** Fahrgemeinschaft im Wechsel (P16): in B-Wochen fährt diese Person bzw. dieser Fahrer */
+	altEscortId?: string | null;
+	altDriver?: string | null;
 	time: string;
 };
 
@@ -83,12 +86,19 @@ export function resolveEscort(
 		return { ...base, status: 'open', escortId: null, driver: null };
 	}
 	if (!planned || (!planned.escortId && !planned.driver)) return null;
-	return {
-		...base,
-		status: 'planned',
-		escortId: planned.escortId,
-		driver: planned.escortId ? null : (planned.driver ?? null)
-	};
+	const alt = weekLetter(day) === 'B' && (planned.altEscortId || planned.altDriver);
+	const escortId = alt ? (planned.altEscortId ?? null) : planned.escortId;
+	const driver = alt ? (planned.altDriver ?? null) : (planned.driver ?? null);
+	return { ...base, status: 'planned', escortId, driver: escortId ? null : driver };
+}
+
+/**
+ * Wochenwechsel für Fahrgemeinschaften (P16): Wochen werden seit dem 1.1.1970 durchgezählt,
+ * gerade = A-Woche, ungerade = B-Woche. Anders als die Kalenderwoche wechselt das auch über
+ * Jahre mit 53 Wochen sauber ab.
+ */
+export function weekLetter(day: string): 'A' | 'B' {
+	return Math.floor(dayNumber(weekStart(day)) / 7) % 2 === 0 ? 'A' : 'B';
 }
 
 /** Alle Einträge eines Tages für die Kinder; freie Kinder (Ferien, krank) fallen weg */

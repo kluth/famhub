@@ -90,6 +90,9 @@
 	const driversText = $derived(data.drivers.join('\n'));
 	const EXT = 'ext:';
 
+	const homeAt = (e: EscortEntry) =>
+		data.homes.find((h) => h.memberId === e.memberId && h.kind === e.kind)?.at ?? null;
+
 	function planned(childId: string, weekday: number, kind: EscortKind) {
 		return data.plan.find(
 			(p) => p.memberId === childId && p.weekday === weekday && p.kind === kind
@@ -364,7 +367,7 @@
 								<legend class="px-1 text-sm font-semibold">{d.long}</legend>
 								<div class="grid gap-2 sm:grid-cols-2">
 									{#each ESCORT_KINDS as kind (kind)}
-										<div class="flex items-center gap-2">
+										<div class="flex flex-wrap items-center gap-2">
 											<span class="w-6 text-lg" aria-hidden="true">{ESCORT_ICONS[kind]}</span>
 											<select
 												class="input min-w-0 grow"
@@ -396,13 +399,39 @@
 												aria-label="{d.long}: {ESCORT_LABELS[kind]} um"
 												value={planned(child.id, d.value, kind)?.time ?? ''}
 											/>
+											<select
+												class="input w-full text-sm"
+												name="{kind}Alt{d.value}"
+												aria-label="{d.long}: {ESCORT_LABELS[kind]} in B-Wochen"
+											>
+												<option value="">↔ jede Woche gleich</option>
+												{#each data.people as p (p.id)}
+													<option
+														value={p.id}
+														selected={planned(child.id, d.value, kind)?.altEscortId === p.id}
+													>
+														B-Wochen: {p.displayName}
+													</option>
+												{/each}
+												{#each data.drivers as name (name)}
+													<option
+														value="{EXT}{name}"
+														selected={planned(child.id, d.value, kind)?.altDriver === name}
+													>
+														B-Wochen: 🚗 {name}
+													</option>
+												{/each}
+											</select>
 										</div>
 									{/each}
 								</div>
 							</fieldset>
 						{/each}
 						<p class="text-sm text-muted">
-							🚸 Bringen · 🏠 Abholen. „—“ heißt: an dem Tag muss niemand.
+							🚸 Bringen · 🏠 Abholen. „—“ heißt: an dem Tag muss niemand. Fahrgemeinschaft im
+							Wechsel: oben fährt in A-Wochen, „B-Wochen“ in jeder zweiten Woche. Diese Woche ist
+							eine
+							<strong data-testid="week-letter">{data.weekLetter}-Woche</strong>.
 						</p>
 						<button class="btn-primary w-full sm:w-auto">Speichern</button>
 					</form>
@@ -532,6 +561,19 @@
 					<button class="btn-secondary px-3" name="action" value="cant">Ich kann nicht</button>
 				{/if}
 			</form>
+		{/if}
+		{#if (isParent || isGuest) && entry.day === data.today && entry.status !== 'open' && entry.status !== 'off' && (entry.kind === 'pick' || person(entry.memberId)?.role !== 'child')}
+			<div class="col-span-2 col-start-2" data-testid="escort-home">
+				{#if homeAt(entry)}
+					<p class="text-sm font-semibold text-success">✓ Wieder zu Hause · {homeAt(entry)}</p>
+				{:else}
+					<form method="POST" action="?/home" {@attach enhanced(from(keyOf(entry)))}>
+						<input type="hidden" name="memberId" value={entry.memberId} />
+						<input type="hidden" name="kind" value={entry.kind} />
+						<button class="btn-ghost px-3 text-sm">🏠 Wieder zu Hause</button>
+					</form>
+				{/if}
+			</div>
 		{/if}
 		{#if isParent}
 			<details class="col-span-2 col-start-2">

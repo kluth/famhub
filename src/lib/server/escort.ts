@@ -1,5 +1,5 @@
 /** Wer bringt, wer holt ab: Wochenplan, Ausnahmen, Bitten um Übernahme und Lücken-Warnung. */
-import { and, asc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, like, lte } from 'drizzle-orm';
 import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
 import {
@@ -19,7 +19,7 @@ import { todayFor } from './today.js';
 import { schoolHolidaysFor } from './holidays.js';
 import { FormError, raw } from './validation.js';
 import { addDays } from '#lib/chores/schedule.js';
-import { hourIn } from '#lib/time.js';
+import { hourIn, localTime } from '#lib/time.js';
 import { holidayName, schoolHolidayOn, type SchoolHoliday } from '#lib/holidays.js';
 import {
 	ADULT_REASONS,
@@ -79,10 +79,15 @@ export type EscortPlanInput = {
 	kind: EscortKind;
 	escortId: string | null;
 	driver: string | null;
+	altEscortId: string | null;
+	altDriver: string | null;
 	time: string;
 }[];
 
-/** Formular „Wochenplan“: bring1..7 / pick1..7 (Mitglied oder „ext:Fahrer“) und …Time1..7 */
+/**
+ * Formular „Wochenplan“: bring1..7 / pick1..7 (Mitglied oder „ext:Fahrer“), …Time1..7 und
+ * …Alt1..7 (wer in B-Wochen fährt, leer = jede Woche gleich)
+ */
 export function parseEscortPlanForm(
 	form: FormData,
 	memberIds: Set<string>,
@@ -96,7 +101,17 @@ export function parseEscortPlanForm(
 			if (time && !TIME.test(time)) throw new FormError('Bitte eine gültige Uhrzeit angeben.');
 			if (choice === null) continue;
 			if (choice === undefined) throw new FormError('Unbekannte Person.');
-			rows.push({ weekday, kind, ...choice, time });
+			// Fahrgemeinschaft im Wechsel: in B-Wochen fährt jemand anderes (P16)
+			const alt = parseEscortChoice(raw(form, `${kind}Alt${weekday}`), memberIds, drivers);
+			if (alt === undefined) throw new FormError('Unbekannte Person.');
+			rows.push({
+				weekday,
+				kind,
+				...choice,
+				altEscortId: alt?.escortId ?? null,
+				altDriver: alt?.driver ?? null,
+				time
+			});
 		}
 	}
 	return rows;
@@ -614,4 +629,62 @@ export async function sendEscortGaps(now = new Date()) {
 		}
 	}
 	return sent;
+}
+
+const HOME_PREFIX = 'home:';
+
+/**
+ * „Wieder zu Hause“ (P16): wer gefahren hat, meldet die Rückkehr – die anderen bekommen eine
+ * Nachricht. Je Person, Tag und Fahrt nur einmal.
+ */
+export async function markHome(
+	family: Pick<Family, 'id' | 'timezone'>,
+	actor: Pick<Member, 'id' | 'displayName'>,
+	form: FormData
+): Promise<boolean> {
+	const memberId = raw(form, 'memberId');
+	const kind = raw(form, 'kind');
+	const day = todayFor(family);
+	if (!isEscortKind(kind)) throw new FormError('Unbekannte Fahrt.');
+	if (!UUID.test(memberId)) throw new FormError('Unbekannte Person.');
+	const [person] = await db
+		.select({ name: members.displayName })
+		.from(members)
+		.where(and(eq(members.id, memberId), eq(members.familyId, family.id)));
+	if (!person) throw new FormError('Unbekannte Person.');
+	const key = `${HOME_PREFIX}${memberId}:${day}:${kind}`;
+	const [fresh] = await db
+		.insert(noticeLog)
+		.values({ familyId: family.id, key })
+		.onConflictDoNothing()
+		.returning({ key: noticeLog.key });
+	if (!fresh) return false;
+	publish(family.id, 'morning');
+	const self = memberId === actor.id;
+	notify(
+		{ familyId: family.id, exceptMemberId: actor.id },
+		{
+			kind: 'orga',
+			title: `🏠 ${person.name} ist wieder zu Hause`,
+			body: self
+				? 'Gerade selbst gemeldet.'
+				: `${actor.displayName} hat ${kind === 'pick' ? 'abgeholt' : 'gebracht'} und meldet: gut angekommen.`,
+			url: '/app/escort',
+			tag: key
+		}
+	);
+	return true;
+}
+
+/** Heute gemeldete Rückkehr: „memberId:kind“ → Uhrzeit */
+export async function homesToday(family: Pick<Family, 'id' | 'timezone'>) {
+	const day = todayFor(family);
+	const rows = await db
+		.select({ key: noticeLog.key, at: noticeLog.createdAt })
+		.from(noticeLog)
+		.where(and(eq(noticeLog.familyId, family.id), like(noticeLog.key, `${HOME_PREFIX}%:${day}:%`)));
+	return rows.map((r) => {
+		const [, memberId, , kind] = r.key.split(':');
+		return { memberId, kind, at: localTime(r.at, family.timezone) };
+	});
 }

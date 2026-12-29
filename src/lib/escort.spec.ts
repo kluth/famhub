@@ -14,6 +14,7 @@ import {
 	gapNotice,
 	isEscortKind,
 	resolveEscort,
+	weekLetter,
 	shortDay,
 	takenNotice,
 	type EscortEntry,
@@ -343,5 +344,61 @@ describe('Begleitung für jede Person (P16)', () => {
 		});
 		expect(parseEscortChoice('ext:Fremd', ids, ['Familie Kaya'])).toBe(undefined);
 		expect(parseEscortChoice('mama', ids, [])).toBe(undefined);
+	});
+});
+
+describe('Fahrgemeinschaft im Wechsel (P16)', () => {
+	it('A- und B-Wochen wechseln ab, auch über den Jahreswechsel', () => {
+		// Mo 4.1.2027 und So 10.1.2027 liegen in derselben Woche
+		expect(weekLetter('2027-01-04')).toBe(weekLetter('2027-01-10'));
+		expect(weekLetter('2027-01-11')).not.toBe(weekLetter('2027-01-04'));
+		expect(weekLetter('2027-01-18')).toBe(weekLetter('2027-01-04'));
+		// 2026 hat 53 Kalenderwochen – der Wechsel läuft trotzdem weiter
+		expect(weekLetter('2026-12-28')).not.toBe(weekLetter('2027-01-04'));
+		expect(['A', 'B']).toContain(weekLetter('1970-01-01'));
+	});
+
+	it('in B-Wochen fährt der Wechselpartner', () => {
+		const a = weekLetter('2027-01-04') === 'A' ? '2027-01-04' : '2027-01-11';
+		const b = a === '2027-01-04' ? '2027-01-11' : '2027-01-04';
+		const plan = [
+			{
+				memberId: 'lina',
+				weekday: 1,
+				kind: 'pick',
+				escortId: 'mama',
+				altDriver: 'Familie Kaya',
+				time: '13:00'
+			},
+			{
+				memberId: 'lina',
+				weekday: 1,
+				kind: 'bring',
+				escortId: null,
+				driver: 'Familie Kaya',
+				altEscortId: 'papa',
+				time: ''
+			},
+			{ memberId: 'tom', weekday: 1, kind: 'pick', escortId: 'papa', time: '' }
+		];
+		expect(resolveEscort(plan, [], 'lina', a, 'pick')).toMatchObject({
+			escortId: 'mama',
+			driver: null
+		});
+		expect(resolveEscort(plan, [], 'lina', b, 'pick')).toMatchObject({
+			escortId: null,
+			driver: 'Familie Kaya',
+			status: 'planned',
+			time: '13:00'
+		});
+		expect(resolveEscort(plan, [], 'lina', a, 'bring')).toMatchObject({
+			escortId: null,
+			driver: 'Familie Kaya'
+		});
+		expect(resolveEscort(plan, [], 'lina', b, 'bring')).toMatchObject({
+			escortId: 'papa',
+			driver: null
+		});
+		expect(resolveEscort(plan, [], 'tom', b, 'pick')).toMatchObject({ escortId: 'papa' });
 	});
 });
