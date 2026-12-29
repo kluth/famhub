@@ -157,7 +157,7 @@
 
 <div
 	class={large
-		? 'grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6'
+		? `grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] ${queue.length > 0 ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-rows-[minmax(0,1fr)]'} gap-6`
 		: 'flex flex-col gap-4'}
 >
 	{#if queue.length > 0}
@@ -361,7 +361,7 @@
 		</button>
 	{/snippet}
 
-	<div class="min-h-0 space-y-4 overflow-y-auto">
+	<div class="min-h-0 space-y-4 overflow-y-auto {large ? 'pb-28' : ''}">
 		{#if recipes.length > 0}
 			<section class="space-y-2" aria-labelledby="use-up">
 				<h2 id="use-up" class="eyebrow {large ? 'text-lg' : ''}">Passt zum Aufbrauchen</h2>

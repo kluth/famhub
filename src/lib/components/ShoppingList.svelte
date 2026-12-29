@@ -324,10 +324,11 @@
 
 <div
 	class={large
-		? 'grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6'
+		? 'grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] gap-6'
 		: 'flex min-h-0 flex-col gap-4'}
 >
-	<div class="flex flex-col gap-4">
+	<!-- Am Tablet: beide Spalten scrollen für sich (die Zeile ist so hoch wie der Platz, nicht wie der Inhalt) -->
+	<div class="flex flex-col gap-4 {large ? 'min-h-0 overflow-y-auto overscroll-contain pb-4' : ''}">
 		<form
 			method="POST"
 			action="?/add"
@@ -455,7 +456,10 @@
 		{/if}
 	</div>
 
-	<div class="min-h-0 space-y-4 overflow-y-auto">
+	<div
+		class="min-h-0 space-y-4 overflow-y-auto overscroll-contain {large ? 'pb-28' : ''}"
+		data-testid="shopping-scroll"
+	>
 		{#if total && total.count > 0 && total.cents > 0}
 			<p
 				class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-control border border-line bg-raised px-4 py-2"

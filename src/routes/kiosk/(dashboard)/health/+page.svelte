@@ -18,7 +18,9 @@
 
 <svelte:head><title>Gesundheit · FamHub</title></svelte:head>
 
-<div class="grid min-h-0 grow grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-5">
+<div
+	class="grid min-h-0 grow grid-cols-[minmax(0,3fr)_minmax(0,2fr)] grid-rows-[minmax(0,1fr)] gap-5"
+>
 	<section
 		class="flex min-h-0 flex-col rounded-card border border-line bg-surface p-5"
 		aria-labelledby="meds-heading"

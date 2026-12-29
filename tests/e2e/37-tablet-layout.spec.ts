@@ -71,3 +71,39 @@ test('Sprach-Timer klappt von selbst in den Schnellzugriff, der sich wieder schl
 	await fab.click();
 	await expect(tablet.getByTestId('quick-list')).toBeHidden();
 });
+
+test('Lange Einkaufsliste am Tablet lässt sich bis zum letzten Artikel scrollen', async ({
+	browser
+}) => {
+	const parent = await demoFamily(browser, 'Familie Langliste');
+	const sql = postgres(DB, { onnotice: () => {} });
+	await sql`update families set voice_enabled = true where name = 'Familie Langliste'`;
+	const [fam] = await sql<
+		{ id: string }[]
+	>`select id from families where name = 'Familie Langliste'`;
+	const [list] = await sql<{ id: string }[]>`
+		select id from shopping_lists where family_id = ${fam.id} order by created_at limit 1`;
+	for (let i = 1; i <= 40; i++) {
+		await sql`insert into shopping_items (family_id, list_id, name, category)
+			values (${fam.id}, ${list.id}, ${`Artikel ${String(i).padStart(2, '0')}`}, 'sonstiges')`;
+	}
+	await sql.end();
+	const tablet = await newPage(browser, SIZES[0]);
+	await pairTablet(parent, tablet);
+	await tablet.goto(`/kiosk/shopping/${list.id}`);
+	const scroller = tablet.getByTestId('shopping-scroll');
+	await expect(scroller).toBeVisible();
+	// Die Liste scrollt in sich, nicht die ganze Seite
+	const box = await scroller.boundingBox();
+	expect(box!.y + box!.height).toBeLessThanOrEqual(SIZES[0].height);
+	await scroller.hover();
+	for (let i = 0; i < 20; i++) await tablet.mouse.wheel(0, 600);
+	const last = tablet.getByText('Artikel 40', { exact: true });
+	await expect(last).toBeInViewport();
+	// Der Schnellzugriff unten rechts verdeckt den letzten Artikel nicht
+	const item = await last.boundingBox();
+	const quick = tablet.getByTestId('quick-fab');
+	const fab = (await quick.count()) ? await quick.boundingBox() : null;
+	if (fab) expect(item!.y + item!.height <= fab.y || item!.x + item!.width <= fab.x).toBe(true);
+	expect(await audit(tablet)).toEqual([]);
+});

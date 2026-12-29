@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Lange Listen am Tablet',
+		text: 'Einkaufsliste, Vorrat, Rezept und Gesundheit scrollen am Tablet jetzt bis zum letzten Eintrag – auch wenn die Liste länger als der Bildschirm ist. Der Schnellzugriff unten rechts verdeckt nichts mehr.',
+		href: '/app/shopping'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Gesichtserkennung ruhiger',
 		text: 'Das Tablet hält Familienmitglieder bei schlechtem Licht oder schräg im Bild nicht mehr für Fremde: Es schaut über mehrere Bilder, zählt unscharfe Bilder nicht und schaltet erst bei eindeutig Fremden auf Besuch. Nicht erkannt und dann mit PIN angemeldet? Dann lernt es dein Gesicht von eben dazu.',
 		href: '/app/settings'

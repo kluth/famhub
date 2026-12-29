@@ -76,7 +76,9 @@
 		{#if dish.minutes}<span class="shrink-0 text-xl text-muted">⏱️ {dish.minutes} Min.</span>{/if}
 	</div>
 
-	<div class="grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-6">
+	<div
+		class="grid min-h-0 grow grid-cols-[minmax(0,2fr)_minmax(0,3fr)] grid-rows-[minmax(0,1fr)] gap-6"
+	>
 		<div class="flex min-h-0 flex-col gap-3">
 			<div class="flex items-center justify-between gap-3">
 				<h3 class="text-2xl font-bold">Zutaten</h3>
