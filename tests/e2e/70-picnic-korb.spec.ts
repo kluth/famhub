@@ -171,3 +171,26 @@ test('Lieferabgleich: Fehlendes zurück auf die Liste, mit Datum in den Vorrat, 
 	await mama.reload();
 	await expect(mama.getByTestId('picnic-check')).toHaveCount(0);
 });
+
+test('Lieferfenster, „Reicht das Essen?“ mit Gästen, auch per Sprache', async () => {
+	const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+	await sql`insert into sleep_stays (family_id, guest, arrive, depart)
+		values (${familyId}, 'Oma', ${today}, '2099-01-01')`;
+	await gotoReady(mama, '/app/shopping/picnic');
+	const slots = mama.getByTestId('picnic-slots');
+	await slots.locator('summary').click();
+	await expect(slots).toContainText('bestellen bis');
+	await expect(slots).toContainText('ab 35,00');
+	await expect(slots).toContainText('gewählt');
+	await expect(mama.getByTestId('picnic-coverage')).toContainText(/nächste.* Lieferung/);
+
+	const login = await tablet.request.post('/kiosk/session', {
+		data: { memberId: mamaId, pin: '1357' }
+	});
+	expect(login.status()).toBe(200);
+	const r = await tablet.request.post('/kiosk/voice', {
+		data: { text: 'Reicht das Essen bis zur nächsten Lieferung?' }
+	});
+	const { say } = (await r.json()) as { say: string };
+	expect(say).toMatch(/nächste.* Lieferung/);
+});

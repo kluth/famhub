@@ -5,6 +5,7 @@
 	import { enhanced } from '#lib/forms.js';
 	import { PICNIC_COUNTRIES, deliveryText, picnicCount } from '#lib/picnic.js';
 	import { formatCents } from '#lib/shopping/offers.js';
+	import { shortDay } from '#lib/delivery-plan.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -255,6 +256,51 @@
 						{/each}
 					</ul>
 				</details>
+			{/if}
+		{/await}
+	{/if}
+
+	{#if data.plan}
+		{#await data.plan then plan}
+			{#if plan}
+				{#if plan.rush}
+					<section class="space-y-2 alert-warn" data-testid="picnic-rush" aria-label="Feiertage">
+						<p class="font-semibold">🎄 {plan.rush.text}</p>
+						{#if plan.split && (plan.split.early.length || plan.split.late.length)}
+							<div class="grid gap-2 sm:grid-cols-2" data-testid="picnic-split">
+								<div>
+									<p class="text-sm font-semibold">Jetzt bestellen (hält):</p>
+									<p class="text-sm">
+										{plan.split.early.map((i) => i.name).join(', ') || '–'}
+									</p>
+								</div>
+								<div>
+									<p class="text-sm font-semibold">Für die letzte Lieferung vorher (frisch):</p>
+									<p class="text-sm">{plan.split.late.map((i) => i.name).join(', ') || '–'}</p>
+								</div>
+							</div>
+						{/if}
+					</section>
+				{/if}
+				{#if plan.coverage}
+					<p class="card" data-testid="picnic-coverage">🍽️ {plan.coverage.text}</p>
+				{/if}
+				{#if plan.slots.length}
+					<details class="card" data-testid="picnic-slots">
+						<summary class="cursor-pointer font-semibold">Lieferfenster bei Picnic</summary>
+						<ul class="mt-2 space-y-1 text-sm">
+							{#each plan.slots as slot, i (i)}
+								<li class={slot.available ? '' : 'text-muted line-through'}>
+									{shortDay(slot.day)}
+									{slot.from}–{slot.to}
+									· bestellen bis {slot.cutOff}{slot.minimumCents
+										? ` · ab ${formatCents(slot.minimumCents)}`
+										: ''}{slot.selected ? ' · gewählt' : ''}
+								</li>
+							{/each}
+						</ul>
+					</details>
+				{/if}
 			{/if}
 		{/await}
 	{/if}

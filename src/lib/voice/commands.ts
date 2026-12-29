@@ -308,6 +308,17 @@ export const COMMANDS = [
 		phrases: ['kommt ein gewitter', 'gibt es unwetter', 'zieht ein sturm auf']
 	},
 	{
+		id: 'picnic.enough',
+		area: 'Einkauf',
+		label: 'Reicht das Essen bis zur nächsten Lieferung?',
+		example: 'Reicht das Essen bis zur nächsten Lieferung?',
+		phrases: [
+			'reicht das essen bis zur lieferung',
+			'haben wir genug bis zur nächsten lieferung',
+			'liefert picnic an den feiertagen'
+		]
+	},
+	{
 		id: 'milestones.month',
 		area: 'Familie',
 		label: 'Monatsrückblick der Erfolge-Wand',

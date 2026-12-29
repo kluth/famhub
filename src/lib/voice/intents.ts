@@ -225,6 +225,7 @@ export type VoiceIntent =
 	| { kind: 'event.add'; day: number; time: string | null; title: string; memberIds: string[] }
 	| { kind: 'picnic.fill' }
 	| { kind: 'picnic.cart' }
+	| { kind: 'picnic.enough' }
 	/** P9: „Rewe 34,20“ – Ausgabe ins Haushaltsbuch */
 	| { kind: 'expense.add'; store: string; cents: number }
 	/** P9: „Wie viel haben wir diesen Monat ausgegeben?“ */
@@ -1206,6 +1207,13 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		const count = parseStapleCount(plain);
 		if (count) return result({ kind: 'staple.count', name: count.name, count: count.count });
 	}
+	// „Reicht das Essen bis zur nächsten Lieferung?“, „Liefert Picnic an Weihnachten?“
+	if (
+		w.some((x) => x.startsWith('liefer')) &&
+		(has('reicht', 'reichen', 'genug', 'auskommen') ||
+			has('feiertag', 'feiertagen', 'feiertage', 'weihnachten', 'ostern', 'silvester', 'neujahr'))
+	)
+		return result({ kind: 'picnic.enough' });
 	// „Was ist im Picnic-Korb?“, „Wie viel fehlt bis zum Mindestbestellwert?“
 	if (
 		(has('picnic') &&

@@ -591,6 +591,35 @@ export async function settlePicnicDelivery(familyId: string) {
 	await deliveryPending.get(familyId);
 }
 
+export type PicnicSlot = {
+	start: string;
+	end: string;
+	cutOff: string;
+	available: boolean;
+	selected: boolean;
+	minimumCents: number | null;
+};
+
+/** Die Lieferfenster, die Picnic gerade anbietet (wie in der App) */
+export async function readPicnicSlots(familyId: string): Promise<PicnicSlot[]> {
+	const { api } = await readySession(familyId);
+	try {
+		const { slots } = await api.cart.getDeliverySlots();
+		return slots
+			.map((s) => ({
+				start: s.windowStart,
+				end: s.windowEnd,
+				cutOff: s.cutOffTime,
+				available: s.isAvailable,
+				selected: s.isSelected,
+				minimumCents: s.minimumOrderValue
+			}))
+			.sort((a, b) => a.start.localeCompare(b.start));
+	} catch (e) {
+		return noteFailure(familyId, e);
+	}
+}
+
 export type PicnicCartLine = {
 	productId: string;
 	name: string;

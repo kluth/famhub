@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Picnic an Feiertagen',
+		text: 'Zehn Tage vor Feiertagen ohne Lieferung warnt FamHub und schlägt zwei Lieferungen vor. „Reicht das Essen bis zur nächsten Lieferung?“ rechnet mit Gästen und dem Essensplan.',
+		href: '/app/shopping/picnic'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Gewitter-Countdown, Fotokalender, Steuer-Mappe',
 		text: 'Fragt am Tablet „Wann hört der Regen auf?“ oder „Kommt ein Gewitter?“ – zieht etwas auf, zeigt die Startseite einen Countdown mit Checkliste. Neu sind außerdem der Fotokalender mit Daumen-Abstimmung, das Babysitter-Stundenkonto mit Quittung und die Steuer-Mappe mit „fehlt noch“.',
 		href: '/app/fotokalender'

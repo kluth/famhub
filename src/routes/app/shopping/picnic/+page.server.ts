@@ -24,6 +24,7 @@ import { aiConfigured } from '#lib/server/ai/access.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { withWish } from '#lib/server/shopping-actions.js';
 import { basketView, deliveryToCheck, reconcileDelivery } from '#lib/server/picnic-basket.js';
+import { deliveryPlan } from '#lib/server/delivery-plan.js';
 
 /** So lange wartet die Suche höchstens auf die KI (danach mit Regeln; die KI arbeitet weiter) */
 const ALIAS_WAIT_MS = 20_000;
@@ -68,6 +69,8 @@ export const load: PageServerLoad = async (event) => {
 					.catch((e: unknown) => ({ basket: null, error: fail(e) }))
 			: null,
 		check: ready ? deliveryToCheck(family.id).catch(() => null) : null,
+		// Lieferfenster, Feiertage, „reicht das?“
+		plan: ready ? deliveryPlan(family).catch(() => null) : null,
 		// Wird nachgereicht: Die Seite steht sofort, die Suche bei Picnic dauert etwas
 		matches: ready
 			? (aiConfigured(family)

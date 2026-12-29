@@ -23,6 +23,7 @@ import { eventPackItems, joinList } from '#lib/morning.js';
 import { sendDeadlineReminders } from './deadlines.js';
 import { sendWeekBriefs } from './week-brief.js';
 import { sendPicnicCutoffs } from './picnic-basket.js';
+import { sendRushNotices } from './delivery-plan.js';
 import { sendEscortGaps } from './escort.js';
 import { sendAwayReports } from './away.js';
 import { sendTripNotices } from './trip.js';
@@ -163,6 +164,7 @@ export function startReminders() {
 		sendPicnicCutoffs().catch((e: unknown) =>
 			console.error('Picnic-Bestellschluss fehlgeschlagen', e)
 		);
+		sendRushNotices().catch((e: unknown) => console.error('Feiertags-Hinweis fehlgeschlagen', e));
 		sendAwayReports().catch((e: unknown) => console.error('Abendbericht fehlgeschlagen', e));
 		sendTripNotices().catch((e: unknown) => console.error('Reise-Hinweise fehlgeschlagen', e));
 		creditEscorts().catch((e: unknown) => console.error('Punkte fürs Bringen fehlgeschlagen', e));

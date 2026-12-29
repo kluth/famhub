@@ -456,6 +456,17 @@ describe('Zurück per Sprache', () => {
 	});
 });
 
+describe('Lieferung und Feiertage', () => {
+	it.each([
+		'Reicht das Essen bis zur nächsten Lieferung?',
+		'Haben wir genug bis zur Lieferung?',
+		'Liefert Picnic an Weihnachten?',
+		'Wann liefert Picnic über die Feiertage?'
+	])('%s', (text) => {
+		expect(parse(text).intent).toEqual({ kind: 'picnic.enough' });
+	});
+});
+
 describe('Stundenvorhersage', () => {
 	it('Regen zur Tageszeit, zur Uhrzeit, Ende, Mähfenster, Unwetter', () => {
 		const p = (t: string) => parseUtterance(t, ctx).intent;

@@ -153,6 +153,7 @@ import {
 import { saveVoiceMessage } from '../together.js';
 import { addVoiceEvent, eventClashes, requestEvent, type VoiceEvent } from '../event-requests.js';
 import { fillPicnicCart, getPicnicAccount, picnicMatches, type PicnicPick } from '../picnic.js';
+import { coverageAnswer } from '../delivery-plan.js';
 import { basketView } from '../picnic-basket.js';
 import { basketAnswer } from '#lib/picnic-basket.js';
 import { setChecked } from '../shopping.js';
@@ -451,6 +452,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'event.add',
 	'picnic.fill',
 	'picnic.cart',
+	'picnic.enough',
 	'week.brief',
 	'expense.add',
 	'budget.query',
@@ -483,6 +485,7 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'tell',
 	'picnic.fill',
 	'picnic.cart',
+	'picnic.enough',
 	'expense.add',
 	'budget.query',
 	'bills.open',
@@ -494,6 +497,7 @@ const ACTOR_INTENTS = new Set<VoiceIntent['kind']>([
 	'event.add',
 	'picnic.fill',
 	'picnic.cart',
+	'picnic.enough',
 	'expense.add',
 	'budget.query',
 	'bills.open',
@@ -1697,6 +1701,12 @@ async function runIntent(
 			return eventAddReply(ctx, intent, speaker, reply, askSpeaker);
 		case 'picnic.fill':
 			return picnicReply(ctx, speaker, reply);
+		case 'picnic.enough': {
+			if (!speaker || speaker.role === 'child') {
+				return reply('Das schauen Mama oder Papa nach – bitte kurz anmelden.');
+			}
+			return reply(await coverageAnswer(ctx.family));
+		}
 		case 'picnic.cart': {
 			if (!speaker || speaker.role === 'child') {
 				return reply('In den Picnic-Korb schauen Mama oder Papa – bitte kurz anmelden.');
