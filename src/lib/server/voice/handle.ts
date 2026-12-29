@@ -87,6 +87,8 @@ import {
 import { saveVoiceMessage } from '../together.js';
 import { addVoiceEvent, eventClashes, requestEvent, type VoiceEvent } from '../event-requests.js';
 import { fillPicnicCart, getPicnicAccount, picnicMatches, type PicnicPick } from '../picnic.js';
+import { basketView } from '../picnic-basket.js';
+import { basketAnswer } from '#lib/picnic-basket.js';
 import { setChecked } from '../shopping.js';
 import {
 	deadlinesAnswer,
@@ -326,6 +328,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'tell',
 	'event.add',
 	'picnic.fill',
+	'picnic.cart',
 	'week.brief'
 ]);
 /** Bei Besuch nicht laut: Punkte, Abwesenheiten, Strichliste, Geschenke und freie Fragen ans Familienwissen */
@@ -347,10 +350,16 @@ const COMPANY_QUIET = new Set<VoiceIntent['kind']>([
 	'missed',
 	'escort.cant',
 	'tell',
-	'picnic.fill'
+	'picnic.fill',
+	'picnic.cart'
 ]);
 /** Ohne „ich“ im Satz zählt trotzdem, wer am Tablet steht */
-const ACTOR_INTENTS = new Set<VoiceIntent['kind']>(['tell', 'event.add', 'picnic.fill']);
+const ACTOR_INTENTS = new Set<VoiceIntent['kind']>([
+	'tell',
+	'event.add',
+	'picnic.fill',
+	'picnic.cart'
+]);
 /** Danach ergibt Nachfragen keinen Sinn */
 const FINAL = new Set<VoiceIntent['kind']>([
 	'cancel',
@@ -1223,6 +1232,17 @@ async function runIntent(
 			return eventAddReply(ctx, intent, speaker, reply, askSpeaker);
 		case 'picnic.fill':
 			return picnicReply(ctx, speaker, reply);
+		case 'picnic.cart': {
+			if (!speaker || speaker.role === 'child') {
+				return reply('In den Picnic-Korb schauen Mama oder Papa – bitte kurz anmelden.');
+			}
+			try {
+				return reply(basketAnswer(await basketView(ctx.family.id), ctx.family.timezone));
+			} catch (e) {
+				if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
+				return reply('Picnic antwortet gerade nicht. Versuch es bitte später noch einmal.');
+			}
+		}
 		case 'week.brief': {
 			const { start, days } = weekStart(today, intent.next);
 			const brief = weekBrief(await weekDays(family, ctx.members, ctx.viewer, start, days), today);
@@ -1407,10 +1427,14 @@ async function confirmReply(
 			if (e instanceof FormError) return reply(`Das ging nicht: ${e.message}`);
 			return reply('Picnic antwortet gerade nicht. Versuch es bitte später noch einmal.');
 		}
-		for (const p of offer.picks.filter((x) => result.added.includes(x.name))) {
+		const done = [...result.added, ...result.skipped];
+		for (const p of offer.picks.filter((x) => done.includes(x.name))) {
 			await setChecked(ctx.family.id, p.itemId, true);
 		}
 		const n = result.added.length;
+		const skipped = result.skipped.length
+			? ` Schon im Korb war: ${listJoin(result.skipped.slice(0, 3))}.`
+			: '';
 		const cart = result.cart
 			? ` Im Korb sind jetzt ${result.cart.totalCount} Artikel für ${euro(result.cart.totalPrice)}.`
 			: '';
@@ -1418,7 +1442,7 @@ async function confirmReply(
 			? ` Nicht geklappt: ${listJoin(result.failed.slice(0, 3))}.`
 			: '';
 		return reply(
-			`${n === 1 ? 'Eine Sache liegt' : `${n} Sachen liegen`} im Picnic-Korb und ${n === 1 ? 'ist' : 'sind'} von der Liste abgehakt.${cart}${failed}`
+			`${n === 1 ? 'Eine Sache liegt' : `${n} Sachen liegen`} im Picnic-Korb und ${n === 1 ? 'ist' : 'sind'} von der Liste abgehakt.${skipped}${cart}${failed}`
 		);
 	}
 	if (offer.action === 'mealplan') {
@@ -2016,8 +2040,16 @@ async function picnicReply(ctx: Ctx, speaker: Member | null, reply: Reply): Prom
 		return reply('Picnic ist noch nicht verbunden. Das geht in der App unter Einkaufen.');
 	}
 	const list = ctx.lists[0];
-	const items = list ? (await listItems(ctx.family.id, list.id)).filter((i) => !i.checked) : [];
-	if (!list || !items.length) return reply('Auf der Einkaufsliste steht gerade nichts.');
+	const open = list ? (await listItems(ctx.family.id, list.id)).filter((i) => !i.checked) : [];
+	if (!list || !open.length) return reply('Auf der Einkaufsliste steht gerade nichts.');
+	// Kinderwünsche nicht einfach mitbestellen – die bestätigen die Eltern in der App
+	const childIds = new Set(ctx.members.filter((m) => m.role === 'child').map((m) => m.id));
+	const wishes = open.filter((i) => i.addedByMemberId && childIds.has(i.addedByMemberId));
+	const items = open.filter((i) => !wishes.includes(i));
+	const wishText = wishes.length
+		? ` Wünsche der Kinder (${listJoin(wishes.slice(0, 3).map((i) => i.name))}) lege ich nicht dazu – die könnt ihr in der App mitbestellen.`
+		: '';
+	if (!items.length) return reply(`Auf der Liste stehen nur Wünsche der Kinder.${wishText}`);
 	let matches: Awaited<ReturnType<typeof picnicMatches>>;
 	try {
 		matches = await picnicMatches(ctx.family.id, items);
@@ -2036,14 +2068,16 @@ async function picnicReply(ctx: Ctx, speaker: Member | null, reply: Reply): Prom
 		const count = Math.max(1, Math.min(9, parseInt(item.quantity ?? '', 10) || 1));
 		picks.push({ itemId: item.id, name: item.name, count, product });
 	}
-	if (!picks.length) return reply('Für die Liste habe ich bei Picnic leider nichts gefunden.');
+	if (!picks.length) {
+		return reply(`Für die Liste habe ich bei Picnic leider nichts gefunden.${wishText}`);
+	}
 	const total = picks.reduce((sum, p) => sum + (p.product.priceCents ?? 0) * p.count, 0);
 	saveOffer(ctx.deviceId, { action: 'picnic', at: Date.now(), speakerId: speaker.id, picks });
 	const miss = missing.length
 		? ` Nicht gefunden: ${listJoin(missing.slice(0, 3))}${missing.length > 3 ? ' und mehr' : ''}.`
 		: '';
 	return reply(
-		`Für ${picks.length} von ${picks.length + missing.length} Sachen habe ich etwas bei Picnic gefunden, zusammen etwa ${euro(total)}.${miss} Soll ich das in den Korb legen? Daumen hoch reicht.`,
+		`Für ${picks.length} von ${picks.length + missing.length} Sachen habe ich etwas bei Picnic gefunden, zusammen etwa ${euro(total)}.${miss}${wishText} Soll ich das in den Korb legen? Daumen hoch reicht.`,
 		{ pending: { need: 'confirm', action: 'picnic' } }
 	);
 }

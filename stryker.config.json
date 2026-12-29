@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-	"_comment": "Mutationstests: verändert die reine Logik gezielt und prüft, ob die Unit-Tests das merken. Daten-Tabellen (z. B. der Einkaufs-Grundwortschatz) und Datenbank-Code sind ausgenommen.",
+	"_comment": "Mutationstests: ver\u00e4ndert die reine Logik gezielt und pr\u00fcft, ob die Unit-Tests das merken. Daten-Tabellen (z. B. der Einkaufs-Grundwortschatz) und Datenbank-Code sind ausgenommen.",
 	"testRunner": "vitest",
 	"vitest": {
 		"configFile": "vite.config.ts",
@@ -72,7 +72,8 @@
 		"src/lib/child-self.ts",
 		"src/lib/learn.ts",
 		"src/lib/reward-rules.ts",
-		"src/lib/voice/answers.ts"
+		"src/lib/voice/answers.ts",
+		"src/lib/picnic-basket.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

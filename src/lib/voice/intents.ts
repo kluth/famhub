@@ -149,6 +149,7 @@ export type VoiceIntent =
 	| { kind: 'tell'; memberId: string; text: string }
 	| { kind: 'event.add'; day: number; time: string | null; title: string; memberIds: string[] }
 	| { kind: 'picnic.fill' }
+	| { kind: 'picnic.cart' }
 	| { kind: 'week.brief'; next: boolean }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
@@ -714,6 +715,14 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			kind: 'week.brief',
 			next: has('naechste', 'naechsten', 'kommende', 'kommenden')
 		});
+	// „Was ist im Picnic-Korb?“, „Wie viel fehlt bis zum Mindestbestellwert?“
+	if (
+		(has('picnic') &&
+			has('korb', 'warenkorb') &&
+			has('was', 'wie', 'wieviel', 'zeig', 'lies', 'liegt', 'drin', 'inhalt')) ||
+		w.some((x) => x.startsWith('mindestbestell'))
+	)
+		return result({ kind: 'picnic.cart' });
 	if (
 		has('picnic') &&
 		(has('korb', 'warenkorb', 'bestellen', 'bestell', 'bestelle') ||

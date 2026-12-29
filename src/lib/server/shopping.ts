@@ -87,6 +87,7 @@ export async function listItems(familyId: string, listId: string) {
 			offerPack: shoppingItems.offerPack,
 			offerValidTo: shoppingItems.offerValidTo,
 			hiddenFrom: shoppingItems.hiddenFrom,
+			addedByMemberId: shoppingItems.addedByMemberId,
 			createdAt: shoppingItems.createdAt
 		})
 		.from(shoppingItems)

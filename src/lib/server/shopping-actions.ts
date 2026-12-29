@@ -239,6 +239,16 @@ export function shoppingActions(
 /** Lädt Listen, gewählte Liste, Artikel und Vorschläge. */
 type ShoppingFamily = Pick<Family, 'id' | 'timezone' | 'offersZip' | 'offersRetailers'>;
 
+/** Von einem Kind auf die Liste gesetzt: „Wunsch von Ben“ (beim Picnic-Füllen extra bestätigen) */
+export function withWish<T extends { addedByMemberId: string | null }>(
+	item: T,
+	people: { id: string; role: string; displayName: string }[]
+): Omit<T, 'addedByMemberId'> & { wishBy: string | null } {
+	const { addedByMemberId, ...rest } = item;
+	const by = people.find((p) => p.id === addedByMemberId);
+	return { ...rest, wishBy: by?.role === 'child' ? by.displayName : null };
+}
+
 export async function loadShopping(
 	family: ShoppingFamily,
 	selected: string | null,
@@ -251,15 +261,16 @@ export async function loadShopping(
 		(await shopping.getList(familyId, lists[0].id));
 	if (!current) error(404, 'Liste nicht gefunden.');
 	const today = todayFor(family);
-	const [allItems, suggestions, restock, pantry, picnic] = await Promise.all([
+	const [allItems, suggestions, restock, pantry, picnic, people] = await Promise.all([
 		shopping.listItems(familyId, current.id),
 		shopping.suggestions(familyId, current.id),
 		shopping.restockSuggestions(familyId, family.timezone),
 		listPantry(familyId),
-		getPicnicAccount(familyId)
+		getPicnicAccount(familyId),
+		listFamilyMembers(familyId)
 	]);
 	// „Geheim vor …“: wer es nicht sehen soll, bekommt den Artikel gar nicht erst
-	const items = allItems.filter((i) => canSee(i, viewer));
+	const items = allItems.filter((i) => canSee(i, viewer)).map((i) => withWish(i, people));
 	const restockKeys = new Set(restock.map((r) => r.key));
 	const picnicReady = !!picnic && !picnic.pending2fa && !picnic.lastError;
 	// Andere Namen für die Suche bei Picnic: zeigen und fehlende im Hintergrund ergänzen

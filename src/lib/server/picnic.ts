@@ -493,8 +493,19 @@ export async function fillPicnicCart(familyId: string, picks: PicnicPick[]) {
 	const { api } = await readySession(familyId);
 	const added: string[] = [];
 	const failed: string[] = [];
+	/** Lag schon im Korb – nicht doppelt hineinlegen */
+	const skipped: string[] = [];
 	let cart: { totalCount: number; totalPrice: number } | null = null;
+	const inCart = await api.cart
+		.getCart()
+		.then((c) => new Set(c.items.map((i) => i.productId)))
+		.catch(() => new Set<string>());
 	for (const pick of picks) {
+		if (inCart.has(pick.product.id)) {
+			skipped.push(pick.name);
+			continue;
+		}
+		inCart.add(pick.product.id);
 		const count = Math.min(MAX_PICNIC_COUNT, Math.max(1, Math.round(pick.count)));
 		try {
 			const result = await api.cart.addProductToCart(pick.product.id, count);
@@ -524,7 +535,7 @@ export async function fillPicnicCart(familyId: string, picks: PicnicPick[]) {
 			.set({ lastError: null })
 			.where(eq(picnicAccounts.familyId, familyId));
 	}
-	return { added, failed, cart };
+	return { added, failed, skipped, cart };
 }
 
 async function fetchDelivery(familyId: string): Promise<DeliveryWindow | null> {
@@ -578,4 +589,104 @@ export function picnicDelivery(familyId: string): DeliveryWindow | null {
 /** Für Tests: auf die laufende Nachfrage warten */
 export async function settlePicnicDelivery(familyId: string) {
 	await deliveryPending.get(familyId);
+}
+
+export type PicnicCartLine = {
+	productId: string;
+	name: string;
+	quantity: number;
+	priceCents: number;
+	unavailable: boolean;
+	replacements: { name: string; priceCents: number }[];
+};
+
+export type PicnicBasket = {
+	lines: PicnicCartLine[];
+	totalCents: number;
+	minimumCents: number | null;
+	cutOff: string | null;
+	windowStart: string | null;
+};
+
+/** Der Picnic-Korb, wie er gerade ist: Inhalt, Summe, Mindestbestellwert, Bestellschluss */
+export async function readPicnicBasket(familyId: string): Promise<PicnicBasket> {
+	const { api } = await readySession(familyId);
+	try {
+		const [cart, slots] = await Promise.all([api.cart.getCart(), api.cart.getDeliverySlots()]);
+		const selected =
+			slots.slots.find((s) => s.slotId === cart.selectedSlot?.slotId) ??
+			slots.slots.find((s) => s.isSelected) ??
+			null;
+		return {
+			lines: cart.items.map((l) => ({
+				productId: l.productId,
+				name: l.name,
+				quantity: l.quantity,
+				priceCents: l.displayPrice,
+				unavailable: l.isUnavailable,
+				replacements: l.replacements.map((r) => ({ name: r.name, priceCents: r.displayPrice }))
+			})),
+			totalCents: cart.totalPrice,
+			minimumCents: cart.minimumOrderValue ?? selected?.minimumOrderValue ?? null,
+			cutOff: selected?.cutOffTime ?? null,
+			windowStart: selected?.windowStart ?? cart.selectedSlot?.windowStart ?? null
+		};
+	} catch (e) {
+		return noteFailure(familyId, e);
+	}
+}
+
+export type PicnicDelivered = {
+	id: string;
+	windowStart: string | null;
+	totalCents: number;
+	lines: { productId: string; name: string; quantity: number; priceCents: number }[];
+};
+
+/** So lange nach der Lieferung wird noch zum Abgleich angeboten */
+export const DELIVERY_CHECK_DAYS = 4;
+
+/** Die letzte gelieferte Bestellung der letzten Tage (für den Lieferabgleich) */
+export async function lastPicnicDelivery(
+	familyId: string,
+	now = new Date()
+): Promise<PicnicDelivered | null> {
+	const { api } = await readySession(familyId);
+	try {
+		const since = now.getTime() - DELIVERY_CHECK_DAYS * 86_400_000;
+		const done = (await api.delivery.getDeliverySummaries(['COMPLETED']))
+			.filter((s) => s.status === 'COMPLETED')
+			.map((s) => ({ ...s, at: s.windowStart ?? s.creationTime }))
+			.filter((s) => new Date(s.at).getTime() >= since)
+			.sort((a, b) => b.at.localeCompare(a.at))[0];
+		if (!done) return null;
+		const d = await api.delivery.getDelivery(done.id);
+		return {
+			id: d.id || done.id,
+			windowStart: d.windowStart,
+			totalCents: d.totalPrice,
+			lines: d.orders
+				.flatMap((o) => o.items)
+				.map((l) => ({
+					productId: l.productId,
+					name: l.name,
+					quantity: l.quantity,
+					priceCents: l.displayPrice
+				}))
+		};
+	} catch (e) {
+		return noteFailure(familyId, e);
+	}
+}
+
+/** Für den Abgleich: unter welchem Listen-Namen die Familie ein Picnic-Produkt gekauft hat */
+export async function picnicKeysFor(familyId: string, productIds: string[]) {
+	if (!productIds.length) return new Map<string, string>();
+	const rows = await db
+		.select({ productId: picnicProducts.productId, key: picnicProducts.key })
+		.from(picnicProducts)
+		.where(
+			and(eq(picnicProducts.familyId, familyId), inArray(picnicProducts.productId, productIds))
+		);
+	return new Map(rows.map((r) => [r.productId, r.key]));
 }

@@ -789,6 +789,9 @@ describe('P2: Aktionen per Sprache', () => {
 	it('Picnic und Wochenbriefing', () => {
 		expect(kind('Füll den Picnic-Korb')).toEqual({ kind: 'picnic.fill' });
 		expect(kind('Bestell bei Picnic')).toEqual({ kind: 'picnic.fill' });
+		expect(kind('Was ist im Picnic-Korb?')).toEqual({ kind: 'picnic.cart' });
+		expect(kind('Was liegt im Picnic Warenkorb')).toEqual({ kind: 'picnic.cart' });
+		expect(kind('Wie viel fehlt bis zum Mindestbestellwert?')).toEqual({ kind: 'picnic.cart' });
 		expect(kind('Was steht diese Woche an?')).toEqual({ kind: 'week.brief', next: false });
 		expect(kind('Wochenbriefing')).toEqual({ kind: 'week.brief', next: false });
 		expect(kind('Wie wird die nächste Woche?')).toEqual({ kind: 'week.brief', next: true });

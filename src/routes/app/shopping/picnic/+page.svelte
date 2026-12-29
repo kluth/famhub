@@ -11,9 +11,11 @@
 
 	let error = $state<string | null>(null);
 	let busy = $state(false);
+	let checked = $state<{ missing: string[]; stored: string[]; total: number } | null>(null);
 	let filled = $state<{
 		added: string[];
 		failed: string[];
+		skipped: string[];
 		cart: { totalCount: number; totalPrice: number } | null;
 	} | null>(null);
 
@@ -153,6 +155,110 @@
 		</p>
 	{/if}
 
+	{#if checked}
+		<section class="space-y-1 card" role="status" data-testid="picnic-checked">
+			<h2 class="text-lg font-bold">Lieferung abgeglichen</h2>
+			<p class="text-muted">
+				Bezahlte Preise sind gemerkt ({formatCents(checked.total)} insgesamt).
+			</p>
+			{#if checked.stored.length}
+				<p>Im Vorrat: {checked.stored.join(', ')}</p>
+			{/if}
+			{#if checked.missing.length}
+				<p class="text-warn">Wieder auf der Liste: {checked.missing.join(', ')}</p>
+			{/if}
+		</section>
+	{:else if data.check}
+		{#await data.check then check}
+			{#if check}
+				<form
+					method="POST"
+					action="?/check"
+					class="space-y-3 card"
+					data-testid="picnic-check"
+					{@attach enhanced(submit((r) => (checked = r?.checked as typeof checked)))}
+				>
+					<h2 class="text-lg font-bold">Lieferung prüfen</h2>
+					<p class="text-sm text-muted">
+						Was fehlt, kommt wieder auf die Liste. Mit Datum kommt es in den Vorrat.
+					</p>
+					<input type="hidden" name="deliveryId" value={check.id} />
+					<ul class="divide-y divide-line">
+						{#each check.lines as line (line.productId)}
+							<li class="space-y-2 py-2" data-testid="picnic-check-row">
+								<input type="hidden" name="productId" value={line.productId} />
+								<div class="flex items-baseline justify-between gap-2">
+									<span class="font-semibold">
+										{line.quantity > 1 ? `${line.quantity}× ` : ''}{line.listName}
+									</span>
+									<span class="text-sm text-muted">{formatCents(line.priceCents)}</span>
+								</div>
+								{#if line.warnings.length}
+									<p class="text-sm text-warn" data-testid="picnic-allergy">
+										⚠️ Allergie: {line.warnings.join('; ')}
+									</p>
+								{/if}
+								<div class="flex flex-wrap items-center gap-3">
+									<label class="flex min-h-11 items-center gap-2">
+										<input type="checkbox" class="size-5" name="missing:{line.productId}" />
+										Fehlt
+									</label>
+									<label class="flex items-center gap-2 text-sm">
+										Haltbar bis
+										<input
+											class="input w-40"
+											type="date"
+											name="expires:{line.productId}"
+											aria-label="Haltbar bis {line.listName}"
+										/>
+									</label>
+								</div>
+							</li>
+						{/each}
+					</ul>
+					<button class="btn-primary" disabled={busy}>Abgleichen</button>
+				</form>
+			{/if}
+		{/await}
+	{/if}
+
+	{#if data.basket}
+		{#await data.basket then result}
+			{#if result.basket && result.basket.lines.length}
+				<details class="card" data-testid="picnic-basket">
+					<summary class="cursor-pointer font-semibold">
+						Im Korb: {result.basket.lines.reduce((n, l) => n + l.quantity, 0)} Produkte · {formatCents(
+							result.basket.totalCents
+						)}{result.basket.gapCents
+							? ` · noch ${formatCents(result.basket.gapCents)} bis zum Mindestbestellwert`
+							: ''}
+					</summary>
+					<ul class="mt-2 space-y-1">
+						{#each result.basket.lines as line (line.productId)}
+							<li data-testid="picnic-basket-line">
+								<span class={line.unavailable ? 'line-through' : ''}>
+									{line.quantity > 1 ? `${line.quantity}× ` : ''}{line.name}
+								</span>
+								<span class="text-sm text-muted">· {formatCents(line.priceCents)}</span>
+								{#if line.unavailable}<span class="text-sm text-warn">· nicht lieferbar</span>{/if}
+								{#if line.warnings.length}
+									<span class="text-sm text-warn" data-testid="picnic-allergy">
+										· ⚠️ {line.warnings.join('; ')}
+									</span>
+								{/if}
+								{#each line.replacements.filter((r) => r.warnings.length) as r (r.name)}
+									<p class="text-sm text-warn">
+										Ersatz {r.name}: ⚠️ {r.warnings.join('; ')}
+									</p>
+								{/each}
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+		{/await}
+	{/if}
+
 	{#if filled}
 		<section class="space-y-2 card" role="status" data-testid="picnic-filled">
 			<h2 class="text-lg font-bold">
@@ -161,6 +267,11 @@
 			{#if filled.cart}
 				<p class="text-muted">
 					Warenkorb jetzt: {filled.cart.totalCount} Produkte · {formatCents(filled.cart.totalPrice)}
+				</p>
+			{/if}
+			{#if filled.skipped.length}
+				<p class="text-muted" data-testid="picnic-skipped">
+					Lag schon im Korb (nicht doppelt): {filled.skipped.join(', ')}
 				</p>
 			{/if}
 			{#if filled.failed.length}
@@ -236,7 +347,7 @@
 {/if}
 
 {#snippet row(
-	item: { id: string; name: string; quantity: string | null },
+	item: { id: string; name: string; quantity: string | null; wishBy: string | null },
 	match:
 		| {
 				chosen: string | null;
@@ -256,6 +367,12 @@
 			<span class="font-semibold">{item.name}</span>
 			{#if item.quantity}<span class="text-sm text-muted">{item.quantity}</span>{/if}
 		</div>
+		{#if item.wishBy}
+			<label class="flex min-h-11 items-center gap-2 text-sm text-accent" data-testid="picnic-wish">
+				<input type="checkbox" class="size-5" name="wish:{item.id}" />
+				Wunsch von {item.wishBy} – mitbestellen
+			</label>
+		{/if}
 		{#if match?.searchedAs.length}
 			<p class="text-sm text-muted" data-testid="picnic-searched-as">
 				Gesucht auch als: {match.searchedAs.join(', ')}

@@ -163,6 +163,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 ### P9 · Einkauf, Picnic und Geld ★★★
 
+> Stand: Picnic-Korb lesen, nichts doppelt, Bestellschluss-Erinnerung, Lieferabgleich, Allergie-Hinweise und Kinderwünsche umgesetzt (SPEC Punkt 80). Budget, Rechnungen, Reste, Einräum-Modus und Geräte-Akte folgen.
+
 - **Picnic-Korb lesen**: Inhalt, Summe, Lücke zum Mindestbestellwert, keine Doppelten; Bestellschluss-Erinnerung am Vorabend (W3-03, W3-04).
 - **Lieferabgleich**: Geliefertes abhaken (mit Preis), in den Vorrat einräumen, Fehlendes zurück auf die Liste; **Ersatzartikel gegen Allergien prüfen** (W3-01, W3-02).
 - **Haushaltsbudget** ohne Bankanbindung aus Käufen, Picnic-Summen und Sprache („Rewe 34,20“), nur für Eltern (W3-08).

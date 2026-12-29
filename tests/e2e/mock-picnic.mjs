@@ -11,8 +11,11 @@ export const PICNIC_LOGIN = {
 const PRE = 'pre-auth-key';
 const FULL = 'full-auth-key';
 
-/** @type {{ logins: number; cart: { id: string; count: number }[]; codes: number }} */
-let state = { logins: 0, cart: [], codes: 0 };
+/**
+ * @type {{ logins: number; cart: { id: string; count: number }[]; codes: number;
+ *   delivered: { id: string; count: number }[] | null }}
+ */
+let state = { logins: 0, cart: [], codes: 0, delivered: null };
 
 /** @param {string} id @param {string} name @param {string} qty @param {number} price */
 function tile(id, name, qty, price) {
@@ -37,7 +40,8 @@ const PRODUCTS = {
 	kaffee: [tile('s3001', 'Jacobs Krönung gemahlen', '500 g', 699)],
 	// Nur unter anderen Namen zu finden (Regeln: „Tempos“, KI: „Schwammerl“)
 	taschentücher: [tile('s4001', 'Tempo Taschentücher', '30 Stück', 249)],
-	champignons: [tile('s5001', 'Champignons braun', '250 g', 149)]
+	champignons: [tile('s5001', 'Champignons braun', '250 g', 149)],
+	schokocreme: [tile('s6001', 'Nuss-Nougat-Creme', '400 g', 349)]
 };
 
 /** @param {string} term */
@@ -60,10 +64,11 @@ function searchPage(term) {
 	};
 }
 
-function cartBody() {
+/** @param {{ id: string; count: number }[]} lines */
+function orderLines(lines) {
 	const all = Object.values(PRODUCTS).flat();
 	let total = 0;
-	const items = state.cart.map((line) => {
+	const items = lines.map((line) => {
 		const unit = all.find((t) => t.content.sellingUnit.id === line.id)?.content.sellingUnit;
 		total += (unit?.display_price ?? 0) * line.count;
 		return {
@@ -74,18 +79,48 @@ function cartBody() {
 					type: 'ORDER_ARTICLE',
 					id: line.id,
 					name: unit?.name ?? line.id,
+					unit_quantity: unit?.unit_quantity ?? '',
 					price: unit?.display_price ?? 0
 				}
 			],
+			decorators: [{ type: 'QUANTITY', quantity: line.count }],
 			display_price: (unit?.display_price ?? 0) * line.count
 		};
 	});
+	return { items, total };
+}
+
+/** Lieferfenster morgen 17–18 Uhr, Bestellschluss heute in drei Stunden, Mindestbestellwert 35 € */
+function slots() {
+	const now = Date.now();
+	const start = new Date(now + 24 * 60 * 60 * 1000);
+	return [
+		{
+			slot_id: 'slot-1',
+			hub_id: 'h1',
+			fc_id: 'f1',
+			window_start: start.toISOString(),
+			window_end: new Date(start.getTime() + 60 * 60 * 1000).toISOString(),
+			cut_off_time: new Date(now + 3 * 60 * 60 * 1000).toISOString(),
+			is_available: true,
+			selected: true,
+			reserved: false,
+			minimum_order_value: 3500,
+			slot_characteristics: []
+		}
+	];
+}
+
+function cartBody() {
+	const { items, total } = orderLines(state.cart);
 	return {
 		type: 'ORDER',
 		id: 'cart-1',
 		items,
 		total_count: state.cart.reduce((n, l) => n + l.count, 0),
-		checkout_total_price: total
+		checkout_total_price: total,
+		delivery_slots: slots(),
+		selected_slot: { slot_id: 'slot-1', state: 'EXPLICIT' }
 	};
 }
 
@@ -107,7 +142,13 @@ export async function handlePicnic(url, req, send) {
 
 	if (path === '/_state') return (send(200, state), true);
 	if (path === '/_reset') {
-		state = { logins: 0, cart: [], codes: 0 };
+		state = { logins: 0, cart: [], codes: 0, delivered: null };
+		return (send(200, {}), true);
+	}
+	// Test: Der Korb wird bestellt und ist gestern geliefert worden
+	if (path === '/_deliver') {
+		state.delivered = state.cart;
+		state.cart = [];
 		return (send(200, {}), true);
 	}
 	if (path === '/user/login' && req.method === 'POST') {
@@ -150,18 +191,60 @@ export async function handlePicnic(url, req, send) {
 	}
 	if (path === '/cart') return (send(200, cartBody()), true);
 	if (path === '/deliveries/summary') {
+		const wanted = Array.isArray(parsed) ? parsed.map(String) : [];
 		const start = new Date(Date.now() + 2 * 60 * 60 * 1000);
 		const end = new Date(start.getTime() + 20 * 60 * 1000);
+		const yesterday = new Date(Date.now() - 20 * 60 * 60 * 1000);
+		const list = [
+			{
+				delivery_id: 'd1',
+				status: 'CURRENT',
+				creation_time: new Date().toISOString(),
+				slot: { window_start: start.toISOString(), window_end: end.toISOString() },
+				orders: []
+			},
+			...(state.delivered
+				? [
+						{
+							delivery_id: 'd0',
+							status: 'COMPLETED',
+							creation_time: yesterday.toISOString(),
+							slot: {
+								window_start: yesterday.toISOString(),
+								window_end: new Date(yesterday.getTime() + 3600_000).toISOString()
+							},
+							orders: []
+						}
+					]
+				: [])
+		];
 		return (
-			send(200, [
-				{
-					delivery_id: 'd1',
-					status: 'CURRENT',
-					creation_time: new Date().toISOString(),
-					slot: { window_start: start.toISOString(), window_end: end.toISOString() },
-					orders: []
-				}
-			]),
+			send(
+				200,
+				list.filter((d) => !wanted.length || wanted.includes(d.status))
+			),
+			true
+		);
+	}
+	if (path === '/deliveries/d0' && state.delivered) {
+		const { items, total } = orderLines(state.delivered);
+		const yesterday = new Date(Date.now() - 20 * 60 * 60 * 1000);
+		return (
+			send(200, {
+				delivery_id: 'd0',
+				status: 'COMPLETED',
+				creation_time: yesterday.toISOString(),
+				slot: { window_start: yesterday.toISOString() },
+				orders: [
+					{
+						id: 'o0',
+						status: 'COMPLETED',
+						items,
+						total_price: total,
+						checkout_total_price: total
+					}
+				]
+			}),
 			true
 		);
 	}

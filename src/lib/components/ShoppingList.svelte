@@ -287,6 +287,11 @@
 						{#if item.hiddenFrom?.length}
 							<span class="text-sm text-warn" data-testid="item-secret">· geheim</span>
 						{/if}
+						{#if item.wishBy}
+							<span class="text-sm text-accent" data-testid="item-wish">
+								· Wunsch von {item.wishBy}
+							</span>
+						{/if}
 					</span>
 				</button>
 			</form>

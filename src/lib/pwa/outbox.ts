@@ -43,6 +43,8 @@ export type ShopItem = {
 	offerValidTo?: string | null;
 	/** Geheim vor diesen Personen */
 	hiddenFrom?: string[];
+	/** Von einem Kind gewünscht (Name) */
+	wishBy?: string | null;
 	/** Noch nicht beim Server angekommen */
 	pending?: boolean;
 };

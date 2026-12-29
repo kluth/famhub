@@ -21,6 +21,9 @@ import { liveKey } from '#lib/live-topics.js';
 import { todayFor } from '#lib/server/today.js';
 import { fillAliases } from '#lib/server/shopping-aliases.js';
 import { aiConfigured } from '#lib/server/ai/access.js';
+import { listFamilyMembers } from '#lib/server/families.js';
+import { withWish } from '#lib/server/shopping-actions.js';
+import { basketView, deliveryToCheck, reconcileDelivery } from '#lib/server/picnic-basket.js';
 
 /** So lange wartet die Suche höchstens auf die KI (danach mit Regeln; die KI arbeitet weiter) */
 const ALIAS_WAIT_MS = 20_000;
@@ -41,9 +44,14 @@ export const load: PageServerLoad = async (event) => {
 	const lists = await shopping.listLists(family.id);
 	const wanted = event.url.searchParams.get('list');
 	const list = lists.find((l) => l.id === wanted) ?? lists[0];
+	const people = await listFamilyMembers(family.id);
 	const items = ready
-		? (await shopping.listItems(family.id, list.id)).filter((i) => !i.checked)
+		? (await shopping.listItems(family.id, list.id))
+				.filter((i) => !i.checked)
+				.map((i) => withWish(i, people))
 		: [];
+	const fail = (e: unknown) =>
+		e instanceof FormError ? e.message : 'Picnic hat gerade nicht geantwortet.';
 	return {
 		allowed: true as const,
 		today: todayFor(family),
@@ -51,8 +59,15 @@ export const load: PageServerLoad = async (event) => {
 		status,
 		lists: lists.map((l) => ({ id: l.id, name: l.name, icon: l.icon, openCount: l.openCount })),
 		list: { id: list.id, name: list.name },
-		items: items.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity })),
+		items: items.map((i) => ({ id: i.id, name: i.name, quantity: i.quantity, wishBy: i.wishBy })),
 		delivery: ready ? picnicDelivery(family.id) : null,
+		// Nachgereicht wie die Suche: der Korb jetzt und die letzte Lieferung zum Abgleich
+		basket: ready
+			? basketView(family.id)
+					.then((b) => ({ basket: b, error: null }))
+					.catch((e: unknown) => ({ basket: null, error: fail(e) }))
+			: null,
+		check: ready ? deliveryToCheck(family.id).catch(() => null) : null,
 		// Wird nachgereicht: Die Seite steht sofort, die Suche bei Picnic dauert etwas
 		matches: ready
 			? (aiConfigured(family)
@@ -129,8 +144,13 @@ export const actions: Actions = {
 			const { family } = requireParent(event);
 			const account = await getPicnicAccount(family.id);
 			const listId = raw(form, 'listId');
-			const open = (await shopping.listItems(family.id, listId)).filter((i) => !i.checked);
+			const people = await listFamilyMembers(family.id);
+			const open = (await shopping.listItems(family.id, listId))
+				.filter((i) => !i.checked)
+				.map((i) => withWish(i, people));
 			const chosen = open
+				// Kinderwünsche nur, wenn sie ausdrücklich mit sollen
+				.filter((item) => !item.wishBy || raw(form, `wish:${item.id}`) === 'on')
 				.map((item) => ({ item, productId: raw(form, `pick:${item.id}`) }))
 				.filter((c) => c.productId)
 				.slice(0, PICNIC_MAX_ITEMS);
@@ -157,11 +177,36 @@ export const actions: Actions = {
 			}
 			const result = await fillPicnicCart(family.id, picks);
 			if (raw(form, 'checkOff') === 'on') {
-				for (const pick of picks.filter((p) => result.added.includes(p.name))) {
+				const done = [...result.added, ...result.skipped];
+				for (const pick of picks.filter((p) => done.includes(p.name))) {
 					await shopping.setChecked(family.id, pick.itemId, true);
 				}
 			}
 			return { filled: result };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	check: async (event) => {
+		const form = await event.request.formData();
+		try {
+			const { family, member } = requireParent(event);
+			const deliveryId = raw(form, 'deliveryId');
+			const ids = form
+				.getAll('productId')
+				.map(String)
+				.slice(0, PICNIC_MAX_ITEMS * 2);
+			const result = await reconcileDelivery(
+				family,
+				member.id,
+				deliveryId,
+				ids.map((productId) => ({
+					productId,
+					missing: raw(form, `missing:${productId}`) === 'on',
+					expiresOn: raw(form, `expires:${productId}`) || null
+				}))
+			);
+			return { checked: result };
 		} catch (e) {
 			return formFail(e);
 		}
