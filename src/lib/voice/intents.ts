@@ -75,6 +75,10 @@ export type VoiceIntent =
 	| { kind: 'party.query' }
 	/** „Sing ein Ständchen“, „Wer hat heute Geburtstag?“ – Geburtstagsseite am Tablet */
 	| { kind: 'birthday.scene' }
+	/** „Welche Gutscheine haben wir?“ */
+	| { kind: 'voucher.query' }
+	/** „Was müssen wir für den Ausflug einpacken?“ – Packliste und Wetter am Ziel */
+	| { kind: 'outing.pack' }
 	| { kind: 'greet' }
 	| { kind: 'navigate'; page: KioskPage }
 	| { kind: 'time' }
@@ -892,6 +896,14 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
 	)
 		return result({ kind: 'party.query' });
+	// ── P11 Gutscheine und Ausflug-Packliste ─
+	if (has('gutschein', 'gutscheine') && !has('punkte', 'belohnung', 'einloesen', 'eingeloest'))
+		return result({ kind: 'voucher.query' });
+	if (
+		has('ausflug', 'ausflugs', 'packliste') &&
+		(has('einpacken', 'packen', 'mitnehmen', 'packliste') || has('wetter'))
+	)
+		return result({ kind: 'outing.pack' });
 	// ── P11 Geburtstag: „Sing ein Ständchen“, „Wer hat heute Geburtstag?“ ─
 	if (
 		has('staendchen', 'geburtstagslied', 'geburtstagsseite') ||

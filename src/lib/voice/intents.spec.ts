@@ -1159,5 +1159,10 @@ describe('Fest-Planer per Sprache (P11)', () => {
 		expect(intent('Wer hat heute Geburtstag?')).toEqual({ kind: 'birthday.scene' });
 		expect(intent('Zeig die Geburtstagsseite')).toEqual({ kind: 'birthday.scene' });
 		expect(intent('Wann hat Ben Geburtstag?').kind).not.toBe('birthday.scene');
+		expect(intent('Welche Gutscheine haben wir?')).toEqual({ kind: 'voucher.query' });
+		expect(intent('Haben wir noch einen Gutschein?')).toEqual({ kind: 'voucher.query' });
+		expect(intent('Was müssen wir für den Ausflug einpacken?')).toEqual({ kind: 'outing.pack' });
+		expect(intent('Zeig die Packliste')).toEqual({ kind: 'outing.pack' });
+		expect(intent('Wie wird das Wetter beim Ausflug?')).toEqual({ kind: 'outing.pack' });
 	});
 });

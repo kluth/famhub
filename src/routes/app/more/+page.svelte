@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
+	import Ticket from '@lucide/svelte/icons/ticket';
 	import Heart from '@lucide/svelte/icons/heart';
 	import HandHeart from '@lucide/svelte/icons/hand-heart';
 	import PawPrint from '@lucide/svelte/icons/paw-print';
@@ -297,6 +298,13 @@
 					icon: PartyPopper,
 					hint: 'Geburtstagsfeier: Gäste mit Zusage-Link, Allergien, Abholer, Mitgebsel, Ablauf',
 					keys: 'geburtstag party feier kindergeburtstag einladung gaeste mitgebsel'
+				},
+				{
+					href: '/app/gutscheine',
+					label: 'Gutscheine',
+					icon: Ticket,
+					hint: 'Geschenkte Gutscheine mit Ablaufdatum und Erinnerung',
+					keys: 'gutschein geschenk kino oma einloesen ablauf gueltig'
 				},
 				{
 					href: '/app/groessen',

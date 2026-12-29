@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Ausflüge vorbereiten und Gutscheine',
+		text: 'Bei jeder Ausflugsidee gibt es jetzt „Vorbereiten“: Wetter am Zielort, eine Packliste mit Vorlagen und eine Notiz fürs nächste Mal. Geschenkte Gutscheine wie „Kino von Oma“ stehen unter Mehr → Gutscheine – FamHub erinnert, bevor sie ablaufen. Am Tablet: „Was müssen wir für den Ausflug einpacken?“ und „Welche Gutscheine haben wir?“',
+		href: '/app/gutscheine'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Geburtstag: Ständchen, Glückwünsche und Danke-Liste',
 		text: 'Am Geburtstag zeigt das Tablet eine eigene Seite mit Ständchen, Fotos aus dem letzten Jahr und Glückwünschen – auch von Verwandten über den Wunschzettel-Link. Wünsche lassen sich als „bekommen von …“ markieren, daraus wird die Danke-Liste.',
 		href: '/app/wishes'

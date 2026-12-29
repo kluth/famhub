@@ -27,6 +27,8 @@ import { approveCook, cookAmount, endCook, getCook, moveCook } from '#lib/server
 import { rateByVoice } from '#lib/server/meal-ratings.js';
 import { partyVoice } from '#lib/server/parties.js';
 import { birthdayScene } from '../birthday.js';
+import { voucherVoice } from '../vouchers.js';
+import { outingPackVoice } from '../outing-assist.js';
 import { sceneSpeech } from '#lib/birthday.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
@@ -328,6 +330,8 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'meal.rate',
 	'party.query',
 	'birthday.scene',
+	'voucher.query',
+	'outing.pack',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -701,6 +705,10 @@ async function runIntent(
 				people.length ? { navigate: '/kiosk/geburtstag' } : {}
 			);
 		}
+		case 'voucher.query':
+			return reply(await voucherVoice(family));
+		case 'outing.pack':
+			return reply(await outingPackVoice(family, ctx.today));
 		case 'meal.rate': {
 			const who = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null;
 			if (!who) return askSpeaker();

@@ -319,6 +319,7 @@
 					>
 						Planen
 					</button>
+					<a class="btn-secondary px-3" href="/app/family/ausflug/{o.id}">Vorbereiten</a>
 					<form method="POST" action="?/done" {@attach enhanced(from(o.id))}>
 						<input type="hidden" name="id" value={o.id} />
 						<button class="btn-ghost px-3">Gemacht</button>

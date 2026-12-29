@@ -2205,9 +2205,40 @@ export const outings = pgTable(
 		addedBy: uuid('added_by').references(() => members.id, { onDelete: 'set null' }),
 		/** Zuletzt gemacht am */
 		doneOn: text('done_on'),
+		/** Ausflugs-Assistent (P11): gefundener Zielort fürs Wetter */
+		latitude: doublePrecision('latitude'),
+		longitude: doublePrecision('longitude'),
+		geoLabel: text('geo_label'),
+		/** Packliste zum Abhaken */
+		packing: jsonb('packing').$type<{ text: string; done: boolean }[]>().notNull().default([]),
+		/** Notizen fürs nächste Mal („Parkhaus B ist günstiger“) */
+		nextTime: text('next_time'),
 		createdAt: createdAt()
 	},
 	(t) => [index('outings_family_idx').on(t.familyId)]
+);
+
+/** Geschenk-Gutschein (P11): „Kino von Oma“ – mit Ablaufdatum und Erinnerung */
+export const giftVouchers = pgTable(
+	'gift_vouchers',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Für wen (leer = für alle) */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		fromName: text('from_name'),
+		note: text('note'),
+		expiresOn: text('expires_on'),
+		usedOn: text('used_on'),
+		/** Zuletzt erinnert: so viele Tage vor Ablauf (30, dann 7) */
+		remindedDays: integer('reminded_days'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('gift_vouchers_family_idx').on(t.familyId)]
 );
 
 /**

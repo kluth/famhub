@@ -114,12 +114,49 @@ async function handle(req, res) {
 	}
 	if (url.pathname === '/v1/forecast') {
 		stats.forecast++;
+		// Musterdorf (Ausflugsziel in 89-ausflug): Vorhersage ab heute, sonnig und warm
+		if (url.searchParams.get('latitude') === '48.100') {
+			const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
+				new Date()
+			);
+			/** @param {number} n */
+			const day = (n) => {
+				const d = new Date(`${today}T12:00:00Z`);
+				d.setUTCDate(d.getUTCDate() + n);
+				return d.toISOString().slice(0, 10);
+			};
+			return send(200, {
+				current: forecast.current,
+				daily: {
+					time: [day(0), day(1), day(2)],
+					weather_code: [0, 0, 61],
+					temperature_2m_max: [28.4, 29.1, 20],
+					temperature_2m_min: [16, 17, 12],
+					precipitation_probability_max: [5, 10, 70],
+					uv_index_max: [7, 7, 3]
+				}
+			});
+		}
 		return send(200, forecast);
 	}
 	if (url.pathname === '/v1/search') {
 		stats.search++;
 		const name = url.searchParams.get('name') ?? '';
 		if (!/muster/i.test(name)) return send(200, { generationtime_ms: 0.1 });
+		if (/musterdorf/i.test(name)) {
+			return send(200, {
+				results: [
+					{
+						name: 'Musterdorf',
+						latitude: 48.1,
+						longitude: 11.5,
+						country: 'Deutschland',
+						admin1: 'Bayern',
+						timezone: 'Europe/Berlin'
+					}
+				]
+			});
+		}
 		return send(200, {
 			results: [
 				{
