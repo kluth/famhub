@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Für mich',
+		text: 'Unter Mehr → Für mich bestimmt jede Person selbst: schwerer Tag ohne Necken, nicht erkannt werden oder Gesicht löschen, allein zu Hause mit stiller Nachricht an die Eltern und Punkte ausblenden.',
+		href: '/app/ich'
+	},
+	{
+		date: '2026-12-29',
 		title: 'FamHub aufs Kinderhandy',
 		text: 'Unter Mitglieder gibt es je Kind einen QR-Code: Das Handy des Kindes zeigt dann eigene Termine, Aufgaben, Abholung, Wunschzettel und Nachrichten – ohne Passwort und jederzeit wieder trennbar.',
 		href: '/app/members'

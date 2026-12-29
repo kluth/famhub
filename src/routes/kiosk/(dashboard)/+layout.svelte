@@ -185,7 +185,7 @@
 	let lastPing = Date.now();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 	let voiceControl = $state<{
-		announce: (text: string) => Promise<boolean>;
+		announce: (text: string, quiet?: boolean) => Promise<boolean>;
 		ask: (text: string) => Promise<void>;
 		asking: () => boolean;
 		gesture: (kind: GestureKind) => unknown;
@@ -534,8 +534,8 @@
 				body: '{}'
 			});
 			if (!res.ok) return;
-			const { say } = (await res.json()) as { say: string | null };
-			if (say) await voiceControl.announce(say);
+			const { say, quiet } = (await res.json()) as { say: string | null; quiet?: boolean };
+			if (say) await voiceControl.announce(say, !!quiet);
 		} catch {
 			// Kein Server: dann eben ohne Begrüßung
 		}
@@ -651,17 +651,18 @@
 			body: JSON.stringify({ face: vectors })
 		});
 		if (!res.ok) return res.status === 429 ? 120_000 : 30_000;
-		const { say, name, memberId, off } = (await res.json()) as {
+		const { say, name, memberId, off, quiet } = (await res.json()) as {
 			say: string | null;
 			name: string | null;
 			memberId?: string;
 			off?: boolean;
+			quiet?: boolean;
 		};
 		if (off) return 5 * 60_000;
 		if (say && voiceControl) {
 			wake();
 			if (memberId && !activeMember) recognized = memberId;
-			await voiceControl.announce(say);
+			await voiceControl.announce(say, !!quiet);
 			return 60_000;
 		}
 		// Erkannt, aber gerade schon begrüßt – oder ein Gast: kurz Ruhe

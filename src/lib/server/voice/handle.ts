@@ -1,6 +1,9 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { arrivedHome, setHardDay } from '../child-self.js';
+import { greetingFacts } from '../greeting.js';
+import { aloneGreeting, hardDayReply, trustedPeople } from '#lib/child-self.js';
 import { setException } from '../time-profile.js';
 import { clockText } from '#lib/time-profile.js';
 import { joinList } from '#lib/morning.js';
@@ -254,6 +257,8 @@ async function record(
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
+	'hardDay',
+	'arrived',
 	'whereis',
 	'company',
 	'camera',
@@ -749,6 +754,21 @@ async function runIntent(
 				: reply('Darauf weiß ich gerade keine Antwort. Frag doch mal deine Eltern!', {
 						understood: false
 					});
+		}
+
+		case 'hardDay': {
+			if (!speaker) return askSpeaker();
+			await setHardDay(family, speaker, true);
+			const trusted = trustedPeople(ctx.members, speaker.id);
+			return reply(hardDayReply(speaker.displayName, trusted, speaker.role === 'child'));
+		}
+
+		case 'arrived': {
+			if (!speaker) return askSpeaker();
+			if (speaker.role !== 'child') return reply(`Willkommen zu Hause, ${speaker.displayName}!`);
+			const facts = await greetingFacts(family, speaker);
+			await arrivedHome(family, speaker);
+			return reply(aloneGreeting(facts));
 		}
 
 		case 'joke': {

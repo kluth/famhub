@@ -64,6 +64,7 @@ export const roleLabel = (role: string) =>
  * anlegen, Einstellungen, Geld und alles der Eltern bleibt zu.
  */
 const CHILD_PATHS = [
+	'/app/ich',
 	'/app/calendar',
 	'/app/chores',
 	'/app/board',

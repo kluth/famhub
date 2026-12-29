@@ -169,6 +169,9 @@ export async function emergencyByToken(token: string) {
 			.where(eq(emergencyRecipients.id, row.request.takenBy));
 		winner = w?.name ?? null;
 	}
+	// In der Reihenfolge der Anfrage – die Datenbank liefert sie sonst beliebig
+	const order = row.request.childIds;
+	kids.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 	return { ...row, family, children: kids.map((k) => k.name), winner };
 }
 

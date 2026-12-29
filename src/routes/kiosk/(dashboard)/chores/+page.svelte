@@ -180,9 +180,11 @@
 							<p class="text-2xl leading-tight font-bold break-words hyphens-auto">
 								{col.member.displayName}
 							</p>
-							<p class="text-xl font-bold text-star tabular-nums">
-								⭐ {data.points[col.member.id] ?? 0}
-							</p>
+							{#if !col.member.hidePoints}
+								<p class="text-xl font-bold text-star tabular-nums">
+									⭐ {data.points[col.member.id] ?? 0}
+								</p>
+							{/if}
 						</div>
 						{#if col.allDone}
 							<span

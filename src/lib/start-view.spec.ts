@@ -234,3 +234,15 @@ describe('Startseite je Person', () => {
 		expect(parseStartTopics(['meal', 'meal', 'waste', '<script>'])).toEqual(['meal', 'waste']);
 	});
 });
+
+describe('Vorlage „Ab 10“ (P18)', () => {
+	it('gilt ab 10 Jahren ohne eigene Einstellung, ohne Familien-Glas', () => {
+		const big = { id: 'mia', role: 'child', birthday: '2016-01-01', startTopics: null };
+		expect(defaultPreset(big, '2026-12-29')).toBe('teen');
+		expect(defaultPreset({ ...big, birthday: '2017-01-01' }, '2026-12-29')).toBe('school');
+		const v = startView(big, '2026-12-29');
+		expect(v.topics.has('jar')).toBe(false);
+		expect(v.topics.has('school')).toBe(true);
+		expect(presetOf(START_PRESETS.teen.topics)).toBe('teen');
+	});
+});

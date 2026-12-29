@@ -3,6 +3,7 @@
  * Gesicht erkannt hat; nur dann gibt es (einmal, danach Pause) eine Begrüßung. So lässt sich
  * über den Endpunkt weder beliebiger Text vorlesen noch das ElevenLabs-Konto leerspielen.
  */
+import { hardDayActive, teaseAllowed } from '#lib/child-self.js';
 import type { Family, Member } from './db/schema.js';
 import { eventsForDays } from './calendar.js';
 import { balances, choreBoard } from './chores.js';
@@ -145,7 +146,8 @@ export async function greetingFacts(
 			: null,
 		openChores: open.slice(0, 5).map((c) => c.title.slice(0, 60)),
 		choresDone: mine.length > 0 && open.length === 0,
-		points: member.role === 'child' ? (points[member.id] ?? 0) : null,
+		// „Ab 10“: wer Punkte ausgeblendet hat, hört auch keine (P18)
+		points: member.role === 'child' && !member.hidePoints ? (points[member.id] ?? 0) : null,
 		weather: weather
 			? { temperature: weather.current.temperature, label: weather.current.label }
 			: null
@@ -170,11 +172,16 @@ export function quietNow(
 export async function writeGreeting(
 	family: Family,
 	member: Member,
-	now = new Date()
+	now = new Date(),
+	/** Gäste, Fremde oder Besuch vor dem Tablet: dann nie veräppeln (P18) */
+	opts: { outsiders?: boolean } = {}
 ): Promise<{ text: string; by: 'ai' | 'template'; tease: boolean }> {
 	const facts = await greetingFacts(family, member, now);
 	const recent = recentGreetings(member.id);
-	const tease = shouldTease(family.greetStyle, member.teaseOk, facts.birthdayToday);
+	const tease = teaseAllowed(shouldTease(family.greetStyle, member.teaseOk, facts.birthdayToday), {
+		hardDay: hardDayActive(member.hardDayUntil, now),
+		outsiders: !!opts.outsiders
+	});
 	const ai = await aiAccess(family);
 	if (ai) {
 		const raw = await aiText(

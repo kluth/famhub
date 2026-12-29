@@ -80,6 +80,10 @@ export type VoiceIntent =
 	/** Freie Wissensfrage („Warum ist der Himmel blau?“) – beantwortet die KI kindgerecht */
 	| { kind: 'ask'; question: string }
 	| { kind: 'joke' }
+	/** „Ich habe einen schweren Tag“ (P18): kein Necken heute, einfühlsame Antwort */
+	| { kind: 'hardDay' }
+	/** „Ich bin zu Hause“ (P18): Kind ist angekommen – stille Push an die Eltern */
+	| { kind: 'arrived' }
 	/** Putz-Modus: 60 Sekunden kein Tippen */
 	| { kind: 'clean' }
 	/** Gute-Nacht-Geschichte, optional mit Thema („über einen Drachen“) */
@@ -819,6 +823,37 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			return { ...result({ kind: 'whereis', memberId: who, word }), speakerId: null };
 		}
 	}
+	// „Ich habe einen schweren Tag“, „Heute war ein blöder Tag“, „Ich bin traurig“
+	if (
+		(has('tag') &&
+			has(
+				'schwerer',
+				'schweren',
+				'bloeder',
+				'bloeden',
+				'mieser',
+				'miesen',
+				'doofer',
+				'doofen',
+				'schlechter',
+				'schlechten'
+			)) ||
+		(has('ich') && has('traurig')) ||
+		(has('mir') &&
+			has('geht') &&
+			has('schlecht', 'mies', 'doof') &&
+			!has('bauch', 'kopf', 'fieber'))
+	)
+		return result({ kind: 'hardDay' });
+	// „Ich bin zu Hause“, „Bin wieder da“, „Ich bin daheim“
+	if (
+		w.length <= 6 &&
+		has('bin') &&
+		(has('daheim') ||
+			(has('zu', 'zuhause') && has('hause', 'zuhause')) ||
+			(has('wieder') && has('da')))
+	)
+		return result({ kind: 'arrived' });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
 	if (

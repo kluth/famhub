@@ -494,16 +494,21 @@ export class VoiceAssistant {
 	 * nicht mitten in einem Gespräch ist. Der Server liest nur Texte vor, die er selbst
 	 * geschickt hat, oder feste Ansagen.
 	 */
-	async announce(text: string): Promise<boolean> {
+	async announce(text: string, quiet = false): Promise<boolean> {
 		if (this.mode === 'recording' || ['thinking', 'speaking'].includes(this.status)) return false;
 		clearTimeout(this.closeTimer);
 		this.overlay = true;
 		this.transcript = '';
 		this.reply = text;
-		await this.speak(text);
+		// Leise (z. B. allein zu Hause): nur zeigen, länger stehen lassen
+		this.quiet = quiet;
+		if (!quiet) await this.speak(text);
 		if (this.stopped) return true;
 		this.backToListening();
-		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+		this.closeTimer = setTimeout(
+			() => (this.overlay = false),
+			quiet ? Math.min(20_000, CLOSE_AFTER_MS + text.length * 60) : CLOSE_AFTER_MS
+		);
 		return true;
 	}
 

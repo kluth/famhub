@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
+	import Heart from '@lucide/svelte/icons/heart';
 	import Bus from '@lucide/svelte/icons/bus';
 	import TreePalm from '@lucide/svelte/icons/tree-palm';
 	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
@@ -104,6 +105,13 @@
 		{
 			title: 'Familie',
 			links: [
+				{
+					href: '/app/ich',
+					label: 'Für mich',
+					icon: Heart,
+					hint: 'Schwerer Tag, Erkennung am Tablet, allein zu Hause, Punkte',
+					keys: 'ich selbst traurig kummer gesicht vergessen allein punkte ausblenden'
+				},
 				{
 					href: '/app/messages',
 					label: 'Sprachnachrichten',

@@ -21,7 +21,9 @@ export function publicMember(member: Member) {
 		birthday: member.birthday,
 		/** Startseite am Tablet (null: Vorlage nach Rolle und Alter) */
 		startTopics: member.startTopics,
-		hasPin: !!member.pinHash
+		hasPin: !!member.pinHash,
+		/** „Ab 10“: Punkte und Sterne für diese Person ausblenden (P18) */
+		hidePoints: member.hidePoints
 	};
 }
 

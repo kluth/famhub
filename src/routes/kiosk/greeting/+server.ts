@@ -3,7 +3,9 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { getFamilyMember } from '#lib/server/families.js';
-import { claimGreeting, quietNow, writeGreeting } from '#lib/server/greeting.js';
+import { claimGreeting, greetingFacts, quietNow, writeGreeting } from '#lib/server/greeting.js';
+import { aloneArrival, arrivedHome, outsidersAround } from '#lib/server/child-self.js';
+import { aloneGreeting } from '#lib/child-self.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { rememberSpoken } from '#lib/server/voice/speech.js';
 
@@ -28,7 +30,13 @@ export const POST: RequestHandler = async (event) => {
 	if (!memberId) return json({ say: null });
 	const member = await getFamilyMember(family.id, memberId);
 	if (!member) return json({ say: null });
-	const { text, by } = await writeGreeting(family, member, now);
+	if (await aloneArrival(family, member, now)) {
+		const say = aloneGreeting(await greetingFacts(family, member, now));
+		await arrivedHome(family, member, now);
+		return json({ say, by: 'template', quiet: true });
+	}
+	const outsiders = await outsidersAround(family, device, now);
+	const { text, by } = await writeGreeting(family, member, now, { outsiders });
 	rememberSpoken(device.id, text);
 	return json({ say: text, by });
 };

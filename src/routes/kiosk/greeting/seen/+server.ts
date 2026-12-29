@@ -4,7 +4,9 @@ import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
 import { disguised, recognize } from '#lib/server/biometrics.js';
 import { getFamilyMember } from '#lib/server/families.js';
-import { quietNow, takeTurn, writeGreeting } from '#lib/server/greeting.js';
+import { greetingFacts, quietNow, takeTurn, writeGreeting } from '#lib/server/greeting.js';
+import { aloneArrival, arrivedHome, outsidersAround } from '#lib/server/child-self.js';
+import { aloneGreeting } from '#lib/child-self.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { rememberSpoken } from '#lib/server/voice/speech.js';
 import { MAX_PROBES, parseVectors } from '#lib/biometrics.js';
@@ -41,7 +43,21 @@ export const POST: RequestHandler = async (event) => {
 	if (!takeTurn(family.id, member.id, now.getTime())) {
 		return json({ say: null, name: member.displayName });
 	}
-	const { text, by, tease } = await writeGreeting(family, member, now);
+	// Allein zu Hause (P18, vom Kind gewählt): leise Begrüßung mit Plan, stille Push an die Eltern
+	if (await aloneArrival(family, member, now)) {
+		const facts = await greetingFacts(family, member, now);
+		const say = aloneGreeting(facts);
+		await arrivedHome(family, member, now);
+		return json({
+			say,
+			name: member.displayName,
+			memberId: member.id,
+			by: 'template',
+			quiet: true
+		});
+	}
+	const outsiders = await outsidersAround(family, device, now);
+	const { text, by, tease } = await writeGreeting(family, member, now, { outsiders });
 	rememberSpoken(device.id, text);
 	return json({ say: text, name: member.displayName, memberId: member.id, by, tease });
 };

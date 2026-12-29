@@ -61,8 +61,8 @@
 	}
 
 	/** Von außen etwas ansagen lassen (Morgen-Ansage, Timer abgelaufen) */
-	export function announce(text: string) {
-		return voice.announce(text);
+	export function announce(text: string, quiet = false) {
+		return voice.announce(text, quiet);
 	}
 
 	// svelte-ignore state_referenced_locally

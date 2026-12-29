@@ -96,10 +96,32 @@ export const START_PRESETS = {
 			'details'
 		]
 	},
+	teen: {
+		label: 'Ab 10',
+		hint: 'Eigene Termine, Abmachungen, Schule und Wege – ohne Familien-Glas',
+		topics: [
+			'weather',
+			'events',
+			'chores',
+			'pickup',
+			'meal',
+			'special',
+			'turns',
+			'school',
+			'departures',
+			'health',
+			'family',
+			'board',
+			'details'
+		]
+	},
 	all: { label: 'Alles', hint: 'Wie die Familienansicht', topics: ALL }
 } satisfies Record<string, { label: string; hint: string; topics: StartTopic[] }>;
 
 export type StartPreset = keyof typeof START_PRESETS;
+
+/** Ab diesem Alter gilt ohne Einstellung „Ab 10“ (P18) */
+export const TEEN_MIN_AGE = 10;
 
 /** Bis zu diesem Alter gilt ohne Einstellung „Kleines Kind“ */
 export const SMALL_CHILD_MAX_AGE = 5;
@@ -122,6 +144,7 @@ export function defaultPreset(
 ): StartPreset {
 	if (member.role === 'parent') return 'all';
 	const age = ageOn(member.birthday, today);
+	if (age !== null && age >= TEEN_MIN_AGE) return 'teen';
 	return age !== null && age <= SMALL_CHILD_MAX_AGE ? 'small' : 'school';
 }
 

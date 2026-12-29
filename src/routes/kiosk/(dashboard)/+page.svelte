@@ -173,7 +173,9 @@
 	// Kinder sammeln Sterne, auch wenn es noch keine gibt
 	const welcomePoints = $derived(
 		welcomeMember
-			? (data.points[welcomeMember.id] ?? (welcomeMember.role === 'child' ? 0 : null))
+			? welcomeMember.hidePoints
+				? null
+				: (data.points[welcomeMember.id] ?? (welcomeMember.role === 'child' ? 0 : null))
 			: null
 	);
 	const welcomeNext = $derived(data.rewards.find((r) => r.cost > (welcomePoints ?? 0)) ?? null);

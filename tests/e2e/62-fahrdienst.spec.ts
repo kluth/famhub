@@ -63,7 +63,9 @@ test('Fahrgemeinschaft ohne Konto im Wochenplan', async () => {
 	await expect(mama.getByText('Wochenplan gespeichert.')).toBeVisible();
 	const rows = await sql<{ escort_id: string | null; driver: string | null; time: string }[]>`
 		select p.escort_id, p.driver, p.time from escort_plan p join members m on m.id = p.member_id
-		where m.display_name = 'Lina' and p.weekday = 1 and p.kind = 'bring'`;
+		join families f on f.id = m.family_id
+		where f.name = 'Familie Fahrdienst' and m.display_name = 'Lina'
+		and p.weekday = 1 and p.kind = 'bring'`;
 	expect(rows).toEqual([{ escort_id: null, driver: 'Familie Kaya', time: '07:40' }]);
 	await expect(
 		mama.getByTestId('escort-plan-Lina').getByLabel('Montag: Bringen', { exact: true })
@@ -115,7 +117,9 @@ test('Fahrgemeinschaft im Wechsel: jede zweite Woche fährt Familie Kaya', async
 	await expect(mama.getByText('Wochenplan gespeichert.')).toBeVisible();
 	const rows = await sql<{ escort_id: string | null; alt_driver: string | null }[]>`
 		select p.escort_id, p.alt_driver from escort_plan p join members m on m.id = p.member_id
-		where m.display_name = 'Lina' and p.weekday = 2 and p.kind = 'pick'`;
+		join families f on f.id = m.family_id
+		where f.name = 'Familie Fahrdienst' and m.display_name = 'Lina'
+		and p.weekday = 2 and p.kind = 'pick'`;
 	expect(rows).toHaveLength(1);
 	expect(rows[0].escort_id).not.toBeNull();
 	expect(rows[0].alt_driver).toBe('Familie Kaya');

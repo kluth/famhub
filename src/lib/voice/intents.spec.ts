@@ -651,3 +651,19 @@ describe('Wo ist Mama? (P16)', () => {
 		expect(parse('Wo ist mein Paket?').intent.kind).not.toBe('whereis');
 	});
 });
+
+describe('P18: Schwerer Tag und Ankommen', () => {
+	const kind = (text: string) => parse(text).intent;
+	it('erkennt einen schweren Tag', () => {
+		expect(kind('Ich habe einen schweren Tag')).toEqual({ kind: 'hardDay' });
+		expect(kind('Heute war ein blöder Tag')).toEqual({ kind: 'hardDay' });
+		expect(kind('Ich bin traurig')).toEqual({ kind: 'hardDay' });
+		expect(kind('Mir geht es heute so schlecht')).toEqual({ kind: 'hardDay' });
+	});
+
+	it('erkennt das Ankommen', () => {
+		expect(kind('Ich bin zu Hause')).toEqual({ kind: 'arrived' });
+		expect(kind('Bin wieder da')).toEqual({ kind: 'arrived' });
+		expect(kind('Ich bin daheim')).toEqual({ kind: 'arrived' });
+	});
+});

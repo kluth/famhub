@@ -456,6 +456,13 @@
       "when": 1798506365201,
       "tag": "0064_p16_fahrgemeinschaft",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798508007609,
+      "tag": "0065_p18_kinder_selbst",
+      "breakpoints": true
     }
   ]
 }

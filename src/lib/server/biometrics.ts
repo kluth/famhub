@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import { db } from './db';
-import { biometricSamples, recognitionLog, type Family } from './db/schema';
+import { biometricSamples, members, recognitionLog, type Family } from './db/schema';
 import {
 	MAX_SAMPLES,
 	DRIFT_DAYS,
@@ -148,7 +148,14 @@ export async function recognize(
 ): Promise<MatchResult> {
 	const limits = limitsFor(kind, levelOf(family, kind));
 	if (!limits) return { ok: false, reason: 'no-profiles', score: 0 };
-	const all = await profiles(family.id, kind);
+	// Wer die Erkennung selbst pausiert hat (P18), wird nicht erkannt und nicht begrüßt
+	const paused = (
+		await db
+			.select({ id: members.id })
+			.from(members)
+			.where(and(eq(members.familyId, family.id), eq(members.recognitionPaused, true)))
+	).map((r) => r.id);
+	const all = (await profiles(family.id, kind)).filter((p) => !paused.includes(p.memberId));
 	const result = identify(probes, all, limits, only);
 	const memberId = result.ok ? result.memberId : (result.candidate ?? null);
 	// Kamera-Dauerbetrieb: Fremde und leere Bilder nicht protokollieren

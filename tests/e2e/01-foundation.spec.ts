@@ -238,7 +238,7 @@ test('Familien sind voneinander abgeschottet', async ({ browser }) => {
 	await other.context().close();
 
 	await parent.goto('/app/members');
-	await expect(parent.getByText('Lena')).toBeVisible();
+	await expect(parent.getByText('Lena', { exact: true })).toBeVisible();
 	await expect(parent.getByText('Gehackt')).toHaveCount(0);
 });
 

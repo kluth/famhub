@@ -272,6 +272,14 @@ export const members = pgTable(
 		guestUntil: tstz('guest_until'),
 		/** Gast: Link für das eigene Handy (QR), Hash; gilt einmal */
 		guestTokenHash: text('guest_token_hash').unique(),
+		/** „Schwerer Tag“ (P18): bis dahin kein Necken, keine Vergleiche, einfühlsame Antworten */
+		hardDayUntil: tstz('hard_day_until'),
+		/** Die Person möchte am Tablet nicht erkannt und nicht begrüßt werden (selbst gewählt) */
+		recognitionPaused: boolean('recognition_paused').notNull().default(false),
+		/** Kind möchte „Allein zu Hause“: leise Begrüßung, stille Push an die Eltern */
+		aloneHome: boolean('alone_home').notNull().default(false),
+		/** „Ab 10“: Punkte und Sterne ausblenden, Abmachungen statt Aufgaben */
+		hidePoints: boolean('hide_points').notNull().default(false),
 		createdAt: createdAt()
 	},
 	(t) => [

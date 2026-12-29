@@ -114,8 +114,12 @@ export const load: LayoutServerLoad = async (event) => {
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
 		activeMemberId: stillActive && activeMember ? activeMember.id : null,
-		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat) */
-		points,
+		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat, nie wer sie ausblendet) */
+		points: Object.fromEntries(
+			Object.entries(points).filter(
+				([id]) => !familyMembers.some((m) => m.id === id && m.hidePoints)
+			)
+		),
 		/** Wer sich per Gesicht bzw. Stimme anmelden kann */
 		face: {
 			members: faceMembers,
