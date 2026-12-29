@@ -2,7 +2,9 @@ import { fail } from '@sveltejs/kit';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
-import { devices } from '#lib/server/db/schema.js';
+import { devices, families } from '#lib/server/db/schema.js';
+import { parseLocalUrl } from '#lib/local-url.js';
+import { forgetLocalOrigins } from '#lib/server/local-url.js';
 import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import { approvePairing } from '#lib/server/pairing.js';
 import { pairingLimiter } from '#lib/server/rate-limit.js';
@@ -30,6 +32,7 @@ export const load: PageServerLoad = async (event) => {
 	const health = await deviceOverview(family.id, family.timezone);
 	const people = await listFamilyMembers(family.id);
 	return {
+		localUrl: family.localUrl ?? '',
 		members: people.map((m) => ({ id: m.id, name: m.displayName })),
 		devices: rows.map((d) => {
 			const h = health.find((x) => x.id === d.id);
@@ -86,6 +89,22 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e, { code: raw(form, 'code'), name: raw(form, 'name') });
 		}
+	},
+
+	localUrl: async (event) => {
+		const { family } = requireParent(event);
+		const input = raw(await event.request.formData(), 'localUrl');
+		const localUrl = input.trim() ? parseLocalUrl(input) : null;
+		if (input.trim() && !localUrl)
+			return fail(400, {
+				error:
+					'Bitte eine Adresse im Heimnetz angeben, z. B. http://192.168.1.10:3000 oder http://famhub.local.',
+				localUrlInput: input
+			});
+		await db.update(families).set({ localUrl }).where(eq(families.id, family.id));
+		forgetLocalOrigins();
+		publish(family.id, 'devices');
+		return { localUrlSaved: localUrl ? 'Gespeichert.' : 'Ausweichadresse entfernt.' };
 	},
 
 	profile: async (event) => {

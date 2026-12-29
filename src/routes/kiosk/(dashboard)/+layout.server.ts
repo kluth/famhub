@@ -125,6 +125,8 @@ export const load: LayoutServerLoad = async (event) => {
 		/** Besuch oder Unbekannte im Raum: Privates ausblenden */
 		visitors: company?.mode !== 'party' && viewer.kind === 'kiosk' && !!viewer.strangers,
 		connections,
+		/** Lokale Ausweichadresse (P14) */
+		localUrl: family.localUrl,
 		family: publicFamily(family),
 		members: familyMembers.map(publicMember),
 		activeMemberId: stillActive && activeMember ? activeMember.id : null,

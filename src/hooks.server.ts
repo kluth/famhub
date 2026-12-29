@@ -1,4 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
+import { csrfForbidden } from '#lib/csrf.js';
+import { localOriginsFor } from '#lib/server/local-url.js';
 import { guestActive, mayOpen } from '#lib/roles.js';
 import { startCalendarSync } from '#lib/server/calendar-sync.js';
 import { startPush } from '#lib/server/push/index.js';
@@ -132,4 +134,29 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle: Handle = sequence(handleParaglide, handleAuth);
+/**
+ * CSRF-Schutz für Formulare (statt SvelteKits eigener Prüfung): eigener Ursprung oder die
+ * lokale Ausweichadresse der Familie, unter der die Anfrage gerade ankommt (P14).
+ */
+const handleCsrf: Handle = async ({ event, resolve }) => {
+	const { request, url } = event;
+	const origin = request.headers.get('origin');
+	const check = {
+		method: request.method,
+		contentType: request.headers.get('content-type'),
+		origin,
+		selfOrigin: url.origin
+	};
+	if (csrfForbidden({ ...check, extra: [] })) {
+		const extra = await localOriginsFor(request.headers.get('host'));
+		if (csrfForbidden({ ...check, extra })) {
+			const message = `Cross-site ${request.method} form submissions are forbidden`;
+			return request.headers.get('accept') === 'application/json'
+				? Response.json({ message }, { status: 403 })
+				: new Response(message, { status: 403 });
+		}
+	}
+	return resolve(event);
+};
+
+export const handle: Handle = sequence(handleCsrf, handleParaglide, handleAuth);

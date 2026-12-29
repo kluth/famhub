@@ -110,7 +110,9 @@
 		"src/lib/a11y.ts",
 		"src/lib/notify-budget.ts",
 		"src/lib/voice/dictionary.ts",
-		"src/lib/device-profile.ts"
+		"src/lib/device-profile.ts",
+		"src/lib/local-url.ts",
+		"src/lib/csrf.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

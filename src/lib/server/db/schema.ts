@@ -86,6 +86,8 @@ export const families = pgTable('families', {
 	voiceEnabled: boolean('voice_enabled').notNull().default(false),
 	/** Aktivierungswort, eines aus VOICE_WAKE_WORDS */
 	voiceWakeWord: text('voice_wake_word').notNull().default('hallo tablet'),
+	/** Lokale Ausweichadresse im Heimnetz (P14), z. B. http://192.168.1.10:3000 */
+	localUrl: text('local_url'),
 	/** Spracherkennung: server (Whisper-Dienst) oder elevenlabs */
 	voiceStt: text('voice_stt').notNull().default('server'),
 	/** Sprachausgabe: server (Piper im Whisper-Dienst), elevenlabs oder tablet */
@@ -387,6 +389,10 @@ export const devices = pgTable(
 		statusAt: tstz('status_at'),
 		/** Geräteprofil (P14): Raum, Bereiche, Personen, Nachtruhe, Kamera/Mikro – siehe #lib/device-profile */
 		profile: jsonb('profile'),
+		/** Ausweichadresse (P14): Anmeldung unter der lokalen Adresse und Ticket dorthin */
+		altTokenHash: text('alt_token_hash').unique(),
+		handoffHash: text('handoff_hash').unique(),
+		handoffExpiresAt: tstz('handoff_expires_at'),
 		revokedAt: tstz('revoked_at'),
 		createdAt: createdAt()
 	},

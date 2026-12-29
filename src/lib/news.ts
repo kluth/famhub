@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Ohne Internet weiter',
+		text: 'Fällt das Internet aus, läuft das Tablet über euer Heimnetz weiter und wechselt danach von selbst zurück. Die Adresse im Heimnetz tragt ihr unter „Tablets“ ein.',
+		href: '/app/devices'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Ein Profil für jedes Tablet',
 		text: 'Ein zweites Tablet im Kinderzimmer? Unter „Tablets“ legt ihr fest, welche Bereiche es zeigt, wer sich dort anmeldet und wann nachts Kamera und Mikro schlafen. Ein neues Gerät übernimmt mit „Ersetzt“ alles vom alten.',
 		href: '/app/devices'

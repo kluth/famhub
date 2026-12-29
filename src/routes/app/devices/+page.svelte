@@ -92,6 +92,44 @@
 	</section>
 {/if}
 
+{#if isParent}
+	<section class="space-y-3 card" aria-labelledby="local-heading" data-testid="local-url">
+		<h2 id="local-heading" class="text-lg font-bold">🏠 Wenn das Internet weg ist</h2>
+		<p class="text-muted">
+			Läuft FamHub bei euch zu Hause, erreichen die Tablets den Server auch ohne Internet über seine
+			Adresse im Heimnetz. Tragt sie hier ein: Antwortet die Hauptadresse eine Weile nicht, wechselt
+			das Tablet dorthin und kommt von selbst zurück, sobald das Internet wieder da ist.
+		</p>
+		{#if form && 'localUrlSaved' in form}
+			<p class="alert-success" role="status">{form.localUrlSaved}</p>
+		{/if}
+		<form
+			method="POST"
+			action="?/localUrl"
+			class="flex flex-wrap items-end gap-3"
+			{@attach enhanced(
+				() =>
+					async ({ update }) =>
+						update({ reset: false })
+			)}
+		>
+			<div class="min-w-64 grow">
+				<label class="label" for="localUrl">Adresse im Heimnetz</label>
+				<input
+					class="input"
+					id="localUrl"
+					name="localUrl"
+					placeholder="http://192.168.1.10:3000"
+					value={form && 'localUrlInput' in form ? form.localUrlInput : data.localUrl}
+					autocomplete="off"
+					spellcheck="false"
+				/>
+			</div>
+			<button class="btn-secondary" data-testid="local-url-save">Adresse speichern</button>
+		</form>
+	</section>
+{/if}
+
 <section class="card">
 	<h2 class="mb-2 text-lg font-semibold">Gekoppelte Geräte</h2>
 	{#if data.devices.length === 0}

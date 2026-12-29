@@ -1,6 +1,6 @@
 import { forget } from './voice/memory.js';
 import { guestActive, parentMayAct, type SignInVia } from '#lib/roles.js';
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import { db } from './db';
@@ -178,7 +178,8 @@ export async function validateDeviceToken(
 		.innerJoin(families, eq(devices.familyId, families.id))
 		.where(
 			and(
-				eq(devices.tokenHash, hashToken(token)),
+				// Auch der Schlüssel für die lokale Ausweichadresse (P14)
+				or(eq(devices.tokenHash, hashToken(token)), eq(devices.altTokenHash, hashToken(token))),
 				isNull(devices.revokedAt),
 				isNull(families.disabledAt)
 			)

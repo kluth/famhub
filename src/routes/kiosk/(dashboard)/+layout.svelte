@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { PRIMARY_CHECK_MS, shouldGoLocal } from '#lib/local-url.js';
 	import { NO_PROFILE, type A11yProfile } from '#lib/a11y.js';
 	import { tick } from 'svelte';
 	import Bus from '@lucide/svelte/icons/bus';
@@ -167,6 +168,22 @@
 	let freshAt = $state(Date.now());
 	/** Das Gerät selbst hat kein Netz (WLAN) – dann liegt es nicht am Server */
 	let deviceOffline = $state(false);
+	/** Lokale Ausweichadresse (P14): läuft das Tablet gerade im Heimnetz? Ticket dorthin */
+	let onLocal = $state(false);
+	let handoffUrl = $state<string | null>(null);
+	const HANDOFF_KEY = 'famhub.handoff';
+	const HANDOFF_REFRESH_MS = 12 * 60 * 60_000;
+	function readHandoff(): { url: string; at: number; local: string } | null {
+		try {
+			return JSON.parse(localStorage.getItem(HANDOFF_KEY) ?? 'null') as {
+				url: string;
+				at: number;
+				local: string;
+			} | null;
+		} catch {
+			return null;
+		}
+	}
 	let pinFor = $state<string | null>(null);
 	/** Anmelden per Bestätigung auf dem Handy */
 	let phoneFor = $state<string | null>(null);
@@ -406,6 +423,55 @@
 		}
 	});
 
+	// Ausweichadresse (P14): auf der Hauptadresse ein Ticket fürs Heimnetz bereithalten
+	$effect(() => {
+		const local = data.localUrl;
+		onLocal = !!local && location.origin === local;
+		if (!local || onLocal) {
+			handoffUrl = null;
+			return;
+		}
+		const stored = readHandoff();
+		if (stored && stored.local === local && Date.now() - stored.at < HANDOFF_REFRESH_MS) {
+			handoffUrl = stored.url;
+			return;
+		}
+		void fetch('/kiosk/handoff', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: '{}'
+		})
+			.then((r) => (r.ok ? (r.json() as Promise<{ url?: string }>) : null))
+			.then((j) => {
+				if (!j?.url) return;
+				handoffUrl = j.url;
+				localStorage.setItem(HANDOFF_KEY, JSON.stringify({ url: j.url, at: Date.now(), local }));
+			})
+			.catch(() => {});
+	});
+
+	// Im Heimnetz: zurück zur Hauptadresse, sobald sie wieder antwortet
+	$effect(() => {
+		if (!onLocal) return;
+		let stopped = false;
+		const check = async () => {
+			try {
+				const r = await fetch('/kiosk/handoff/primary');
+				const j = (await r.json()) as { ok?: boolean; url?: string };
+				if (j.ok && j.url && !stopped) location.href = j.url;
+			} catch {
+				// Weiter im Heimnetz
+			}
+		};
+		const first = setTimeout(() => void check(), 5_000);
+		const every = setInterval(() => void check(), PRIMARY_CHECK_MS);
+		return () => {
+			stopped = true;
+			clearTimeout(first);
+			clearInterval(every);
+		};
+	});
+
 	$effect(() => {
 		const tick = setInterval(() => {
 			now = new Date();
@@ -425,6 +491,18 @@
 				offlineSince = null;
 				freshAt = t;
 			} else offlineSince ??= t;
+			// Internet weg, WLAN da: im Heimnetz weitermachen (P14)
+			if (
+				handoffUrl &&
+				shouldGoLocal({
+					onLocal,
+					hasTicket: true,
+					deviceOffline,
+					offlineMs: offlineSince === null ? 0 : t - offlineSince
+				})
+			) {
+				location.href = handoffUrl;
+			}
 			dimmed = idle > NIGHT_DIM_AFTER_MS && night;
 			if (
 				saver &&
@@ -1062,6 +1140,20 @@
 									<span class="font-normal">
 										· Stand: {localTime(new Date(freshAt), data.family.timezone)}
 									</span>
+									{#if handoffUrl && !deviceOffline}
+										<a class="font-bold underline" href={handoffUrl} data-testid="kiosk-go-local">
+											Im Heimnetz weiter
+										</a>
+									{/if}
+								</span>
+							{/if}
+							{#if onLocal}
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-0.5 text-base"
+									title="Das Internet ist weg – das Tablet läuft über das Heimnetz und wechselt von selbst zurück."
+									data-testid="kiosk-local"
+								>
+									🏠 Heimnetz
 								</span>
 							{/if}
 							{#if party}
