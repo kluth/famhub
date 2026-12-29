@@ -723,3 +723,31 @@ describe('Fokus: Kinder-Selbstständig-Modus (P16)', () => {
 		expect(keys(input('12:00', { selfcare: null }))).not.toContain('selfcare');
 	});
 });
+
+describe('Haustiere auf der Startseite (P20c)', () => {
+	const pet = (late: boolean) => ({
+		petId: 'bello',
+		name: 'Bello',
+		icon: '🐕',
+		time: '17:30',
+		task: 'Gassi',
+		late
+	});
+	it('zeigt, was beim Tier gerade dran ist – ohne Person', () => {
+		const item = focusItems(input('17:20', { pets: [pet(false)] })).find((i) =>
+			i.key.startsWith('pet:')
+		);
+		expect(item).toMatchObject({
+			title: 'Bello: Gassi',
+			icon: '🐕',
+			tone: 'info',
+			memberIds: [],
+			href: '/kiosk/tiere'
+		});
+		const late = focusItems(input('18:10', { pets: [pet(true)] })).find((i) =>
+			i.key.startsWith('pet:')
+		);
+		expect(late).toMatchObject({ tone: 'warn', eyebrow: 'Noch nicht erledigt' });
+		expect(late!.score).toBeGreaterThan(item!.score);
+	});
+});

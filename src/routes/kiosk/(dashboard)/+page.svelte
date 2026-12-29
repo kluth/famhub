@@ -352,6 +352,7 @@
 		uv: data.uv,
 		alerts: data.alerts,
 		pollenSteps: data.pollenSteps,
+		pets: data.visitors ? [] : data.pets,
 		heatSteps: data.heatSteps,
 		pollen: data.pollen,
 		checkups: data.checkups,

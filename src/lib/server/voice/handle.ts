@@ -1,6 +1,7 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
 import { kidsQuietCheck, mediaAccounts } from '../little-ones.js';
 import { QUIET_REPLY, minutesWords } from '#lib/motivation/kids.js';
 import { createProposal, guessKind } from '../proposals.js';
@@ -191,7 +192,7 @@ function beliefsOf(ctx: Ctx): string | null {
 
 export async function voiceContext(family: Family, device: Device): Promise<Ctx> {
 	const today = todayFor(family);
-	const [members, board, lists, countdowns, activeMember, ai, turns, meds, cabinet] =
+	const [members, board, lists, countdowns, activeMember, ai, turns, meds, cabinet, petList] =
 		await Promise.all([
 			listFamilyMembers(family.id),
 			choreBoard(family.id, today),
@@ -203,7 +204,8 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 			aiAccess(family),
 			listTurns(family.id, today),
 			dosesToday(family).then((d) => d.medications),
-			listCabinet(family.id)
+			listCabinet(family.id),
+			listPetNames(family.id)
 		]);
 	return {
 		family,
@@ -226,6 +228,7 @@ export async function voiceContext(family: Family, device: Device): Promise<Ctx>
 			turns: turns.map((t) => ({ id: t.id, title: t.title })),
 			meds: [...new Set(meds.map((m) => m.name))].map((name) => ({ name })),
 			cabinet: cabinet.map((c) => ({ name: c.name })),
+			pets: petList,
 			wakeWord: family.voiceWakeWord
 		}
 	};
@@ -298,6 +301,8 @@ async function record(
 
 /** Das verstehen die Regeln sicher – dafür muss niemand Claude fragen */
 const PLAIN = new Set<VoiceIntent['kind']>([
+	'pet.done',
+	'pet.query',
 	'cabinet.query',
 	'back.school',
 	'hardDay',
@@ -1315,6 +1320,17 @@ async function runIntent(
 			return stockReply(ctx, intent, speaker ?? ctx.activeMember ?? null, reply);
 		case 'cabinet.query':
 			return reply(cabinetAnswer(await listCabinet(family.id), intent.query, today));
+		case 'pet.done':
+			return reply(
+				await petVoiceDone(
+					family,
+					intent.petId,
+					intent.task,
+					(speaker ?? ctx.activeMember)?.id ?? null
+				)
+			);
+		case 'pet.query':
+			return reply(await petVoiceStatus(family, intent.petId));
 		case 'back.school': {
 			const who =
 				ctx.members.find((m) => m.id === intent.memberId) ??

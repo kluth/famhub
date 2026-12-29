@@ -13,6 +13,7 @@ import {
 	setCaregiver,
 	sickDays,
 	stayHomeSuggestion,
+	vulnerableLines,
 	type ChildContactKind
 } from '#lib/server/sick.js';
 import { excuseText } from '#lib/absence.js';
@@ -152,6 +153,14 @@ async function sickHelp(
 				toDay: a.toDay,
 				caregiverId: a.caregiverId,
 				stayHome: await stayHomeSuggestion(family, a.memberId, from),
+				vulnerable: await vulnerableLines(
+					family,
+					nameOf(a.memberId),
+					from > a.fromDay ? from : a.fromDay,
+					Math.round(
+						(Date.parse(a.toDay) - Date.parse(from > a.fromDay ? from : a.fromDay)) / 86_400_000
+					) + 1
+				),
 				today: letter('today'),
 				excuse: letter('excuse'),
 				contacts: kidContacts.map((c) => ({

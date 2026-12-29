@@ -4,6 +4,8 @@
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Heart from '@lucide/svelte/icons/heart';
+	import HandHeart from '@lucide/svelte/icons/hand-heart';
+	import PawPrint from '@lucide/svelte/icons/paw-print';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import Handshake from '@lucide/svelte/icons/handshake';
 	import Bus from '@lucide/svelte/icons/bus';
@@ -237,6 +239,20 @@
 					icon: HeartPulse,
 					hint: 'Medikamente, Pollen, Vorsorge, Babysitter',
 					keys: 'arzt impfung u-untersuchung allergie notfall'
+				},
+				{
+					href: '/app/health/angehoerige',
+					label: 'Angehörige pflegen',
+					icon: HandHeart,
+					hint: 'Oma & Co.: Fahrdienst, Pflegekasse, Pflegetagebuch',
+					keys: 'oma opa pflege pflegegrad pflegekasse fahrdienst gefährdet'
+				},
+				{
+					href: '/app/tiere',
+					label: 'Haustiere',
+					icon: PawPrint,
+					hint: 'Füttern, Gassi, Impfungen, Tierarzt, Tiersitter',
+					keys: 'hund katze tier tierarzt gassi futter tiersitter'
 				},
 				{
 					href: '/app/deadlines',

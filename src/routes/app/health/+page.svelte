@@ -558,6 +558,17 @@
 	{/if}
 </section>
 
+<a href="/app/health/angehoerige" class="flex items-center gap-3 card">
+	<span class="text-2xl" aria-hidden="true">🤝</span>
+	<span class="grow">
+		<span class="block font-bold">Angehörige pflegen</span>
+		<span class="text-sm text-muted">
+			Oma & Co.: Fahrdienst, Pflegekasse, Pflegetagebuch, gefährdete Kontakte
+		</span>
+	</span>
+	<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+</a>
+
 <a href="/app/health/vorsorge" class="flex items-center gap-3 card">
 	<span class="text-2xl" aria-hidden="true">📅</span>
 	<span class="grow">

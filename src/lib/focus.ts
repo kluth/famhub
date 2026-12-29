@@ -99,6 +99,8 @@ export type FocusInput = {
 	} | null;
 	/** Amtliche Wetterwarnungen (DWD), schwerste zuerst */
 	alerts?: WeatherAlert[];
+	/** P20c: Haustiere – was gerade dran ist (Füttern, Gassi) */
+	pets?: { petId: string; name: string; icon: string; time: string; task: string; late: boolean }[];
 	/** P20: Schritte an Pollen- und Hitzetagen */
 	pollenSteps?: string[];
 	heatSteps?: string[];
@@ -650,6 +652,20 @@ function healthItems(input: FocusInput, nowMin: number): FocusItem[] {
 		me && id === me ? 'dich' : (input.members.find((m) => m.id === id)?.displayName ?? 'Jemand');
 	const names = (ids: string[]) =>
 		ids.map((id) => (me && id === me ? 'dich' : name(id))).join(', ');
+
+	for (const p of input.pets ?? []) {
+		out.push({
+			key: `pet:${p.petId}:${p.time}`,
+			score: p.late ? 62 : 48,
+			tone: p.late ? 'warn' : 'info',
+			icon: p.icon,
+			eyebrow: p.late ? 'Noch nicht erledigt' : 'Tiere',
+			title: `${p.name}: ${p.task}`,
+			detail: `um ${p.time} – antippen und abhaken`,
+			memberIds: [],
+			href: '/kiosk/tiere'
+		});
+	}
 
 	for (const d of input.doses ?? []) {
 		if (d.given || d.inMinutes > 30 || d.inMinutes < -120) continue;

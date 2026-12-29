@@ -659,6 +659,9 @@
 					{person(s.memberId)?.displayName} ·
 					{s.fromDay === s.toDay ? short(s.fromDay) : `${short(s.fromDay)} – ${short(s.toDay)}`}
 				</p>
+				{#each s.vulnerable as line (line)}
+					<p class="alert-warn text-sm" data-testid="vulnerable">⚠️ {line}</p>
+				{/each}
 				{#if s.stayHome}
 					<p class="text-sm" data-testid="stay-home">
 						<strong>Wer bleibt zu Hause?</strong> Vorschlag: {s.stayHome.pick.name}. {s.stayHome

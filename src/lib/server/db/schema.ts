@@ -2902,3 +2902,112 @@ export const appliances = pgTable(
 	},
 	(t) => [index('appliances_family_idx').on(t.familyId)]
 );
+
+/** Angehörige (P20c): wen die Familie pflegt oder wer bei Krankheit gefährdet ist (Oma, Uropa) */
+export const relatives = pgTable(
+	'relatives',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** Verknüpfte Person in FamHub (z. B. Oma als Gast) – für Medikamentenplan und Termine */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		phone: text('phone'),
+		/** Pflegegrad 0–5 */
+		careLevel: integer('care_level').notNull().default(0),
+		/** Wird von der Familie gepflegt: Fahrdienst, Fristen, Pflegetagebuch */
+		cared: boolean('cared').notNull().default(true),
+		/** Gefährdet: bei Krankheit in der Familie warnen */
+		vulnerable: boolean('vulnerable').notNull().default(true),
+		notes: text('notes'),
+		createdAt: createdAt()
+	},
+	(t) => [index('relatives_family_idx').on(t.familyId)]
+);
+
+/** Fahrdienst, Pflegekassen-Fristen und Pflegetagebuch je Angehörigem */
+export const careEntries = pgTable(
+	'care_entries',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		relativeId: uuid('relative_id')
+			.notNull()
+			.references(() => relatives.id, { onDelete: 'cascade' }),
+		/** ride, deadline, diary */
+		kind: text('kind').notNull(),
+		on: text('on').notNull(),
+		time: text('time'),
+		title: text('title').notNull(),
+		/** Fahrdienst: wer fährt */
+		driverId: uuid('driver_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Pflegetagebuch: Minuten */
+		minutes: integer('minutes'),
+		done: boolean('done').notNull().default(false),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('care_entries_relative_idx').on(t.relativeId)]
+);
+
+/** Haustiere (P20c): eigene Art in der Familie, werden nie angesprochen */
+export const pets = pgTable(
+	'pets',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		species: text('species').notNull(),
+		birthday: text('birthday'),
+		chip: text('chip'),
+		vetName: text('vet_name'),
+		vetPhone: text('vet_phone'),
+		/** Tagesablauf „07:30 Füttern“ je Eintrag */
+		routine: text('routine')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		/** Hinweise für den Tiersitter (Futter, Eigenheiten) */
+		notes: text('notes'),
+		createdAt: createdAt()
+	},
+	(t) => [index('pets_family_idx').on(t.familyId)]
+);
+
+/** Vorsorge je Tier: Impfung, Entwurmung, Tierarzt */
+export const petCare = pgTable(
+	'pet_care',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		petId: uuid('pet_id')
+			.notNull()
+			.references(() => pets.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		lastOn: text('last_on'),
+		months: integer('months'),
+		dueOn: text('due_on'),
+		createdAt: createdAt()
+	},
+	(t) => [index('pet_care_pet_idx').on(t.petId)]
+);
+
+/** Erledigt heute: Füttern, Gassi … (wer hat es gemacht) */
+export const petDone = pgTable(
+	'pet_done',
+	{
+		petId: uuid('pet_id')
+			.notNull()
+			.references(() => pets.id, { onDelete: 'cascade' }),
+		day: text('day').notNull(),
+		slot: text('slot').notNull(),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		at: timestamp('at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.petId, t.day, t.slot] })]
+);

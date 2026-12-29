@@ -1,3 +1,5 @@
+import { petsDue } from '#lib/server/pets.js';
+import { PET_SPECIES } from '#lib/pets.js';
 import { DEFAULT_HEAT_STEPS, DEFAULT_POLLEN_STEPS } from '#lib/health-year.js';
 import { daySleep } from '#lib/server/shifts.js';
 import { awayAdults } from '#lib/server/away.js';
@@ -135,12 +137,13 @@ export const load: PageServerLoad = async (event) => {
 		listParcels(family.id, kioskViewer(device, family))
 	]);
 	const sitter = babysitterActive(family.babysitterUntil);
-	const [meds, forecast, done, vacc, contacts] = await Promise.all([
+	const [meds, forecast, done, vacc, contacts, petList] = await Promise.all([
 		kioskDoses(family, device),
 		pollenForecast(family.pollenRegion),
 		listCheckups(family.id),
 		listVaccinations(family.id),
-		sitter ? listContacts(family.id) : Promise.resolve([])
+		sitter ? listContacts(family.id) : Promise.resolve([]),
+		petsDue(family)
 	]);
 	const pollen = forecast ? pollenDays(forecast, today) : null;
 	const [pollList, outingList, voice, memories, evening] = await Promise.all([
@@ -276,6 +279,14 @@ export const load: PageServerLoad = async (event) => {
 		alerts,
 		pollenSteps: family.pollenSteps.length ? family.pollenSteps : DEFAULT_POLLEN_STEPS,
 		heatSteps: family.heatSteps.length ? family.heatSteps : DEFAULT_HEAT_STEPS,
+		pets: petList.map((p) => ({
+			petId: p.petId,
+			name: p.name,
+			icon: PET_SPECIES[p.species].icon,
+			time: p.time,
+			task: p.task,
+			late: p.late
+		})),
 		pollen: pollen && {
 			people: people
 				.filter((p) => p.pollenAllergies.length)

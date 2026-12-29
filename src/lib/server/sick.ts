@@ -14,9 +14,11 @@ import { FormError, raw } from './validation.js';
 import { addDays } from '#lib/chores/schedule.js';
 import { ESCORT_KINDS, resolveEscort, shortDay } from '#lib/escort.js';
 import { localTime } from '#lib/time.js';
-import { memberViewer } from '#lib/calendar/filters.js';
+import { KIOSK_VIEWER, memberViewer } from '#lib/calendar/filters.js';
 import { holidayName } from '#lib/holidays.js';
 import { sickWeekdays, whoStaysHome, type StayHomeOption } from '#lib/absence.js';
+import { vulnerableWarnings } from '#lib/care.js';
+import { vulnerableRelatives } from './care.js';
 
 /** So weit im Voraus benachrichtigen (längere Krankheiten werden täglich neu eingetragen) */
 const CASCADE_DAYS = 7;
@@ -87,11 +89,14 @@ export async function sickCascade(
 			return `${e.title} (${day ? shortDay(day) : localTime(e.startAt, family.timezone)})`;
 		});
 	const escorts = [...perEscort.keys()].filter((id) => id !== actorId).map(nameOf);
+	// 3. Gefährdete Angehörige (ON-12): Oma, Uropa … mit Terminen in den Krankheitstagen
+	const warnings = await vulnerableLines(family, child.displayName, from, days.length);
 	const parts = [
 		missed.length ? `Fällt aus: ${missed.slice(0, 5).join(', ')}.` : null,
 		escorts.length
 			? `${escorts.join(' und ')} weiß Bescheid, dass Bringen/Abholen entfällt.`
 			: null,
+		...warnings,
 		'Krankmeldung, Kontakte und „Wer bleibt zu Hause?“ in der App.'
 	].filter(Boolean);
 	notify(
@@ -104,7 +109,22 @@ export async function sickCascade(
 			tag: `sick-${child.id}-${from}`
 		}
 	);
-	return { missed, escorts };
+	return { missed, escorts, warnings };
+}
+
+/** Gefährdete Angehörige und ihre Termine in den Krankheitstagen (höchstens eine Woche) */
+export async function vulnerableLines(
+	family: Pick<Family, 'id' | 'timezone'>,
+	childName: string,
+	from: string,
+	days: number
+) {
+	const persons = await vulnerableRelatives(family.id);
+	if (!persons.length) return [];
+	const events = await eventsForDays(family, from, Math.min(days, CASCADE_DAYS), KIOSK_VIEWER);
+	return vulnerableWarnings(childName, persons, events, (e) =>
+		e.allDay && e.startDate ? shortDay(e.startDate) : localTime(e.startAt, family.timezone)
+	);
 }
 
 // ── Kontakte je Kind ───────────────────────────────────────────────────────

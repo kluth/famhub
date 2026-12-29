@@ -920,3 +920,46 @@ describe('Hausapotheke und Schule nach Krankheit (P20)', () => {
 		expect(kind('Darf ich wieder in die Schule?')).toEqual({ kind: 'back.school', memberId: null });
 	});
 });
+
+describe('Haustiere per Sprache (P20c)', () => {
+	const pets = [
+		{ id: 'bello', name: 'Bello' },
+		{ id: 'mimi', name: 'Mimi' }
+	];
+	const kind = (text: string, extra: Partial<VoiceContext> = { pets }) =>
+		parseUtterance(text, { ...ctx, ...extra }).intent;
+	it('hakt Füttern und Gassi ab', () => {
+		expect(kind('Bello ist gefüttert')).toEqual({
+			kind: 'pet.done',
+			petId: 'bello',
+			task: 'Füttern'
+		});
+		expect(kind('Ich habe Mimi gefüttert')).toEqual({
+			kind: 'pet.done',
+			petId: 'mimi',
+			task: 'Füttern'
+		});
+		expect(kind('Ich war mit Bello Gassi')).toEqual({
+			kind: 'pet.done',
+			petId: 'bello',
+			task: 'Gassi'
+		});
+		expect(kind('Mimis Katzenklo ist sauber')).toEqual({
+			kind: 'pet.done',
+			petId: 'mimi',
+			task: 'Katzenklo'
+		});
+	});
+	it('fragt, ob es schon jemand gemacht hat', () => {
+		expect(kind('Hat jemand Bello gefüttert?')).toEqual({ kind: 'pet.query', petId: 'bello' });
+		expect(kind('Wurde Mimi schon gefüttert')).toEqual({ kind: 'pet.query', petId: 'mimi' });
+		expect(kind('War schon jemand mit Bello Gassi?')).toEqual({
+			kind: 'pet.query',
+			petId: 'bello'
+		});
+		expect(kind('Wurde der Hund schon gefüttert?')).toEqual({ kind: 'pet.query', petId: null });
+	});
+	it('ohne Tiere bleibt alles beim Alten', () => {
+		expect(kind('Bello ist gefüttert', {}).kind).not.toBe('pet.done');
+	});
+});

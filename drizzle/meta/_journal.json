@@ -526,6 +526,13 @@
       "when": 1798538511412,
       "tag": "0074_p20b_jahreslauf",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798539800607,
+      "tag": "0075_p20c_pflege_tiere",
+      "breakpoints": true
     }
   ]
 }

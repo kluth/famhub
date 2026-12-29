@@ -175,6 +175,8 @@ export type VoiceIntent =
 	| { kind: 'cabinet.query'; query: string }
 	/** P20: „Darf Ben wieder in die Schule?“ */
 	| { kind: 'back.school'; memberId: string | null }
+	| { kind: 'pet.done'; petId: string; task: string | null }
+	| { kind: 'pet.query'; petId: string | null }
 	/** P9: „Was ist noch übrig?“ */
 	| { kind: 'stock.query' }
 	/** P9: „Mehl wird knapp“ – Grundvorrat */
@@ -202,6 +204,8 @@ export type VoiceContext = {
 	meds?: { name: string }[];
 	/** Hausapotheke (Namen) */
 	cabinet?: { name: string }[];
+	/** Haustiere (P20c): nur Namen – Tiere werden nie angesprochen */
+	pets?: { id: string; name: string }[];
 	wakeWord?: string;
 };
 
@@ -927,6 +931,27 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			.replace(/^[\s:,-]*(dass\s+)?/i, '')
 			.trim();
 		if (text.length >= 3) return result({ kind: 'rule.add', text: text.slice(0, 300) });
+	}
+	// ── P20c: Haustiere – „Bello ist gefüttert“, „Hat jemand Bello gefüttert?“ ─
+	{
+		const PET_VERBS: [string[], string][] = [
+			[['gefuettert', 'fuettern', 'futter', 'gefressen'], 'Füttern'],
+			[['gassi', 'ausgefuehrt', 'rausgelassen', 'draussen', 'spazieren'], 'Gassi'],
+			[['katzenklo', 'klo', 'streu'], 'Katzenklo'],
+			[['wasser'], 'Wasser']
+		];
+		const verb = PET_VERBS.find(([words]) => words.some((x) => w.includes(x)));
+		const pet = (ctx.pets ?? []).find((p) => findName(all, p.name) >= 0);
+		const askPet =
+			has('hat', 'wurde', 'wer', 'schon', 'ist') &&
+			(has('schon', 'jemand', 'wer', 'wurde') || text.trim().endsWith('?'));
+		if (verb && pet && askPet && !has('ich', 'wir')) {
+			return result({ kind: 'pet.query', petId: pet.id });
+		}
+		if (verb && pet) return result({ kind: 'pet.done', petId: pet.id, task: verb[1] });
+		if (verb && (ctx.pets ?? []).length && askPet && has('tiere', 'tier', 'hund', 'katze')) {
+			return result({ kind: 'pet.query', petId: null });
+		}
 	}
 	// ── P20: Hausapotheke und „Darf … wieder in die Schule?“ ────────────────
 	if (

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Oma, Opa und Bello sind mit dabei',
+		text: 'Unter Gesundheit → „Angehörige pflegen“ plant ihr Fahrten zum Arzt („Ich fahre“), behaltet Fristen der Pflegekasse im Blick und führt ein Pflegetagebuch. Ist jemand gefährdet, warnt FamHub, wenn ein Kind krank ist. Neu unter Mehr → Haustiere: Tagesablauf zum Abhaken in der App, am Tablet und per Sprache („Bello ist gefüttert“), Vorsorge-Erinnerungen und ein Zettel für den Tiersitter.',
+		href: '/app/tiere'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Vorsorge für alle, Zecken, Pollen- und Hitzetage',
 		text: 'Unter Gesundheit → Vorsorge & Jahreslauf erinnert FamHub an Zahnarzt, Check-up und Grippe-Impfung – für Erwachsene genauso wie für Kinder. Nach einem Zeckenstich sagt es nach 7, 14 und 28 Tagen Bescheid. An Pollen- und Hitzetagen zeigt das Tablet eure Schritte, Heuschnupfen haltet ihr mit einem Tipp fest, und den Gesundheitsbogen für die Klassenfahrt gibt es per Klick. Medikamente lassen sich als „Diskret“ markieren: Das Tablet zeigt dann nur 🩺 und die Uhrzeit.',
 		href: '/app/health/vorsorge'
