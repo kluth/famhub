@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Festmenü mit Garplan',
+		text: 'Plant beim Fest die Gänge: FamHub warnt, wenn ein Gericht für jemanden am Tisch nicht passt, rechnet aus, wann was in den Ofen muss, und erinnert an Vorbestellungen beim Metzger oder Bäcker.',
+		href: '/app/feste'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Ohne Internet weiter',
 		text: 'Fällt das Internet aus, läuft das Tablet über euer Heimnetz weiter und wechselt danach von selbst zurück. Die Adresse im Heimnetz tragt ihr unter „Tablets“ ein.',
 		href: '/app/devices'

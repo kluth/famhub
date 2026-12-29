@@ -3,7 +3,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { createPushClient } from '../helpers/push-client';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 import postgres from 'postgres';
-import { MOCK_URL, TABLET, addChild, createFamily, kioskAt, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	gotoReady,
+	kioskAt,
+	newPage,
+	pairTablet
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -299,7 +308,7 @@ test('Elternbrief: Foto lesen lassen, prüfen, übernehmen', async () => {
 		}
 	});
 
-	await mama.goto('/app/letters');
+	await gotoReady(mama, '/app/letters');
 	await mama.getByTestId('letter-file').setInputFiles('tests/e2e/fixtures/foto-wald.jpg');
 	await expect(mama.getByTestId('letter-pages')).toHaveText('1 Seite bereit.');
 	await mama.getByRole('button', { name: 'Brief lesen' }).click();
@@ -336,7 +345,7 @@ test('Elternbrief: Foto lesen lassen, prüfen, übernehmen', async () => {
 	await mama.goto(`/app/calendar`);
 	await expect(mama.getByText('Zooausflug Klasse 2b')).toBeVisible();
 
-	await mama.goto('/app/letters');
+	await gotoReady(mama, '/app/letters');
 	await expect(mama.getByTestId('letter-scan')).toContainText('übernommen');
 
 	// Sondertage: früher Schluss → Abholen zur neuen Zeit, offen; Schließtag → frei
@@ -384,7 +393,7 @@ test('Elternbrief: Foto lesen lassen, prüfen, übernehmen', async () => {
 	} finally {
 		await db.end();
 	}
-	await mama.goto('/app/letters');
+	await gotoReady(mama, '/app/letters');
 
 	// Ein unlesbares Foto
 	await mama.request.post(`${MOCK_URL}/mock/anthropic`, {

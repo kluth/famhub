@@ -112,7 +112,8 @@
 		"src/lib/voice/dictionary.ts",
 		"src/lib/device-profile.ts",
 		"src/lib/local-url.ts",
-		"src/lib/csrf.ts"
+		"src/lib/csrf.ts",
+		"src/lib/feast.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

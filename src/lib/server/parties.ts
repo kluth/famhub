@@ -96,6 +96,9 @@ export async function saveParty(
 
 export async function deleteParty(familyId: string, id: string) {
 	if (!UUID.test(id)) return;
+	// Fristen der Vorbestellungen hängen nicht am Fest – vorher mitlöschen
+	const { dropPreOrderDeadlines } = await import('./feast.js');
+	await dropPreOrderDeadlines(familyId, id);
 	await db.delete(parties).where(and(eq(parties.id, id), eq(parties.familyId, familyId)));
 	publish(familyId, 'family');
 }

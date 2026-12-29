@@ -285,6 +285,14 @@
 	</details>
 </section>
 
+<a
+	class="btn-secondary w-full justify-center"
+	href="/app/feste/{party.id}/menue"
+	data-testid="party-menu"
+>
+	🍽️ Festmenü, Garplan &amp; Vorbestellungen
+</a>
+
 <section class="flex flex-wrap gap-2">
 	{#if !party.cleanedAt}
 		<p class="w-full text-sm text-muted">

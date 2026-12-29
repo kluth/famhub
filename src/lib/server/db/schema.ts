@@ -3373,6 +3373,62 @@ export const partyGuests = pgTable(
 	]
 );
 
+/** Festmenü (DZ-09/DZ-10): ein Gang mit Gericht, Allergenen und Garzeiten */
+export const partyCourses = pgTable(
+	'party_courses',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		partyId: uuid('party_id')
+			.notNull()
+			.references(() => parties.id, { onDelete: 'cascade' }),
+		position: integer('position').notNull().default(0),
+		course: text('course').notNull(),
+		dish: text('dish').notNull().default(''),
+		contains: text('contains')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		readyAt: text('ready_at'),
+		cookMinutes: integer('cook_minutes'),
+		ovenMinutes: integer('oven_minutes'),
+		ovenTemp: integer('oven_temp'),
+		createdAt: createdAt()
+	},
+	(t) => [index('party_courses_party_idx').on(t.partyId)]
+);
+
+/** Vorbestellung beim Metzger, Bäcker, Baumverkauf (DZ-12) – Fristen über den Fristenwächter */
+export const preOrders = pgTable(
+	'pre_orders',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		partyId: uuid('party_id')
+			.notNull()
+			.references(() => parties.id, { onDelete: 'cascade' }),
+		shop: text('shop').notNull(),
+		items: text('items').notNull(),
+		/** Bestellen bis YYYY-MM-DD */
+		orderBy: text('order_by'),
+		/** Abholen am YYYY-MM-DD, Fenster HH:MM–HH:MM */
+		pickupDay: text('pickup_day'),
+		pickupFrom: text('pickup_from'),
+		pickupTo: text('pickup_to'),
+		pickupMemberId: uuid('pickup_member_id').references(() => members.id, {
+			onDelete: 'set null'
+		}),
+		orderedAt: tstz('ordered_at'),
+		pickedUpAt: tstz('picked_up_at'),
+		orderDeadlineId: uuid('order_deadline_id').references(() => deadlines.id, {
+			onDelete: 'set null'
+		}),
+		pickupDeadlineId: uuid('pickup_deadline_id').references(() => deadlines.id, {
+			onDelete: 'set null'
+		}),
+		createdAt: createdAt()
+	},
+	(t) => [index('pre_orders_party_idx').on(t.partyId)]
+);
+
 /** Lern-Übungen (P13): Lernwörter oder Einmaleins-Reihen je Kind */
 export const drillSets = pgTable(
 	'drill_sets',
