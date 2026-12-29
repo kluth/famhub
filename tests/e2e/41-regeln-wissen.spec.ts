@@ -181,9 +181,10 @@ test('Familienwissen: die freie Frage bekommt die Daten mit Quelle – nach Rech
 	await enterPin(tablet, '2468');
 	await tablet.request.post(`${MOCK_URL}/mock/anthropic`, { data: ASK });
 	await tablet.request.post(`${MOCK_URL}/mock/anthropic`, {
-		data: { text: 'Laut Medikamentenplan zuletzt heute.' }
+		data: { text: 'Bei Fieber, laut Medikamentenplan.' }
 	});
-	await say('Wann hatte Lina zuletzt Fiebersaft?');
+	// „Wann hatte … zuletzt?“ beantwortet das Tablet selbst (dose.last) – hier eine freie Frage
+	await say('Wofür ist Linas Fiebersaft?');
 	prompt = (await asked()).at(-1)!.prompt;
 	expect(prompt).toMatch(/Lina: Fiebersaft 5 ml bei Bedarf, zuletzt gegeben /);
 	expect(prompt).toContain(`Wer fragt: ${PAPA.name} (erwachsen)`);
