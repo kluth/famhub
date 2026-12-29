@@ -23,6 +23,7 @@ import { adventDay, beliefNote, giftsMissingText, huntAnswerMatches } from '#lib
 import { activeHunt, huntTurn, latestWichtel, listGifts, openAdventDoor } from '../surprises.js';
 import { runningTimers, startTimer, stopTimers } from '../timers.js';
 import { matchTimers, timerQueryText } from '#lib/timers.js';
+import { approveCook, cookAmount, endCook, getCook, moveCook } from '#lib/server/cooking.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
@@ -316,6 +317,10 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'course.query',
 	'timer.query',
 	'timer.stop',
+	'cook.step',
+	'cook.amount',
+	'cook.approve',
+	'cook.end',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -523,6 +528,14 @@ export async function handleTranscript(
 
 	let intent = parsed.intent;
 	let speaker = nameOf(ctx, parsed.speakerId);
+	// Beim Kochen heißt „zurück“ allein: einen Schritt zurück (sonst Rückgängig)
+	if (
+		intent.kind === 'undo' &&
+		/^zur(ü|ue)ck\W*$/i.test(transcript.trim()) &&
+		(await getCook(ctx.deviceId))
+	) {
+		intent = { kind: 'cook.step', delta: -1 };
+	}
 
 	// Schatzsuche: falsches Wort – Hinweis nochmal, weiter zuhören
 	if (pending?.need === 'hunt' && intent.kind === 'unknown') {
@@ -658,6 +671,21 @@ async function runIntent(
 			const timer = await startTimer(family.id, ctx.deviceId, intent.seconds, intent.label);
 			return reply(`Okay! ${what}. Los geht's!`, { timer });
 		}
+		case 'cook.step':
+			return reply(await moveCook(family.id, ctx.deviceId, intent.delta));
+		case 'cook.amount':
+			return reply(await cookAmount(ctx.deviceId, intent.item));
+		case 'cook.approve':
+			return reply(
+				await approveCook(
+					family.id,
+					ctx.deviceId,
+					speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null
+				)
+			);
+		case 'cook.end':
+			await endCook(family.id, ctx.deviceId);
+			return reply('Kochen beendet. Guten Appetit!');
 		case 'timer.query': {
 			const timers = await runningTimers(ctx.deviceId);
 			return reply(timerQueryText(timers, intent.label, Date.now()));

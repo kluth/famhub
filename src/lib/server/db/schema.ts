@@ -3160,3 +3160,23 @@ export const childSizes = pgTable(
 	},
 	(t) => [index('child_sizes_member_idx').on(t.memberId, t.kind)]
 );
+
+/** Kochassistent (P10): welches Rezept ein Tablet gerade Schritt für Schritt zeigt */
+export const cookSessions = pgTable('cook_sessions', {
+	deviceId: uuid('device_id')
+		.primaryKey()
+		.references(() => devices.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	dishId: uuid('dish_id')
+		.notNull()
+		.references(() => dishes.id, { onDelete: 'cascade' }),
+	step: integer('step').notNull().default(0),
+	portions: integer('portions').notNull(),
+	/** Kinder-Kochmodus: Ofen, Messer, heißer Herd nur mit Erwachsenem */
+	kids: boolean('kids').notNull().default(false),
+	/** Schritte, bei denen ein Erwachsener „Ich helfe“ gesagt hat */
+	approved: integer('approved').array().notNull().default([]),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});

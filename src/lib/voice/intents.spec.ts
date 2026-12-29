@@ -1115,3 +1115,22 @@ describe('Mehrere Timer per Sprache (P10)', () => {
 		expect(intent('Mach das Licht aus').kind).not.toBe('timer.stop');
 	});
 });
+
+describe('Kochassistent per Sprache (P10)', () => {
+	const intent = (t: string) => parseUtterance(t, ctx).intent;
+	it('blättert, fragt Mengen und gibt frei', () => {
+		expect(intent('Weiter')).toEqual({ kind: 'cook.step', delta: 1 });
+		expect(intent('Nächster Schritt')).toEqual({ kind: 'cook.step', delta: 1 });
+		expect(intent('Okay, weiter.')).toEqual({ kind: 'cook.step', delta: 1 });
+		expect(intent('Einen Schritt zurück')).toEqual({ kind: 'cook.step', delta: -1 });
+		// „Zurück“ allein ist Rückgängig – beim Kochen macht der Server daraus den Schritt zurück
+		expect(intent('Zurück')).toEqual({ kind: 'undo' });
+		expect(intent('Lies den Schritt nochmal')).toEqual({ kind: 'cook.step', delta: 0 });
+		expect(intent('Wie viel Mehl?')).toEqual({ kind: 'cook.amount', item: 'Mehl' });
+		expect(intent('Wie viele Eier brauche ich?')).toEqual({ kind: 'cook.amount', item: 'Eier' });
+		expect(intent('Ich bin Mama, ich helfe')).toEqual({ kind: 'cook.approve' });
+		expect(intent('Kochen beenden')).toEqual({ kind: 'cook.end' });
+		expect(intent('Wie viel Uhr ist es?').kind).not.toBe('cook.amount');
+		expect(intent('Zurück zur Startseite').kind).not.toBe('cook.step');
+	});
+});

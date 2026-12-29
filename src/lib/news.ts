@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Kochassistent am Tablet',
+		text: 'Rezept öffnen, „Kochen“ tippen – dann Schritt für Schritt per Sprache: „weiter“, „Wie viel Mehl?“, Timer je Schritt. Im Kinder-Kochmodus geben Erwachsene Ofen- und Messer-Schritte frei.',
+		href: '/app/meals'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Mehrere Küchen-Timer',
 		text: 'Kuchen und Nudeln zugleich: Das Tablet führt jetzt mehrere benannte Timer bis 4 Stunden. „Wie lange noch Kuchen?“ sagt die Restzeit, „Stopp den Kuchen-Timer“ beendet ihn.',
 		href: '/app'

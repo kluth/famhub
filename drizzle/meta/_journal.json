@@ -568,6 +568,13 @@
       "when": 1798545647442,
       "tag": "0080_p21c_ueben_groessen",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798547374833,
+      "tag": "0081_p10_kochassistent",
+      "breakpoints": true
     }
   ]
 }

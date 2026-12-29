@@ -66,6 +66,10 @@ export type VoiceIntent =
 	| { kind: 'undo' }
 	| { kind: 'thanks' }
 	| { kind: 'repeat' }
+	| { kind: 'cook.step'; delta: number }
+	| { kind: 'cook.amount'; item: string }
+	| { kind: 'cook.approve' }
+	| { kind: 'cook.end' }
 	| { kind: 'greet' }
 	| { kind: 'navigate'; page: KioskPage }
 	| { kind: 'time' }
@@ -877,6 +881,37 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'cancel' });
 	if (/^(danke|dankeschoen|danke schoen|vielen dank|super danke|toll danke)$/.test(s))
 		return result({ kind: 'thanks' });
+	// ── P10 Kochassistent: „weiter“, „zurück“, „Schritt nochmal“, „Ich helfe“ ─
+	if (
+		/^((okay|ok|und|dann|gut|fertig) )?(weiter|weiter bitte|naechster|naechster schritt|naechsten schritt|der naechste schritt)$/.test(
+			s
+		) ||
+		(has('schritt') && has('weiter', 'naechste', 'naechster', 'naechsten'))
+	)
+		return result({ kind: 'cook.step', delta: 1 });
+	if (
+		/^(zurueck|einen schritt zurueck|schritt zurueck|vorheriger schritt|der vorherige schritt)$/.test(
+			s
+		)
+	)
+		return result({ kind: 'cook.step', delta: -1 });
+	if (
+		has('schritt') &&
+		has('nochmal', 'noch', 'wiederholen', 'wiederhol', 'welcher', 'vorlesen', 'lies')
+	)
+		return result({ kind: 'cook.step', delta: 0 });
+	if (
+		/(^| )(ich helfe( dir| euch)?|ich helf( dir)?|hilft( dir)?|ich pass(e)? auf|erwachsener ist da)$/.test(
+			s
+		)
+	)
+		return result({ kind: 'cook.approve' });
+	if (
+		/^(kochen beenden|kochmodus (aus|beenden)|koch modus (aus|beenden)|fertig mit kochen|kochen ist fertig)$/.test(
+			s
+		)
+	)
+		return result({ kind: 'cook.end' });
 	if (
 		/^(wie bitte|was|hae|nochmal|noch mal|noch einmal)$/.test(s) ||
 		/(was hast du (gerade )?gesagt|sag (das )?(bitte )?(noch ?mal|noch einmal)|wiederhol)/.test(s)
@@ -1397,6 +1432,28 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 	if (timer) return result({ kind: 'timer', ...timer });
 	const timerAsk = parseTimerAsk(all);
 	if (timerAsk) return result(timerAsk);
+	// „Wie viel Mehl?“, „Wie viele Eier brauche ich?“ – nur beim Kochen sinnvoll
+	const amount = s.match(
+		/^wie ?viele? ([a-z]+(?: [a-z]+)??)(?: (?:brauche ich|brauchen wir|kommt rein|kommen rein|nehme ich|nehmen wir|muss rein|muessen rein|noch|denn))?$/
+	);
+	if (
+		amount &&
+		!/^(uhr|punkte|geld|zeit|medienzeit|grad|tage|stunden|minuten|euro|leute|kinder)\b/.test(
+			amount[1]
+		)
+	)
+		return result({
+			kind: 'cook.amount',
+			item: all
+				.slice(2)
+				.map((t) => t.raw)
+				.join(' ')
+				.replace(
+					/ (brauche ich|brauchen wir|kommt rein|kommen rein|nehme ich|nehmen wir|muss rein|müssen rein|noch|denn)$/i,
+					''
+				)
+				.slice(0, 40)
+		});
 
 	// „Ben ist heute krank“, „Lina hat morgen frei“, „Ben ist wieder gesund“ (keine Fragen)
 	// Nur mit Person („Ben“, „ich“, „wir“) oder Kita/Schule – „Noch drei Tage bis zum Urlaub“
