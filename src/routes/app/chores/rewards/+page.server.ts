@@ -13,6 +13,7 @@ import {
 	listRedemptions,
 	listRewards,
 	parseRewardForm,
+	saveFairness,
 	updateReward
 } from '#lib/server/chores.js';
 import { formFail, raw } from '#lib/server/validation.js';
@@ -50,6 +51,14 @@ export const load: PageServerLoad = async (event) => {
 		redemptions: redemptionList,
 		points,
 		history,
+		// Fairness (P12): nur für Eltern
+		fairness:
+			member.role === 'parent'
+				? Object.fromEntries(
+						familyMembers.map((m) => [m.id, { factor: m.pointsFactor, goal: m.weekGoal }])
+					)
+				: null,
+		pointsPrivate: family.pointsPrivate,
 		jar,
 		jars: jars.map((j) => ({
 			...j,
@@ -88,6 +97,7 @@ export const actions: Actions = {
 	cancel: parentAction(({ family, member }, form) =>
 		cancelRedemption(family.id, raw(form, 'id'), member)
 	),
+	fairness: parentAction(({ family }, form) => saveFairness(family.id, form)),
 	adjust: parentAction(({ family, member }, form) =>
 		adjustPoints(
 			family.id,

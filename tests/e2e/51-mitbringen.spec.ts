@@ -136,7 +136,8 @@ test('Abends: Tasche für morgen am Tablet und einmal als Mitteilung', async () 
 	await sql`update members set bedtime = ${berlinClock(20)} where id = ${ids.Ben}`;
 	await sql`insert into evening_plans (member_id, family_id, steps, lead_minutes)
 		values (${ids.Ben}, ${familyId}, ${sql.json([{ id: 'z', icon: '🪥', label: 'Zähne putzen' }])}, 45)`;
-	await tablet.goto('/kiosk');
+	// Morgens hat der Morgen-Fahrplan Vorrang – den Abend über den Schnellzugriff öffnen
+	await tablet.goto('/kiosk?show=evening');
 	const pack = tablet.getByTestId('evening-Ben').getByTestId('evening-pack');
 	await expect(pack).toContainText('Morgen los um 09:15');
 	await expect(pack).toContainText('Turnbeutel');

@@ -13,7 +13,7 @@ export const load: PageServerLoad = async (event) => {
 		choreBoard(family.id, todayFor(family)),
 		balances(family.id)
 	]);
-	return { board, points };
+	return { board, points, pointsPrivate: family.pointsPrivate };
 };
 
 export const actions: Actions = {
@@ -26,11 +26,13 @@ export const actions: Actions = {
 				choreId: raw(form, 'choreId'),
 				actor: member,
 				forMemberId: raw(form, 'forMemberId') || null,
-				date: todayFor(family)
+				date: todayFor(family),
+				photo: form.get('photo')
 			});
 			await setKioskMember(device.id, member.id);
 			return {
 				completed: result.points,
+				pending: result.pending,
 				memberId: result.memberId,
 				bloomed: result.bloomed,
 				jarFull: result.jarFull

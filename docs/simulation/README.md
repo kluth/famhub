@@ -192,6 +192,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 ### P12 · Kinder: Motivation, Fairness, Mitbestimmung ★★★
 
+_Stand:_ Nachweis-Stufen, Teilpunkte, Belohnungs-Grenzen, Gutscheine in der Übergabe und Fairness (Faktor, Wochenziel, private Punkte) sind umgesetzt (SPEC 83).
+
 - **Nachweis-Stufen** je Aufgabe (keine / Foto vorher-nachher / Eltern-Daumen), Stichproben, Teilpunkte mit Begründung (W4-03).
 - **Belohnungs-Grenzen** je Tag/Woche, Zeitfenster, Sperrzeiten vor dem Schlafen, Gutscheine im Babysitter-Modus sichtbar (W4-05, W2-27).
 - **Fairness**: Altersfaktor oder persönliche Wochenziele; Punkte nur für die erkannte Person zeigen (W4-08, W3-29).

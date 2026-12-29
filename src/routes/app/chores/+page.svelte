@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Camera from '@lucide/svelte/icons/camera';
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Gift from '@lucide/svelte/icons/gift';
@@ -12,6 +13,7 @@
 	import PlantPot from '#lib/components/PlantPot.svelte';
 	import { STAGE_LABELS } from '#lib/motivation/garden.js';
 	import { describeAssignment, describeTiming } from '#lib/chores/schedule.js';
+	import { goalProgress } from '#lib/motivation/fairness.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -55,6 +57,10 @@
 		return ids.map(memberOf).filter((m) => m !== null);
 	}
 
+	function proofOf(choreId: string) {
+		return data.board.find((c) => c.id === choreId)?.proof ?? 'none';
+	}
+
 	/** Wer darf bei „wer zuerst kommt“ abhaken? */
 	function eligible(choreId: string) {
 		const chore = data.chores.find((c) => c.id === choreId);
@@ -84,6 +90,9 @@
 				<span class="font-bold text-star tabular-nums" data-testid="points-{m.displayName}">
 					⭐ {data.points[m.id] ?? 0}
 				</span>
+				{#if goalProgress(data.week[m.id] ?? 0, data.goals[m.id] ?? null)}
+					{@render goalBar(m.id)}
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -139,8 +148,194 @@
 	{/if}
 </section>
 
+{#if isParent && data.review.length}
+	<section class="space-y-3 card" id="review" aria-labelledby="review-heading">
+		<h2 id="review-heading" class="eyebrow">Zum Nachsehen</h2>
+		<ul class="divide-y divide-line">
+			{#each data.review as r (r.id)}
+				<li class="space-y-2 py-3" data-testid="review-item">
+					<div class="flex flex-wrap items-center gap-3">
+						<span class="text-2xl" aria-hidden="true">{r.icon}</span>
+						<div class="min-w-0 grow">
+							<p class="font-semibold">
+								{r.title} · {memberOf(r.memberId)?.displayName ?? '?'}
+							</p>
+							<p class="text-sm text-muted">
+								{shortDate(r.doneOn)} ·
+								{#if r.status === 'pending'}
+									wartet, ⭐ {r.points}
+								{:else if r.fullPoints !== null && r.points < r.fullPoints}
+									⭐ {r.points} von {r.fullPoints}{r.reviewNote ? ` – ${r.reviewNote}` : ''}
+								{:else}
+									⭐ {r.points} gutgeschrieben
+								{/if}
+							</p>
+						</div>
+						{#if r.hasBefore}
+							<a href="/app/chores/foto/{r.id}?vorher" target="_blank" rel="noopener">
+								<img
+									src="/app/chores/foto/{r.id}?vorher"
+									alt="Vorher: {r.title}"
+									class="size-16 rounded-control object-cover"
+									loading="lazy"
+								/>
+							</a>
+						{/if}
+						{#if r.hasPhoto}
+							<a href="/app/chores/foto/{r.id}" target="_blank" rel="noopener">
+								<img
+									src="/app/chores/foto/{r.id}"
+									alt="Nachweis: {r.title}"
+									class="size-16 rounded-control object-cover"
+									loading="lazy"
+								/>
+							</a>
+						{/if}
+					</div>
+					{#if r.status === 'pending' || !r.reviewedBy}
+						<div class="flex flex-wrap items-start gap-2">
+							{#if r.status === 'pending'}
+								<form method="POST" action="?/review" {@attach enhanced()}>
+									<input type="hidden" name="id" value={r.id} />
+									<input type="hidden" name="verdict" value="ok" />
+									<button class="btn-primary">👍 Passt</button>
+								</form>
+							{/if}
+							<details class="rounded-control border border-line px-3 py-2">
+								<summary class="cursor-pointer text-sm font-semibold">Teilpunkte</summary>
+								<form
+									method="POST"
+									action="?/review"
+									class="mt-2 flex flex-wrap items-end gap-2"
+									{@attach enhanced()}
+								>
+									<input type="hidden" name="id" value={r.id} />
+									<input type="hidden" name="verdict" value="partial" />
+									<label class="block w-24">
+										<span class="label">Punkte</span>
+										<input
+											class="input"
+											type="number"
+											name="points"
+											min="0"
+											max={r.fullPoints ?? r.points}
+											value={Math.floor((r.fullPoints ?? r.points) / 2)}
+										/>
+									</label>
+									<label class="block grow">
+										<span class="label">Warum?</span>
+										<input
+											class="input"
+											name="note"
+											maxlength="120"
+											required
+											placeholder="z. B. Wäsche liegt noch auf dem Boden"
+										/>
+									</label>
+									<button class="btn-secondary">Geben</button>
+								</form>
+							</details>
+							<details class="rounded-control border border-line px-3 py-2">
+								<summary class="cursor-pointer text-sm font-semibold">Noch einmal</summary>
+								<form
+									method="POST"
+									action="?/review"
+									class="mt-2 flex flex-wrap items-end gap-2"
+									{@attach enhanced()}
+								>
+									<input type="hidden" name="id" value={r.id} />
+									<input type="hidden" name="verdict" value="redo" />
+									<label class="block grow">
+										<span class="label">Was fehlt noch?</span>
+										<input class="input" name="note" maxlength="120" required />
+									</label>
+									<button class="btn-secondary">Zurückgeben</button>
+								</form>
+							</details>
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#snippet goalBar(id: string)}
+	{@render goalInner(goalProgress(data.week[id] ?? 0, data.goals[id] ?? null))}
+{/snippet}
+
+{#snippet goalInner(g: ReturnType<typeof goalProgress>)}
+	{#if g}
+		<span
+			class="flex items-center gap-1.5 text-xs text-muted"
+			data-testid="week-goal"
+			title="Wochenziel"
+		>
+			<span
+				class="block h-1.5 w-16 overflow-hidden rounded-full bg-raised"
+				role="progressbar"
+				aria-label="Wochenziel"
+				aria-valuemin={0}
+				aria-valuemax={100}
+				aria-valuenow={g.percent}
+			>
+				<span class="block h-full bg-star" style="width: {g.percent}%"></span>
+			</span>
+			{g.reached ? 'Ziel erreicht 🎉' : `noch ${g.left}`}
+		</span>
+	{/if}
+{/snippet}
+
 {#snippet doButton(choreId: string, m: ReturnType<typeof memberOf>)}
-	{#if m}
+	{#if m && proofOf(choreId) === 'photo' && !isParent}
+		<form
+			method="POST"
+			action="?/complete"
+			enctype="multipart/form-data"
+			{@attach enhanced()}
+			data-testid="photo-complete"
+		>
+			<input type="hidden" name="choreId" value={choreId} />
+			<input type="hidden" name="forMemberId" value={m.id} />
+			<label
+				class="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong py-1 pr-2.5 pl-1 text-sm focus-within-ring hover:border-accent hover:bg-accent-soft"
+			>
+				<Avatar member={m} size="sm" />
+				<Camera class="size-5 text-subtle" aria-hidden="true" />
+				<span class="sr-only">Foto vom Ergebnis machen und abhaken ({m.displayName})</span>
+				<input
+					type="file"
+					name="photo"
+					accept="image/*"
+					capture="environment"
+					class="sr-only"
+					onchange={(e) => e.currentTarget.form?.requestSubmit()}
+				/>
+			</label>
+		</form>
+		<details class="self-center text-sm">
+			<summary class="cursor-pointer text-muted">Vorher/Nachher</summary>
+			<form
+				method="POST"
+				action="?/complete"
+				enctype="multipart/form-data"
+				class="mt-2 space-y-2"
+				{@attach enhanced()}
+			>
+				<input type="hidden" name="choreId" value={choreId} />
+				<input type="hidden" name="forMemberId" value={m.id} />
+				<label class="block">
+					<span class="label">Vorher</span>
+					<input type="file" name="photoBefore" accept="image/*" capture="environment" />
+				</label>
+				<label class="block">
+					<span class="label">Nachher</span>
+					<input type="file" name="photo" accept="image/*" capture="environment" required />
+				</label>
+				<button class="btn-secondary">Abhaken</button>
+			</form>
+		</details>
+	{:else if m}
 		<form method="POST" action="?/complete" {@attach enhanced()}>
 			<input type="hidden" name="choreId" value={choreId} />
 			<input type="hidden" name="forMemberId" value={m.id} />
@@ -155,8 +350,13 @@
 	{/if}
 {/snippet}
 
-{#snippet doneBadge(done: { id: string; memberId: string })}
+{#snippet doneBadge(done: { id: string; memberId: string; pending: boolean })}
 	{@render undoButton(done.id, memberOf(done.memberId))}
+	{#if done.pending}
+		<span class="self-center text-sm font-semibold text-warn" data-testid="chore-pending">
+			👀 wartet aufs Nachsehen
+		</span>
+	{/if}
 {/snippet}
 
 {#snippet undoButton(completionId: string, m: ReturnType<typeof memberOf>)}

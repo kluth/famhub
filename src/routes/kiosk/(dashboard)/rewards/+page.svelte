@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { limitText } from '#lib/motivation/fairness.js';
 	import Check from '@lucide/svelte/icons/check';
 	import Gift from '@lucide/svelte/icons/gift';
 	import { enhanced } from '#lib/forms.js';
@@ -108,6 +109,11 @@
 						<span class="text-center text-xl leading-tight font-semibold break-words hyphens-auto">
 							{reward.title}
 						</span>
+						{#if limitText(reward)}
+							<span class="text-center text-base text-muted" data-testid="reward-limits">
+								{limitText(reward)}
+							</span>
+						{/if}
 						{#if reward.privilege}
 							<span class="text-xl font-bold text-accent">Privileg</span>
 						{:else}
@@ -153,7 +159,7 @@
 		<section class="rounded-card border border-line bg-surface p-5">
 			<h3 class="mb-3 eyebrow">Punkte</h3>
 			<ul class="space-y-2">
-				{#each data.members as m (m.id)}
+				{#each data.members.filter((x) => !data.pointsPrivate || me?.role === 'parent' || x.id === me?.id) as m (m.id)}
 					<li
 						class="-mx-2 flex items-center gap-3 rounded-control px-2 py-1 {m.id === me?.id
 							? 'bg-accent-soft'

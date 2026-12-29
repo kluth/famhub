@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
 	import Gift from '@lucide/svelte/icons/gift';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
@@ -17,7 +18,7 @@
 	let { data }: PageProps = $props();
 	const ctx = kiosk();
 
-	type Done = { id: string; memberId: string; points: number };
+	type Done = { id: string; memberId: string; points: number; pending: boolean };
 	type Tile = {
 		chore: PageProps['data']['board'][number];
 		memberId: string | null;
@@ -30,6 +31,8 @@
 	let completeForm: HTMLFormElement | undefined = $state();
 	let pending = $state({ choreId: '', forMemberId: '' });
 	let undoTarget = $state<{ tile: Tile; done: Done } | null>(null);
+	/** Aufgabe mit Foto-Nachweis: erst das Foto, dann abhaken */
+	let photoFor = $state<Tile | null>(null);
 	let celebration = $state<{ icon: string; text: string } | null>(null);
 	/** Gerade angetippte Kachel: sofort sichtbar, bis der Server antwortet */
 	let busy = $state<string | null>(null);
@@ -93,6 +96,14 @@
 		};
 	}
 
+	/** Punkte privat (P12): nur die eigenen, Eltern sehen alle */
+	function showPoints(id: string, hidden: boolean) {
+		if (hidden) return false;
+		if (!data.pointsPrivate) return true;
+		const me = ctx.activeMember;
+		return !!me && (me.id === id || me.role === 'parent');
+	}
+
 	function nameOf(id: string | null) {
 		return (id && memberById.get(id)?.displayName) || 'jemand';
 	}
@@ -119,6 +130,10 @@
 					return;
 				}
 				pending = { choreId: tile.chore.id, forMemberId: tile.memberId ?? '' };
+				if (tile.chore.proof === 'photo' && me.role !== 'parent') {
+					photoFor = tile;
+					return;
+				}
 				busy = keyOf(tile);
 				void tick().then(() => completeForm?.requestSubmit());
 			},
@@ -135,6 +150,11 @@
 			celebration = {
 				icon: result.bloomed,
 				text: `${who}, deine Pflanze blüht! „${chore?.title ?? ''}“ ist jetzt Gewohnheit.`
+			};
+		} else if (result?.pending === true) {
+			celebration = {
+				icon: '👀',
+				text: `Super, ${who}! Mama oder Papa schauen kurz drauf, dann gibt es ${points} ⭐.`
 			};
 		} else if (result?.jarFull === true) {
 			celebration = { icon: '🫙', text: 'Das Familien-Glas ist voll! Ihr habt es geschafft!' };
@@ -180,7 +200,7 @@
 							<p class="text-2xl leading-tight font-bold break-words hyphens-auto">
 								{col.member.displayName}
 							</p>
-							{#if !col.member.hidePoints}
+							{#if showPoints(col.member.id, col.member.hidePoints)}
 								<p class="text-xl font-bold text-star tabular-nums">
 									⭐ {data.points[col.member.id] ?? 0}
 								</p>
@@ -258,6 +278,15 @@
 			{:else if tile.chore.points}
 				<span class="text-lg font-bold text-star tabular-nums">⭐ {tile.chore.points}</span>
 			{/if}
+			{#if tile.done?.pending}
+				<span class="block text-base font-semibold text-warn" data-testid="chore-pending">
+					👀 wartet auf Mama oder Papa
+				</span>
+			{:else if !tile.done && tile.chore.proof === 'photo'}
+				<span class="block text-base text-muted">📷 mit Foto</span>
+			{:else if !tile.done && tile.chore.proof === 'parent'}
+				<span class="block text-base text-muted">👍 Eltern schauen drauf</span>
+			{/if}
 			{#if tile.standInFor}
 				<span class="block text-base font-semibold text-accent" data-testid="stand-in">
 					für {nameOf(tile.standInFor)}{tile.standInBonus ? ` · Bonus ⭐+${tile.standInBonus}` : ''}
@@ -285,6 +314,52 @@
 	<input type="hidden" name="choreId" value={pending.choreId} />
 	<input type="hidden" name="forMemberId" value={pending.forMemberId} />
 </form>
+
+{#if photoFor}
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Foto vom Ergebnis">
+		<form
+			method="POST"
+			action="?/complete"
+			enctype="multipart/form-data"
+			class="w-[34rem] space-y-6 panel p-8 text-center"
+			data-testid="chore-photo-form"
+			{@attach enhanced(
+				kioskSubmit(ctx, (result) => {
+					photoFor = null;
+					celebrate(result);
+				})
+			)}
+		>
+			<input type="hidden" name="choreId" value={pending.choreId} />
+			<input type="hidden" name="forMemberId" value={pending.forMemberId} />
+			<p class="text-6xl" aria-hidden="true">{photoFor.chore.icon}</p>
+			<p class="text-2xl font-semibold">
+				Mach ein Foto von „{photoFor.chore.title}“ – dann gibt es die Sterne.
+			</p>
+			<div class="flex justify-center gap-3">
+				<button
+					type="button"
+					class="btn-ghost min-h-14 px-6 text-xl"
+					onclick={() => (photoFor = null)}
+				>
+					Abbrechen
+				</button>
+				<label class="btn-primary min-h-14 cursor-pointer px-7 text-xl focus-within-ring">
+					<Camera class="size-6" aria-hidden="true" />Foto machen
+					<input
+						type="file"
+						name="photo"
+						accept="image/*"
+						capture="environment"
+						class="sr-only"
+						data-testid="chore-photo-input"
+						onchange={(e) => e.currentTarget.form?.requestSubmit()}
+					/>
+				</label>
+			</div>
+		</form>
+	</div>
+{/if}
 
 {#if undoTarget}
 	<div class="scrim" role="dialog" aria-modal="true" aria-label="Rückgängig machen">

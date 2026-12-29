@@ -3,13 +3,14 @@
  * Das Briefing entsteht aus den Daten der Familie – nichts muss doppelt eingetragen werden.
  */
 import { randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	families,
 	handoverLinks,
 	members,
 	morningPlans,
+	redemptions,
 	sitterChecks,
 	type Family,
 	type Member
@@ -198,7 +199,8 @@ export async function handoverBriefing(token: string) {
 		away,
 		pickups,
 		timetable,
-		events
+		events,
+		vouchers
 	] = await Promise.all([
 		listContacts(family.id),
 		listChildContacts(family.id),
@@ -221,7 +223,24 @@ export async function handoverBriefing(token: string) {
 			new Date(`${addDays(from, -1)}T12:00:00Z`),
 			new Date(`${addDays(to, 1)}T12:00:00Z`),
 			{ kind: 'kiosk', activeId: null, strangers: true }
-		)
+		),
+		// Eingelöste, noch nicht erfüllte Gutscheine (P12): der Babysitter darf sie erfüllen
+		childIds.length
+			? db
+					.select({
+						memberId: redemptions.memberId,
+						title: redemptions.title,
+						icon: redemptions.icon
+					})
+					.from(redemptions)
+					.where(
+						and(
+							eq(redemptions.familyId, family.id),
+							inArray(redemptions.memberId, childIds),
+							isNull(redemptions.fulfilledAt)
+						)
+					)
+			: []
 	]);
 	const beliefLabel = (key: string) => BELIEFS.find((b) => b.key === key)?.label ?? key;
 	const children = kids.map((k) => ({
@@ -231,6 +250,7 @@ export async function handoverBriefing(token: string) {
 		age: ageOn(k.birthday, today),
 		healthNotes: k.healthNotes,
 		beliefs: k.beliefs.map(beliefLabel),
+		vouchers: vouchers.filter((v) => v.memberId === k.id).map((v) => `${v.icon} ${v.title}`),
 		meds: meds
 			.filter((m) => m.memberId === k.id && m.startOn <= to && (!m.endOn || m.endOn >= from))
 			.map((m) => ({

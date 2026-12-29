@@ -723,7 +723,11 @@ async function runIntent(
 					actor: doer,
 					date: today
 				});
-				const points = result.points > 0 ? ` Dafür bekommst du ${pointsWords(result.points)}.` : '';
+				const points = result.pending
+					? ` Mama oder Papa schauen kurz drauf, dann gibt es ${pointsWords(result.points)}.`
+					: result.points > 0
+						? ` Dafür bekommst du ${pointsWords(result.points)}.`
+						: '';
 				const bloom = result.bloomed
 					? ' Und deine Pflanze im Garten blüht jetzt – das ist richtig Gewohnheit geworden!'
 					: '';

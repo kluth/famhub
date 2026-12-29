@@ -3,6 +3,7 @@
 	import { CHORE_ICONS, CHORE_TEMPLATES, POINT_PRESETS } from '#lib/chores/icons.js';
 	import { WEEKDAYS, type Assignment, type Recurrence } from '#lib/chores/schedule.js';
 	import Avatar from './Avatar.svelte';
+	import { MAX_SPOT_CHECK, PROOFS } from '#lib/motivation/fairness.js';
 
 	type Initial = {
 		title: string;
@@ -19,6 +20,8 @@
 		until?: string | null;
 		skipRain?: boolean;
 		project?: string | null;
+		proof?: 'none' | 'photo' | 'parent';
+		spotCheck?: number;
 	};
 
 	let {
@@ -51,6 +54,7 @@
 	let recurrence = $state<Recurrence>(start.recurrence);
 	let assignment = $state<Assignment>(start.assignment);
 	let habit = $state(start.habit ?? false);
+	let proof = $state(start.proof ?? 'none');
 	const habitPossible = $derived(
 		['daily', 'weekdays', 'weekly'].includes(recurrence) && assignment === 'each'
 	);
@@ -243,6 +247,33 @@
 				</label>
 			{/each}
 		</div>
+	{/if}
+</fieldset>
+
+<fieldset class="space-y-2">
+	<legend class="label">Nachweis</legend>
+	<div class="flex flex-wrap gap-2">
+		{#each PROOFS as p (p.key)}
+			<label class={chip} title={p.hint}>
+				<input type="radio" name="proof" value={p.key} bind:group={proof} class="sr-only" />
+				{p.label}
+			</label>
+		{/each}
+	</div>
+	<p class="text-sm text-muted">{PROOFS.find((p) => p.key === proof)?.hint}</p>
+	{#if proof !== 'parent'}
+		<label class="block w-56">
+			<span class="label">Stichprobe: so oft nachsehen (%)</span>
+			<input
+				class="input"
+				type="number"
+				name="spotCheck"
+				min="0"
+				max={MAX_SPOT_CHECK}
+				value={start.spotCheck || ''}
+				placeholder="0 = nie"
+			/>
+		</label>
 	{/if}
 </fieldset>
 

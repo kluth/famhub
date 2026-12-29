@@ -10,24 +10,31 @@ import {
 	lastDone,
 	listChores,
 	parseChoreForm,
-	undoCompletion
+	reviewCompletion,
+	reviewList,
+	undoCompletion,
+	weekPoints
 } from '#lib/server/chores.js';
+import { addDays } from '#lib/chores/schedule.js';
 import { todayFor } from '#lib/server/today.js';
 import { garden, replant } from '#lib/server/garden.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
 
 export const load: PageServerLoad = async (event) => {
-	const { family } = requireFamilyMember(event);
+	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('chores'), liveKey('members'));
 	const today = todayFor(family);
-	const [familyMembers, board, allChores, points, plants, last] = await Promise.all([
+	const isParent = member.role === 'parent';
+	const [familyMembers, board, allChores, points, plants, last, review, week] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
 		listChores(family.id),
 		balances(family.id),
 		garden(family.id, today),
-		lastDone(family.id)
+		lastDone(family.id),
+		isParent ? reviewList(family.id, addDays(today, -3)) : Promise.resolve([]),
+		weekPoints(family)
 	]);
 	return {
 		today,
@@ -36,7 +43,10 @@ export const load: PageServerLoad = async (event) => {
 		chores: allChores,
 		points,
 		plants,
-		lastDone: Object.fromEntries(last)
+		lastDone: Object.fromEntries(last),
+		review,
+		week,
+		goals: Object.fromEntries(familyMembers.map((m) => [m.id, m.weekGoal]))
 	};
 };
 
@@ -62,9 +72,11 @@ export const actions: Actions = {
 				choreId: raw(form, 'choreId'),
 				actor: member,
 				forMemberId: raw(form, 'forMemberId') || null,
-				date: todayFor(family)
+				date: todayFor(family),
+				photo: form.get('photo'),
+				photoBefore: form.get('photoBefore')
 			});
-			return { completed: result.points };
+			return { completed: result.points, pending: result.pending };
 		} catch (e) {
 			return formFail(e);
 		}
@@ -76,6 +88,21 @@ export const actions: Actions = {
 		try {
 			await replant(family.id, raw(form, 'choreId'), raw(form, 'memberId'), todayFor(family));
 			return { replanted: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	review: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const { body } = await reviewCompletion(family.id, raw(form, 'id'), member, {
+				verdict: raw(form, 'verdict'),
+				points: raw(form, 'points'),
+				note: raw(form, 'note')
+			});
+			return { reviewed: body };
 		} catch (e) {
 			return formFail(e);
 		}

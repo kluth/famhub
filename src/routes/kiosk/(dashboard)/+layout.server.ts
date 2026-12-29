@@ -117,7 +117,13 @@ export const load: LayoutServerLoad = async (event) => {
 		/** Punktestand je Mitglied (nur wer schon Punkte gesammelt hat, nie wer sie ausblendet) */
 		points: Object.fromEntries(
 			Object.entries(points).filter(
-				([id]) => !familyMembers.some((m) => m.id === id && m.hidePoints)
+				([id]) =>
+					!familyMembers.some((m) => m.id === id && m.hidePoints) &&
+					// Punkte privat (P12): nur die eigenen, Eltern sehen alle
+					(!family.pointsPrivate ||
+						(stillActive &&
+							!!activeMember &&
+							(activeMember.role === 'parent' || activeMember.id === id)))
 			)
 		),
 		/** Wer sich per Gesicht bzw. Stimme anmelden kann */

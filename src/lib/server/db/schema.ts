@@ -184,6 +184,8 @@ export const families = pgTable('families', {
 		.default(sql`'{}'::text[]`),
 	/** Extrapunkte, wer für ein fehlendes Kind eine Aufgabe übernimmt */
 	standInBonus: integer('stand_in_bonus').notNull().default(2),
+	/** P12: Am Tablet nur die Punkte der erkannten Person zeigen */
+	pointsPrivate: boolean('points_private').notNull().default(false),
 	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
 	sickDayLimit: integer('sick_day_limit').notNull().default(15),
 	/** Nachts (Nachtzeit oben) antwortet das Tablet nur auf dem Bildschirm, ohne Ton */
@@ -259,6 +261,10 @@ export const members = pgTable(
 		/** Für den Babysitter: Allergien, Unverträglichkeiten, Hinweise; Schlafenszeit HH:MM */
 		healthNotes: text('health_notes'),
 		bedtime: text('bedtime'),
+		/** Fairness (P12): Punkte dieser Person in Prozent (jüngere Kinder z. B. 150) */
+		pointsFactor: integer('points_factor').notNull().default(100),
+		/** Persönliches Wochenziel in Punkten */
+		weekGoal: integer('week_goal'),
 		/** Startseite am Tablet, wenn diese Person angemeldet ist (null: Vorlage nach Rolle/Alter) */
 		startTopics: text('start_topics').array(),
 		/** Darf am Tablet per Sprache nur mit seinem Namen Aufgaben abhaken (trotz PIN) */
@@ -986,6 +992,10 @@ export const chores = pgTable(
 		skipRain: boolean('skip_rain').notNull().default(false),
 		/** Gehört zu einem Projekt („Frühjahrsputz“) */
 		project: text('project'),
+		/** Nachweis (P12): none = einfach abhaken, photo = mit Foto, parent = Eltern-Daumen */
+		proof: text('proof').$type<'none' | 'photo' | 'parent'>().notNull().default('none'),
+		/** Stichprobe in Prozent: so oft muss trotzdem ein Elternteil nachsehen */
+		spotCheck: integer('spot_check').notNull().default(0),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},
@@ -1013,6 +1023,18 @@ export const choreCompletions = pgTable(
 		/** Lokales Datum der Erledigung */
 		doneOn: text('done_on').notNull(),
 		points: integer('points').notNull(),
+		/** P12: ok = gutgeschrieben, pending = wartet auf den Eltern-Daumen */
+		status: text('status').$type<'ok' | 'pending'>().notNull().default('ok'),
+		/** Punkte, die es ohne Abzug gäbe (für Teilpunkte) */
+		fullPoints: integer('full_points'),
+		/** Begründung bei Teilpunkten oder Ablehnung */
+		reviewNote: text('review_note'),
+		reviewedBy: uuid('reviewed_by').references(() => members.id, { onDelete: 'set null' }),
+		/** Nachweisfoto (nachher; optional vorher) */
+		photo: bytea('photo'),
+		photoMime: text('photo_mime'),
+		photoBefore: bytea('photo_before'),
+		photoBeforeMime: text('photo_before_mime'),
 		createdAt: createdAt()
 	},
 	(t) => [
@@ -1063,6 +1085,14 @@ export const rewards = pgTable(
 			.default(sql`'{}'::uuid[]`),
 		/** Erst ab diesem Alter (null: jedes Alter); mit Kosten 0 ein Privileg */
 		minAge: integer('min_age'),
+		/** Grenzen (P12): höchstens so oft je Tag / je Woche und Kind */
+		perDay: integer('per_day'),
+		perWeek: integer('per_week'),
+		/** Nur in diesem Zeitfenster (HH:MM) */
+		fromTime: text('from_time'),
+		toTime: text('to_time'),
+		/** Gesperrt so viele Minuten vor der Schlafenszeit des Kindes */
+		bedLock: integer('bed_lock'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},

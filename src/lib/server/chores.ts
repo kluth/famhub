@@ -35,6 +35,20 @@ import { absentOnDay } from './escort.js';
 import { assigneeOn } from '#lib/absence.js';
 import { isPrivilege, rewardFits } from '#lib/reward-rules.js';
 import { todayFor } from './today.js';
+import {
+	MAX_FACTOR,
+	MAX_SPOT_CHECK,
+	MIN_FACTOR,
+	isProof,
+	isTime,
+	needsReview,
+	partialPoints,
+	rewardBlocked,
+	scaledPoints,
+	type Proof
+} from '#lib/motivation/fairness.js';
+import { SITTER_PHOTO_MAX, imageMime } from '#lib/handover.js';
+import { hourIn } from '#lib/time.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
@@ -70,6 +84,9 @@ export type ChoreInput = {
 	until: string | null;
 	skipRain: boolean;
 	project: string | null;
+	/** Nachweis (P12) */
+	proof: Proof;
+	spotCheck: number;
 };
 
 export function parseChoreForm(form: FormData, familyMemberIds: string[]): ChoreInput {
@@ -140,8 +157,20 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		months: months.length === 12 ? [] : months,
 		until,
 		skipRain: form.has('skipRain'),
-		project
+		project,
+		...parseProof(form)
 	};
+}
+
+function parseProof(form: FormData): { proof: Proof; spotCheck: number } {
+	const proofRaw = raw(form, 'proof') || 'none';
+	if (!isProof(proofRaw)) throw new FormError('Bitte wählen, wie nachgewiesen wird.', 'proof');
+	const spot = raw(form, 'spotCheck').trim();
+	const spotCheck = spot === '' ? 0 : Number(spot);
+	if (!Number.isInteger(spotCheck) || spotCheck < 0 || spotCheck > MAX_SPOT_CHECK) {
+		throw new FormError(`Stichprobe: 0 bis ${MAX_SPOT_CHECK} Prozent.`, 'spotCheck');
+	}
+	return { proof: proofRaw, spotCheck: proofRaw === 'parent' ? 0 : spotCheck };
 }
 
 export async function listChores(familyId: string) {
@@ -196,7 +225,7 @@ export async function archiveChore(familyId: string, id: string) {
 export type BoardSlot = {
 	/** null = jeder darf („wer zuerst kommt“) */
 	memberId: string | null;
-	done: { id: string; memberId: string; points: number } | null;
+	done: { id: string; memberId: string; points: number; pending: boolean } | null;
 	/** Geblühte Gewohnheit: Blume statt Punkte */
 	bloom?: string;
 	/** Springt ein für … (die eingeteilte Person fehlt heute), mit Extrapunkten */
@@ -212,6 +241,7 @@ export type BoardChore = {
 	recurrence: Recurrence;
 	assignment: Assignment;
 	habit: boolean;
+	proof: Proof;
 	slots: BoardSlot[];
 };
 
@@ -268,7 +298,16 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 	];
 	const rainy = active.some((c) => c.skipRain) ? await rainyToday(familyId) : false;
 	const completions = await db
-		.select()
+		.select({
+			id: choreCompletions.id,
+			choreId: choreCompletions.choreId,
+			periodKey: choreCompletions.periodKey,
+			slot: choreCompletions.slot,
+			memberId: choreCompletions.memberId,
+			doneOn: choreCompletions.doneOn,
+			points: choreCompletions.points,
+			status: choreCompletions.status
+		})
 		.from(choreCompletions)
 		.where(
 			and(
@@ -313,7 +352,9 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 		}
 		const find = (slot: string) => {
 			const c = done.find((d) => d.slot === slot);
-			return c ? { id: c.id, memberId: c.memberId, points: c.points } : null;
+			return c
+				? { id: c.id, memberId: c.memberId, points: c.points, pending: c.status === 'pending' }
+				: null;
 		};
 		const who = assigneeOn(r, date, absent);
 		// Wer fehlt (krank, verreist), hat heute nichts zu tun – außer es ist schon erledigt
@@ -345,6 +386,7 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			recurrence: chore.recurrence,
 			assignment: chore.assignment,
 			habit: chore.habit,
+			proof: chore.proof,
 			slots
 		});
 	}
@@ -361,6 +403,10 @@ export async function completeChore(opts: {
 	/** Eltern dürfen für ein Kind abhaken */
 	forMemberId?: string | null;
 	date: string;
+	/** Nachweisfoto (nachher, optional vorher) */
+	photo?: FormDataEntryValue | null;
+	photoBefore?: FormDataEntryValue | null;
+	random?: () => number;
 }) {
 	const chore = await getChore(opts.familyId, opts.choreId);
 	if (!chore) throw new FormError('Aufgabe nicht gefunden.');
@@ -369,10 +415,19 @@ export async function completeChore(opts: {
 		throw new FormError('Du kannst nur deine eigenen Aufgaben abhaken.');
 	}
 	const [doer] = await db
-		.select({ id: members.id })
+		.select({ id: members.id, factor: members.pointsFactor, name: members.displayName })
 		.from(members)
 		.where(and(eq(members.id, doerId), eq(members.familyId, opts.familyId)));
 	if (!doer) throw new FormError('Mitglied nicht gefunden.');
+	const byParent = opts.actor.role === 'parent';
+	const after = await readPhoto(opts.photo ?? null);
+	const before = await readPhoto(opts.photoBefore ?? null);
+	if (chore.proof === 'photo' && !after && !byParent) {
+		throw new FormError(
+			'Dafür brauche ich ein Foto vom Ergebnis – tippe dazu auf die Aufgabe.',
+			'photo'
+		);
+	}
 
 	const r = rule(chore);
 	if (!occursOn(r, opts.date)) throw new FormError('Diese Aufgabe ist heute nicht dran.');
@@ -386,9 +441,14 @@ export async function completeChore(opts: {
 		throw new FormError('Du bist heute als fehlend eingetragen – jemand springt ein.');
 	}
 	// Geblühte Gewohnheiten geben keine Punkte mehr; Einspringer bekommen einen Bonus
-	const base = chore.habit && (await hasBloomed(chore.id, doerId)) ? 0 : chore.points;
+	const base =
+		chore.habit && (await hasBloomed(chore.id, doerId))
+			? 0
+			: scaledPoints(chore.points, doer.factor);
 	const bonus = standIn ? await standInBonus(opts.familyId) : 0;
 	const points = base + bonus;
+	// Nachweis (P12): Eltern-Daumen oder Stichprobe → Punkte erst nach dem Nachsehen
+	const pending = points > 0 && needsReview(chore, byParent, opts.random);
 	const standInName = standIn ? await memberName(standIn) : null;
 
 	const done = await db.transaction(async (tx) => {
@@ -401,12 +461,18 @@ export async function completeChore(opts: {
 				slot: slotFor(r, doerId),
 				memberId: doerId,
 				doneOn: opts.date,
-				points
+				points,
+				fullPoints: points,
+				status: pending ? 'pending' : 'ok',
+				photo: after?.data ?? null,
+				photoMime: after?.mime ?? null,
+				photoBefore: before?.data ?? null,
+				photoBeforeMime: before?.mime ?? null
 			})
 			.onConflictDoNothing()
-			.returning();
+			.returning({ id: choreCompletions.id });
 		if (!completion) return null;
-		if (points !== 0) {
+		if (points !== 0 && !pending) {
 			await tx.insert(pointsLedger).values({
 				familyId: opts.familyId,
 				memberId: doerId,
@@ -422,9 +488,183 @@ export async function completeChore(opts: {
 	});
 	if (!done) throw new FormError('Schon erledigt.');
 	const bloomed = chore.habit ? await checkBloom(opts.familyId, chore.id, doerId, opts.date) : null;
-	const jarFull = await checkJar(opts.familyId);
+	const jarFull = pending ? false : await checkJar(opts.familyId);
 	publish(opts.familyId, 'chores');
-	return { points, bonus, memberId: doerId, bloomed, jarFull, completionId: done.id };
+	if (pending || after) {
+		notify(
+			{ familyId: opts.familyId, onlyParents: true, exceptMemberId: opts.actor.id },
+			{
+				kind: 'chores',
+				title: `${chore.icon} ${doer.name}: ${chore.title}`,
+				body: pending
+					? `Erledigt – bitte kurz nachsehen, dann gibt es ${points} Punkte.`
+					: 'Erledigt, mit Foto.',
+				url: '/app/chores#review',
+				tag: `review-${done.id}`,
+				...(pending
+					? {
+							actions: [
+								{
+									action: 'approve',
+									title: '👍 Passt',
+									post: '/app/chores?/review',
+									fields: { id: done.id, verdict: 'ok' }
+								}
+							]
+						}
+					: {})
+			}
+		);
+	}
+	return { points, bonus, memberId: doerId, bloomed, jarFull, completionId: done.id, pending };
+}
+
+async function readPhoto(file: FormDataEntryValue | null) {
+	if (!(file instanceof Blob) || file.size === 0) return null;
+	if (file.size > SITTER_PHOTO_MAX) throw new FormError('Das Foto ist zu groß (höchstens 4 MB).');
+	const data = Buffer.from(await file.arrayBuffer());
+	const mime = imageMime(data);
+	if (!mime) throw new FormError('Bitte ein Foto (JPEG, PNG oder WebP).', 'photo');
+	return { data, mime };
+}
+
+/** Zu prüfen (Eltern): wartende Erledigungen und Fotos der letzten Tage */
+export async function reviewList(familyId: string, since: string) {
+	const rows = await db
+		.select({
+			id: choreCompletions.id,
+			memberId: choreCompletions.memberId,
+			doneOn: choreCompletions.doneOn,
+			points: choreCompletions.points,
+			fullPoints: choreCompletions.fullPoints,
+			status: choreCompletions.status,
+			reviewNote: choreCompletions.reviewNote,
+			reviewedBy: choreCompletions.reviewedBy,
+			hasPhoto: sql<boolean>`${choreCompletions.photoMime} is not null`,
+			hasBefore: sql<boolean>`${choreCompletions.photoBeforeMime} is not null`,
+			title: chores.title,
+			icon: chores.icon
+		})
+		.from(choreCompletions)
+		.innerJoin(chores, eq(chores.id, choreCompletions.choreId))
+		.where(
+			and(
+				eq(choreCompletions.familyId, familyId),
+				sql`(${choreCompletions.status} = 'pending' or (${choreCompletions.photoMime} is not null and ${choreCompletions.doneOn} >= ${since}))`
+			)
+		)
+		.orderBy(desc(choreCompletions.createdAt))
+		.limit(40);
+	return rows;
+}
+
+export async function completionPhoto(familyId: string, id: string, before: boolean) {
+	if (!UUID.test(id)) return null;
+	const [row] = await db
+		.select({
+			photo: before ? choreCompletions.photoBefore : choreCompletions.photo,
+			mime: before ? choreCompletions.photoBeforeMime : choreCompletions.photoMime
+		})
+		.from(choreCompletions)
+		.where(and(eq(choreCompletions.id, id), eq(choreCompletions.familyId, familyId)));
+	return row?.photo && row.mime ? { data: row.photo, mime: row.mime } : null;
+}
+
+/**
+ * Eltern sehen nach (P12): ok = volle Punkte, partial = Teilpunkte mit Begründung,
+ * redo = nicht gut genug, die Aufgabe ist wieder offen. Geht auch nachträglich bei Fotos.
+ */
+export async function reviewCompletion(
+	familyId: string,
+	id: string,
+	reviewer: Actor,
+	input: { verdict: string; points?: string; note?: string }
+) {
+	if (reviewer.role !== 'parent') throw new FormError('Nachsehen dürfen nur Eltern.');
+	if (!UUID.test(id)) throw new FormError('Nicht gefunden.');
+	const [row] = await db
+		.select({
+			id: choreCompletions.id,
+			memberId: choreCompletions.memberId,
+			points: choreCompletions.points,
+			fullPoints: choreCompletions.fullPoints,
+			status: choreCompletions.status,
+			choreId: choreCompletions.choreId,
+			title: chores.title,
+			icon: chores.icon
+		})
+		.from(choreCompletions)
+		.innerJoin(chores, eq(chores.id, choreCompletions.choreId))
+		.where(and(eq(choreCompletions.id, id), eq(choreCompletions.familyId, familyId)));
+	if (!row) throw new FormError('Nicht gefunden – vielleicht schon zurückgenommen.');
+	const full = row.fullPoints ?? row.points;
+	const credited = row.status === 'ok' ? row.points : 0;
+	const note = (input.note ?? '').trim().slice(0, 120);
+	const label = `${row.icon} ${row.title}`;
+	let body: string;
+	if (input.verdict === 'redo') {
+		if (!note) throw new FormError('Bitte kurz sagen, was noch fehlt.', 'note');
+		await db.transaction(async (tx) => {
+			await tx.delete(choreCompletions).where(eq(choreCompletions.id, row.id));
+			if (credited) {
+				await tx.insert(pointsLedger).values({
+					familyId,
+					memberId: row.memberId,
+					delta: -credited,
+					kind: 'undo',
+					reason: `↩️ ${label}: ${note}`,
+					byMemberId: reviewer.id
+				});
+			}
+		});
+		await undoBloom(row.choreId, row.memberId, todayFor(await familyOf(familyId)));
+		body = `Bitte noch einmal: ${note}`;
+	} else {
+		const given = input.verdict === 'partial' ? partialPoints(full, Number(input.points)) : full;
+		if (input.verdict === 'partial' && !note) {
+			throw new FormError('Bitte kurz begründen, warum es weniger Punkte gibt.', 'note');
+		}
+		if (input.verdict !== 'ok' && input.verdict !== 'partial') {
+			throw new FormError('Bitte wählen: passt, Teilpunkte oder noch einmal.');
+		}
+		await db.transaction(async (tx) => {
+			await tx
+				.update(choreCompletions)
+				.set({
+					status: 'ok',
+					points: given,
+					reviewNote: note || null,
+					reviewedBy: reviewer.id
+				})
+				.where(eq(choreCompletions.id, row.id));
+			if (given !== credited) {
+				await tx.insert(pointsLedger).values({
+					familyId,
+					memberId: row.memberId,
+					delta: given - credited,
+					kind: 'chore',
+					reason: given < full ? `${label} (Teilpunkte: ${note})` : label,
+					byMemberId: reviewer.id
+				});
+			}
+		});
+		await checkJar(familyId);
+		body =
+			given < full
+				? `${given} von ${full} Punkten – ${note}`
+				: `Passt! ${given} Punkte sind gutgeschrieben.`;
+	}
+	publish(familyId, 'chores');
+	notify(
+		{ familyId, memberIds: [row.memberId], exceptMemberId: reviewer.id },
+		{ kind: 'chores', title: label, body, url: '/app/chores', tag: `review-${row.id}` }
+	);
+	return { body };
+}
+
+async function familyOf(familyId: string) {
+	const [fam] = await db.select().from(families).where(eq(families.id, familyId));
+	return fam;
 }
 
 async function standInBonus(familyId: string) {
@@ -452,7 +692,18 @@ export async function undoCompletion(
 ) {
 	if (!UUID.test(completionId)) throw new FormError('Nicht gefunden.');
 	const [row] = await db
-		.select({ completion: choreCompletions, title: chores.title, icon: chores.icon })
+		.select({
+			completion: {
+				id: choreCompletions.id,
+				memberId: choreCompletions.memberId,
+				doneOn: choreCompletions.doneOn,
+				points: choreCompletions.points,
+				status: choreCompletions.status,
+				choreId: choreCompletions.choreId
+			},
+			title: chores.title,
+			icon: chores.icon
+		})
 		.from(choreCompletions)
 		.innerJoin(chores, eq(chores.id, choreCompletions.choreId))
 		.where(and(eq(choreCompletions.id, completionId), eq(choreCompletions.familyId, familyId)));
@@ -464,7 +715,7 @@ export async function undoCompletion(
 	if (completion.doneOn !== date) throw new FormError('Nur am selben Tag rückgängig machbar.');
 	await db.transaction(async (tx) => {
 		await tx.delete(choreCompletions).where(eq(choreCompletions.id, completion.id));
-		if (completion.points !== 0) {
+		if (completion.points !== 0 && completion.status === 'ok') {
 			await tx.insert(pointsLedger).values({
 				familyId,
 				memberId: completion.memberId,
@@ -562,7 +813,44 @@ export function parseRewardForm(form: FormData) {
 	if (minAge !== null && (!Number.isInteger(minAge) || minAge < 1 || minAge > 21)) {
 		throw new FormError('Alter: eine ganze Zahl von 1 bis 21.', 'minAge');
 	}
-	return { title, cost, icon: REWARD_ICONS.includes(icon) ? icon : '🎁', memberIds, minAge };
+	return {
+		title,
+		cost,
+		icon: REWARD_ICONS.includes(icon) ? icon : '🎁',
+		memberIds,
+		minAge,
+		...parseLimits(form)
+	};
+}
+
+function optionalCount(form: FormData, name: string, max: number, label: string) {
+	const text = raw(form, name).trim();
+	if (!text) return null;
+	const n = Number(text);
+	if (!Number.isInteger(n) || n < 1 || n > max) {
+		throw new FormError(`${label}: eine ganze Zahl von 1 bis ${max}.`, name);
+	}
+	return n;
+}
+
+/** Grenzen einer Belohnung (P12) */
+function parseLimits(form: FormData) {
+	const fromTime = raw(form, 'fromTime').trim() || null;
+	const toTime = raw(form, 'toTime').trim() || null;
+	if ((fromTime && !isTime(fromTime)) || (toTime && !isTime(toTime))) {
+		throw new FormError('Uhrzeit bitte als HH:MM.', 'fromTime');
+	}
+	if (!!fromTime !== !!toTime) {
+		throw new FormError('Zeitfenster: bitte „von“ und „bis“ angeben.', 'fromTime');
+	}
+	if (fromTime && fromTime === toTime) throw new FormError('Das Zeitfenster ist leer.', 'toTime');
+	return {
+		perDay: optionalCount(form, 'perDay', 20, 'Je Tag'),
+		perWeek: optionalCount(form, 'perWeek', 50, 'Je Woche'),
+		fromTime,
+		toTime,
+		bedLock: optionalCount(form, 'bedLock', 240, 'Sperrzeit in Minuten')
+	};
 }
 
 type RewardInput = ReturnType<typeof parseRewardForm>;
@@ -591,7 +879,12 @@ export async function listRewards(familyId: string) {
 			icon: rewards.icon,
 			cost: rewards.cost,
 			memberIds: rewards.memberIds,
-			minAge: rewards.minAge
+			minAge: rewards.minAge,
+			perDay: rewards.perDay,
+			perWeek: rewards.perWeek,
+			fromTime: rewards.fromTime,
+			toTime: rewards.toTime,
+			bedLock: rewards.bedLock
 		})
 		.from(rewards)
 		.where(and(eq(rewards.familyId, familyId), isNull(rewards.archivedAt)))
@@ -636,13 +929,20 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 	}
 	if (member.role === 'child') {
 		const [me] = await db
-			.select({ id: members.id, birthday: members.birthday })
+			.select({ id: members.id, birthday: members.birthday, bedtime: members.bedtime })
 			.from(members)
 			.where(eq(members.id, member.id));
 		const [fam] = await db.select().from(families).where(eq(families.id, familyId));
 		if (!me || !fam || !rewardFits(reward, me, todayFor(fam))) {
 			throw new FormError('Diese Belohnung gilt nicht für dich.');
 		}
+		// Grenzen (P12): je Tag/Woche, Zeitfenster, Sperrzeit vor dem Schlafen
+		const blocked = rewardBlocked(reward, {
+			now: nowHHMM(fam.timezone),
+			bedtime: me.bedtime,
+			...(await usedCounts(fam, reward.id, me.id))
+		});
+		if (blocked) throw new FormError(blocked);
 	}
 
 	const redemptionId = await db.transaction(async (tx) => {
@@ -695,6 +995,84 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 		}
 	);
 	return reward;
+}
+
+function nowHHMM(timeZone: string, now = new Date()): string {
+	const h = hourIn(now, timeZone);
+	const m = Number(new Intl.DateTimeFormat('en-GB', { timeZone, minute: '2-digit' }).format(now));
+	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** Wie oft hat das Kind diese Belohnung heute und diese Woche eingelöst? */
+async function usedCounts(
+	fam: Pick<typeof families.$inferSelect, 'timezone'> & { id: string },
+	rewardId: string,
+	memberId: string
+) {
+	const today = todayFor(fam);
+	const monday = weekStart(today);
+	const [row] = await db
+		.select({
+			today: sql<number>`count(*) filter (where (${redemptions.createdAt} at time zone ${fam.timezone})::date = ${today}::date)::int`,
+			week: sql<number>`count(*) filter (where (${redemptions.createdAt} at time zone ${fam.timezone})::date >= ${monday}::date)::int`
+		})
+		.from(redemptions)
+		.where(and(eq(redemptions.rewardId, rewardId), eq(redemptions.memberId, memberId)));
+	return { usedToday: row?.today ?? 0, usedWeek: row?.week ?? 0 };
+}
+
+/** Punkte dieser Woche je Person (fürs Wochenziel): nur Verdientes, Einlösen zählt nicht */
+export async function weekPoints(
+	family: Pick<typeof families.$inferSelect, 'timezone' | 'id'>
+): Promise<Record<string, number>> {
+	const monday = weekStart(todayFor(family));
+	const rows = await db
+		.select({
+			memberId: pointsLedger.memberId,
+			total: sql<number>`coalesce(sum(${pointsLedger.delta}), 0)::int`
+		})
+		.from(pointsLedger)
+		.where(
+			and(
+				eq(pointsLedger.familyId, family.id),
+				inArray(pointsLedger.kind, ['chore', 'bonus', 'undo']),
+				sql`(${pointsLedger.createdAt} at time zone ${family.timezone})::date >= ${monday}::date`
+			)
+		)
+		.groupBy(pointsLedger.memberId);
+	return Object.fromEntries(rows.map((r) => [r.memberId, r.total]));
+}
+
+/** Fairness (P12): Punkte-Faktor und Wochenziel je Person, Punkte privat am Tablet */
+export async function saveFairness(familyId: string, form: FormData) {
+	const all = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(eq(members.familyId, familyId));
+	await db.transaction(async (tx) => {
+		for (const { id } of all) {
+			const factorText = raw(form, `factor:${id}`);
+			const goalText = raw(form, `goal:${id}`).trim();
+			const factor = factorText ? Number(factorText) : 100;
+			if (!Number.isInteger(factor) || factor < MIN_FACTOR || factor > MAX_FACTOR) {
+				throw new FormError(`Punkte-Faktor: ${MIN_FACTOR} bis ${MAX_FACTOR} Prozent.`);
+			}
+			const goal = goalText ? Number(goalText) : null;
+			if (goal !== null && (!Number.isInteger(goal) || goal < 1 || goal > 5000)) {
+				throw new FormError('Wochenziel: eine ganze Zahl von 1 bis 5000.');
+			}
+			await tx
+				.update(members)
+				.set({ pointsFactor: factor, weekGoal: goal })
+				.where(eq(members.id, id));
+		}
+		await tx
+			.update(families)
+			.set({ pointsPrivate: form.has('pointsPrivate') })
+			.where(eq(families.id, familyId));
+	});
+	publish(familyId, 'chores');
+	publish(familyId, 'members');
 }
 
 export async function listRedemptions(familyId: string, limit = 30) {

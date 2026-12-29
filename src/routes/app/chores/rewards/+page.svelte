@@ -10,6 +10,12 @@
 	import { JAR_GOAL_MAX, JAR_GOAL_MIN, JAR_ICONS, JAR_TITLE_MAX } from '#lib/motivation/jar.js';
 	import { REWARD_ICONS } from '#lib/chores/icons.js';
 	import { isPrivilege, rewardScope } from '#lib/reward-rules.js';
+	import {
+		MAX_FACTOR,
+		MIN_FACTOR,
+		limitText,
+		type RewardLimits
+	} from '#lib/motivation/fairness.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -30,6 +36,17 @@
 	function memberOf(id: string) {
 		return memberById.get(id) ?? null;
 	}
+
+	const NO_LIMITS: RewardLimits = {
+		perDay: null,
+		perWeek: null,
+		fromTime: null,
+		toTime: null,
+		bedLock: null
+	};
+	const FACTORS = [50, 75, 100, 125, 150, 200, 300].filter(
+		(f) => f >= MIN_FACTOR && f <= MAX_FACTOR
+	);
 
 	const resetAfter: SubmitFunction =
 		() =>
@@ -205,6 +222,11 @@
 								{#if isParent && rewardScope(reward, name)}
 									<span class="block text-sm text-muted">{rewardScope(reward, name)}</span>
 								{/if}
+								{#if limitText(reward)}
+									<span class="block text-sm text-muted" data-testid="reward-limits">
+										{limitText(reward)}
+									</span>
+								{/if}
 							</span>
 							{#if isPrivilege(reward)}
 								<span
@@ -234,7 +256,8 @@
 									reward.cost,
 									reward.icon,
 									reward.memberIds,
-									reward.minAge
+									reward.minAge,
+									reward
 								)}
 								<div class="flex gap-2">
 									<button class="btn-primary">Speichern</button>
@@ -259,7 +282,7 @@
 		>
 			<h3 class="font-bold">Neue Belohnung</h3>
 			{#key formKey}
-				{@render rewardFields('', 50, '📱', [], null)}
+				{@render rewardFields('', 50, '📱', [], null, NO_LIMITS)}
 			{/key}
 			<button class="btn-primary">Belohnung anlegen</button>
 		</form>
@@ -271,7 +294,8 @@
 	cost: number,
 	icon: string,
 	only: string[],
-	minAge: number | null
+	minAge: number | null,
+	limits: RewardLimits
 )}
 	<div class="grid grid-cols-3 gap-3">
 		<label class="col-span-2 block">
@@ -306,6 +330,57 @@
 		<span class="label">Erst ab Alter</span>
 		<input class="input" type="number" name="minAge" min="1" max="21" value={minAge ?? ''} />
 	</label>
+	<details class="rounded-control border border-line p-3" open={!!limitText(limits)}>
+		<summary class="cursor-pointer font-semibold">Grenzen (wie oft, wann)</summary>
+		<div class="mt-3 grid gap-3 sm:grid-cols-3">
+			<label class="block">
+				<span class="label">Höchstens je Tag</span>
+				<input
+					class="input"
+					type="number"
+					name="perDay"
+					min="1"
+					max="20"
+					value={limits.perDay ?? ''}
+				/>
+			</label>
+			<label class="block">
+				<span class="label">Höchstens je Woche</span>
+				<input
+					class="input"
+					type="number"
+					name="perWeek"
+					min="1"
+					max="50"
+					value={limits.perWeek ?? ''}
+				/>
+			</label>
+			<label class="block">
+				<span class="label">Sperre vor dem Schlafen (Min.)</span>
+				<input
+					class="input"
+					type="number"
+					name="bedLock"
+					min="1"
+					max="240"
+					value={limits.bedLock ?? ''}
+					placeholder="z. B. 60"
+				/>
+			</label>
+			<label class="block">
+				<span class="label">Nur von</span>
+				<input class="input" type="time" name="fromTime" value={limits.fromTime ?? ''} />
+			</label>
+			<label class="block">
+				<span class="label">bis</span>
+				<input class="input" type="time" name="toTime" value={limits.toTime ?? ''} />
+			</label>
+		</div>
+		<p class="mt-2 text-sm text-muted">
+			Die Sperre richtet sich nach der Schlafenszeit des Kindes. Eingelöste Gutscheine sieht auch
+			der Babysitter in der Übergabe.
+		</p>
+	</details>
 	<div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Bild">
 		{#each REWARD_ICONS as i (i)}
 			<label
@@ -317,6 +392,65 @@
 		{/each}
 	</div>
 {/snippet}
+
+{#if isParent && data.fairness}
+	<section class="space-y-3 card" aria-labelledby="fair-heading">
+		<h2 id="fair-heading" class="text-lg font-bold">Fair für alle</h2>
+		<p class="text-sm text-muted">
+			Jüngere bekommen für dieselbe Aufgabe mehr Sterne, oder jede Person hat ein eigenes Wochenziel
+			– so kann niemand dauerhaft abgehängt werden.
+		</p>
+		<form method="POST" action="?/fairness" class="space-y-3" {@attach enhanced()}>
+			<ul class="divide-y divide-line">
+				{#each data.members as m (m.id)}
+					<li class="flex flex-wrap items-end gap-3 py-2" data-testid="fair-{m.displayName}">
+						<span class="flex w-40 items-center gap-2 self-center">
+							<Avatar member={m} size="sm" />{m.displayName}
+						</span>
+						<label class="block">
+							<span class="label">Punkte</span>
+							<select class="input" name="factor:{m.id}">
+								{#each FACTORS as f (f)}
+									<option value={f} selected={(data.fairness[m.id]?.factor ?? 100) === f}>
+										{f === 100 ? 'normal' : `${f} %`}
+									</option>
+								{/each}
+							</select>
+						</label>
+						<label class="block w-36">
+							<span class="label">Wochenziel</span>
+							<input
+								class="input"
+								type="number"
+								name="goal:{m.id}"
+								min="1"
+								max="5000"
+								value={data.fairness[m.id]?.goal ?? ''}
+								placeholder="keins"
+							/>
+						</label>
+					</li>
+				{/each}
+			</ul>
+			<label class="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="pointsPrivate"
+					class="mt-1 size-5 accent-accent"
+					checked={data.pointsPrivate}
+				/>
+				<span>
+					<span class="block font-semibold">Punkte am Tablet privat</span>
+					<span class="block text-sm text-muted">
+						Am Tablet sieht jedes Kind nur die eigenen Sterne, wenn es erkannt ist. Keine
+						Ranglisten, kein Vergleichen.
+					</span>
+				</span>
+			</label>
+			<button class="btn-primary">Speichern</button>
+		</form>
+	</section>
+{/if}
 
 {#if isParent}
 	<section class="space-y-3 card">

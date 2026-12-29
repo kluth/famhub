@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Aufgaben mit Nachweis, faire Punkte',
+		text: 'Aufgaben können jetzt ein Foto oder euren Daumen brauchen, auch Teilpunkte mit Begründung gehen. Belohnungen bekommen Grenzen (z. B. 1× am Tag, nicht kurz vor dem Schlafen), und jüngere Kinder können für dieselbe Aufgabe mehr Sterne bekommen.',
+		href: '/app/chores/rewards'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Reste, Grundvorrat und Einräum-Modus',
 		text: 'Sagt am Tablet „Reste Bolognese“ oder „Die Sahne ist angebrochen“ – FamHub schätzt, wie lange es hält, und schlägt die Reste zuerst zum Essen vor. Mehl, Reis und Klopapier stehen im Grundvorrat mit Füllstand; „Mehl wird knapp“ setzt es auf die Liste. Zum Einräumen nach dem Einkauf: Einräum-Modus starten und Packung für Packung scannen.',
 		href: '/app/shopping/vorrat'

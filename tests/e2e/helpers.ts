@@ -56,7 +56,8 @@ export async function createFamily(
 	await page.getByLabel('E-Mail').fill(user.email);
 	await page.getByLabel('Passwort').fill(user.password);
 	await page.getByRole('button', { name: 'Konto & Familie anlegen' }).click();
-	await expect(page).toHaveURL(/\/app$/);
+	// Passwort-Hashing braucht unter Last in CI auch mal länger
+	await expect(page).toHaveURL(/\/app$/, { timeout: 15_000 });
 	return page;
 }
 

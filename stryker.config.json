@@ -75,7 +75,8 @@
 		"src/lib/voice/answers.ts",
 		"src/lib/picnic-basket.ts",
 		"src/lib/money.ts",
-		"src/lib/stock.ts"
+		"src/lib/stock.ts",
+		"src/lib/motivation/fairness.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

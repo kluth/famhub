@@ -67,6 +67,11 @@
 					{/each}
 				</ul>
 			{/if}
+			{#if k.vouchers.length}
+				<p data-testid="handover-vouchers">
+					🎟️ Hat eingelöst und darf: {k.vouchers.join(', ')}
+				</p>
+			{/if}
 			{#if k.beliefs.length}
 				<p data-testid="handover-beliefs">
 					✨ Glaubt noch an {k.beliefs.join(', ')} – bitte nicht verraten.

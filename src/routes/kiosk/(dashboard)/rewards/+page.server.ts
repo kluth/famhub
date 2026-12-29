@@ -30,6 +30,7 @@ export const load: PageServerLoad = async (event) => {
 		})),
 		points,
 		wishes: redemptionList.filter((r) => !r.fulfilledAt),
+		pointsPrivate: family.pointsPrivate,
 		jar
 	};
 };
