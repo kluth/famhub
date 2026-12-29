@@ -85,11 +85,27 @@ const CONFIG: Partial<Config> = {
 	segmentation: { enabled: false }
 };
 
+/**
+ * Human übernimmt die Einstellung jedes `detect(…, config)`-Aufrufs dauerhaft. Darum sagt
+ * jeder Aufruf vollständig, was er braucht – sonst bliebe nach der ersten Gesten-Abfrage
+ * die Gesichtserkennung aus, und niemand würde mehr erkannt.
+ */
+export const FACE_RUN: Partial<Config> = {
+	face: { ...CONFIG.face, enabled: true },
+	hand: { ...CONFIG.hand, enabled: false }
+};
+export const HAND_RUN: Partial<Config> = {
+	face: { ...CONFIG.face, enabled: false },
+	hand: { ...CONFIG.hand, enabled: true }
+};
+
 let human: Promise<Human> | null = null;
+/** Nacheinander – auch über mehrere Bausteine hinweg: gleichzeitige Aufrufe würden sich die Einstellung umstellen */
+let busy: Promise<unknown> = Promise.resolve();
 
 export async function loadFaceEngine(): Promise<FaceEngine> {
+	if (typeof window === 'undefined') throw new Error('Gesichtserkennung nur im Browser');
 	if (window.__famhubFace) return window.__famhubFace;
-	if (import.meta.env.SSR) throw new Error('Gesichtserkennung nur im Browser');
 	human ??= (async () => {
 		const { Human } = await import('@vladmandic/human');
 		const h = new Human(CONFIG);
@@ -100,9 +116,14 @@ export async function loadFaceEngine(): Promise<FaceEngine> {
 		throw e;
 	});
 	const h = await human;
+	const run = (video: HTMLVideoElement, config: Partial<Config>) => {
+		const next = busy.then(() => h.detect(video, config));
+		busy = next.catch(() => undefined);
+		return next;
+	};
 	async function all(video: HTMLVideoElement): Promise<FaceShot[]> {
 		if (!video.videoWidth) return [];
-		const result = await h.detect(video);
+		const result = await run(video, FACE_RUN);
 		return result.face
 			.filter((face) => face.embedding?.length)
 			.map((face) => ({
@@ -124,10 +145,7 @@ export async function loadFaceEngine(): Promise<FaceEngine> {
 		},
 		async detectHands(video) {
 			if (!video.videoWidth) return [];
-			const result = await h.detect(video, {
-				face: { enabled: false },
-				hand: { ...CONFIG.hand, enabled: true }
-			});
+			const result = await run(video, HAND_RUN);
 			return result.hand
 				.filter((hand) => hand.keypoints.length >= 21)
 				.map((hand) => ({
