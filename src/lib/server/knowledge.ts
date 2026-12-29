@@ -217,7 +217,7 @@ export async function familySnapshot(
 				day,
 				child: name(e.memberId) ?? '?',
 				kind: e.kind,
-				who: e.status === 'open' || e.status === 'off' ? null : name(e.escortId),
+				who: e.status === 'open' || e.status === 'off' ? null : (e.driver ?? name(e.escortId)),
 				time: e.time,
 				status: e.status
 			});

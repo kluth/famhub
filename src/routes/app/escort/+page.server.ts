@@ -21,7 +21,9 @@ import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import {
 	addAbsence,
 	changeEscort,
-	freeChildren,
+	addRide,
+	freeOn,
+	saveDrivers,
 	holidayFreeMap,
 	listAbsences,
 	removeAbsence,
@@ -35,7 +37,7 @@ import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
-import { absentOn, escortDay } from '#lib/escort.js';
+import { absentOn, escortDay, passengerIds } from '#lib/escort.js';
 import { holidayName, schoolHolidayOn } from '#lib/holidays.js';
 import { liveKey } from '#lib/live-topics.js';
 
@@ -56,15 +58,16 @@ export const load: PageServerLoad = async (event) => {
 		holidayFreeMap(family.id),
 		listAbsences(family.id, addDays(today, -1), addDays(today, 400))
 	]);
-	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
+	// Kinder und jede Person mit Plan oder Fahrdienst (Oma zum Arzt, P16)
+	const riders = passengerIds(people, plan, changes);
 	const sick = member.role === 'parent' ? await sickHelp(family, member, away, today) : null;
 	const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i)).map((day) => {
-		const free = freeChildren(day, family.state, school, holidayFree, childIds, away);
+		const free = freeOn(day, family.state, school, holidayFree, people, away);
 		return {
 			day,
 			off: holidayName(day, family.state) ?? schoolHolidayOn(day, school)?.name ?? null,
 			absent: [...absentOn(away, day)].map(([memberId, label]) => ({ memberId, label })),
-			entries: escortDay(childIds, plan, changes, day, free)
+			entries: escortDay(riders, plan, changes, day, free)
 		};
 	});
 	return {
@@ -85,13 +88,15 @@ export const load: PageServerLoad = async (event) => {
 			})),
 		sick,
 		people: people.map(publicMember),
-		plan: plan.map(({ memberId, weekday, kind, escortId, time }) => ({
+		plan: plan.map(({ memberId, weekday, kind, escortId, driver, time }) => ({
 			memberId,
 			weekday,
 			kind,
 			escortId,
+			driver,
 			time
 		})),
+		drivers: family.escortDrivers,
 		days
 	};
 };
@@ -246,6 +251,35 @@ export const actions: Actions = {
 			return { saved: 'Wochenplan gespeichert.' };
 		} catch (e) {
 			return formFail(e);
+		}
+	},
+	drivers: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const list = await saveDrivers(family.id, raw(form, 'drivers'));
+		return {
+			saved: list.length
+				? `${list.length} ${list.length === 1 ? 'Fahrer' : 'Fahrer'} ohne Konto gespeichert.`
+				: 'Keine Fahrer ohne Konto mehr.'
+		};
+	},
+	ride: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await addRide(family, member, form);
+			return {
+				saved: raw(form, 'escort')
+					? 'Fahrt eingetragen.'
+					: 'Fahrt eingetragen – die anderen Eltern sind gefragt.'
+			};
+		} catch (e) {
+			return formFail(e, {
+				memberId: raw(form, 'memberId'),
+				day: raw(form, 'day'),
+				time: raw(form, 'time'),
+				note: raw(form, 'note')
+			});
 		}
 	},
 	change: async (event) => {

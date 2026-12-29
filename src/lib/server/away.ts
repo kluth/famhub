@@ -16,7 +16,7 @@ import {
 import { notify } from './notify.js';
 import { todayFor } from './today.js';
 import { hourIn } from '#lib/time.js';
-import { escortDay, escortsDone, reportText } from '#lib/escort.js';
+import { escortDay, escortName, escortsDone, reportText } from '#lib/escort.js';
 import { listEscortChanges, listEscortPlan } from './escort.js';
 
 export type AwayAdult = {
@@ -156,7 +156,7 @@ export async function sendAwayReports(now = new Date()) {
 			escorts: escorts.map((e) => ({
 				child: nameOf(e.memberId),
 				kind: e.kind,
-				by: nameOf(e.escortId)
+				by: escortName(e, nameOf) ?? '?'
 			})),
 			doses: { given: given.length, due: meds.reduce((n, m) => n + m.times.length, 0) }
 		});

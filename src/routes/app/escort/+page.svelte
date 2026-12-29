@@ -78,6 +78,18 @@
 		return id ? (data.people.find((p) => p.id === id) ?? null) : null;
 	}
 
+	/** Wochenplan auch für Erwachsene und Gäste (Oma zum Arzt, P16) */
+	let extraPlanId = $state('');
+	const planPeople = $derived(
+		data.people.filter(
+			(p) =>
+				p.role === 'child' || p.id === extraPlanId || data.plan.some((r) => r.memberId === p.id)
+		)
+	);
+	const morePlanPeople = $derived(data.people.filter((p) => !planPeople.includes(p)));
+	const driversText = $derived(data.drivers.join('\n'));
+	const EXT = 'ext:';
+
 	function planned(childId: string, weekday: number, kind: EscortKind) {
 		return data.plan.find(
 			(p) => p.memberId === childId && p.weekday === weekday && p.kind === kind
@@ -268,10 +280,71 @@
 			{@render sickHelp(data.sick)}
 		{/if}
 
+		<section class="space-y-3 card" aria-labelledby="ride-heading" data-testid="escort-ride">
+			<h2 id="ride-heading" class="text-lg font-bold">Fahrdienst</h2>
+			<p class="text-sm text-muted">
+				Eine einzelne Fahrt für jede Person – Oma zum Arzt, Papa nach der OP abholen. Ohne Fahrer
+				fragt FamHub die anderen Eltern.
+			</p>
+			<form
+				method="POST"
+				action="?/ride"
+				class="grid gap-3 sm:grid-cols-2"
+				{@attach enhanced(from('ride'))}
+			>
+				<div>
+					<label class="label" for="ride-who">Wer wird gefahren?</label>
+					<select class="input" id="ride-who" name="memberId" required>
+						<option value="">Bitte wählen</option>
+						{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+					</select>
+					{#if at === 'ride'}<FieldError {form} name="memberId" />{/if}
+				</div>
+				<div>
+					<label class="label" for="ride-note">Wohin?</label>
+					<input class="input" id="ride-note" name="note" maxlength="60" placeholder="Arzt" />
+				</div>
+				<div>
+					<label class="label" for="ride-day">Tag</label>
+					<input class="input" id="ride-day" name="day" type="date" min={data.today} required />
+					{#if at === 'ride'}<FieldError {form} name="day" />{/if}
+				</div>
+				<div class="grid grid-cols-2 gap-2">
+					<div>
+						<label class="label" for="ride-kind">Fahrt</label>
+						<select class="input" id="ride-kind" name="kind">
+							<option value="bring">Hinbringen</option>
+							<option value="pick">Abholen</option>
+						</select>
+					</div>
+					<div>
+						<label class="label" for="ride-time">Uhrzeit</label>
+						<input class="input" id="ride-time" name="time" type="time" />
+					</div>
+				</div>
+				<div class="sm:col-span-2">
+					<label class="label" for="ride-escort">Wer fährt?</label>
+					<select class="input" id="ride-escort" name="escort">
+						<option value="">Noch offen – Eltern fragen</option>
+						{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+						{#each data.drivers as name (name)}<option value="{EXT}{name}">🚗 {name}</option>{/each}
+					</select>
+				</div>
+				<div class="sm:col-span-2">
+					<button class="btn-primary w-full sm:w-auto">Fahrt eintragen</button>
+				</div>
+			</form>
+			{#if at === 'ride'}{@render feedback(['memberId', 'day'])}{/if}
+		</section>
+
 		<section class="space-y-3" aria-labelledby="plan-heading">
 			<h2 id="plan-heading" class="text-lg font-bold">Wochenplan</h2>
-			{#each children as child (child.id)}
-				<details class="card" data-testid="escort-plan-{child.displayName}">
+			{#each planPeople as child (child.id)}
+				<details
+					class="card"
+					data-testid="escort-plan-{child.displayName}"
+					open={child.id === extraPlanId}
+				>
 					<summary class="flex min-h-11 cursor-pointer items-center gap-3 font-semibold">
 						<Avatar member={child} size="sm" />
 						<span class="grow">{child.displayName}</span>
@@ -307,6 +380,14 @@
 														{p.displayName}
 													</option>
 												{/each}
+												{#each data.drivers as name (name)}
+													<option
+														value="{EXT}{name}"
+														selected={planned(child.id, d.value, kind)?.driver === name}
+													>
+														🚗 {name}
+													</option>
+												{/each}
 											</select>
 											<input
 												class="input w-28"
@@ -328,6 +409,37 @@
 				</details>
 				{#if at === `plan-${child.id}`}{@render feedback()}{/if}
 			{/each}
+			{#if morePlanPeople.length}
+				<div class="card">
+					<label class="label" for="plan-more">Wochenplan für weitere Person</label>
+					<select class="input" id="plan-more" bind:value={extraPlanId}>
+						<option value="">Person wählen …</option>
+						{#each morePlanPeople as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+					</select>
+					<p class="mt-1 text-sm text-muted">Zum Beispiel Oma jeden Dienstag zur Physiotherapie.</p>
+				</div>
+			{/if}
+			<form
+				method="POST"
+				action="?/drivers"
+				class="space-y-2 card"
+				data-testid="escort-drivers"
+				{@attach enhanced(from('drivers', false))}
+			>
+				<label class="label" for="escort-drivers">Fahrer ohne Konto (eine Zeile je Fahrer)</label>
+				<textarea
+					class="input min-h-24"
+					id="escort-drivers"
+					name="drivers"
+					placeholder="Familie Kaya (Fahrgemeinschaft)"
+					value={driversText}></textarea>
+				<p class="text-sm text-muted">
+					Fahrgemeinschaft, Nachbarn, Opa ohne Handy: Sie stehen dann im Wochenplan und bei „Jemand
+					anderes“ zur Auswahl – mit 🚗 davor. Punkte gibt es nur für Familienmitglieder.
+				</p>
+				<button class="btn-secondary">Speichern</button>
+			</form>
+			{#if at === 'drivers'}{@render feedback()}{/if}
 			<form
 				method="POST"
 				action="?/points"
@@ -373,7 +485,9 @@
 		<span class="min-w-0">
 			<span class="block font-semibold">
 				{child?.displayName}
-				{entry.kind === 'bring' ? 'bringen' : 'abholen'}{entry.time ? ` · ${entry.time}` : ''}
+				{entry.kind === 'bring' ? 'bringen' : 'abholen'}{entry.time
+					? ` · ${entry.time}`
+					: ''}{entry.note ? ` · ${entry.note}` : ''}
 			</span>
 			<span
 				class="block text-sm {entry.status === 'open'
@@ -388,7 +502,10 @@
 				{:else if entry.status === 'off'}
 					{STATUS.off}
 				{:else}
-					{escort?.displayName ?? '?'}{entry.status === 'taken' ? ` ${STATUS.taken}` : ''}
+					{escort?.displayName ?? (entry.driver ? `🚗 ${entry.driver}` : '?')}{entry.status ===
+					'taken'
+						? ` ${STATUS.taken}`
+						: ''}
 				{/if}
 			</span>
 		</span>
@@ -402,7 +519,7 @@
 				<input type="hidden" name="memberId" value={entry.memberId} />
 				<input type="hidden" name="day" value={entry.day} />
 				<input type="hidden" name="kind" value={entry.kind} />
-				{#if entry.status === 'open' || entry.status === 'off' || (entry.escortId && entry.escortId !== data.me)}
+				{#if entry.status === 'open' || entry.status === 'off' || (entry.escortId && entry.escortId !== data.me) || entry.driver}
 					<button
 						class="{entry.status === 'open' ? 'btn-primary' : 'btn-secondary'} px-3"
 						name="action"
@@ -436,6 +553,9 @@
 						<span class="mb-0.5 block text-muted">Jemand anderes</span>
 						<select class="input" name="escortId">
 							{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+							{#each data.drivers as name (name)}<option value="{EXT}{name}">
+									🚗 {name}
+								</option>{/each}
 						</select>
 					</label>
 					<button class="btn-secondary" name="action" value="assign">Eintragen</button>

@@ -167,7 +167,7 @@
 						<span aria-hidden="true">🚸</span>
 						{child.bring.status === 'open'
 							? 'Wer bringt dich? Noch offen!'
-							: `${members.find((m) => m.id === child.bring?.escortId)?.displayName ?? 'Jemand'} bringt dich`}
+							: `${members.find((m) => m.id === child.bring?.escortId)?.displayName ?? child.bring?.driver ?? 'Jemand'} bringt dich`}
 					</p>
 				{/if}
 			</div>

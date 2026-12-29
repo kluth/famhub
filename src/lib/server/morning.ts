@@ -365,7 +365,9 @@ export async function morningFor(
 			free: leave.free,
 			steps: plan.steps.map((s) => ({ ...s, done: !!done?.steps.includes(s.id) })),
 			pack: pack.map((p) => ({ ...p, done: !!done?.packed.includes(p.key) })),
-			bring: bring ? { escortId: bring.escortId, time: bring.time, status: bring.status } : null
+			bring: bring
+				? { escortId: bring.escortId, driver: bring.driver, time: bring.time, status: bring.status }
+				: null
 		};
 	});
 	const window = morningWindow(

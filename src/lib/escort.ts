@@ -14,7 +14,9 @@ export type EscortPlanLike = {
 	memberId: string;
 	weekday: number;
 	kind: string;
-	escortId: string;
+	/** null: Fahrer ohne Konto in `driver` (P16) */
+	escortId: string | null;
+	driver?: string | null;
 	time: string;
 };
 
@@ -24,6 +26,10 @@ export type EscortChangeLike = {
 	kind: string;
 	status: string;
 	escortId: string | null;
+	/** Fahrer ohne Konto (P16) */
+	driver?: string | null;
+	/** Wohin („Arzt“), bei Fahrdiensten */
+	note?: string | null;
 	/** Sondertag: andere Uhrzeit als geplant */
 	time?: string | null;
 };
@@ -36,6 +42,9 @@ export type EscortEntry = {
 	day: string;
 	status: EscortStatus;
 	escortId: string | null;
+	/** Fahrer ohne Konto (Fahrgemeinschaft, Nachbarin), wenn escortId fehlt */
+	driver: string | null;
+	note: string | null;
 	time: string;
 };
 
@@ -59,16 +68,27 @@ export function resolveEscort(
 	);
 	const change = changes.find((c) => c.memberId === memberId && c.kind === kind && c.day === day);
 	const time = change?.time || planned?.time || '';
+	const note = change?.note || null;
+	const base = { memberId, kind, day, time, note };
 	if (change) {
-		if (change.status === 'taken' && change.escortId) {
-			return { memberId, kind, day, status: 'taken', escortId: change.escortId, time };
+		if (change.status === 'taken' && (change.escortId || change.driver)) {
+			return {
+				...base,
+				status: 'taken',
+				escortId: change.escortId,
+				driver: change.escortId ? null : (change.driver ?? null)
+			};
 		}
-		if (change.status === 'off')
-			return { memberId, kind, day, status: 'off', escortId: null, time };
-		return { memberId, kind, day, status: 'open', escortId: null, time };
+		if (change.status === 'off') return { ...base, status: 'off', escortId: null, driver: null };
+		return { ...base, status: 'open', escortId: null, driver: null };
 	}
-	if (!planned) return null;
-	return { memberId, kind, day, status: 'planned', escortId: planned.escortId, time };
+	if (!planned || (!planned.escortId && !planned.driver)) return null;
+	return {
+		...base,
+		status: 'planned',
+		escortId: planned.escortId,
+		driver: planned.escortId ? null : (planned.driver ?? null)
+	};
 }
 
 /** Alle Einträge eines Tages für die Kinder; freie Kinder (Ferien, krank) fallen weg */
@@ -88,6 +108,61 @@ export function escortDay(
 		}
 	}
 	return out;
+}
+
+/** Wer fährt? Familienmitglied über `nameOf`, sonst der Fahrer ohne Konto */
+export function escortName(
+	e: { escortId: string | null; driver?: string | null },
+	nameOf: (id: string) => string
+): string | null {
+	return e.escortId ? nameOf(e.escortId) : (e.driver ?? null);
+}
+
+/**
+ * Wer wird begleitet? Alle Kinder und dazu jede Person, für die ein Plan oder ein Fahrdienst
+ * eingetragen ist (Oma zum Arzt, P16).
+ */
+export function passengerIds(
+	people: { id: string; role: string }[],
+	plan: { memberId: string }[],
+	changes: { memberId: string }[]
+): string[] {
+	const extra = new Set([...plan, ...changes].map((p) => p.memberId));
+	return people.filter((p) => p.role === 'child' || extra.has(p.id)).map((p) => p.id);
+}
+
+// ── Fahrer ohne Konto (P16) ────────────────────────────────────────────────
+
+export const MAX_DRIVERS = 12;
+export const DRIVER_MAX = 40;
+/** Auswahlwert eines Fahrers ohne Konto: „ext:Familie Kaya“ */
+export const DRIVER_PREFIX = 'ext:';
+
+/** Eine Zeile je Fahrer; doppelte (Groß-/Kleinschreibung egal) und leere fallen weg */
+export function parseDrivers(text: string): string[] {
+	const out: string[] = [];
+	for (const raw of text.split('\n')) {
+		const name = raw.replace(/\s+/g, ' ').trim().slice(0, DRIVER_MAX);
+		if (name && !out.some((o) => o.toLowerCase() === name.toLowerCase())) out.push(name);
+	}
+	return out.slice(0, MAX_DRIVERS);
+}
+
+/**
+ * Auswahl „wer fährt?“ lesen: Mitglieds-ID oder „ext:Name“ aus der Fahrerliste.
+ * null: niemand gewählt; undefined: unbekannt.
+ */
+export function parseEscortChoice(
+	value: string,
+	memberIds: Set<string>,
+	drivers: string[]
+): { escortId: string | null; driver: string | null } | null | undefined {
+	if (!value) return null;
+	if (value.startsWith(DRIVER_PREFIX)) {
+		const name = value.slice(DRIVER_PREFIX.length);
+		return drivers.includes(name) ? { escortId: null, driver: name } : undefined;
+	}
+	return memberIds.has(value) ? { escortId: value, driver: null } : undefined;
 }
 
 /** Lücken: niemand übernimmt */

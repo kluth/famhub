@@ -32,6 +32,8 @@ import {
 	escortDay,
 	escortGaps,
 	gapNotice,
+	parseDrivers,
+	parseEscortChoice,
 	isAbsenceReason,
 	isEscortKind,
 	takenNotice,
@@ -75,37 +77,118 @@ async function familyMemberIds(familyId: string): Promise<Set<string>> {
 export type EscortPlanInput = {
 	weekday: number;
 	kind: EscortKind;
-	escortId: string;
+	escortId: string | null;
+	driver: string | null;
 	time: string;
 }[];
 
-/** Formular „Wochenplan“ eines Kindes: bring1..7 / pick1..7 (Mitglied) und …Time1..7 */
-export function parseEscortPlanForm(form: FormData, memberIds: Set<string>): EscortPlanInput {
+/** Formular „Wochenplan“: bring1..7 / pick1..7 (Mitglied oder „ext:Fahrer“) und …Time1..7 */
+export function parseEscortPlanForm(
+	form: FormData,
+	memberIds: Set<string>,
+	drivers: string[] = []
+): EscortPlanInput {
 	const rows: EscortPlanInput = [];
 	for (const kind of ESCORT_KINDS) {
 		for (let weekday = 1; weekday <= 7; weekday++) {
-			const escortId = raw(form, `${kind}${weekday}`);
+			const choice = parseEscortChoice(raw(form, `${kind}${weekday}`), memberIds, drivers);
 			const time = raw(form, `${kind}Time${weekday}`);
 			if (time && !TIME.test(time)) throw new FormError('Bitte eine gültige Uhrzeit angeben.');
-			if (!escortId) continue;
-			if (!memberIds.has(escortId)) throw new FormError('Unbekannte Person.');
-			rows.push({ weekday, kind, escortId, time });
+			if (choice === null) continue;
+			if (choice === undefined) throw new FormError('Unbekannte Person.');
+			rows.push({ weekday, kind, ...choice, time });
 		}
 	}
 	return rows;
 }
 
-export async function saveEscortPlan(familyId: string, childId: string, form: FormData) {
+async function driversOf(familyId: string): Promise<string[]> {
+	const [row] = await db
+		.select({ drivers: families.escortDrivers })
+		.from(families)
+		.where(eq(families.id, familyId));
+	return row?.drivers ?? [];
+}
+
+/** Fahrer ohne Konto speichern (eine Zeile je Fahrer) */
+export async function saveDrivers(familyId: string, text: string) {
+	const drivers = parseDrivers(text);
+	await db.update(families).set({ escortDrivers: drivers }).where(eq(families.id, familyId));
+	publish(familyId, 'morning');
+	return drivers;
+}
+
+export async function saveEscortPlan(familyId: string, memberId: string, form: FormData) {
 	const ids = await familyMemberIds(familyId);
-	if (!UUID.test(childId) || !ids.has(childId)) throw new FormError('Unbekanntes Kind.');
-	const rows = parseEscortPlanForm(form, ids);
+	if (!UUID.test(memberId) || !ids.has(memberId)) throw new FormError('Unbekannte Person.');
+	const rows = parseEscortPlanForm(form, ids, await driversOf(familyId));
 	await db.transaction(async (tx) => {
-		await tx.delete(escortPlan).where(eq(escortPlan.memberId, childId));
+		await tx.delete(escortPlan).where(eq(escortPlan.memberId, memberId));
 		if (rows.length) {
-			await tx.insert(escortPlan).values(rows.map((r) => ({ ...r, familyId, memberId: childId })));
+			await tx.insert(escortPlan).values(rows.map((r) => ({ ...r, familyId, memberId })));
 		}
 	});
 	publish(familyId, 'morning');
+}
+
+/**
+ * Einzelne Fahrt für jede Person (P16): „Oma am Donnerstag um 10 zum Arzt“. Ohne Fahrer ist sie
+ * offen und die Eltern werden gefragt.
+ */
+export async function addRide(
+	family: Pick<Family, 'id' | 'timezone'>,
+	actor: Pick<Member, 'id' | 'displayName'>,
+	form: FormData
+) {
+	const memberId = raw(form, 'memberId');
+	const day = raw(form, 'day');
+	const kind = raw(form, 'kind') || 'bring';
+	const time = raw(form, 'time');
+	const note = raw(form, 'note').replace(/\s+/g, ' ').trim().slice(0, 60) || null;
+	if (!isEscortKind(kind)) throw new FormError('Bitte Bringen oder Abholen wählen.');
+	const today = todayFor(family);
+	if (!DATE.test(day) || day < today || day > addDays(today, 60)) {
+		throw new FormError('Bitte einen Tag in den nächsten zwei Monaten wählen.', 'day');
+	}
+	if (time && !TIME.test(time)) throw new FormError('Bitte eine gültige Uhrzeit angeben.', 'time');
+	const ids = await familyMemberIds(family.id);
+	if (!UUID.test(memberId) || !ids.has(memberId)) {
+		throw new FormError('Bitte wählen, wer gefahren wird.', 'memberId');
+	}
+	const choice = parseEscortChoice(raw(form, 'escort'), ids, await driversOf(family.id));
+	if (choice === undefined) throw new FormError('Unbekannte Person.', 'escort');
+	const status = choice ? 'taken' : 'open';
+	const values = {
+		status,
+		escortId: choice?.escortId ?? null,
+		driver: choice?.driver ?? null,
+		note,
+		time: time || null,
+		changedBy: actor.id
+	};
+	await db
+		.insert(escortChanges)
+		.values({ memberId, familyId: family.id, day, kind, ...values })
+		.onConflictDoUpdate({
+			target: [escortChanges.memberId, escortChanges.day, escortChanges.kind],
+			set: { ...values, updatedAt: new Date() }
+		});
+	publish(family.id, 'morning');
+	if (!choice) {
+		const [who] = await db
+			.select({ name: members.displayName })
+			.from(members)
+			.where(eq(members.id, memberId));
+		notify(
+			{ familyId: family.id, onlyParents: true, exceptMemberId: actor.id },
+			{
+				kind: 'orga',
+				...askNotice(actor.displayName, who?.name ?? '?', kind, day),
+				url: '/app/escort',
+				tag: `escort-${memberId}-${day}-${kind}`
+			}
+		);
+	}
 }
 
 export type EscortAction = 'cant' | 'take' | 'off' | 'reset' | 'assign';
@@ -130,12 +213,12 @@ export async function changeEscort(
 	if (!DATE.test(day) || day < today || day > addDays(today, 60)) {
 		throw new FormError('Bitte einen Tag in den nächsten zwei Monaten wählen.');
 	}
-	if (!UUID.test(childId)) throw new FormError('Unbekanntes Kind.');
+	if (!UUID.test(childId)) throw new FormError('Unbekannte Person.');
 	const [child] = await db
 		.select({ id: members.id, displayName: members.displayName })
 		.from(members)
 		.where(and(eq(members.id, childId), eq(members.familyId, family.id)));
-	if (!child) throw new FormError('Unbekanntes Kind.');
+	if (!child) throw new FormError('Unbekannte Person.');
 
 	const key = { memberId: child.id, day, kind };
 	const where = and(
@@ -149,19 +232,24 @@ export async function changeEscort(
 		return;
 	}
 	let escortId: string | null = null;
+	let driver: string | null = null;
 	if (action === 'take') escortId = actor.id;
 	if (action === 'assign') {
-		escortId = raw(form, 'escortId');
-		if (!(await familyMemberIds(family.id)).has(escortId))
-			throw new FormError('Unbekannte Person.');
+		const choice = parseEscortChoice(
+			raw(form, 'escortId'),
+			await familyMemberIds(family.id),
+			await driversOf(family.id)
+		);
+		if (!choice) throw new FormError('Unbekannte Person.');
+		({ escortId, driver } = choice);
 	}
 	const status = action === 'cant' ? 'open' : action === 'off' ? 'off' : 'taken';
 	await db
 		.insert(escortChanges)
-		.values({ ...key, familyId: family.id, status, escortId, changedBy: actor.id })
+		.values({ ...key, familyId: family.id, status, escortId, driver, changedBy: actor.id })
 		.onConflictDoUpdate({
 			target: [escortChanges.memberId, escortChanges.day, escortChanges.kind],
-			set: { status, escortId, changedBy: actor.id, updatedAt: new Date() }
+			set: { status, escortId, driver, changedBy: actor.id, updatedAt: new Date() }
 		});
 	publish(family.id, 'morning');
 
@@ -441,6 +529,25 @@ export async function removeAbsence(familyId: string, id: string) {
 	publish(familyId, 'morning');
 }
 
+/**
+ * Wer ist an dem Tag frei? Kinder nach Feiertag, Ferien und Ausfall; Erwachsene, die gefahren
+ * werden (P16), nur nach eingetragener Abwesenheit.
+ */
+export function freeOn(
+	day: string,
+	state: string | null,
+	school: SchoolHoliday[],
+	holidayFree: Map<string, boolean>,
+	people: { id: string; role: string }[],
+	absences: AbsenceLike[] = []
+): Set<string> {
+	const kids = people.filter((p) => p.role === 'child').map((p) => p.id);
+	const free = freeChildren(day, state, school, holidayFree, kids, absences);
+	const absent = absentOn(absences, day);
+	for (const p of people) if (p.role !== 'child' && absent.has(p.id)) free.add(p.id);
+	return free;
+}
+
 export async function holidayFreeMap(familyId: string): Promise<Map<string, boolean>> {
 	const rows = await db
 		.select({ memberId: morningPlans.memberId, holidayFree: morningPlans.holidayFree })
@@ -463,25 +570,22 @@ export async function sendEscortGaps(now = new Date()) {
 		const open = changes.filter((c) => c.status === 'open');
 		if (!open.length) continue;
 		const plan = await listEscortPlan(family.id);
-		const childIds = [...new Set(open.map((c) => c.memberId))];
-		const free = freeChildren(
+		const ids = [...new Set(open.map((c) => c.memberId))];
+		const people = await db
+			.select({ id: members.id, displayName: members.displayName, role: members.role })
+			.from(members)
+			.where(inArray(members.id, ids));
+		const free = freeOn(
 			tomorrow,
 			family.state,
 			await schoolHolidaysFor(family.state),
 			await holidayFreeMap(family.id),
-			childIds,
+			people,
 			await listAbsences(family.id, tomorrow, tomorrow)
 		);
-		const gaps = escortGaps(escortDay(childIds, plan, changes, tomorrow, free));
+		const gaps = escortGaps(escortDay(ids, plan, changes, tomorrow, free));
 		if (!gaps.length) continue;
-		const names = new Map(
-			(
-				await db
-					.select({ id: members.id, displayName: members.displayName })
-					.from(members)
-					.where(inArray(members.id, childIds))
-			).map((m) => [m.id, m.displayName])
-		);
+		const names = new Map(people.map((m) => [m.id, m.displayName]));
 		for (const gap of gaps) {
 			const [fresh] = await db
 				.insert(noticeLog)

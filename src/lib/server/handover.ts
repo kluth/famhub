@@ -33,7 +33,7 @@ import { pickupsBetween } from './waste.js';
 import { notify } from './notify.js';
 import { FormError, raw, str } from './validation.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
-import { escortDay, ESCORT_LABELS } from '#lib/escort.js';
+import { escortDay, escortName, ESCORT_LABELS } from '#lib/escort.js';
 import {
 	CUSTOM_TASK_MAX,
 	MAX_CUSTOM_TASKS,
@@ -264,7 +264,7 @@ export async function handoverBriefing(token: string) {
 		}
 		for (const e of escortDay(childIds, escortPlan, escortChanges, day, free)) {
 			if (e.status === 'off') continue;
-			const who = e.escortId ? nameOf(e.escortId) : 'noch offen';
+			const who = escortName(e, nameOf) ?? 'noch offen';
 			items.push({
 				time: e.time,
 				text: `${ESCORT_LABELS[e.kind]} ${nameOf(e.memberId)}: ${who}`

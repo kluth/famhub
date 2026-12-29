@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Fahrdienst für alle – auch ohne Konto',
+		text: 'Unter „Bringen & Abholen“ tragt ihr jetzt auch einzelne Fahrten für Oma oder Papa ein, etwa zum Arzt. Fahrgemeinschaft und Nachbarn brauchen kein Konto: Einmal als „Fahrer ohne Konto“ eintragen, dann stehen sie im Wochenplan zur Auswahl.',
+		href: '/app/escort'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Alle krank? Das Tablet hilft den Kindern',
 		text: 'Liegen Mama und Papa beide krank im Bett, führt das Tablet die Kinder durch den Tag – Frühstück, Mittagessen, leise spielen, früh ins Bett – und zeigt, wen sie im Notfall anrufen. Außerdem rechnet „Zutaten auf die Liste“ im Essensplan jetzt mit den Essern des Tages: Wer unterwegs ist, isst nicht mit.',
 		href: '/app/meals'

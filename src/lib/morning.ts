@@ -475,7 +475,12 @@ export type MorningChildView = {
 	steps: (MorningStep & { done: boolean })[];
 	pack: (PackItem & { done: boolean })[];
 	/** Wer heute bringt (null: niemand eingetragen) */
-	bring: { escortId: string | null; time: string; status: string } | null;
+	bring: {
+		escortId: string | null;
+		driver?: string | null;
+		time: string;
+		status: string;
+	} | null;
 };
 
 export type MorningView = {

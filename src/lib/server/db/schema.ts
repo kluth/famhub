@@ -175,6 +175,11 @@ export const families = pgTable('families', {
 	photoKeepMonths: integer('photo_keep_months'),
 	/** Punkte für jedes Bringen und Abholen (0: keine) */
 	escortPoints: integer('escort_points').notNull().default(5),
+	/** Fahrer ohne Konto: Fahrgemeinschaft, Nachbarn (P16) */
+	escortDrivers: text('escort_drivers')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
 	/** Extrapunkte, wer für ein fehlendes Kind eine Aufgabe übernimmt */
 	standInBonus: integer('stand_in_bonus').notNull().default(2),
 	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
@@ -1498,9 +1503,9 @@ export const escortPlan = pgTable(
 			.references(() => families.id, { onDelete: 'cascade' }),
 		weekday: integer('weekday').notNull(),
 		kind: text('kind').notNull(),
-		escortId: uuid('escort_id')
-			.notNull()
-			.references(() => members.id, { onDelete: 'cascade' }),
+		/** Familienmitglied – oder null mit `driver` (Fahrgemeinschaft ohne Konto, P16) */
+		escortId: uuid('escort_id').references(() => members.id, { onDelete: 'cascade' }),
+		driver: text('driver'),
 		time: text('time').notNull().default('')
 	},
 	(t) => [primaryKey({ columns: [t.memberId, t.weekday, t.kind] })]
@@ -1521,6 +1526,10 @@ export const escortChanges = pgTable(
 		/** taken: escortId übernimmt · open: es fehlt jemand · off: fällt aus */
 		status: text('status').notNull(),
 		escortId: uuid('escort_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Fahrer ohne Konto (P16), statt escortId */
+		driver: text('driver'),
+		/** Wohin, bei Fahrdiensten für Erwachsene („Arzt“) */
+		note: text('note'),
 		/** Andere Uhrzeit an diesem Tag (Sondertag aus dem Elternbrief), sonst die geplante */
 		time: text('time'),
 		changedBy: uuid('changed_by').references(() => members.id, { onDelete: 'set null' }),

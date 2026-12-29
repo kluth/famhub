@@ -16,7 +16,11 @@ import {
 	resolveEscort,
 	shortDay,
 	takenNotice,
-	type EscortEntry
+	type EscortEntry,
+	escortName,
+	parseDrivers,
+	parseEscortChoice,
+	passengerIds
 } from './escort';
 
 // 2026-12-21 ist ein Montag
@@ -37,6 +41,8 @@ describe('Bringen und Abholen', () => {
 			day: MON,
 			status: 'planned',
 			escortId: 'papa',
+			driver: null,
+			note: null,
 			time: '07:30'
 		});
 		expect(resolveEscort(plan, [], 'lina', TUE, 'pick')).toBe(null);
@@ -117,6 +123,8 @@ describe('Punkte fürs Bringen und Abholen', () => {
 		day: '2026-12-23',
 		status: 'planned',
 		escortId: 'papa',
+		driver: null,
+		note: null,
 		time: '07:30',
 		...over
 	});
@@ -196,6 +204,8 @@ describe('Sondertag: andere Uhrzeit', () => {
 			day: '2027-01-29',
 			status: 'open',
 			escortId: null,
+			driver: null,
+			note: null,
 			time: '11:30'
 		});
 		expect(resolveEscort(plan, [], 'k', '2027-01-29', 'pick')?.time).toBe('13:00');
@@ -257,5 +267,81 @@ describe('Erwachsene unterwegs (P16)', () => {
 			'Mama ist krank und ruht sich aus.'
 		);
 		expect(whereIsText('Mama', null, '2026-12-21')).toBeNull();
+	});
+});
+
+describe('Begleitung für jede Person (P16)', () => {
+	const MON = '2027-03-01';
+	it('Fahrer ohne Konto im Plan und als Ausnahme', () => {
+		const plan = [
+			{
+				memberId: 'lina',
+				weekday: 1,
+				kind: 'bring',
+				escortId: null,
+				driver: 'Familie Kaya',
+				time: ''
+			},
+			{ memberId: 'lina', weekday: 2, kind: 'bring', escortId: null, driver: null, time: '' }
+		];
+		expect(resolveEscort(plan, [], 'lina', MON, 'bring')).toMatchObject({
+			status: 'planned',
+			escortId: null,
+			driver: 'Familie Kaya'
+		});
+		// ohne Fahrer und ohne Person gilt der Tag als nicht geplant
+		expect(resolveEscort(plan, [], 'lina', '2027-03-02', 'bring')).toBe(null);
+		const changes = [
+			{
+				memberId: 'oma',
+				day: MON,
+				kind: 'bring',
+				status: 'taken',
+				escortId: null,
+				driver: 'Nachbar Jens',
+				note: 'Arzt',
+				time: '10:00'
+			}
+		];
+		expect(resolveEscort([], changes, 'oma', MON, 'bring')).toEqual({
+			memberId: 'oma',
+			kind: 'bring',
+			day: MON,
+			status: 'taken',
+			escortId: null,
+			driver: 'Nachbar Jens',
+			note: 'Arzt',
+			time: '10:00'
+		});
+		expect(escortName({ escortId: null, driver: 'Nachbar Jens' }, () => 'x')).toBe('Nachbar Jens');
+		expect(escortName({ escortId: 'papa', driver: 'egal' }, (id) => id.toUpperCase())).toBe('PAPA');
+		expect(escortName({ escortId: null }, () => 'x')).toBe(null);
+	});
+
+	it('Kinder und jede Person mit Plan oder Fahrt werden begleitet', () => {
+		const people = [
+			{ id: 'lina', role: 'child' },
+			{ id: 'oma', role: 'guest' },
+			{ id: 'papa', role: 'parent' }
+		];
+		expect(passengerIds(people, [], [])).toEqual(['lina']);
+		expect(passengerIds(people, [], [{ memberId: 'oma' }])).toEqual(['lina', 'oma']);
+	});
+
+	it('Fahrerliste und Auswahl', () => {
+		expect(parseDrivers(' Familie Kaya \nfamilie kaya\n\n  Nachbar   Jens')).toEqual([
+			'Familie Kaya',
+			'Nachbar Jens'
+		]);
+		expect(parseDrivers(Array.from({ length: 20 }, (_, i) => `F${i}`).join('\n'))).toHaveLength(12);
+		const ids = new Set(['papa']);
+		expect(parseEscortChoice('', ids, [])).toBe(null);
+		expect(parseEscortChoice('papa', ids, [])).toEqual({ escortId: 'papa', driver: null });
+		expect(parseEscortChoice('ext:Familie Kaya', ids, ['Familie Kaya'])).toEqual({
+			escortId: null,
+			driver: 'Familie Kaya'
+		});
+		expect(parseEscortChoice('ext:Fremd', ids, ['Familie Kaya'])).toBe(undefined);
+		expect(parseEscortChoice('mama', ids, [])).toBe(undefined);
 	});
 });

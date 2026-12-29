@@ -52,7 +52,13 @@ export type FocusInput = {
 	/** Müll: „Morgen“ abgeholt (heute Abend rausstellen) oder „Heute“ */
 	waste: { when: 'Morgen' | 'Heute'; icons: string; label: string } | null;
 	/** Heute abholen (Bringen & Abholen) */
-	pickups: { memberId: string; status: string; escortId: string | null; time: string }[];
+	pickups: {
+		memberId: string;
+		status: string;
+		escortId: string | null;
+		driver?: string | null;
+		time: string;
+	}[];
 	meal: { slot: 'lunch' | 'dinner'; title: string; icon: string } | null;
 	/** Besondere Tage, Titel schon fertig („Lina wird 8“) */
 	special: { key: string; icon: string; title: string; days: number }[];
@@ -306,7 +312,7 @@ export function focusItems(input: FocusInput): FocusItem[] {
 			title:
 				me && p.escortId === me
 					? `Du holst ${name(p.memberId)} ab`
-					: `${name(p.escortId)} holt ${whom(p.memberId)} ab`,
+					: `${p.escortId ? name(p.escortId) : (p.driver ?? name(null))} holt ${whom(p.memberId)} ab`,
 			detail: p.time ? `um ${p.time}` : null,
 			memberIds: [p.memberId],
 			href: null
