@@ -1922,6 +1922,10 @@ export const letterScans = pgTable(
 		summary: text('summary').notNull(),
 		proposals: jsonb('proposals').$type<LetterProposal[]>().notNull(),
 		status: text('status').notNull().default('open'),
+		/** Vertraulich (P21): Termine daraus sind vor den Kindern verborgen */
+		sensitive: boolean('sensitive').notNull().default(false),
+		/** 'letter' (Foto/PDF) oder 'chat' (geteilter Text aus dem Klassenchat) */
+		source: text('source').notNull().default('letter'),
 		createdAt: createdAt()
 	},
 	(t) => [index('letter_scans_family_idx').on(t.familyId)]

@@ -533,6 +533,13 @@
       "when": 1798539800607,
       "tag": "0075_p20c_pflege_tiere",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798541385071,
+      "tag": "0076_p21a_klassenchat",
+      "breakpoints": true
     }
   ]
 }

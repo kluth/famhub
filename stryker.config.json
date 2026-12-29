@@ -82,7 +82,8 @@
 		"src/lib/pharmacy.ts",
 		"src/lib/health-year.ts",
 		"src/lib/care.ts",
-		"src/lib/pets.ts"
+		"src/lib/pets.ts",
+		"src/lib/chat.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

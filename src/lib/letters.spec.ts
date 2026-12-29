@@ -61,6 +61,7 @@ describe('Elternbrief', () => {
 			id
 		);
 		expect(result).toEqual({
+			sensitive: false,
 			title: 'Ausflug in den Zoo',
 			summary: 'Am Freitag geht es in den Zoo.',
 			proposals: [
@@ -221,7 +222,12 @@ describe('Elternbrief', () => {
 				TODAY,
 				id
 			)
-		).toEqual({ title: 'Elternbrief', summary: 'Hitzefrei ab 11 Uhr möglich.', proposals: [] });
+		).toEqual({
+			title: 'Elternbrief',
+			summary: 'Hitzefrei ab 11 Uhr möglich.',
+			proposals: [],
+			sensitive: false
+		});
 	});
 
 	it('begrenzt die Zahl der Vorschläge', () => {

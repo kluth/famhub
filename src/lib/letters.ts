@@ -30,6 +30,27 @@ export type LetterProposal =
 	  }
 	| {
 			id: string;
+			/** Materialliste: auf die Einkaufsliste (P21) */
+			kind: 'buy';
+			title: string;
+			/** Bis wann es da sein muss (sonst heute) */
+			date: string;
+			memberId: string | null;
+	  }
+	| {
+			id: string;
+			/** Auswahl: eins von mehreren Zeitfenstern (Elterngespräch, Helferliste) */
+			kind: 'choice';
+			title: string;
+			date: string;
+			start: string;
+			end: string | null;
+			memberId: string | null;
+			/** Vom Server gefüllt: passt es? null = frei, sonst der Grund */
+			conflict?: string | null;
+	  }
+	| {
+			id: string;
 			kind: 'bill';
 			/** Wer das Geld bekommt */
 			title: string;
@@ -39,7 +60,13 @@ export type LetterProposal =
 			memberId: null;
 	  };
 
-export type LetterResult = { title: string; summary: string; proposals: LetterProposal[] };
+export type LetterResult = {
+	title: string;
+	summary: string;
+	proposals: LetterProposal[];
+	/** Vertraulich (Gesundheit, Verhalten, Noten …): nur für die Eltern, nie am Tablet */
+	sensitive: boolean;
+};
 
 /** Höchstens so viele Seiten (Fotos) pro Brief */
 export const MAX_PAGES = 4;
@@ -68,7 +95,19 @@ const CHILD_DESC =
 export const LETTER_SCHEMA = {
 	type: 'object',
 	additionalProperties: false,
-	required: ['readable', 'title', 'summary', 'events', 'items', 'deadlines', 'specials', 'bills'],
+	required: [
+		'readable',
+		'title',
+		'summary',
+		'sensitive',
+		'events',
+		'items',
+		'deadlines',
+		'specials',
+		'bills',
+		'shopping',
+		'choices'
+	],
 	properties: {
 		readable: {
 			type: 'boolean',
@@ -78,6 +117,42 @@ export const LETTER_SCHEMA = {
 		summary: {
 			type: 'string',
 			description: 'Das Wichtigste für Eltern in 1–3 kurzen Sätzen'
+		},
+		sensitive: {
+			type: 'boolean',
+			description:
+				'true, wenn Kinder das nicht am Familien-Tablet lesen sollten: Gesundheit eines Kindes, Läuse, Verhalten, Noten, Versetzung, Förderbedarf, Konflikte, Kinderschutz'
+		},
+		shopping: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['item', 'by', 'child'],
+				properties: {
+					item: {
+						type: 'string',
+						description: 'Was gekauft werden muss, mit Menge, z. B. „2 Hefte DIN A4 liniert“'
+					},
+					by: { ...nullableString, description: `Bis wann, ${DATE_DESC}; null, wenn offen` },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
+		},
+		choices: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['title', 'date', 'start', 'end', 'child'],
+				properties: {
+					title: { type: 'string', description: 'Wofür, z. B. „Elterngespräch“' },
+					date: { type: 'string', description: DATE_DESC },
+					start: { type: 'string', description: 'Beginn HH:MM' },
+					end: { ...nullableString, description: 'Ende HH:MM oder null' },
+					child: { ...nullableString, description: CHILD_DESC }
+				}
+			}
 		},
 		events: {
 			type: 'array',
@@ -187,6 +262,11 @@ Die Fotos können schief, unscharf oder abgeschnitten sein. Entnimm nur, was wir
 - bills: Rechnungen, Zahlungsaufforderungen und Beitragsbescheide (Kita-Beitrag, Stadtwerke, Handwerker,
   Versicherung): wer das Geld bekommt, der Betrag in Euro und wann er fällig ist. Bereits bezahlte Beträge
   (Quittung, Kassenbon) und reine Preisangaben gehören nicht hierher.
+- shopping: Materiallisten zum Kaufen (Hefte, Stifte, Bastelsachen, Sportschuhe für die Halle): ein Eintrag
+  pro Sache mit Menge. Was das Kind nur von zu Hause mitbringt, gehört zu items.
+- choices: Zeitfenster zur Auswahl (Elterngespräche, Helferliste, Sprechstunde): ein Eintrag je
+  angebotenem Termin. Die Familie sucht sich einen aus.
+- sensitive: true bei Gesundheit eines Kindes, Läusen, Verhalten, Noten, Förderbedarf oder Konflikten.
 
 Datumsangaben ohne Jahr beziehen sich auf das nächste passende Datum ab heute. Wochentage wie „nächsten
 Donnerstag“ rechnest du vom heutigen Datum aus. Sprache der Ausgabe: Deutsch.`;
@@ -308,18 +388,44 @@ export function parseLetterAnswer(
 		if (!inRange(date)) continue;
 		proposals.push({ id: newId(), kind: 'bill', title, date, amountCents: amount, memberId: null });
 	}
+	for (const e of list('shopping')) {
+		const title = text(e.item, 60);
+		if (!title) continue;
+		const date = e.by === null || e.by === undefined ? today : e.by;
+		proposals.push({
+			id: newId(),
+			kind: 'buy',
+			title,
+			date: inRange(date) ? date : today,
+			memberId: matchMember(e.child, members)
+		});
+	}
+	for (const e of list('choices')) {
+		const title = text(e.title, TITLE_MAX);
+		const start = time(e.start);
+		if (!title || !start || !inRange(e.date)) continue;
+		let end = time(e.end);
+		if (end && end <= start) end = null;
+		const memberId = matchMember(e.child, members);
+		proposals.push({ id: newId(), kind: 'choice', title, date: e.date, start, end, memberId });
+	}
 	const title = text(a.title, 60) || 'Elternbrief';
 	const summary = text(a.summary, 400);
 	if (!summary && proposals.length === 0) return null;
 	// Doppelte (gleiche Art, Titel und Tag) nur einmal
 	const seen = new Set<string>();
 	const unique = proposals.filter((p) => {
-		const key = `${p.kind}|${fold(p.title)}|${p.date}`;
+		const key = `${p.kind}|${fold(p.title)}|${p.date}|${'start' in p ? p.start : ''}`;
 		if (seen.has(key)) return false;
 		seen.add(key);
 		return true;
 	});
-	return { title, summary, proposals: unique.slice(0, MAX_PROPOSALS) };
+	return {
+		title,
+		summary,
+		proposals: unique.slice(0, MAX_PROPOSALS),
+		sensitive: a.sensitive === true
+	};
 }
 
 export const PROPOSAL_LABELS: Record<LetterProposal['kind'], string> = {
@@ -327,8 +433,32 @@ export const PROPOSAL_LABELS: Record<LetterProposal['kind'], string> = {
 	pack: 'Mitbringen',
 	deadline: 'Frist',
 	special: 'Sondertag',
-	bill: 'Rechnung'
+	bill: 'Rechnung',
+	buy: 'Einkaufen',
+	choice: 'Zur Auswahl'
 };
+
+/**
+ * Passt ein Zeitfenster? Überschneidung mit einem Termin der Familie, oder alle Eltern
+ * arbeiten/schlafen dann (Schichtplan). null: passt.
+ */
+export function choiceConflict(
+	choice: { date: string; start: string; end: string | null },
+	busy: { title: string; date: string; start: string; end: string }[],
+	parentsFree: (date: string, time: string) => string[] | null
+): string | null {
+	const end = choice.end ?? addMinutes(choice.start, 30);
+	const clash = busy.find((b) => b.date === choice.date && b.start < end && b.end > choice.start);
+	if (clash) return `Überschneidung mit „${clash.title}“ (${clash.start})`;
+	const why = parentsFree(choice.date, choice.start);
+	return why && why.length ? why.join(', ') : null;
+}
+
+function addMinutes(hm: string, add: number): string {
+	const m = Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + add;
+	const c = Math.min(m, 23 * 60 + 59);
+	return `${String(Math.floor(c / 60)).padStart(2, '0')}:${String(c % 60).padStart(2, '0')}`;
+}
 
 /** Bild für ein Mitbringsel aus dem Elternbrief: geraten nach Stichwort */
 export function packIcon(item: string): string {

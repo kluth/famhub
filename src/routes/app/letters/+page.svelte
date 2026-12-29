@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MAX_CHAT } from '#lib/chat.js';
 	import Camera from '@lucide/svelte/icons/camera';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ScanText from '@lucide/svelte/icons/scan-text';
@@ -122,6 +123,20 @@
 	</form>
 {/if}
 
+<form method="POST" action="?/chat" class="space-y-3 card" {@attach enhanced()}>
+	<h2 class="text-lg font-bold">💬 Text aus dem Klassenchat</h2>
+	<p class="text-sm text-muted">
+		Nachrichten im Messenger markieren, kopieren und hier einfügen – oder direkt aus WhatsApp über
+		<strong class="text-fg">Teilen → FamHub</strong>. FamHub sucht Termine, Mitbringsel, Geld,
+		Fristen und früheren Schluss{data.hasKey ? '' : ' (ohne KI-Schlüssel mit einfachen Regeln)'}.
+	</p>
+	<label class="block">
+		<span class="label">Chat-Text</span>
+		<textarea name="text" rows="5" maxlength={MAX_CHAT} class="input" required></textarea>
+	</label>
+	<button class="btn-primary">Auswerten</button>
+</form>
+
 {#if data.scans.length}
 	<section class="card p-0" aria-labelledby="scans-heading">
 		<h2 id="scans-heading" class="px-4 pt-4 text-lg font-bold">Zuletzt gelesen</h2>
@@ -134,7 +149,9 @@
 						data-testid="letter-scan"
 					>
 						<span class="min-w-0 grow">
-							<span class="block font-semibold break-words">{scan.title}</span>
+							<span class="block font-semibold break-words">
+								{scan.source === 'chat' ? '💬 ' : ''}{scan.title}{scan.sensitive ? ' 🔒' : ''}
+							</span>
 							<span class="block text-sm text-muted">
 								{dateFmt.format(new Date(scan.createdAt))} · {scan.status === 'done'
 									? 'übernommen'

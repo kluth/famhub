@@ -78,6 +78,8 @@ const CHILD_PATHS = [
 	'/app/turns',
 	'/app/countdowns',
 	'/app/more',
+	// Teilen → FamHub: Klassenchat an die Eltern weitergeben, Pinnwand
+	'/app/share',
 	'/app/no-family'
 ];
 const CHILD_CLOSED = [

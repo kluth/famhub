@@ -298,6 +298,8 @@ _Stand:_ P20a umgesetzt – Hausapotheke (Bestand, Ablauf, Anbruch, Nachkaufen, 
 
 ### P21 · Schule und Klassenchat ★★
 
+> _Stand:_ P21a ✅ Klassenchat auswerten (Teilen und Einfügen, Regeln oder Claude), Brief-Typen „Einkaufen“ und „Zur Auswahl“ mit Kalender- und Schichtprüfung, Vertrauliches nur für die Eltern (SPEC Punkt 89).
+
 - **Teilen-Ziel „auswerten“** für Chat-Text und Bilder → Termin, Mitbringsel, Geld, Abholänderung (AS-06).
 - Brief-Scanner: neue Typen „Einkauf“ (Materialliste) und „Auswahl“ (Zeitfenster gegen Kalender und Schichten); sensible Briefe zuerst nur ans Eltern-Handy (AS-05, JJ-13, ON-14, AM-19).
 - **Schuljahres-Akte** je Kind: Lehrkräfte, Elternvertreter, Regeln, Kosten; Sprachnotizen nach dem Elternabend (AS-04).

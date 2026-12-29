@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Klassenchat? FamHub liest mit',
+		text: 'Nachrichten aus dem Klassenchat einfach über „Teilen → FamHub“ schicken oder unter Elternbriefe einfügen: Termine, Mitbringsel, Geld, Materiallisten und früherer Schluss landen als Vorschläge zum Prüfen. Kinder können auch teilen – ihr entscheidet. Zeitfenster für Elterngespräche prüft FamHub gegen Kalender und Schichtplan, Vertrauliches bleibt vor den Kindern verborgen.',
+		href: '/app/letters'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Oma, Opa und Bello sind mit dabei',
 		text: 'Unter Gesundheit → „Angehörige pflegen“ plant ihr Fahrten zum Arzt („Ich fahre“), behaltet Fristen der Pflegekasse im Blick und führt ein Pflegetagebuch. Ist jemand gefährdet, warnt FamHub, wenn ein Kind krank ist. Neu unter Mehr → Haustiere: Tagesablauf zum Abhaken in der App, am Tablet und per Sprache („Bello ist gefüttert“), Vorsorge-Erinnerungen und ein Zettel für den Tiersitter.',
 		href: '/app/tiere'

@@ -11,7 +11,13 @@
 <h1 class="text-2xl font-bold">Geteilt mit FamHub</h1>
 <FormError {form} />
 
-{#if !data.note}
+{#if data.sent}
+	<p class="alert-success" role="status" data-testid="share-sent">
+		Danke! Mama und Papa bekommen Bescheid und schauen drüber.
+	</p>
+{/if}
+
+{#if !data.note && !data.sent}
 	<section class="card text-center">
 		<span
 			class="mx-auto flex size-14 items-center justify-center rounded-full bg-raised text-muted"
@@ -29,8 +35,19 @@
 			<a href="/app/board" class="btn-secondary">Zur Pinnwand</a>
 		</div>
 	</section>
-{:else}
-	{#if data.items.length > 0}
+{:else if data.note}
+	{#if data.hints > 0}
+		<form method="POST" action="?/analyze" class="space-y-3 card" data-testid="share-analyze">
+			<h2 class="text-lg font-bold">💬 Auswerten</h2>
+			<p class="text-sm text-muted">
+				Darin steckt {data.hints === 1 ? 'ein Hinweis' : `etwa ${data.hints} Hinweise`} – Termine, Mitbringsel,
+				Geld oder früher Schluss. Vor dem Übernehmen prüfen die Eltern alles.
+			</p>
+			<input type="hidden" name="text" value={data.chatText} />
+			<button class="btn-primary">Auswerten</button>
+		</form>
+	{/if}
+	{#if data.items.length > 0 && !data.isChild}
 		<form method="POST" action="?/shopping" class="space-y-4 card">
 			<h2 class="text-lg font-bold">Auf die Einkaufsliste</h2>
 			<ul class="space-y-1" aria-label="Artikel">

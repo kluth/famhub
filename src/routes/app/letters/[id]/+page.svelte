@@ -7,11 +7,30 @@
 
 	let { data, form }: PageProps = $props();
 
-	const ICONS = { event: '📅', pack: '🎒', deadline: '✍️', special: '🏫', bill: '🧾' } as const;
+	const ICONS = {
+		event: '📅',
+		pack: '🎒',
+		deadline: '✍️',
+		special: '🏫',
+		bill: '🧾',
+		buy: '🛒',
+		choice: '🗳️'
+	} as const;
 	const applied = $derived(data.scan.done || (!!form && 'saved' in form));
 
 	/** Abgewählte Vorschläge: Felder ruhen und werden nicht geprüft */
-	let skipped = $state<Record<string, boolean>>({});
+	// Zur Auswahl: nur das erste passende Zeitfenster je Thema ist vorgewählt
+	function initialSkips(): Record<string, boolean> {
+		const out: Record<string, boolean> = {};
+		const picked: Record<string, boolean> = {};
+		for (const p of data.scan.proposals) {
+			if (p.kind !== 'choice') continue;
+			if (!picked[p.title] && !p.conflict) picked[p.title] = true;
+			else out[p.id] = true;
+		}
+		return out;
+	}
+	let skipped = $state<Record<string, boolean>>(initialSkips());
 	const chosen = $derived(data.scan.proposals.filter((p) => !skipped[p.id]).length);
 </script>
 
@@ -19,6 +38,11 @@
 
 <BackLink href="/app/letters" label="Elternbriefe" />
 <h1 class="text-2xl font-bold break-words">{data.scan.title}</h1>
+{#if data.scan.sensitive}
+	<p class="alert-warn text-sm" data-testid="letter-sensitive">
+		🔒 Vertraulich – Termine daraus sehen die Kinder nicht, auch nicht am Tablet.
+	</p>
+{/if}
 {#if data.scan.summary}
 	<p class="card" data-testid="letter-summary">{data.scan.summary}</p>
 {/if}
@@ -75,7 +99,7 @@
 
 {#snippet proposal(p: LetterProposal)}
 	<fieldset
-		class="space-y-3 card transition-opacity {skipped[p.id] ? 'opacity-60' : ''}"
+		class="space-y-3 card {skipped[p.id] ? 'border-dashed bg-raised' : ''}"
 		data-testid="letter-proposal"
 	>
 		<legend class="sr-only">{PROPOSAL_LABELS[p.kind]}: {p.title}</legend>
@@ -97,11 +121,13 @@
 			<label class="label" for="title-{p.id}">
 				{p.kind === 'pack'
 					? 'Was mitbringen?'
-					: p.kind === 'deadline'
-						? 'Was erledigen?'
-						: p.kind === 'bill'
-							? 'An wen?'
-							: 'Titel'}
+					: p.kind === 'buy'
+						? 'Was kaufen?'
+						: p.kind === 'deadline'
+							? 'Was erledigen?'
+							: p.kind === 'bill'
+								? 'An wen?'
+								: 'Titel'}
 			</label>
 			<input
 				class="input"
@@ -116,7 +142,7 @@
 		<div class="grid gap-3 sm:grid-cols-2">
 			<div>
 				<label class="label" for="date-{p.id}">
-					{p.kind === 'deadline'
+					{p.kind === 'deadline' || p.kind === 'buy'
 						? 'Bis'
 						: p.kind === 'bill'
 							? 'Fällig am'
@@ -148,6 +174,15 @@
 						disabled={skipped[p.id]}
 					/>
 				</div>
+			{:else if p.kind === 'buy'}
+				<div>
+					<label class="label" for="list-{p.id}">Auf welche Liste?</label>
+					<select class="input" id="list-{p.id}" name="list-{p.id}" disabled={skipped[p.id]}>
+						{#each data.lists as l (l.id)}
+							<option value={l.id}>{l.icon} {l.name}</option>
+						{/each}
+					</select>
+				</div>
 			{:else}
 				<div>
 					<label class="label" for="member-{p.id}">Für wen?</label>
@@ -172,7 +207,15 @@
 					/>
 				</div>
 			{/if}
-			{#if p.kind === 'event'}
+			{#if p.kind === 'choice'}
+				<p
+					class="text-sm sm:col-span-2 {p.conflict ? 'alert-warn' : 'alert-success'}"
+					data-testid="choice-fit"
+				>
+					{p.conflict ? `⚠️ ${p.conflict}` : '✓ Passt – nichts im Kalender, Eltern frei'}
+				</p>
+			{/if}
+			{#if p.kind === 'event' || p.kind === 'choice'}
 				<div>
 					<label class="label" for="start-{p.id}">Beginn (leer: ganztägig)</label>
 					<input

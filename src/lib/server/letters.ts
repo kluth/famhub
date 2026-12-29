@@ -14,6 +14,14 @@ import {
 	type Member
 } from './db/schema.js';
 import { publish } from './events.js';
+import { notify } from './notify.js';
+import { eventsForDays } from './calendar.js';
+import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
+import { listShiftPlans } from './shifts.js';
+import { busyAt, SHIFT_LABELS, shiftOn } from '#lib/shifts.js';
+import { localTime } from '#lib/time.js';
+import * as shopping from './shopping.js';
+import { chatAnswer, MAX_CHAT } from '#lib/chat.js';
 import { aiConfig, createMessage } from './voice/ai.js';
 import { aiBudgetReached } from './ai/usage.js';
 import { createEvent, listCalendars, parseEventForm } from './calendar.js';
@@ -32,6 +40,7 @@ import {
 	MAX_PAGES,
 	MAX_PAGE_BYTES,
 	MAX_PDF_BYTES,
+	choiceConflict,
 	letterPrompt,
 	packIcon,
 	parseLetterAnswer,
@@ -107,16 +116,28 @@ export async function readLetter(
 			'Zum Lesen braucht FamHub einen Anthropic-Schlüssel (Einstellungen → Verstehen).'
 		);
 	}
-	const people = await db
-		.select({ id: members.id, displayName: members.displayName, role: members.role })
-		.from(members)
-		.where(eq(members.familyId, family.id));
+	const people = await familyPeople(family.id);
 	const today = todayFor(family);
 	const prompt = letterPrompt(
 		today,
 		dayName(isoWeekday(today)),
 		people.filter((p) => p.role === 'child').map((p) => p.displayName)
 	);
+	const answer = await askClaude(config, content(pages, prompt));
+	return saveScan(family, member, answer, people, 'letter');
+}
+
+function familyPeople(familyId: string) {
+	return db
+		.select({ id: members.id, displayName: members.displayName, role: members.role })
+		.from(members)
+		.where(eq(members.familyId, familyId));
+}
+
+async function askClaude(
+	config: NonNullable<Awaited<ReturnType<typeof aiConfig>>>,
+	blocks: Anthropic.Beta.BetaContentBlockParam[]
+): Promise<unknown> {
 	let answer: unknown;
 	try {
 		const res = await createMessage(config, TIMEOUT_MS, {
@@ -126,7 +147,7 @@ export async function readLetter(
 				effort: 'medium',
 				format: { type: 'json_schema', schema: LETTER_SCHEMA }
 			},
-			messages: [{ role: 'user', content: content(pages, prompt) }]
+			messages: [{ role: 'user', content: blocks }]
 		});
 		if (res.stop_reason === 'refusal') {
 			throw new FormError('Claude möchte dieses Bild nicht auswerten.');
@@ -154,17 +175,118 @@ export async function readLetter(
 		}
 		throw e;
 	}
-	const result = parseLetterAnswer(answer, people, today, () => crypto.randomUUID());
+	return answer;
+}
+
+async function saveScan(
+	family: Family,
+	member: Pick<Member, 'id'>,
+	answer: unknown,
+	people: { id: string; displayName: string }[],
+	source: 'letter' | 'chat'
+) {
+	const result = parseLetterAnswer(answer, people, todayFor(family), () => crypto.randomUUID());
 	if (!result) {
 		throw new FormError(
-			'Darauf konnte ich keinen Brief erkennen. Bitte ein schärferes Foto versuchen.'
+			source === 'chat'
+				? 'Im Text habe ich nichts zum Übernehmen gefunden.'
+				: 'Darauf konnte ich keinen Brief erkennen. Bitte ein schärferes Foto versuchen.'
 		);
 	}
 	const [scan] = await db
 		.insert(letterScans)
-		.values({ familyId: family.id, createdBy: member.id, ...result })
+		.values({ familyId: family.id, createdBy: member.id, ...result, source })
 		.returning({ id: letterScans.id });
 	return scan.id;
+}
+
+const CHAT_HINT = `Statt eines Briefs ist das ein kopierter Chatverlauf aus einer Eltern- oder Klassengruppe
+(WhatsApp, Signal …). Jede Zeile kann mit Datum, Uhrzeit und Absender beginnen; „morgen“ und Wochentage
+beziehen sich auf den Tag der Nachricht. Plaudereien, Danke und Emojis ignorierst du.`;
+
+/**
+ * Klassenchat auswerten (P21): mit KI-Schlüssel liest Claude, sonst die Regeln. Teilt ein
+ * Kind, bekommen die Eltern eine Mitteilung – vertrauliche Inhalte nur als Hinweis.
+ */
+export async function readChat(
+	family: Family,
+	member: Pick<Member, 'id' | 'displayName' | 'role'>,
+	text: string
+): Promise<string> {
+	const clean = text.trim().slice(0, MAX_CHAT);
+	if (clean.length < 10) throw new FormError('Bitte etwas mehr Text einfügen.');
+	const people = await familyPeople(family.id);
+	const today = todayFor(family);
+	const children = people.filter((p) => p.role === 'child').map((p) => p.displayName);
+	const config =
+		family.voiceAiKey && (await aiBudgetReached(family)) ? null : await aiConfig(family);
+	let answer: unknown;
+	if (config) {
+		const prompt = `${letterPrompt(today, dayName(isoWeekday(today)), children)}\n\n${CHAT_HINT}\n\n---\n${clean}`;
+		answer = await askClaude(config, [{ type: 'text', text: prompt }]);
+	} else {
+		answer = chatAnswer(clean, today, children);
+	}
+	const id = await saveScan(family, member, answer, people, 'chat');
+	if (member.role === 'child') {
+		const scan = await getScan(family.id, id);
+		notify(
+			{ familyId: family.id, onlyParents: true },
+			{
+				kind: 'orga',
+				title: `${member.displayName} hat etwas aus dem Klassenchat geteilt`,
+				body: scan?.sensitive
+					? 'Vertraulich – bitte selbst ansehen.'
+					: `${scan?.proposals.length ?? 0} Vorschläge zum Prüfen.`,
+				url: `/app/letters/${id}`,
+				tag: `letter-${id}`
+			}
+		);
+	}
+	return id;
+}
+
+/**
+ * Zur Auswahl angebotene Zeitfenster gegen Kalender und Schichtplan prüfen. Ergänzt
+ * `conflict` an jedem Auswahl-Vorschlag (null: passt).
+ */
+export async function withConflicts(
+	family: Family,
+	proposals: LetterProposal[]
+): Promise<LetterProposal[]> {
+	const choices = proposals.filter((p) => p.kind === 'choice');
+	if (!choices.length) return proposals;
+	const today = todayFor(family);
+	const last = choices.reduce((m, c) => (c.date > m ? c.date : m), today);
+	const span = Math.min(400, Math.round((Date.parse(last) - Date.parse(today)) / 86_400_000) + 1);
+	const [events, plans, people] = await Promise.all([
+		eventsForDays(family, today, span, KIOSK_VIEWER),
+		listShiftPlans(family.id),
+		familyPeople(family.id)
+	]);
+	const busy = events
+		.filter((e) => !e.allDay)
+		.map((e) => ({
+			title: e.title,
+			date: new Intl.DateTimeFormat('sv-SE', { timeZone: family.timezone }).format(e.startAt),
+			start: localTime(e.startAt, family.timezone),
+			end: localTime(e.endAt, family.timezone)
+		}));
+	const parents = people.filter((p) => p.role === 'parent');
+	const parentsBusy = (date: string, time: string) => {
+		const why = parents.map((p) => {
+			const plan = plans.find((x) => x.memberId === p.id);
+			const b = plan ? busyAt(plan, date, time) : null;
+			if (!plan || !b) return null;
+			const code = shiftOn(plan, date);
+			return `${p.displayName}: ${b === 'sleep' ? 'schläft nach dem Nachtdienst' : code ? SHIFT_LABELS[code] : 'Schicht'}`;
+		});
+		// Nur ein Konflikt, wenn alle Eltern verhindert sind
+		return parents.length && why.every(Boolean) ? (why as string[]) : null;
+	};
+	return proposals.map((p) =>
+		p.kind === 'choice' ? { ...p, conflict: choiceConflict(p, busy, parentsBusy) } : p
+	);
 }
 
 export function listScans(familyId: string) {
@@ -173,6 +295,8 @@ export function listScans(familyId: string) {
 			id: letterScans.id,
 			title: letterScans.title,
 			status: letterScans.status,
+			sensitive: letterScans.sensitive,
+			source: letterScans.source,
 			createdAt: letterScans.createdAt
 		})
 		.from(letterScans)
@@ -205,11 +329,10 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 	const scan = await getScan(family.id, scanId);
 	if (!scan) throw new FormError('Brief nicht gefunden.');
 	if (scan.status === 'done') throw new FormError('Dieser Brief ist schon übernommen.');
-	const people = await db
-		.select({ id: members.id })
-		.from(members)
-		.where(eq(members.familyId, family.id));
+	const people = await familyPeople(family.id);
 	const memberIds = people.map((p) => p.id);
+	const childIds = people.filter((p) => p.role === 'child').map((p) => p.id);
+	const lists = await shopping.listLists(family.id);
 	const calendars = (await listCalendars(family.id)).filter((c) => c.writable && c.syncEnabled);
 	const calendarId = (calendars.find((c) => c.isDefault) ?? calendars[0])?.id;
 	const today = todayFor(family);
@@ -239,8 +362,17 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 	let deadlines = 0;
 	let specials = 0;
 	let bills = 0;
+	let buys = 0;
+	const buyList = (id: string) => {
+		const wanted = raw(form, `list-${id}`);
+		return lists.find((l) => l.id === wanted)?.id ?? lists[0]?.id ?? null;
+	};
+	if (plans.some(({ p }) => p.kind === 'buy') && !lists.length) {
+		throw new FormError('Für die Einkäufe fehlt noch eine Einkaufsliste.');
+	}
 	const prepared = plans.map(({ p, title, date, memberId, amountCents }) => {
-		if (p.kind !== 'event') return { p, title, date, memberId, amountCents, event: null };
+		if (p.kind !== 'event' && p.kind !== 'choice')
+			return { p, title, date, memberId, amountCents, event: null };
 		if (!calendarId) throw new FormError('Es gibt keinen Kalender zum Eintragen.');
 		const start = raw(form, `start-${p.id}`);
 		const end = raw(form, `end-${p.id}`);
@@ -255,8 +387,13 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 			fd.set('allDay', 'on');
 		}
 		if (memberId) fd.set('memberIds', memberId);
-		fd.set('description', `Aus dem Elternbrief „${scan.title}“`);
+		fd.set(
+			'description',
+			scan.source === 'chat' ? 'Aus dem Klassenchat' : `Aus dem Elternbrief „${scan.title}“`
+		);
 		const event = parseEventForm(fd, family.timezone, { calendarIds: [calendarId], memberIds });
+		// Vertraulich: die Kinder sehen den Termin nicht (auch nicht am Tablet)
+		if (scan.sensitive) event.hiddenFrom = childIds.filter((id) => id !== memberId);
 		return { p, title, date, memberId, amountCents, event };
 	});
 	for (const { p, title, date, memberId, amountCents, event } of prepared) {
@@ -286,6 +423,12 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 				repeatMonths: null
 			});
 			deadlines++;
+		} else if (p.kind === 'buy') {
+			const listId = buyList(p.id);
+			if (listId) {
+				await shopping.addItem({ familyId: family.id, listId, input: title, memberId: null });
+				buys++;
+			}
 		} else if (p.kind === 'bill') {
 			await addBill(family, {
 				payee: title,
@@ -297,7 +440,7 @@ export async function applyScan(family: Family, scanId: string, form: FormData) 
 		}
 	}
 	await db.update(letterScans).set({ status: 'done' }).where(eq(letterScans.id, scan.id));
-	return { events, items, deadlines, specials, bills };
+	return { events, items, deadlines, specials, bills, buys };
 }
 
 /**
