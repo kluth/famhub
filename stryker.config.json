@@ -125,7 +125,8 @@
 		"src/lib/photo-calendar.ts",
 		"src/lib/sitter-hours.ts",
 		"src/lib/tax-folder.ts",
-		"src/lib/delivery-plan.ts"
+		"src/lib/delivery-plan.ts",
+		"src/lib/voice/answers-more.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

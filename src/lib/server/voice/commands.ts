@@ -36,6 +36,25 @@ import { adjustPoints, createChore, listRewards, parseChoreForm, redeemReward } 
 import { createDeadline } from '../deadlines.js';
 import { clearMeal, setMeal } from '../meals.js';
 import { listParcels } from '../parcels.js';
+import { cancelContract, listContracts } from '../contracts.js';
+import { listCourses } from '../feast.js';
+import { parentLoads } from '../load.js';
+import { addMilestone } from '../milestones.js';
+import { listOccasions } from '../occasions.js';
+import { listParties } from '../parties.js';
+import { shiftsIn } from '../sitter-hours.js';
+import { taxOverview } from '../tax-folder.js';
+import { cookPlan } from '#lib/feast.js';
+import { totalsByName } from '#lib/sitter-hours.js';
+import { taxDeadline, taxYear } from '#lib/tax-folder.js';
+import {
+	contractsAnswer,
+	cookPlanAnswer,
+	loadAnswer,
+	occasionsAnswer,
+	sitterAnswer,
+	taxAnswer
+} from '#lib/voice/answers-more.js';
 import { createPost, listPosts } from '../posts.js';
 import { callParent, startQuiet, stopQuiet } from '../quiet.js';
 import { quietEnd } from '#lib/quiet.js';
@@ -597,6 +616,71 @@ async function execute(
 			return reply(
 				`${open.length === 1 ? 'Ein Paket ist' : `${open.length} Pakete sind`} unterwegs${out ? `, ${out} davon heute in der Zustellung` : ''}.`
 			);
+		}
+
+		case 'contracts.query':
+			return reply(contractsAnswer(await listContracts(family.id), today));
+
+		case 'contract.cancel': {
+			const list = (await listContracts(family.id)).filter((c) => !c.cancelledAt);
+			const spoken = tokenize(text ?? '');
+			const hit = list
+				.map((c) => ({ c, score: titleScore(c.name, spoken) }))
+				.filter((x) => x.score > 0)
+				.sort((a, b) => b.score - a.score)[0]?.c;
+			if (!hit) return reply(`Einen laufenden Vertrag „${text}“ finde ich nicht.`);
+			await cancelContract(family.id, hit.id);
+			await record(actor, 'contract', `${hit.name} gekündigt`, null);
+			return reply(`Notiert: ${hit.name} ist gekündigt. Die Kündigungsfrist ist erledigt.`);
+		}
+
+		case 'tax.query': {
+			const year = taxYear(today);
+			const o = await taxOverview(family, year);
+			return reply(taxAnswer(year, o.missing, o.docs.length, taxDeadline(year), today));
+		}
+
+		case 'sitter.hours': {
+			const now = new Date();
+			const month = today.slice(0, 7);
+			const shifts = (await shiftsIn(family, month)).map((x) => ({
+				...x,
+				endAt: x.endAt > now ? now : x.endAt
+			}));
+			const name = new Date(`${month}-15T12:00:00Z`).toLocaleString('de-DE', { month: 'long' });
+			return reply(sitterAnswer(totalsByName(shifts), name));
+		}
+
+		case 'load.query': {
+			const { summary } = await parentLoads(family, ctx.members, today);
+			return reply(loadAnswer(summary));
+		}
+
+		case 'occasions.query':
+			return reply(occasionsAnswer(await listOccasions(family.id, today), today));
+
+		case 'milestone.add': {
+			if (!actor) return reply('Wer bist du? Sag kurz deinen Namen.');
+			if (!member) return reply('Für wen?');
+			await addMilestone(
+				family.id,
+				{ id: actor.id, role: actor.role },
+				form({ memberId: member.id, title: text }),
+				today
+			);
+			await record(actor, 'milestone', `Meilenstein für ${member.displayName}: ${text}`, null);
+			return reply(`Toll! Auf ${member.displayName}s Erfolge-Wand: ${text}.`);
+		}
+
+		case 'feast.plan': {
+			const next = (await listParties(family.id))
+				.filter((x) => x.day >= today)
+				.sort((a, b) => a.day.localeCompare(b.day))[0];
+			if (!next)
+				return reply('Gerade ist kein Fest geplant. Feste legst du in der App unter „Feste“ an.');
+			const { steps } = cookPlan(await listCourses(next.id));
+			const [h, m] = localTime(new Date(), family.timezone).split(':').map(Number);
+			return reply(cookPlanAnswer(next.title, next.day, today, steps, h * 60 + m));
 		}
 
 		case 'commands.help': {

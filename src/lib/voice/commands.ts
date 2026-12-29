@@ -33,6 +33,11 @@ export type CommandDef = {
 	parentOnly?: boolean;
 	/** Nur zu einer Tablet-Seite wechseln */
 	page?: KioskPage;
+	/**
+	 * Ein voller Auslöse-Satz (ab zwei Wörtern) geht den festen Regeln vor – für sehr
+	 * eindeutige Sätze, die sonst z. B. als Einkauf gelesen würden („Was fehlt für die Steuer?“)
+	 */
+	strong?: boolean;
 };
 
 const TEXT = (ask: string, optional = false): CommandParam => ({
@@ -542,6 +547,101 @@ export const COMMANDS = [
 		label: 'Pakete abfragen',
 		example: 'Wann kommt mein Paket?',
 		phrases: ['paket', 'pakete', 'sendung', 'paketverfolgung', 'lieferung']
+	},
+
+	// --- Haushalt & Verwaltung (nur Eltern) ------------------------------------------------
+	{
+		id: 'contracts.query',
+		area: 'Haushalt',
+		label: 'Verträge: was bald gekündigt werden muss',
+		example: 'Welche Verträge müssen wir bald kündigen?',
+		phrases: [
+			'vertraege kuendigen',
+			'welche vertraege',
+			'kuendigungsfrist',
+			'was kosten unsere vertraege'
+		],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'contract.cancel',
+		area: 'Haushalt',
+		label: 'Vertrag als gekündigt markieren',
+		example: 'Fitnessstudio ist gekündigt',
+		phrases: ['ist gekuendigt', 'habe gekuendigt', 'vertrag gekuendigt', 'gekuendigt markieren'],
+		params: [TEXT('Welchen Vertrag?')],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'tax.query',
+		area: 'Haushalt',
+		label: 'Steuer-Mappe: was noch fehlt',
+		example: 'Was fehlt noch für die Steuer?',
+		phrases: ['fehlt fuer die steuer', 'steuer mappe', 'steuermappe', 'steuererklaerung'],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'sitter.hours',
+		area: 'Haushalt',
+		label: 'Babysitter-Stunden diesen Monat',
+		example: 'Wie viele Babysitter-Stunden hatten wir?',
+		phrases: [
+			'babysitter stunden',
+			'babysitterstunden',
+			'was schulden wir dem babysitter',
+			'wie lange war der babysitter da'
+		],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'load.query',
+		area: 'Familie',
+		label: 'Wer hat diese Woche mehr zu tun?',
+		example: 'Wer hat diese Woche mehr zu tun?',
+		phrases: ['wer hat mehr zu tun', 'belastung', 'wer macht mehr', 'ist das fair verteilt'],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'occasions.query',
+		area: 'Familie',
+		label: 'Einladungen und Anlässe anderer',
+		example: 'Zu welchen Geburtstagen sind wir eingeladen?',
+		phrases: [
+			'sind wir eingeladen',
+			'welche einladungen',
+			'anlaesse',
+			'muessen wir noch zusagen',
+			'brauchen wir ein geschenk'
+		],
+		strong: true
+	},
+	{
+		id: 'milestone.add',
+		area: 'Familie',
+		label: 'Meilenstein eintragen',
+		example: 'Meilenstein: Ben kann Fahrrad fahren',
+		phrases: ['meilenstein', 'erfolg eintragen', 'auf die erfolge wand', 'erfolgewand'],
+		params: [TEXT('Was ist geschafft?'), WHO(false)],
+		strong: true
+	},
+	{
+		id: 'feast.plan',
+		area: 'Feste',
+		label: 'Garplan fürs Festessen',
+		example: 'Wann muss der Braten in den Ofen?',
+		phrases: [
+			'wann muss in den ofen',
+			'garplan',
+			'wann muss der braten',
+			'wann fange ich mit dem essen an',
+			'festmenue'
+		],
+		strong: true
 	},
 
 	// --- Hilfe ----------------------------------------------------------------------------

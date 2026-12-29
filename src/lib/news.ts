@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Noch mehr per Sprache',
+		text: 'Fragt das Tablet jetzt auch nach Kündigungsfristen, fehlenden Steuer-Belegen, Babysitter-Stunden, Einladungen und dem Garplan fürs Festessen. „Meilenstein: Ben kann Fahrrad fahren“ landet direkt auf der Erfolge-Wand.',
+		href: '/app/sprachbefehle'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Picnic an Feiertagen',
 		text: 'Zehn Tage vor Feiertagen ohne Lieferung warnt FamHub und schlägt zwei Lieferungen vor. „Reicht das Essen bis zur nächsten Lieferung?“ rechnet mit Gästen und dem Essensplan.',
 		href: '/app/shopping/picnic'

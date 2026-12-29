@@ -604,11 +604,17 @@ export async function handleTranscript(
 	// Nichts erkannt (oder nur eine Abfrage): das Befehlsregister mit den Wörtern der Familie.
 	// Eine Abfrage („Fristen?“) weicht einer Aktion mit vollem Auslöser („Neue Frist: …“).
 	const weak = parsed.intent.kind === 'unknown' || QUERY_KINDS.has(parsed.intent.kind);
-	if (weak && !fromContext && pending?.need !== 'speaker') {
+	if (!fromContext && pending?.need !== 'speaker') {
 		const settings = await commandSettings(ctx.family.id);
 		const match = matchCommand(tokenize(transcript), matchOptions(ctx, settings));
-		const action = match && !commandById(match.id)?.page && match.id !== 'commands.help';
-		if (match && (parsed.intent.kind === 'unknown' || (action && match.score >= 2))) {
+		const def = match ? commandById(match.id) : null;
+		const action = match && !def?.page && match.id !== 'commands.help';
+		// Eindeutige Register-Sätze („Was fehlt für die Steuer?“) gehen auch festen Regeln vor
+		const strong = !!(match && def?.strong && match.score >= 2);
+		if (
+			match &&
+			(strong || (weak && (parsed.intent.kind === 'unknown' || (action && match.score >= 2))))
+		) {
 			const speaker =
 				nameOf(ctx, parsed.speakerId) ??
 				ctx.voiceSpeaker ??
