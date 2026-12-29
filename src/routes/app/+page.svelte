@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { mayOpen } from '#lib/roles.js';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import InstallCard from '#lib/components/InstallCard.svelte';
@@ -61,12 +62,23 @@
 		abend: ['setup', 'waste', 'agenda', 'weather', 'meals', 'chores', 'turns', 'shopping'],
 		nacht: ['setup', 'agenda', 'waste', 'weather', 'board', 'chores', 'shopping', 'meals']
 	};
+	const SECTION_HREF: Partial<Record<Section, string>> = {
+		setup: '/app/settings',
+		shopping: '/app/shopping',
+		waste: '/app/waste',
+		meals: '/app/meals',
+		family: '/app/members'
+	};
 	const ALL: Section[] = ['agenda', 'chores', 'turns', 'shopping', 'waste', 'meals', 'special'];
 	const order = $derived.by(() => {
 		// Die Tonne rückt nur nach oben, wenn heute oder morgen eine raus muss
 		const first = ORDER[data.phase].filter((k) => k !== 'waste' || data.waste);
 		const rest = [...ALL, 'push', 'weather', 'board', 'family'] as Section[];
-		return [...first, ...rest.filter((k) => !first.includes(k))];
+		const role = data.member?.role ?? 'parent';
+		// Gäste und Kinder mit eigenem Handy (P18): nur Bereiche, die sie öffnen dürfen
+		return [...first, ...rest.filter((k) => !first.includes(k))].filter(
+			(k) => !SECTION_HREF[k] || mayOpen(role, SECTION_HREF[k])
+		);
 	});
 
 	/** Heute schon beendete Termine klappen ein, damit oben steht, was als Nächstes kommt */

@@ -1,3 +1,4 @@
+import { childPhoneLink, childPhones, disconnectChildPhone } from '#lib/server/child-phone.js';
 import { addGuest, endGuestNow, extendGuest, guestLink, listGuests } from '#lib/server/guests.js';
 import { ALL_BELIEFS } from '#lib/surprises.js';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
@@ -34,6 +35,7 @@ export const load: PageServerLoad = async (event) => {
 					onPhone: !!g.userId
 				}))
 			: [];
+	const phones = member.role === 'parent' ? await childPhones(family.id) : [];
 	const [familyMembers, openInvites] = await Promise.all([
 		listFamilyMembers(family.id),
 		db
@@ -50,6 +52,7 @@ export const load: PageServerLoad = async (event) => {
 			.orderBy(desc(invites.createdAt))
 	]);
 	return {
+		childPhones: phones,
 		members: familyMembers.map(publicMember),
 		guests,
 		invites: openInvites,
@@ -103,6 +106,31 @@ export const actions: Actions = {
 		try {
 			const link = await guestLink(family.id, raw(form, 'id'), event.url.origin);
 			return { guestQr: { id: raw(form, 'id'), ...link } };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	/** Kinderkonto aufs eigene Handy (P18) */
+	childQr: async (event) => {
+		const { family } = requireParent(event);
+		try {
+			const link = await childPhoneLink(
+				family.id,
+				await event.request.formData(),
+				event.url.origin
+			);
+			return { childQr: link };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	childDisconnect: async (event) => {
+		const { family } = requireParent(event);
+		try {
+			const name = await disconnectChildPhone(family.id, await event.request.formData());
+			return { childSaved: `${name}s Handy ist getrennt.` };
 		} catch (e) {
 			return formFail(e);
 		}

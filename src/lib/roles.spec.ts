@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { guestActive, guestMayOpen, isSignInVia, parentMayAct } from './roles';
+import {
+	childMayOpen,
+	guestActive,
+	guestMayOpen,
+	isSignInVia,
+	mayOpen,
+	parentMayAct
+} from './roles';
 
 describe('parentMayAct', () => {
 	it('Gesicht allein reicht für Eltern nicht', () => {
@@ -39,5 +46,28 @@ describe('Gäste', () => {
 	it('Anmeldearten', () => {
 		expect(isSignInVia('face')).toBe(true);
 		expect(isSignInVia('nose')).toBe(false);
+	});
+});
+
+describe('Kinder mit eigenem Handy (P18)', () => {
+	it('öffnen nur ihre Bereiche', () => {
+		expect(childMayOpen('/app')).toBe(true);
+		expect(childMayOpen('/app/')).toBe(true);
+		expect(childMayOpen('/app/chores')).toBe(true);
+		expect(childMayOpen('/app/calendar/abc')).toBe(true);
+		expect(childMayOpen('/app/wishes')).toBe(true);
+		expect(childMayOpen('/app/calendar/new')).toBe(false);
+		expect(childMayOpen('/app/calendar/settings')).toBe(false);
+		expect(childMayOpen('/app/calendar/abos')).toBe(false);
+		expect(childMayOpen('/app/shopping')).toBe(false);
+		expect(childMayOpen('/app/settings')).toBe(false);
+		expect(childMayOpen('/app/choresx')).toBe(false);
+	});
+
+	it('je Rolle', () => {
+		expect(mayOpen('parent', '/app/settings')).toBe(true);
+		expect(mayOpen('guest', '/app/shopping')).toBe(true);
+		expect(mayOpen('child', '/app/shopping')).toBe(false);
+		expect(mayOpen('guest', '/app/chores')).toBe(false);
 	});
 });

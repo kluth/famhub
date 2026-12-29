@@ -1,5 +1,7 @@
 <script lang="ts">
 	import InstallCard from '#lib/components/InstallCard.svelte';
+	import { page } from '$app/state';
+	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Bus from '@lucide/svelte/icons/bus';
 	import TreePalm from '@lucide/svelte/icons/tree-palm';
@@ -290,6 +292,7 @@
 	];
 
 	let query = $state('');
+	const role = $derived((page.data.member as { role?: string } | null)?.role ?? 'parent');
 	const needle = $derived(query.trim().toLocaleLowerCase('de'));
 
 	function matches(link: Link) {
@@ -298,7 +301,13 @@
 	}
 
 	const shown = $derived(
-		groups.map((g) => ({ ...g, links: g.links.filter(matches) })).filter((g) => g.links.length > 0)
+		groups
+			.map((g) => ({
+				...g,
+				// Gäste und Kinder mit eigenem Handy sehen nur, was sie öffnen dürfen
+				links: g.links.filter((l) => mayOpen(role, l.href) && matches(l))
+			}))
+			.filter((g) => g.links.length > 0)
 	);
 </script>
 

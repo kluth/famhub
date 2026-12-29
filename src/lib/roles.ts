@@ -57,3 +57,43 @@ export function guestMayOpen(path: string) {
 
 export const roleLabel = (role: string) =>
 	role === 'parent' ? 'Elternteil' : role === 'guest' ? 'Gast' : 'Kind';
+
+/**
+ * Was Kinder mit eigenem Handy öffnen dürfen (P18): eigene Termine sehen, Aufgaben, Pinnwand,
+ * Abholung, Abendroutine, Wunschzettel, Nachrichten, Wer ist dran, Besondere Tage. Termine
+ * anlegen, Einstellungen, Geld und alles der Eltern bleibt zu.
+ */
+const CHILD_PATHS = [
+	'/app/calendar',
+	'/app/chores',
+	'/app/board',
+	'/app/escort',
+	'/app/evening',
+	'/app/wishes',
+	'/app/messages',
+	'/app/notifications',
+	'/app/turns',
+	'/app/countdowns',
+	'/app/more',
+	'/app/no-family'
+];
+const CHILD_CLOSED = [
+	'/app/calendar/new',
+	'/app/calendar/settings',
+	'/app/calendar/abos',
+	'/app/calendar/papierkorb',
+	'/app/calendar/google'
+];
+
+export function childMayOpen(path: string) {
+	if (path === '/app' || path === '/app/') return true;
+	if (CHILD_CLOSED.some((p) => path === p || path.startsWith(p + '/'))) return false;
+	return CHILD_PATHS.some((p) => path === p || path.startsWith(p + '/'));
+}
+
+/** Darf diese Rolle den Pfad in der App öffnen? Eltern: alles */
+export function mayOpen(role: string, path: string) {
+	if (role === 'guest') return guestMayOpen(path);
+	if (role === 'child') return childMayOpen(path);
+	return true;
+}

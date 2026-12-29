@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { guestActive, guestMayOpen } from '#lib/roles.js';
+import { guestActive, mayOpen } from '#lib/roles.js';
 import { startCalendarSync } from '#lib/server/calendar-sync.js';
 import { startPush } from '#lib/server/push/index.js';
 import { startReminders } from '#lib/server/reminders.js';
@@ -81,8 +81,16 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 				event.locals.member = active.member;
 				// Gäste: nur die freigegebenen Bereiche der App
 				const path = event.url.pathname;
-				if (active.member.role === 'guest' && path.startsWith('/app') && !guestMayOpen(path)) {
-					if (event.request.method !== 'GET') error(403, 'Für Gäste nicht freigeschaltet.');
+				// Kinder mit eigenem Handy (P18) ebenso
+				if (path.startsWith('/app') && !mayOpen(active.member.role, path)) {
+					if (event.request.method !== 'GET') {
+						error(
+							403,
+							active.member.role === 'guest'
+								? 'Für Gäste nicht freigeschaltet.'
+								: 'Das machen die Eltern.'
+						);
+					}
 					redirect(303, '/app');
 				}
 			}

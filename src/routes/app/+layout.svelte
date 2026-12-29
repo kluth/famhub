@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { beforeNavigate } from '$app/navigation';
+	import { mayOpen } from '#lib/roles.js';
 	import { page, updated } from '$app/state';
 	import { LiveConnection } from '#lib/live.svelte.js';
 	import { clearBadge, pwa } from '#lib/pwa/client.svelte.js';
@@ -42,7 +43,7 @@
 	});
 
 	/** primary: erscheint auf dem Handy in der unteren Leiste, der Rest unter „Mehr“. */
-	const nav = [
+	const allNav = [
 		{ href: '/app', label: 'Übersicht', icon: House, primary: true },
 		{ href: '/app/calendar', label: 'Kalender', icon: CalendarDays, primary: true },
 		{ href: '/app/chores', label: 'Aufgaben', icon: ListChecks, primary: true },
@@ -56,10 +57,12 @@
 		{ href: '/app/notifications', label: 'Mitteilungen', icon: Bell, primary: false },
 		{ href: '/app/settings', label: 'Einstellungen', icon: Settings, primary: false }
 	];
-	const mobileNav = [
+	// Gäste und Kinder mit eigenem Handy (P18): nur, was sie öffnen dürfen
+	const nav = $derived(allNav.filter((item) => mayOpen(data.member?.role ?? 'parent', item.href)));
+	const mobileNav = $derived([
 		...nav.filter((item) => item.primary),
 		{ href: '/app/more', label: 'Mehr', icon: Menu, primary: true }
-	];
+	]);
 
 	function isActive(href: string) {
 		if (href === '/app') return page.url.pathname === '/app';

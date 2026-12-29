@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'FamHub aufs Kinderhandy',
+		text: 'Unter Mitglieder gibt es je Kind einen QR-Code: Das Handy des Kindes zeigt dann eigene Termine, Aufgaben, Abholung, Wunschzettel und Nachrichten – ohne Passwort und jederzeit wieder trennbar.',
+		href: '/app/members'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Fahrgemeinschaft im Wechsel',
 		text: 'Im Wochenplan fährt in B-Wochen jemand anderes – etwa Familie Kaya jeden zweiten Dienstag. Und wer Oma vom Arzt zurückbringt, meldet mit „Wieder zu Hause“ allen, dass sie gut angekommen ist.',
 		href: '/app/escort'

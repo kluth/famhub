@@ -120,6 +120,66 @@
 		{/if}
 	</section>
 
+	{#if hasChildren}
+		<section class="space-y-3 card" aria-labelledby="phones-heading" data-testid="child-phones">
+			<h2 id="phones-heading" class="text-lg font-bold">Kinder mit eigenem Handy</h2>
+			<p class="text-sm text-muted">
+				Ältere Kinder können FamHub auf dem eigenen Handy nutzen: eigene Termine, Aufgaben,
+				Abholung, Wunschzettel, Nachrichten und Mitteilungen. Termine anlegen, Einstellungen und
+				alles der Eltern bleiben zu. Das Handy lässt sich jederzeit wieder trennen.
+			</p>
+			{#if form && 'childSaved' in form}
+				<p class="alert-success" role="status">{form.childSaved}</p>
+			{/if}
+			<ul class="divide-y divide-line">
+				{#each data.members.filter((m) => m.role === 'child') as child (child.id)}
+					<li class="py-3" data-testid="child-phone">
+						<div class="flex flex-wrap items-center gap-3">
+							<Avatar member={child} size="sm" />
+							<span class="grow font-semibold">
+								{child.displayName}
+								<span class="font-normal text-muted">
+									{data.childPhones.find((p) => p.id === child.id)?.onPhone
+										? '· mit eigenem Handy'
+										: '· ohne Handy'}
+								</span>
+							</span>
+							<form method="POST" action="?/childQr" {@attach enhanced()}>
+								<input type="hidden" name="id" value={child.id} />
+								<button
+									class="btn-secondary"
+									aria-label="QR-Code fürs Handy von {child.displayName}"
+								>
+									QR-Code fürs Handy
+								</button>
+							</form>
+							{#if data.childPhones.find((p) => p.id === child.id)?.onPhone}
+								<form method="POST" action="?/childDisconnect" {@attach enhanced()}>
+									<input type="hidden" name="id" value={child.id} />
+									<button class="btn-ghost" aria-label="Handy trennen: {child.displayName}">
+										Handy trennen
+									</button>
+								</form>
+							{/if}
+						</div>
+						{#if form && 'childQr' in form && form.childQr?.id === child.id}
+							<div class="mt-3 space-y-2" data-testid="child-qr">
+								<div class="w-48 rounded-control bg-white p-2">
+									<!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG vom Server, nur aus der URL erzeugt -->
+									{@html form.childQr.svg}
+								</div>
+								<p class="text-sm text-muted">
+									Mit der Kamera von {child.displayName}s Handy abscannen – der Link gilt einmal.
+								</p>
+								<CopyLink url={form.childQr.url} />
+							</div>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	<section class="space-y-4 card" aria-labelledby="guests-heading" data-testid="guests">
 		<h2 id="guests-heading" class="text-lg font-bold">Gäste: Oma, Opa, Babysitterin</h2>
 		<p class="text-sm text-muted">
