@@ -1,4 +1,5 @@
 /** Schichtdienst (P16): Muster speichern, Tagschlaf am Tablet, Konflikte beim Bringen. */
+import Anthropic from '@anthropic-ai/sdk';
 import { and, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { members, shiftPlans, type Family } from './db/schema.js';
@@ -13,10 +14,18 @@ import {
 	parseTimes,
 	sleepLine,
 	sleepingUntil,
+	SHIFT_PHOTO_SCHEMA,
+	SHIFT_PHOTO_SYSTEM,
+	shiftPhotoPrompt,
+	suggestFromAnswer,
 	type ShiftPlan,
+	type ShiftSuggestion,
 	type ShiftTimes
 } from '#lib/shifts.js';
 import { todayFor } from './today.js';
+import { aiBudgetReached } from './ai/usage.js';
+import { readPages } from './letters.js';
+import { aiConfig, createMessage } from './voice/ai.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,4 +113,70 @@ export async function daySleep(
 		sleepers.map((s) => names.find((n) => n.id === s.id)?.name ?? '?'),
 		until
 	);
+}
+
+/**
+ * Dienstplan-Foto (P16): Claude liest die Schichten einer Person, FamHub schlägt das
+ * Muster vor. Gespeichert wird erst, wenn die Familie den Vorschlag übernimmt.
+ */
+export async function readShiftPhoto(family: Family, form: FormData): Promise<ShiftSuggestion> {
+	const memberId = raw(form, 'memberId');
+	if (!UUID.test(memberId)) throw new FormError('Unbekannte Person.');
+	const [m] = await db
+		.select({ name: members.displayName })
+		.from(members)
+		.where(and(eq(members.id, memberId), eq(members.familyId, family.id)));
+	if (!m) throw new FormError('Unbekannte Person.');
+	const pages = await readPages(form);
+	if (family.voiceAiKey && (await aiBudgetReached(family))) {
+		throw new FormError(
+			'Die KI-Grenze für diesen Monat ist erreicht (Einstellungen → Verstehen → KI-Status).'
+		);
+	}
+	const config = await aiConfig(family);
+	if (!config) {
+		throw new FormError(
+			'Zum Lesen braucht FamHub einen Anthropic-Schlüssel (Einstellungen → Verstehen).'
+		);
+	}
+	const blocks: Anthropic.Beta.BetaContentBlockParam[] = pages.map((p) =>
+		p.type === 'application/pdf'
+			? { type: 'document', source: { type: 'base64', media_type: p.type, data: p.data } }
+			: { type: 'image', source: { type: 'base64', media_type: p.type, data: p.data } }
+	);
+	blocks.push({ type: 'text', text: shiftPhotoPrompt(todayFor(family), m.name) });
+	let answer: unknown;
+	try {
+		const res = await createMessage(config, 90_000, {
+			max_tokens: 6000,
+			system: SHIFT_PHOTO_SYSTEM,
+			output_config: {
+				effort: 'medium',
+				format: { type: 'json_schema', schema: SHIFT_PHOTO_SCHEMA }
+			},
+			messages: [{ role: 'user', content: blocks }]
+		});
+		if (res.stop_reason !== 'end_turn') {
+			throw new FormError('Das hat nicht geklappt. Bitte noch einmal versuchen.');
+		}
+		const text = res.content.filter((b) => b.type === 'text').at(-1);
+		answer = text && text.type === 'text' ? JSON.parse(text.text) : null;
+	} catch (e) {
+		if (e instanceof FormError) throw e;
+		if (e instanceof SyntaxError) {
+			throw new FormError('Das hat nicht geklappt. Bitte noch einmal versuchen.');
+		}
+		if (e instanceof Anthropic.APIError) {
+			console.warn('Dienstplan: Anthropic-Fehler', e.status ?? e.message);
+			throw new FormError('Anthropic ist gerade nicht erreichbar. Bitte später noch einmal.');
+		}
+		throw e;
+	}
+	const suggestion = suggestFromAnswer(answer);
+	if (!suggestion) {
+		throw new FormError(
+			`Darauf konnte ich keine Schichten von ${m.name} erkennen. Bitte ein schärferes Foto versuchen.`
+		);
+	}
+	return suggestion;
 }

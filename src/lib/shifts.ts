@@ -208,3 +208,113 @@ export function sleepLine(names: string[], until: string): string {
 	const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0];
 	return `${who} ${names.length > 1 ? 'schlafen' : 'schläft'} bis ${until} – bitte leise`;
 }
+
+// ── Dienstplan-Foto (P16): Claude liest die Schichten, FamHub findet das Muster ─────
+
+export const SHIFT_PHOTO_SYSTEM =
+	'Du liest Dienstpläne (Foto oder PDF) für eine Familien-App. Antworte nur mit JSON nach dem Schema. Erfinde nichts: Tage, die du nicht sicher lesen kannst, lässt du weg.';
+
+export const SHIFT_PHOTO_SCHEMA = {
+	type: 'object',
+	additionalProperties: false,
+	required: ['readable', 'days', 'times'],
+	properties: {
+		readable: { type: 'boolean' },
+		days: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['date', 'code'],
+				properties: {
+					date: { type: 'string', description: 'JJJJ-MM-TT' },
+					code: { type: 'string', enum: ['F', 'S', 'N', 'T', '-'] }
+				}
+			}
+		},
+		times: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['code', 'from', 'to'],
+				properties: {
+					code: { type: 'string', enum: ['F', 'S', 'N', 'T'] },
+					from: { type: 'string', description: 'HH:MM' },
+					to: { type: 'string', description: 'HH:MM' }
+				}
+			}
+		}
+	}
+} as const;
+
+export function shiftPhotoPrompt(today: string, name: string): string {
+	return [
+		`Heute ist ${today}. Lies aus dem Dienstplan die Schichten von ${name}.`,
+		'Ordne jede Schicht einem Kürzel zu: F = Frühdienst, S = Spätdienst, N = Nachtdienst, T = Tagdienst/Normaldienst, - = frei (auch Urlaub, Ruhetag, „X“).',
+		'Gib jeden lesbaren Tag mit Datum an (Jahr aus dem Plan, sonst das passende zu heute).',
+		'Stehen Uhrzeiten für die Schichten im Plan, gib sie unter times an.',
+		'Ist kein Dienstplan zu erkennen, setze readable auf false.'
+	].join('\n');
+}
+
+export const MAX_PHOTO_DAYS = 62;
+
+export type ShiftSuggestion = {
+	pattern: string;
+	anchorDay: string;
+	times: ShiftTimes;
+	/** Wie viele Tage gelesen wurden */
+	days: number;
+	/** Wiederholt sich das Muster im Plan mindestens zweimal? */
+	repeats: boolean;
+};
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Antwort von Claude prüfen und daraus ein rollierendes Muster machen: die kürzeste Folge,
+ * die sich im Plan mindestens zweimal wiederholt; sonst der ganze gelesene Zeitraum.
+ * null: nichts Verwertbares.
+ */
+export function suggestFromAnswer(answer: unknown): ShiftSuggestion | null {
+	if (!answer || typeof answer !== 'object') return null;
+	const a = answer as { readable?: unknown; days?: unknown; times?: unknown };
+	if (a.readable !== true || !Array.isArray(a.days)) return null;
+	const byDay = new Map<string, string>();
+	for (const d of a.days as { date?: unknown; code?: unknown }[]) {
+		if (typeof d?.date !== 'string' || !DAY_RE.test(d.date)) continue;
+		if (typeof d.code !== 'string' || !/^[FSNT-]$/.test(d.code)) continue;
+		byDay.set(d.date, d.code);
+	}
+	const sorted = [...byDay.keys()].sort();
+	if (!sorted.length) return null;
+	const first = sorted[0];
+	const span = Math.min(dayNumber(sorted.at(-1)!) - dayNumber(first) + 1, MAX_PHOTO_DAYS);
+	// Lücken im Plan gelten als frei
+	const seq = Array.from({ length: span }, (_, i) => byDay.get(addDays(first, i)) ?? FREE);
+	let period = span;
+	for (let p = 1; p * 2 <= span; p++) {
+		if (seq.every((c, i) => c === seq[i % p])) {
+			period = p;
+			break;
+		}
+	}
+	const times = { ...DEFAULT_TIMES };
+	if (Array.isArray(a.times)) {
+		for (const t of a.times as { code?: unknown; from?: unknown; to?: unknown }[]) {
+			const from = typeof t?.from === 'string' ? t.from.padStart(5, '0') : '';
+			const to = typeof t?.to === 'string' ? t.to.padStart(5, '0') : '';
+			if (typeof t?.code === 'string' && isShiftCode(t.code) && TIME.test(from) && TIME.test(to)) {
+				times[t.code] = { from, to };
+			}
+		}
+	}
+	return {
+		pattern: seq.slice(0, period).join(''),
+		anchorDay: first,
+		times,
+		days: span,
+		repeats: period < span
+	};
+}

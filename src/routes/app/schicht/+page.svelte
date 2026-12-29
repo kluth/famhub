@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhanced } from '#lib/forms.js';
+	import { shrinkPage } from '#lib/letters-client.js';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
@@ -23,6 +24,14 @@
 	const wd = (d: string) => WD[new Date(`${d}T12:00:00Z`).getUTCDay()];
 	const at = $derived(form && 'at' in form ? form.at : null);
 	const saved = $derived(form && 'saved' in form ? form.saved : null);
+	const suggest = $derived(form && 'suggest' in form ? form.suggest : null);
+	let reading = $state('');
+	/** Werte fürs Formular: Vorschlag aus dem Foto, sonst der gespeicherte Plan */
+	const valuesFor = (id: string) => {
+		const plan = planOf(id);
+		if (suggest && at === id) return { ...suggest, sleepHours: plan?.sleepHours };
+		return plan;
+	};
 </script>
 
 <svelte:head><title>Schichtdienst · FamHub</title></svelte:head>
@@ -38,6 +47,7 @@
 </p>
 
 {#if saved && !at}<p class="alert-success" role="status">{saved}</p>{/if}
+{#if !at}<FormError {form} />{/if}
 
 {#if data.conflicts.length}
 	<section class="space-y-2 card" aria-labelledby="conflicts" data-testid="shift-conflicts">
@@ -90,10 +100,62 @@
 				{/each}
 			</ol>
 		{/if}
-		<details open={at === person.id && !saved}>
+		<details open={at === person.id && (!saved || !!suggest)}>
 			<summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent">
 				{planOf(person.id) ? 'Muster ändern' : 'Schichtmuster eintragen'}
 			</summary>
+			{#if data.hasKey}
+				<form
+					method="POST"
+					action="?/photo"
+					enctype="multipart/form-data"
+					class="mt-2 flex flex-wrap items-end gap-3 rounded-control border border-line p-3"
+					{@attach enhanced(() => {
+						reading = person.id;
+						return async ({ update }) => {
+							await update({ reset: false });
+							reading = '';
+						};
+					})}
+				>
+					<input type="hidden" name="memberId" value={person.id} />
+					<div class="min-w-0 grow">
+						<label class="label" for="photo-{person.id}">Foto oder PDF vom Dienstplan</label>
+						<input
+							class="input"
+							id="photo-{person.id}"
+							type="file"
+							name="pages"
+							accept="image/*,application/pdf"
+							required
+							onchange={async (e) => {
+								const input = e.currentTarget;
+								const file = input.files?.[0];
+								if (!file || file.type === 'application/pdf') return;
+								const dt = new DataTransfer();
+								dt.items.add(await shrinkPage(file));
+								input.files = dt.files;
+							}}
+						/>
+					</div>
+					<button class="btn-secondary" disabled={reading === person.id}>
+						{reading === person.id ? 'Claude liest den Plan …' : 'Muster vorschlagen'}
+					</button>
+					<p class="w-full text-xs text-muted">
+						Claude liest die Schichten von {person.displayName}; das Foto wird nicht gespeichert. Du
+						prüfst den Vorschlag und speicherst ihn selbst.
+					</p>
+				</form>
+			{/if}
+			{#if suggest && at === person.id}
+				<p class="mt-2 alert-success" role="status" data-testid="shift-suggest">
+					{suggest.days} Tage gelesen –
+					{suggest.repeats
+						? `das Muster ${suggest.pattern} wiederholt sich.`
+						: 'kein sich wiederholendes Muster gefunden, der ganze Zeitraum ist eingetragen.'}
+					Bitte prüfen und speichern.
+				</p>
+			{/if}
 			<form
 				method="POST"
 				action="?/save"
@@ -115,7 +177,7 @@
 						placeholder="FFSSNN--"
 						value={at === person.id && form && 'values' in form
 							? (form.values?.pattern ?? '')
-							: (planOf(person.id)?.pattern ?? '')}
+							: (valuesFor(person.id)?.pattern ?? '')}
 					/>
 					{#if at === person.id}<FieldError {form} name="pattern" />{/if}
 				</div>
@@ -126,7 +188,7 @@
 						id="anchor-{person.id}"
 						name="anchorDay"
 						type="date"
-						value={planOf(person.id)?.anchorDay ?? data.today}
+						value={valuesFor(person.id)?.anchorDay ?? data.today}
 					/>
 				</div>
 				{#each SHIFT_CODES as code (code)}
@@ -141,7 +203,7 @@
 								type="time"
 								name="{code}from"
 								aria-label="{SHIFT_LABELS[code]} von"
-								value={planOf(person.id)?.times[code].from ?? DEFAULT_TIMES[code].from}
+								value={valuesFor(person.id)?.times[code].from ?? DEFAULT_TIMES[code].from}
 							/>
 							<span aria-hidden="true">–</span>
 							<input
@@ -149,7 +211,7 @@
 								type="time"
 								name="{code}to"
 								aria-label="{SHIFT_LABELS[code]} bis"
-								value={planOf(person.id)?.times[code].to ?? DEFAULT_TIMES[code].to}
+								value={valuesFor(person.id)?.times[code].to ?? DEFAULT_TIMES[code].to}
 							/>
 						</div>
 					</fieldset>
@@ -165,7 +227,7 @@
 						type="number"
 						min="0"
 						max="12"
-						value={planOf(person.id)?.sleepHours ?? DEFAULT_SLEEP_HOURS}
+						value={valuesFor(person.id)?.sleepHours ?? DEFAULT_SLEEP_HOURS}
 					/>
 				</div>
 				<div class="flex items-end sm:col-span-2">

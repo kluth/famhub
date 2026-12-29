@@ -12,7 +12,7 @@ import {
 import { listFamilyMembers } from '#lib/server/families.js';
 import { schoolHolidaysFor } from '#lib/server/holidays.js';
 import { publicMember } from '#lib/server/public.js';
-import { listShiftPlans, saveShiftPlan } from '#lib/server/shifts.js';
+import { listShiftPlans, readShiftPhoto, saveShiftPlan } from '#lib/server/shifts.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { addDays } from '#lib/chores/schedule.js';
@@ -54,6 +54,7 @@ export const load: PageServerLoad = async (event) => {
 	);
 	return {
 		today,
+		hasKey: !!family.voiceAiKey,
 		people: people.map(publicMember),
 		plans: plans.map((p) => ({
 			...p,
@@ -81,6 +82,18 @@ export const actions: Actions = {
 				values: { pattern: raw(form, 'pattern') },
 				at: raw(form, 'memberId')
 			});
+		}
+	},
+	/** Dienstplan-Foto lesen: Vorschlag fürs Formular, noch nichts gespeichert */
+	photo: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const at = raw(form, 'memberId');
+		try {
+			return { suggest: await readShiftPhoto(family, form), at };
+		} catch (e) {
+			if (!(e instanceof FormError)) throw e;
+			return fail(400, { error: e.message, field: 'photo', at });
 		}
 	},
 	/** Vorschlag übernehmen: jemand anderes bringt/holt an diesem Tag */

@@ -1,7 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, createFamily, focusItem, gotoReady, newPage, pairTablet } from './helpers';
+import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
+import {
+	MOCK_URL,
+	TABLET,
+	createFamily,
+	focusItem,
+	gotoReady,
+	newPage,
+	pairTablet
+} from './helpers';
 
 /**
  * Schichtdienst (P16): rollierendes Muster je Person. Bringen/Abholen in der Schicht wird als
@@ -117,4 +126,49 @@ test('Nach dem Nachtdienst: Tablet zeigt „schläft bis …“', async ({ brows
 	const card = focusItem(tablet, 'sleep');
 	await expect(card).toContainText(`Papa Dienst schläft bis ${until} – bitte leise`);
 	await expect(card).toContainText('Das Tablet antwortet nur auf dem Bildschirm.');
+});
+
+test('Dienstplan-Foto: Claude liest, FamHub schlägt das Muster vor', async () => {
+	await mama.request.delete(`${MOCK_URL}/mock/anthropic`);
+	await mama.goto('/app/settings');
+	const section = mama.locator('#verstehen');
+	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
+	await section.getByRole('button', { name: 'Speichern' }).click();
+	await expect(
+		mama.getByText('Anthropic-Schlüssel geprüft und gespeichert.', { exact: false })
+	).toBeVisible();
+
+	const codes = 'FFSSNN--FFSSNN--';
+	await mama.request.post(`${MOCK_URL}/mock/anthropic`, {
+		data: {
+			readable: true,
+			days: [...codes].map((code, i) => ({ date: berlinDay(i + 3), code })),
+			times: [{ code: 'F', from: '05:45', to: '13:45' }]
+		}
+	});
+	await mama.goto('/app/schicht');
+	const own = mama.getByTestId('shift-plan-Mama Dienst');
+	await own.getByText('Schichtmuster eintragen').click();
+	await own
+		.getByLabel('Foto oder PDF vom Dienstplan')
+		.setInputFiles('tests/e2e/fixtures/foto-wald.jpg');
+	await own.getByRole('button', { name: 'Muster vorschlagen' }).click();
+	await expect(own.getByTestId('shift-suggest')).toContainText(
+		'16 Tage gelesen – das Muster FFSSNN-- wiederholt sich.'
+	);
+	await expect(own.getByLabel('Muster', { exact: true })).toHaveValue('FFSSNN--');
+	await expect(own.getByLabel('Erster Tag des Musters')).toHaveValue(berlinDay(3));
+	await expect(own.getByLabel('Frühdienst von')).toHaveValue('05:45');
+
+	const res = await mama.request.get(`${MOCK_URL}/mock/anthropic`);
+	const { asked } = (await res.json()) as { asked: { prompt: string; format: string }[] };
+	expect(asked.at(-1)?.prompt).toContain('Schichten von Mama Dienst');
+	expect(asked.at(-1)?.format).toBe('json_schema');
+
+	await own.getByRole('button', { name: 'Speichern' }).click();
+	await expect(own.getByText('Schichtmuster FFSSNN-- gespeichert.')).toBeVisible();
+	const [row] = await sql<{ pattern: string; times: Record<string, { from: string }> }[]>`
+		select pattern, times from shift_plans where member_id = ${mamaId}`;
+	expect(row.pattern).toBe('FFSSNN--');
+	expect(row.times.F.from).toBe('05:45');
 });

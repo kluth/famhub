@@ -8,6 +8,9 @@ import {
 	shiftConflicts,
 	shiftOn,
 	sleepLine,
+	shiftPhotoPrompt,
+	suggestFromAnswer,
+	MAX_PHOTO_DAYS,
 	sleepingUntil,
 	type ShiftPlan
 } from './shifts';
@@ -128,5 +131,71 @@ describe('Schichtdienst (P16)', () => {
 		expect(sleepLine(['Papa', 'Mama'], '13:00')).toBe(
 			'Papa und Mama schlafen bis 13:00 – bitte leise'
 		);
+	});
+});
+
+describe('Dienstplan-Foto (P16)', () => {
+	const days = (start: string, codes: string) =>
+		[...codes].map((code, i) => ({
+			date: new Date(Date.parse(`${start}T12:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10),
+			code
+		}));
+
+	it('findet das kürzeste Muster, das sich wiederholt', () => {
+		const s = suggestFromAnswer({
+			readable: true,
+			days: days('2027-03-01', 'FFSSNN--FFSSNN--').reverse(),
+			times: [
+				{ code: 'F', from: '5:45', to: '14:15' },
+				{ code: 'X', from: '01:00', to: '02:00' },
+				{ code: 'S', from: 'spät', to: '22:00' }
+			]
+		});
+		expect(s).toEqual({
+			pattern: 'FFSSNN--',
+			anchorDay: '2027-03-01',
+			times: { ...DEFAULT_TIMES, F: { from: '05:45', to: '14:15' } },
+			days: 16,
+			repeats: true
+		});
+	});
+
+	it('ohne Wiederholung der ganze Plan, Lücken als frei', () => {
+		const s = suggestFromAnswer({
+			readable: true,
+			days: [
+				{ date: '2027-03-01', code: 'F' },
+				{ date: '2027-03-03', code: 'N' },
+				{ date: 'morgen', code: 'F' },
+				{ date: '2027-03-04', code: 'Urlaub' }
+			],
+			times: 'kaputt'
+		});
+		expect(s).toMatchObject({ pattern: 'F-N', anchorDay: '2027-03-01', days: 3, repeats: false });
+		expect(suggestFromAnswer({ readable: true, days: days('2027-03-01', 'FF') })).toMatchObject({
+			pattern: 'F',
+			repeats: true
+		});
+	});
+
+	it('nichts Verwertbares', () => {
+		expect(suggestFromAnswer(null)).toBe(null);
+		expect(suggestFromAnswer('x')).toBe(null);
+		expect(suggestFromAnswer({ readable: false, days: days('2027-03-01', 'FF') })).toBe(null);
+		expect(suggestFromAnswer({ readable: true, days: 'FF' })).toBe(null);
+		expect(suggestFromAnswer({ readable: true, days: [] })).toBe(null);
+		expect(shiftPhotoPrompt('2027-03-01', 'Papa')).toContain('Schichten von Papa');
+	});
+
+	it('höchstens zwei Monate', () => {
+		const s = suggestFromAnswer({
+			readable: true,
+			days: [
+				{ date: '2027-01-01', code: 'F' },
+				{ date: '2027-12-31', code: 'S' }
+			]
+		});
+		expect(s?.days).toBe(MAX_PHOTO_DAYS);
+		expect(s?.pattern).toBe('F' + '-'.repeat(MAX_PHOTO_DAYS - 1));
 	});
 });
