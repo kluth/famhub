@@ -38,7 +38,8 @@ describe('Befehlsregister', () => {
 		for (const c of COMMANDS) {
 			expect(match(c.example)?.id, c.example).toBe(c.id);
 		}
-	});
+		// Unter den Mutationstests (instrumentiert) dauert die Schleife über alle Befehle länger
+	}, 60_000);
 });
 
 describe('gesprochene Daten', () => {
