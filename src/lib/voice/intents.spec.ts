@@ -1087,3 +1087,31 @@ describe('Übe-Modus und Kleidergrößen per Sprache (P21c)', () => {
 		expect(intent('Hose auf die Einkaufsliste').kind).not.toMatch(/^size/);
 	});
 });
+
+describe('Mehrere Timer per Sprache (P10)', () => {
+	const intent = (t: string) => parseUtterance(t, ctx).intent;
+	it('fragt die Restzeit und stoppt', () => {
+		expect(intent('Wie lange noch Kuchen?')).toEqual({ kind: 'timer.query', label: 'Kuchen' });
+		expect(intent('Wie lange läuft der Timer noch?')).toEqual({
+			kind: 'timer.query',
+			label: null
+		});
+		expect(intent('Wie lange braucht der Nudel-Timer noch?')).toEqual({
+			kind: 'timer.query',
+			label: 'Nudel'
+		});
+		expect(intent('Stopp den Kuchen-Timer')).toEqual({ kind: 'timer.stop', label: 'Kuchen' });
+		expect(intent('Timer aus')).toEqual({ kind: 'timer.stop', label: null });
+		expect(intent('Wie lange laufen die Timer noch?')).toEqual({
+			kind: 'timer.query',
+			label: null
+		});
+		expect(intent('Zwei Stunden Schmorbraten')).toEqual({
+			kind: 'timer',
+			seconds: 7200,
+			label: 'Schmorbraten'
+		});
+		expect(intent('Wie lange noch bis Weihnachten?').kind).not.toBe('timer.query');
+		expect(intent('Mach das Licht aus').kind).not.toBe('timer.stop');
+	});
+});

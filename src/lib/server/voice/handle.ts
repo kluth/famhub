@@ -21,7 +21,8 @@ import { joinList } from '#lib/morning.js';
 import { morningFor } from '../morning.js';
 import { adventDay, beliefNote, giftsMissingText, huntAnswerMatches } from '#lib/surprises.js';
 import { activeHunt, huntTurn, latestWichtel, listGifts, openAdventDoor } from '../surprises.js';
-import { startTimer } from '../timers.js';
+import { runningTimers, startTimer, stopTimers } from '../timers.js';
+import { matchTimers, timerQueryText } from '#lib/timers.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
@@ -160,6 +161,8 @@ export type VoiceReply = {
 	quiet?: boolean;
 	/** Timer am Tablet starten */
 	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
+	/** Per Sprache gestoppte Timer (P10) */
+	timerStop?: string[];
 	/** Putz-Modus am Tablet */
 	clean?: boolean;
 	/** Diese Antwort hat etwas geändert: Knopf „Rückgängig“ auf der Antwort-Karte */
@@ -311,6 +314,8 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'pet.query',
 	'escort.early',
 	'course.query',
+	'timer.query',
+	'timer.stop',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -652,6 +657,29 @@ async function runIntent(
 			// Endzeit auf dem Server: überlebt Neuladen, und fällt das Tablet aus, klingelt das Handy
 			const timer = await startTimer(family.id, ctx.deviceId, intent.seconds, intent.label);
 			return reply(`Okay! ${what}. Los geht's!`, { timer });
+		}
+		case 'timer.query': {
+			const timers = await runningTimers(ctx.deviceId);
+			return reply(timerQueryText(timers, intent.label, Date.now()));
+		}
+		case 'timer.stop': {
+			const timers = await runningTimers(ctx.deviceId);
+			if (!timers.length) return reply('Gerade läuft kein Timer.');
+			const hits = matchTimers(timers, intent.label);
+			if (!hits.length) return reply(timerQueryText(timers, intent.label, Date.now()));
+			if (!intent.label && hits.length > 1) {
+				return reply(
+					`Welchen? Es laufen: ${hits.map((t) => t.label || 'Timer').join(', ')}. Sag zum Beispiel: Stopp den ${hits[0].label || 'ersten'}-Timer.`
+				);
+			}
+			await stopTimers(
+				ctx.deviceId,
+				hits.map((t) => t.id)
+			);
+			const names = hits.map((t) => t.label).filter(Boolean);
+			return reply(names.length ? `Timer ${names.join(' und ')} gestoppt.` : 'Timer gestoppt.', {
+				timerStop: hits.map((t) => t.id)
+			});
 		}
 		case 'clean':
 			return reply('Putz-Modus: Eine Minute lang darfst du abwischen.', { clean: true });

@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
-import { finishTimer, runningTimer, takeMissedTimers } from '#lib/server/timers.js';
+import { finishTimer, runningTimers, takeMissedTimers } from '#lib/server/timers.js';
 import { listChanges } from '#lib/server/changes.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 
@@ -19,8 +19,8 @@ export const GET: RequestHandler = async (event) => {
 	const raw = Number(event.url.searchParams.get('since'));
 	const since =
 		Number.isFinite(raw) && raw > 0 ? new Date(Math.max(raw, Date.now() - MAX_REPORT_MS)) : null;
-	const [running, missed, changes, members] = await Promise.all([
-		runningTimer(device.id),
+	const [timers, missed, changes, members] = await Promise.all([
+		runningTimers(device.id),
 		takeMissedTimers(device.id),
 		since ? listChanges(family.id, { since }) : Promise.resolve([]),
 		listFamilyMembers(family.id)
@@ -28,7 +28,8 @@ export const GET: RequestHandler = async (event) => {
 	const name = (id: string | null) => members.find((m) => m.id === id)?.displayName ?? null;
 	return json({
 		now: Date.now(),
-		running,
+		running: timers[0] ?? null,
+		timers,
 		missed,
 		changes: changes
 			.filter((c) => !c.undoneAt && c.deviceId !== device.id)

@@ -85,6 +85,8 @@ export type VoiceIntent =
 	| { kind: 'shopping.add'; items: string[]; listId: string | null }
 	| { kind: 'shopping.read'; listId: string | null }
 	| { kind: 'timer'; seconds: number; label: string }
+	| { kind: 'timer.query'; label: string | null }
+	| { kind: 'timer.stop'; label: string | null }
 	/** Freie Wissensfrage („Warum ist der Himmel blau?“) – beantwortet die KI kindgerecht */
 	| { kind: 'ask'; question: string }
 	| { kind: 'joke' }
@@ -530,7 +532,8 @@ const TIMER_UNITS: Record<string, number> = {
 	minuten: 60,
 	min: 60,
 	minuetchen: 60,
-	stunde: 3600
+	stunde: 3600,
+	stunden: 3600
 };
 /** Zahlwörter für Stunden und Uhrzeiten („bis elf“, „zwei Stunden“) */
 const SMALL_NUMBERS: Record<string, number> = {
@@ -598,7 +601,8 @@ const TIMER_FILLERS = new Set([
 	'stellen',
 	'machen'
 ]);
-export const MAX_TIMER_SECONDS = 3600;
+/** Küche (P10): bis 4 Stunden, z. B. Schmorbraten */
+export const MAX_TIMER_SECONDS = 4 * 3600;
 
 /**
  * Timer: „Zwei Minuten Zähneputzen“, „Stell einen Timer auf fünf Minuten“,
@@ -616,6 +620,13 @@ export function parseTimer(tokens: Token[]): { seconds: number; label: string } 
 	if (!startsWithAmount && !w.some((x) => TIMER_WORDS.has(x))) return null;
 	const seconds = Math.round(amount * TIMER_UNITS[w[unitIdx]]);
 	if (seconds < 5 || seconds > MAX_TIMER_SECONDS) return null;
+	// „zwei Stunden fernsehen“ ist ein Wunsch, kein Küchen-Timer
+	if (
+		seconds > 3600 &&
+		!w.some((x) => TIMER_WORDS.has(x)) &&
+		w.some((x) => /^(fernseh|zock|spiel|handy|tablet|computer|konsole|youtube|medien|tv)/.test(x))
+	)
+		return null;
 	const keep = (t: Token) => !TIMER_FILLERS.has(t.norm) && !TIMER_WORDS.has(t.norm);
 	let label = tokens.slice(unitIdx + 1).filter(keep);
 	if (label.length === 0) label = tokens.slice(0, unitIdx - 1).filter(keep);
@@ -626,6 +637,97 @@ export function parseTimer(tokens: Token[]): { seconds: number; label: string } 
 			.join(' ')
 			.slice(0, 30)
 	};
+}
+
+const TIMER_ASK_FILLERS = new Set([
+	'wie',
+	'lange',
+	'wielange',
+	'noch',
+	'der',
+	'die',
+	'das',
+	'den',
+	'dem',
+	'ist',
+	'sind',
+	'braucht',
+	'brauchen',
+	'dauert',
+	'laeuft',
+	'laufen',
+	'timers',
+	'alle',
+	'gerade',
+	'jetzt',
+	'denn',
+	'eigentlich',
+	'bis',
+	'fertig',
+	'zeit',
+	'mal',
+	'bitte',
+	'mach',
+	'stopp',
+	'stop',
+	'stoppe',
+	'aus',
+	'abbrechen',
+	'loeschen',
+	'beenden',
+	'beende',
+	'ausschalten',
+	'ausmachen',
+	'fuer',
+	'vom',
+	'von',
+	'mein',
+	'meinen',
+	'unser',
+	'unseren',
+	'hey',
+	'ok',
+	'okay'
+]);
+const TIMER_STOP = [
+	'stopp',
+	'stop',
+	'stoppe',
+	'abbrechen',
+	'loeschen',
+	'beenden',
+	'beende',
+	'ausschalten',
+	'ausmachen',
+	'aus'
+];
+
+/**
+ * Mehrere Timer (P10): „Wie lange noch Kuchen?“, „Wie lange braucht der Nudel-Timer noch?“,
+ * „Stopp den Kuchen-Timer“, „Timer aus“. Ohne „Timer“ im Satz nur die Restzeit-Frage
+ * mit „wie lange … noch“ (und ohne „bis“: das ist der Countdown).
+ */
+export function parseTimerAsk(
+	tokens: Token[]
+): { kind: 'timer.query' | 'timer.stop'; label: string | null } | null {
+	const w = tokens.map((t) => t.norm);
+	const timerWord = w.some((x) => TIMER_WORDS.has(x) || /(timer|timers|wecker|uhr)$/.test(x));
+	const stop = w.some((x) => TIMER_STOP.includes(x));
+	const ask =
+		(w.includes('lange') || w.includes('wielange')) && w.includes('noch') && !w.includes('bis');
+	if (!timerWord && !ask) return null;
+	if (!stop && !ask) return null;
+	const rest = tokens
+		.map((t) => ({ ...t, norm: t.norm.replace(/(timer|wecker|eieruhr)$/, '') }))
+		.filter((t) => t.norm && !TIMER_ASK_FILLERS.has(t.norm) && !TIMER_WORDS.has(t.norm));
+	// Ohne „Timer“: nur ein kurzer Name („Kuchen“), kein Satz („darf ich fernsehen“)
+	if (!timerWord && (!rest.length || rest.length > 2 || rest.some((t) => !/^\p{Lu}/u.test(t.raw))))
+		return null;
+	const label = rest
+		.map((t) => t.raw.replace(/-?(timer|Timer|wecker|Wecker)$/, ''))
+		.join(' ')
+		.slice(0, 30);
+	return { kind: stop ? 'timer.stop' : 'timer.query', label: label || null };
 }
 
 /**
@@ -1293,6 +1395,8 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 
 	const timer = parseTimer(all);
 	if (timer) return result({ kind: 'timer', ...timer });
+	const timerAsk = parseTimerAsk(all);
+	if (timerAsk) return result(timerAsk);
 
 	// „Ben ist heute krank“, „Lina hat morgen frei“, „Ben ist wieder gesund“ (keine Fragen)
 	// Nur mit Person („Ben“, „ich“, „wir“) oder Kita/Schule – „Noch drei Tage bis zum Urlaub“

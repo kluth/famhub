@@ -63,6 +63,12 @@ export function dateWords(date: string): string {
 export function durationWords(seconds: number): string {
 	const m = Math.floor(seconds / 60);
 	const s = seconds % 60;
+	if (m >= 60) {
+		const h = Math.floor(m / 60);
+		const rest = m % 60;
+		const hours = h === 1 ? 'eine Stunde' : `${h} Stunden`;
+		return rest ? `${hours} ${rest === 1 ? 'eine Minute' : `${rest} Minuten`}` : hours;
+	}
 	if (m === 0) return `${s} Sekunden`;
 	const minutes = m === 1 ? 'eine Minute' : `${m} Minuten`;
 	return s ? `${minutes} ${s}` : minutes;

@@ -42,6 +42,7 @@
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import CameraOff from '@lucide/svelte/icons/camera-off';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
+	import { sameTimer } from '#lib/timers.js';
 	import TimerDisc from '#lib/components/TimerDisc.svelte';
 	import QuickFab from '#lib/components/QuickFab.svelte';
 	import { labelOf, speakLocal } from '#lib/read-aloud.js';
@@ -137,6 +138,10 @@
 							seconds: Math.max(0, Math.ceil((timer.endsAt - now.getTime()) / 1000))
 						}
 					: null,
+			moreTimers: waiting.map((t) => ({
+				label: t.label,
+				seconds: Math.max(0, Math.ceil((t.endsAt - now.getTime()) / 1000))
+			})),
 			doses: fresh
 				? data.quick.doses.map((d) => ({ ...d, who: name(d.memberId) })).filter((d) => d.who)
 				: [],
@@ -192,7 +197,7 @@
 		gesture: (kind: GestureKind) => unknown;
 	}>();
 	/** Sprach-Timer („zwei Minuten Zähneputzen“) */
-	let timer = $state<{
+	type KioskTimer = {
 		/** Endzeit liegt auf dem Server (überlebt Neuladen; bei Ausfall klingeln die Handys) */
 		id: string | null;
 		total: number;
@@ -201,7 +206,10 @@
 		rang: boolean;
 		/** Groß gezeigt seit; nach TIMER_FOLD_MS einmal von selbst in den Schnellzugriff */
 		foldAt: number | null;
-	} | null>(null);
+	};
+	let timer = $state<KioskTimer | null>(null);
+	/** Weitere laufende Timer (P10): klingeln auch, stehen bis dahin im Schnellzugriff */
+	let waiting = $state<KioskTimer[]>([]);
 	/** Ein laufender Timer verdeckt sonst Aufgaben und Listen unten rechts */
 	const TIMER_FOLD_MS = 8000;
 	/** Timer verkleinert: läuft weiter, steht im Schnellzugriff */
@@ -430,6 +438,13 @@
 				timer.foldAt = null;
 				timerHidden = true;
 			}
+			// Ein wartender Timer ist um: nach vorn holen, damit er groß klingelt
+			const due = waiting.find((w) => t >= w.endsAt);
+			if (due) {
+				waiting = [...waiting.filter((w) => w !== due), ...(timer && !timer.rang ? [timer] : [])];
+				timer = due;
+				timerHidden = false;
+			}
 			if (timer && !timer.rang && t >= timer.endsAt) {
 				timer.rang = true;
 				// Zeit um: wieder groß zeigen
@@ -438,7 +453,7 @@
 				const done = timer;
 				void timerDone(done.id);
 				setTimeout(() => {
-					if (timer === done) timer = null;
+					if (timer === done) nextTimer();
 				}, 8000);
 			}
 			// Neue Version auf dem Server: neu laden, sobald niemand am Tablet ist
@@ -479,6 +494,13 @@
 	 * andere Ansage), sonst ginge „Die Zeit ist um!“ verloren. Höchstens 20 Sekunden lang.
 	 */
 	function startTimer(seconds: number, label: string, id: string | null, endsAt: number) {
+		// Gleicher Name ersetzt; ein anderer laufender Timer wartet weiter (P10)
+		const same = (t: KioskTimer) => (id !== null && t.id === id) || sameTimer(t.label, label);
+		const prev = timer;
+		waiting = [
+			...waiting.filter((t) => !same(t)),
+			...(prev && !prev.rang && !same(prev) ? [prev] : [])
+		].sort((a, b) => a.endsAt - b.endsAt);
 		timerHidden = false;
 		timer = {
 			id,
@@ -488,6 +510,20 @@
 			rang: false,
 			foldAt: seconds > 20 ? Date.now() + TIMER_FOLD_MS : null
 		};
+	}
+
+	/** Der große Timer ist weg: der nächste wartende rückt nach (verkleinert) */
+	function nextTimer() {
+		const [next, ...rest] = waiting;
+		timer = next ?? null;
+		waiting = rest;
+		if (next) timerHidden = true;
+	}
+
+	/** Per Sprache gestoppt („Stopp den Kuchen-Timer“) */
+	function stopTimers(ids: string[]) {
+		waiting = waiting.filter((t) => !t.id || !ids.includes(t.id));
+		if (timer?.id && ids.includes(timer.id)) nextTimer();
 	}
 
 	function timerDone(id: string | null) {
@@ -502,6 +538,7 @@
 	type CatchUp = {
 		now: number;
 		running: { id: string; seconds: number; label: string; endsAt: number } | null;
+		timers?: { id: string; seconds: number; label: string; endsAt: number }[];
 		missed: { label: string; endsAt: number }[];
 		changes: { summary: string; who: string | null }[];
 	};
@@ -518,8 +555,10 @@
 		}
 		// Uhr des Tablets kann abweichen: Restzeit zählt, nicht die Uhrzeit
 		const skew = Date.now() - res.now;
-		if (res.running && !timer) {
-			startTimer(res.running.seconds, res.running.label, res.running.id, res.running.endsAt + skew);
+		if (!timer) {
+			// Der nächste zuletzt: er wird der große, die anderen warten
+			const all = res.timers ?? (res.running ? [res.running] : []);
+			for (const t of [...all].reverse()) startTimer(t.seconds, t.label, t.id, t.endsAt + skew);
 		}
 		const lines = [
 			...res.missed.map(
@@ -1192,6 +1231,7 @@
 						bind:this={voiceControl}
 						ontimer={(seconds: number, label: string, id?: string) =>
 							startTimer(seconds, label, id ?? null, Date.now() + seconds * 1000)}
+						ontimerstop={stopTimers}
 						config={data.voice}
 						onclean={() => (cleaning = true)}
 						onnavigate={(target: string) => void goto(target)}
@@ -1254,7 +1294,7 @@
 			{now}
 			onclose={() => {
 				timerDone(timer?.id ?? null);
-				timer = null;
+				nextTimer();
 			}}
 			onhide={() => (timerHidden = true)}
 		/>

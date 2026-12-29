@@ -1,4 +1,5 @@
-import { and, eq, gt, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, lte } from 'drizzle-orm';
+import { MAX_TIMERS, sameTimer } from '#lib/timers.js';
 import { db } from './db/index.js';
 import { devices, kioskTimers, noticeLog } from './db/schema.js';
 import { notify } from './notify.js';
@@ -25,11 +26,20 @@ export async function startTimer(
 	label: string,
 	now = new Date()
 ): Promise<ServerTimer> {
-	// Ein Tablet zeigt einen Timer: ein neuer ersetzt den laufenden
-	await db
-		.update(kioskTimers)
-		.set({ doneAt: now })
-		.where(and(eq(kioskTimers.deviceId, deviceId), isNull(kioskTimers.doneAt)));
+	// Mehrere Timer je Tablet (P10): gleicher Name ersetzt, sonst höchstens MAX_TIMERS
+	const running = await runningTimers(deviceId, now);
+	const replaced = running.filter((t) => sameTimer(t.label, label));
+	const left = running.filter((t) => !replaced.includes(t));
+	const overflow = left
+		.toSorted((a, b) => a.endsAt - b.endsAt)
+		.slice(0, Math.max(0, left.length - (MAX_TIMERS - 1)));
+	const gone = [...replaced, ...overflow].map((t) => t.id);
+	if (gone.length) {
+		await db
+			.update(kioskTimers)
+			.set({ doneAt: now })
+			.where(and(eq(kioskTimers.deviceId, deviceId), inArray(kioskTimers.id, gone)));
+	}
 	const [row] = await db
 		.insert(kioskTimers)
 		.values({
@@ -43,9 +53,9 @@ export async function startTimer(
 	return toTimer(row);
 }
 
-/** Laufender Timer des Tablets (auch nach Neuladen oder Absturz) */
-export async function runningTimer(deviceId: string, now = new Date()) {
-	const [row] = await db
+/** Laufende Timer des Tablets (auch nach Neuladen oder Absturz), der nächste zuerst */
+export async function runningTimers(deviceId: string, now = new Date()) {
+	const rows = await db
 		.select()
 		.from(kioskTimers)
 		.where(
@@ -55,8 +65,17 @@ export async function runningTimer(deviceId: string, now = new Date()) {
 				gt(kioskTimers.endsAt, new Date(now.getTime() - RING_GRACE_MS))
 			)
 		)
-		.limit(1);
-	return row ? toTimer(row) : null;
+		.orderBy(asc(kioskTimers.endsAt));
+	return rows.map(toTimer);
+}
+
+/** Per Sprache gestoppt: alle passenden (oder ohne Namen den einzigen) */
+export async function stopTimers(deviceId: string, ids: string[], now = new Date()) {
+	if (!ids.length) return;
+	await db
+		.update(kioskTimers)
+		.set({ doneAt: now })
+		.where(and(eq(kioskTimers.deviceId, deviceId), inArray(kioskTimers.id, ids)));
 }
 
 /** Abgelaufen, während das Tablet weg war: einmal berichten, dann erledigt */

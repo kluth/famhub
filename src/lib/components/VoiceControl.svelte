@@ -17,6 +17,7 @@
 		onactivity,
 		onchanged,
 		ontimer,
+		ontimerstop,
 		onclean
 	}: {
 		config: VoiceConfig;
@@ -24,6 +25,7 @@
 		onactivity: () => void;
 		onchanged: () => void;
 		ontimer?: (seconds: number, label: string, id?: string, endsAt?: number) => void;
+		ontimerstop?: (ids: string[]) => void;
 		onclean?: () => void;
 	} = $props();
 
@@ -34,6 +36,7 @@
 		activity: () => onactivity(),
 		changed: () => onchanged(),
 		timer: (seconds, label, id, endsAt) => ontimer?.(seconds, label, id, endsAt),
+		timerStop: (ids) => ontimerstop?.(ids),
 		clean: () => onclean?.()
 	});
 

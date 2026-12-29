@@ -90,7 +90,8 @@
 		"src/lib/courses.ts",
 		"src/lib/mensa.ts",
 		"src/lib/practice.ts",
-		"src/lib/sizes.ts"
+		"src/lib/sizes.ts",
+		"src/lib/timers.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

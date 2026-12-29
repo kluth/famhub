@@ -30,6 +30,8 @@ export type QuickInput = {
 	now: string;
 	/** Verkleinerter Sprach-Timer: Name und Sekunden übrig */
 	timer?: { label: string; seconds: number } | null;
+	/** Weitere laufende Timer (P10: Kuchen und Nudeln zugleich) */
+	moreTimers?: { label: string; seconds: number }[];
 	/** Feste Einnahmezeiten heute */
 	doses?: { name: string; dose: string | null; who: string; time: string; given: boolean }[];
 	/** Niemand angemeldet: Medizin ohne Namen und Mittel (nur Uhrzeit) */
@@ -63,17 +65,21 @@ export function quickItems(input: QuickInput): QuickItem[] {
 	const { now } = input;
 	const out: QuickItem[] = [];
 
-	if (input.timer) {
-		const { label, seconds } = input.timer;
-		const left =
+	const timers = [...(input.timer ? [input.timer] : []), ...(input.moreTimers ?? [])];
+	if (timers.length) {
+		const left = (seconds: number) =>
 			seconds >= 60
 				? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} Min.`
 				: `${seconds} s`;
+		const [first, ...rest] = timers;
 		out.push({
 			key: 'timer',
 			icon: '⏱️',
-			title: label ? `Timer: ${label}` : 'Timer',
-			detail: seconds > 0 ? `noch ${left}` : 'Fertig!',
+			title: first.label ? `Timer: ${first.label}` : 'Timer',
+			detail: [
+				first.seconds > 0 ? `noch ${left(first.seconds)}` : 'Fertig!',
+				...rest.map((t) => `${t.label || 'Timer'} ${left(t.seconds)}`)
+			].join(' · '),
 			href: null,
 			recent: false
 		});

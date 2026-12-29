@@ -37,6 +37,7 @@ type Reply = {
 	/** Nachts: nur anzeigen, nicht vorlesen */
 	quiet?: boolean;
 	timer?: { seconds: number; label: string; id?: string; endsAt?: number };
+	timerStop?: string[];
 	clean?: boolean;
 	undoId?: string;
 	/** Wochenbriefing: Band mit allen Tagen */
@@ -130,6 +131,7 @@ export class VoiceAssistant {
 			activity: () => void;
 			changed: () => void;
 			timer?: (seconds: number, label: string, id?: string, endsAt?: number) => void;
+			timerStop?: (ids: string[]) => void;
 			clean?: () => void;
 		}
 	) {}
@@ -472,6 +474,7 @@ export class VoiceAssistant {
 			const t = reply.timer;
 			this.hooks.timer?.(t.seconds, t.label, t.id, t.endsAt);
 		}
+		if (reply.timerStop?.length) this.hooks.timerStop?.(reply.timerStop);
 		if (reply.clean) this.hooks.clean?.();
 		this.quiet = !!reply.quiet;
 		if (!reply.quiet) await this.speak(reply.say);

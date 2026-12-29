@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Mehrere Küchen-Timer',
+		text: 'Kuchen und Nudeln zugleich: Das Tablet führt jetzt mehrere benannte Timer bis 4 Stunden. „Wie lange noch Kuchen?“ sagt die Restzeit, „Stopp den Kuchen-Timer“ beendet ihn.',
+		href: '/app'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Übe-Modus und Kleidergrößen',
 		text: '„Ben übt jetzt Klavier“: Das Tablet startet den Timer, sagt die Notiz der Lehrkraft und hört bis „fertig mit üben“ weg. Neu unter „Mehr“: Kleidergrößen je Kind mit Verlauf – auch Oma kann nachsehen.',
 		href: '/app/groessen'
