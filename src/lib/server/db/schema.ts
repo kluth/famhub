@@ -3888,3 +3888,33 @@ export const taxSkips = pgTable(
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.year, t.category] })]
 );
+
+/** Eigene Routinen aus Bausteinen, per Sprache oder Knopf am Tablet ausgelöst */
+export const routines = pgTable(
+	'routines',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		icon: text('icon').notNull().default('⚡'),
+		/** Auslöse-Sätze („Wir haben verschlafen“) */
+		phrases: text('phrases')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		/** Bausteine in der Reihenfolge der Ausführung (`RoutineStep[]`) */
+		steps: jsonb('steps')
+			.notNull()
+			.default(sql`'[]'::jsonb`),
+		enabled: boolean('enabled').notNull().default(true),
+		/** Nur Erwachsene dürfen auslösen */
+		parentsOnly: boolean('parents_only').notNull().default(false),
+		/** Als Knopf im Schnellzugriff am Tablet */
+		onTablet: boolean('on_tablet').notNull().default(true),
+		lastRunAt: tstz('last_run_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('routines_family_idx').on(t.familyId)]
+);

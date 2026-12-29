@@ -750,6 +750,13 @@
       "when": 1798577198158,
       "tag": "0106_stundenkonto_steuermappe",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798580056982,
+      "tag": "0107_eigene_routinen",
+      "breakpoints": true
     }
   ]
 }

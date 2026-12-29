@@ -621,6 +621,14 @@ export const COMMANDS = [
 		strong: true
 	},
 	{
+		id: 'routines.list',
+		area: 'Familie',
+		label: 'Eigene Routinen aufzählen',
+		example: 'Welche Routinen gibt es?',
+		phrases: ['welche routinen', 'routinen gibt es', 'was fuer routinen', 'meine routinen'],
+		strong: true
+	},
+	{
 		id: 'milestone.add',
 		area: 'Familie',
 		label: 'Meilenstein eintragen',

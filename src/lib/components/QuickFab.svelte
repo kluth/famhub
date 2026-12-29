@@ -5,12 +5,19 @@
 
 	let {
 		items,
-		onopen
+		onopen,
+		routines = [],
+		onroutine
 	}: {
 		items: QuickItem[];
 		/** Eintrag ohne Adresse (z. B. Timer): das Tablet öffnet ihn selbst */
 		onopen?: (key: QuickItem['key']) => void;
+		/** Eigene Routinen als Knöpfe: tippen = den Auslöse-Satz sagen */
+		routines?: { id: string; name: string; icon: string; say: string }[];
+		onroutine?: (say: string) => void;
 	} = $props();
+
+	const any = $derived(items.length > 0 || routines.length > 0);
 
 	let open = $state(false);
 	const ROW =
@@ -18,11 +25,11 @@
 
 	// Nichts mehr da (Zeit vorbei, Ansicht geöffnet): Liste schließen
 	$effect(() => {
-		if (!items.length) open = false;
+		if (!any) open = false;
 	});
 </script>
 
-{#if items.length}
+{#if any}
 	<button
 		type="button"
 		class="relative flex size-16 shrink-0 items-center justify-center rounded-full bg-accent {open
@@ -38,17 +45,17 @@
 			<X class="size-8" aria-hidden="true" />
 		{:else}
 			<Layers class="size-8" aria-hidden="true" />
-			<span
-				class="absolute -top-1 -right-1 min-w-7 rounded-full border-2 border-surface bg-danger px-1.5 text-center text-sm leading-6 font-bold text-on-accent tabular-nums"
-				aria-hidden="true"
-			>
-				{items.length}
-			</span>
+			{#if items.length}<span
+					class="absolute -top-1 -right-1 min-w-7 rounded-full border-2 border-surface bg-danger px-1.5 text-center text-sm leading-6 font-bold text-on-accent tabular-nums"
+					aria-hidden="true"
+				>
+					{items.length}
+				</span>{/if}
 		{/if}
 	</button>
 {/if}
 
-{#if open && items.length}
+{#if open && any}
 	<!-- Daneben tippen schließt; der Knopf selbst (dann ein X) liegt darüber -->
 	<div class="fixed inset-0 z-40" role="presentation" onpointerdown={() => (open = false)}></div>
 	<div
@@ -57,7 +64,9 @@
 		aria-label="Gerade wichtig"
 		data-testid="quick-list"
 	>
-		<p class="px-2 pt-1 text-lg font-semibold text-muted">Gerade wichtig</p>
+		{#if items.length}
+			<p class="px-2 pt-1 text-lg font-semibold text-muted">Gerade wichtig</p>
+		{/if}
 		{#each items as item (item.key)}
 			{#if item.href}
 				<a
@@ -82,6 +91,25 @@
 				</button>
 			{/if}
 		{/each}
+		{#if routines.length}
+			<p class="px-2 pt-1 text-lg font-semibold text-muted">Routinen</p>
+			<div class="grid grid-cols-2 gap-2">
+				{#each routines as r (r.id)}
+					<button
+						type="button"
+						class="{ROW} text-left"
+						onclick={() => {
+							open = false;
+							onroutine?.(r.say);
+						}}
+						data-testid="quick-routine"
+					>
+						<span class="text-3xl" aria-hidden="true">{r.icon}</span>
+						<span class="min-w-0 text-lg leading-tight font-bold">{r.name}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 {/if}
 

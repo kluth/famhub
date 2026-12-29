@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
+	import Zap from '@lucide/svelte/icons/zap';
 	import Ticket from '@lucide/svelte/icons/ticket';
 	import Megaphone from '@lucide/svelte/icons/megaphone';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
@@ -401,6 +402,13 @@
 					icon: School,
 					hint: 'Schulen vergleichen: Schulweg, Tag der offenen Tür, Anmeldefrist, Checkliste',
 					keys: 'schulwechsel weiterfuehrende schule gymnasium anmeldung offene tuer schulweg'
+				},
+				{
+					href: '/app/routinen',
+					label: 'Eigene Routinen',
+					icon: Zap,
+					hint: 'Ein Satz, viele Schritte: „Wir haben verschlafen!“',
+					keys: 'routine routinen ablauf automatik bausteine verschlafen notfall schnell szene'
 				},
 				{
 					href: '/app/sprachbefehle',

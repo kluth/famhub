@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Eigene Routinen',
+		text: 'Baut euch Abläufe aus Bausteinen: „Wir haben verschlafen!“ zeigt die Schnell-fertig-Liste, sagt, wer fahren kann, warnt vor Terminkonflikten und schreibt den Eltern. Jeder Sprachbefehl kann ein Baustein sein – auslösen per Satz oder per Knopf im Schnellzugriff.',
+		href: '/app/routinen'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Noch mehr per Sprache',
 		text: 'Fragt das Tablet jetzt auch nach Kündigungsfristen, fehlenden Steuer-Belegen, Babysitter-Stunden, Einladungen und dem Garplan fürs Festessen. „Meilenstein: Ben kann Fahrrad fahren“ landet direkt auf der Erfolge-Wand.',
 		href: '/app/sprachbefehle'

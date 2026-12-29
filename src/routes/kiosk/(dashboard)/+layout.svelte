@@ -1445,7 +1445,12 @@
 						<span aria-hidden="true">🔊</span> Was kommt jetzt?
 					</button>
 				{/if}
-				<QuickFab items={quick} onopen={(key) => key === 'timer' && (timerHidden = false)} />
+				<QuickFab
+					items={quick}
+					onopen={(key) => key === 'timer' && (timerHidden = false)}
+					routines={data.voice.enabled && !cameraOff && !data.trip.away ? data.routines : []}
+					onroutine={(say: string) => void voiceControl?.ask(say)}
+				/>
 			</footer>
 		</div>
 	</div>

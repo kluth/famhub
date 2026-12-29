@@ -1,5 +1,7 @@
 import { connectionIssues } from '#lib/server/connections.js';
 import { statusText } from '#lib/connections.js';
+import { listRoutines } from '#lib/server/routines.js';
+import { tabletRoutines } from '#lib/server/voice/routine-run.js';
 import type { LayoutServerLoad } from './$types';
 import { kioskTrip } from '#lib/server/trip.js';
 import { extendKioskMember, getKioskMember, requireDevice } from '#lib/server/auth.js';
@@ -207,6 +209,8 @@ export const load: LayoutServerLoad = async (event) => {
 		ampel: together.ampel,
 		/** Schlafenszeiten der Kinder: ab 3 Stunden vor der frühesten wird es abends warm und dunkler */
 		bedtimes: familyMembers.flatMap((m) => (m.role === 'child' && m.bedtime ? [m.bedtime] : [])),
+		/** Eigene Routinen als Knöpfe im Schnellzugriff */
+		routines: tabletRoutines(await listRoutines(family.id)),
 		/** Schnellzugriff unten rechts: Morgen-Fahrplan und Abendroutine von heute */
 		quick: {
 			day: today,

@@ -62,6 +62,7 @@ import { listOptions } from '../schoolchange.js';
 import { saveSchoolWork } from '../schoolwork.js';
 import { clearChecked, deleteItem, listItems, setChecked } from '../shopping.js';
 import { createCountdown, parseCountdownForm } from '../special-days.js';
+import { listRoutines } from '../routines.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 
 /* ---------- Einstellungen der Familie ---------- */
@@ -658,6 +659,19 @@ async function execute(
 
 		case 'occasions.query':
 			return reply(occasionsAnswer(await listOccasions(family.id, today), today));
+
+		case 'routines.list': {
+			const on = (await listRoutines(family.id)).filter((r) => r.enabled);
+			if (!on.length)
+				return reply(
+					'Noch keine eigenen Routinen. Eltern bauen sie in der App unter „Eigene Routinen“.'
+				);
+			return reply(
+				`Ihr habt ${on.length === 1 ? 'eine Routine' : `${on.length} Routinen`}: ${on
+					.map((r) => `„${r.phrases[0] ?? r.name}“`)
+					.join(', ')}.`
+			);
+		}
 
 		case 'milestone.add': {
 			if (!actor) return reply('Wer bist du? Sag kurz deinen Namen.');

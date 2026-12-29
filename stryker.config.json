@@ -126,7 +126,8 @@
 		"src/lib/sitter-hours.ts",
 		"src/lib/tax-folder.ts",
 		"src/lib/delivery-plan.ts",
-		"src/lib/voice/answers-more.ts"
+		"src/lib/voice/answers-more.ts",
+		"src/lib/routines.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

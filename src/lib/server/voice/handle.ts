@@ -66,6 +66,9 @@ import { budgetAnswer, euroText, spendingAnswer } from '#lib/money.js';
 import type { Viewer } from '#lib/calendar/filters.js';
 import { canSee } from '#lib/presence.js';
 import { commandById, matchCommand, paramsFromAi } from '#lib/voice/commands.js';
+import { matchRoutine } from '#lib/routines.js';
+import { listRoutines } from '../routines.js';
+import { runRoutine } from './routine-run.js';
 import {
 	commandSettings,
 	fillMissing,
@@ -209,6 +212,8 @@ export type VoiceReply = {
 	/** Anzeige statt `say` (Diktat: das Wort nur vorlesen, nicht zeigen) */
 	show?: string;
 	navigate?: KioskPage;
+	/** Freier Pfad am Tablet (Routine: Checkliste unter /kiosk/shopping/…) */
+	navigateTo?: string;
 	/** Gleich weiter zuhören (ohne Aktivierungswort) und das hier mitschicken */
 	pending?: VoicePending;
 	/** Wurde der Satz verstanden? */
@@ -539,7 +544,7 @@ export async function handleTranscript(
 	ctx: Ctx,
 	transcript: string,
 	pending: VoicePending | null,
-	opts: { followUp?: boolean } = {}
+	opts: { followUp?: boolean; inRoutine?: boolean } = {}
 ): Promise<VoiceReply> {
 	const reply = (say: string, extra: Partial<VoiceReply> = {}): VoiceReply => ({
 		transcript,
@@ -589,6 +594,28 @@ export async function handleTranscript(
 		if (done) {
 			remember(ctx.deviceId, { user: transcript, assistant: done.say }, null);
 			return done;
+		}
+	}
+
+	// Eigene Routinen: „Wir haben verschlafen!“ löst die Bausteine der Familie aus
+	if (!opts.inRoutine && !pending) {
+		const routine = matchRoutine(await listRoutines(ctx.family.id), transcript);
+		if (routine) {
+			const who = ctx.voiceSpeaker ?? ctx.activeMember;
+			if (routine.parentsOnly && !parentActing(ctx, who)) {
+				return reply(
+					`„${routine.name}“ starten bitte Mama oder Papa – sag kurz deinen Namen oder melde dich an.`
+				);
+			}
+			const done = await runRoutine(ctx, routine, who, (text) =>
+				handleTranscript(ctx, text, null, { inRoutine: true })
+			);
+			remember(ctx.deviceId, { user: transcript, assistant: done.say }, null);
+			return reply(done.say, {
+				navigate: done.navigate,
+				navigateTo: done.navigateTo,
+				timer: done.timer
+			});
 		}
 	}
 

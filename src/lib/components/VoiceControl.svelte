@@ -7,7 +7,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { VoiceAssistant, type VoiceConfig } from '#lib/voice/assistant.svelte.js';
 	import { NO_PROFILE, type A11yProfile } from '#lib/a11y.js';
-	import { VOICE_WAKE_WORDS, type KioskPage } from '#lib/voice/intents.js';
+	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
 	import { gestureAction, type GestureKind } from '#lib/gestures.js';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
 	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
@@ -25,7 +25,7 @@
 		config: VoiceConfig;
 		/** Barrierefreiheitsprofil der erkannten Person (P14) */
 		profile?: A11yProfile;
-		onnavigate: (page: KioskPage) => void;
+		onnavigate: (page: string) => void;
 		onactivity: () => void;
 		onchanged: () => void;
 		ontimer?: (seconds: number, label: string, id?: string, endsAt?: number) => void;

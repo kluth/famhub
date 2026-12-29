@@ -33,6 +33,8 @@ type Reply = {
 	/** Anzeige statt `say` (Diktat: das Wort nur vorlesen, nicht zeigen) */
 	show?: string;
 	navigate?: KioskPage;
+	/** Freier Pfad am Tablet (Routine: Checkliste unter /kiosk/shopping/…) */
+	navigateTo?: string;
 	pending?: unknown;
 	understood: boolean;
 	followUp?: boolean;
@@ -130,7 +132,7 @@ export class VoiceAssistant {
 	constructor(
 		private config: VoiceConfig,
 		private readonly hooks: {
-			navigate: (page: KioskPage) => void;
+			navigate: (page: string) => void;
 			activity: () => void;
 			changed: () => void;
 			timer?: (seconds: number, label: string, id?: string, endsAt?: number) => void;
@@ -472,7 +474,8 @@ export class VoiceAssistant {
 		this.asking = !!this.pending;
 		this.repliedAt = Date.now();
 		this.hooks.changed();
-		if (reply.navigate) this.hooks.navigate(reply.navigate);
+		const target = reply.navigateTo ?? reply.navigate;
+		if (target?.startsWith('/kiosk')) this.hooks.navigate(target);
 		if (reply.timer) {
 			const t = reply.timer;
 			this.hooks.timer?.(t.seconds, t.label, t.id, t.endsAt);
