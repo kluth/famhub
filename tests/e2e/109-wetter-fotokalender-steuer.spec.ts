@@ -132,9 +132,10 @@ test('Babysitter-Modus zählt mit, Stunden von Hand, Quittung', async () => {
 		where family_id = ${familyId} and source = 'mode'`;
 	expect(ended.done).toBe(true);
 
-	await gotoReady(papa, '/app/babysitter-stunden');
+	// Gestern: eine Schicht, die heute erst noch kommt, lässt sich noch nicht bezahlen
+	await gotoReady(papa, `/app/babysitter-stunden?monat=${berlin(-1).slice(0, 7)}`);
 	await papa.getByLabel('Wer', { exact: true }).fill('Lea');
-	await papa.getByLabel('Tag', { exact: true }).fill(berlin());
+	await papa.getByLabel('Tag', { exact: true }).fill(berlin(-1));
 	await papa.getByLabel('Von', { exact: true }).fill('09:00');
 	await papa.getByLabel('Bis', { exact: true }).fill('12:00');
 	await papa.getByTestId('sitter-add').click();
@@ -156,7 +157,8 @@ test('Babysitter-Modus zählt mit, Stunden von Hand, Quittung', async () => {
 });
 
 test('Steuer-Mappe: was fehlt, Beleg ablegen, Frist im Fristenwächter', async () => {
-	const year = Number(berlin().slice(0, 4));
+	// Das Jahr der bezahlten Babysitter-Schicht von gestern
+	const year = Number(berlin(-1).slice(0, 4));
 	await gotoReady(papa, `/app/steuer?jahr=${year}`);
 	const missing = papa.getByTestId('tax-missing');
 	await expect(missing).toContainText('Lohnsteuerbescheinigung');

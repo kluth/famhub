@@ -49,14 +49,14 @@ test('Verwaltung, Familie und Feste per Sprache', async ({ browser }) => {
 	await pairTablet(papa, tablet);
 
 	await sql`insert into contracts (family_id, name, kind, amount_cents, every_months, ends_on, notice_days, renew_months)
-		values (${familyId}, 'Fitnessstudio', 'membership', 3000, 1, (current_date + 40)::text, 30, 12),
+		values (${familyId}, 'Fitnessstudio', 'membership', 3000, 1, ((now() at time zone 'Europe/Berlin')::date + 40)::text, 30, 12),
 		       (${familyId}, 'Streaming', 'subscription', 999, 1, null, 0, 0)`;
 	await sql`insert into sitter_shifts (family_id, name, start_at, end_at, rate_cents)
 		values (${familyId}, 'Jule', now() - interval '3 hours', now() - interval '1 hour', 1200)`;
 	await sql`insert into occasions (family_id, person, title, date, rsvp, gift)
-		values (${familyId}, 'Mila', '7. Geburtstag', (current_date + 5)::text, 'open', 'Puzzle')`;
+		values (${familyId}, 'Mila', '7. Geburtstag', ((now() at time zone 'Europe/Berlin')::date + 5)::text, 'open', 'Puzzle')`;
 	const [party] = await sql<{ id: string }[]>`
-		insert into parties (family_id, title, day) values (${familyId}, 'Silvesteressen', (current_date + 3)::text)
+		insert into parties (family_id, title, day) values (${familyId}, 'Silvesteressen', ((now() at time zone 'Europe/Berlin')::date + 3)::text)
 		returning id`;
 	await sql`insert into party_courses (party_id, position, course, dish, ready_at, cook_minutes, oven_minutes, oven_temp)
 		values (${party.id}, 0, 'Hauptgang', 'Braten', '19:00', 180, 120, 170)`;

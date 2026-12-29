@@ -33,6 +33,21 @@ const berlinDay = (offset = 0) =>
 		new Date(Date.now() + offset * 86_400_000)
 	);
 
+/** Bundesweite Feiertage eines Jahres (Ostern nach Gauß/Meeus) */
+function nationalHolidays(year: number): string[] {
+	const a = year % 19;
+	const b = Math.floor(year / 100);
+	const c = year % 100;
+	const h = (19 * a + b - Math.floor(b / 4) - Math.floor((8 * b + 13) / 25) + 15) % 30;
+	const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+	const m = Math.floor((a + 11 * h + 22 * l) / 451);
+	const month = Math.floor((h + l - 7 * m + 114) / 31);
+	const easter = Date.UTC(year, month - 1, ((h + l - 7 * m + 114) % 31) + 1);
+	const shift = (days: number) => new Date(easter + days * 86_400_000).toISOString().slice(0, 10);
+	const fixed = ['01-01', '05-01', '10-03', '12-25', '12-26'].map((d) => `${year}-${d}`);
+	return [...fixed, ...[-2, 1, 39, 50].map(shift)];
+}
+
 let mama: Page;
 let tablet: Page;
 let familyId = '';
@@ -88,7 +103,14 @@ test('Dienstreise eintragen: Bringen wird offen, Tablet zählt die Nächte', asy
 	const open = await sql<{ day: string; status: string }[]>`
 		select day, status from escort_changes where member_id = ${ids.Ida} and absence_id is not null
 		order by day`;
-	expect(open).toEqual([0, 1, 2].map((i) => ({ day: berlinDay(i), status: 'open' })));
+	// An bundesweiten Feiertagen (Neujahr …) hat niemand etwas zu bringen
+	const holidays = [0, 2].flatMap((i) => nationalHolidays(Number(berlinDay(i).slice(0, 4))));
+	expect(open).toEqual(
+		[0, 1, 2]
+			.map((i) => berlinDay(i))
+			.filter((day) => !holidays.includes(day))
+			.map((day) => ({ day, status: 'open' }))
+	);
 
 	const result = await new AxeBuilder({ page: mama }).analyze();
 	expect(result.violations.map((v) => v.id)).toEqual([]);
