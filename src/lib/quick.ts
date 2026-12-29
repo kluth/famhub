@@ -9,7 +9,8 @@
 /** So lange nach dem Ende bleibt etwas im Knopf („vorhin“) */
 export const RECENT_MINUTES = 60;
 
-export type QuickKey = 'timer' | 'doses' | 'babysitter' | 'morning' | 'evening' | 'ampel';
+export type QuickKey =
+	'timer' | 'doses' | 'babysitter' | 'morning' | 'evening' | 'eveningEarly' | 'ampel';
 
 export type QuickItem = {
 	key: QuickKey;
@@ -41,10 +42,21 @@ export type QuickInput = {
 	/** Morgen-Fahrplan: Fenster und frühestes Losgehen (nur wenn heute jemand losgeht) */
 	morning: { from: string; until: string; leaveAt: string } | null;
 	/** Abendroutine je Kind: Fenster (bis Schlafenszeit + 30 Min.) und Stand */
-	evening: { name: string; from: string; until: string; total: number; done: number }[];
+	evening: {
+		name: string;
+		from: string;
+		until: string;
+		total: number;
+		done: number;
+		/** Heute früher gestartet */
+		early?: boolean;
+	}[];
 	/** Aufsteh-Ampel je Kind (Zustand aus ampelState) */
 	ampel: { name: string; state: 'red' | 'yellow' | 'green'; wake: string }[];
 };
+
+/** So lange vor dem geplanten Beginn lässt sich die Abendroutine früher starten */
+export const EARLY_MINUTES = 240;
 
 const toMin = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
 
@@ -144,6 +156,21 @@ export function quickItems(input: QuickInput): QuickItem[] {
 				.join(' · '),
 			href: '/kiosk?show=evening',
 			recent: evening.every((c) => c.recent)
+		});
+	}
+
+	// Kinder schon müde? Die Abendroutine lässt sich bis zu 4 Stunden vorher starten
+	const later = input.evening.filter(
+		(c) => now >= '12:00' && now < c.from && toMin(c.from) - toMin(now) <= EARLY_MINUTES
+	);
+	if (later.length) {
+		out.push({
+			key: 'eveningEarly',
+			icon: '😴',
+			title: 'Abendroutine früher',
+			detail: `${names(later.map((c) => c.name))} schon müde?`,
+			href: '/kiosk?show=evening-early',
+			recent: false
 		});
 	}
 

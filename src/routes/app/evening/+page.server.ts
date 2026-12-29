@@ -5,7 +5,14 @@ import { listFamilyMembers } from '#lib/server/families.js';
 import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
-import { defaultEveningSteps, listEveningPlans, saveEveningPlan } from '#lib/server/together.js';
+import {
+	defaultEveningSteps,
+	eveningPlansFor,
+	listEveningPlans,
+	saveEveningPlan,
+	startEveningEarly
+} from '#lib/server/together.js';
+import { localTime } from '#lib/time.js';
 import {
 	approveException,
 	exceptionsBetween,
@@ -27,11 +34,13 @@ export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
 	event.depends(liveKey('together'), liveKey('members'));
 	const today = todayFor(family);
-	const [people, plans, exceptions] = await Promise.all([
+	const [people, plans, exceptions, tonight] = await Promise.all([
 		listFamilyMembers(family.id),
 		listEveningPlans(family.id),
-		exceptionsBetween(family.id, today, addDays(today, 60))
+		exceptionsBetween(family.id, today, addDays(today, 60)),
+		eveningPlansFor(family)
 	]);
+	const hm = localTime(new Date(), family.timezone);
 	const fallback = defaultEveningSteps();
 	const kidsQuiet = family.kidsQuiet;
 	const children = people.filter((p) => p.role === 'child');
@@ -56,6 +65,16 @@ export const load: PageServerLoad = async (event) => {
 				dstEase: plan?.dstEase ?? false
 			};
 		}),
+		/** Heute Abend: früher starten, wenn die Kinder schon müde sind */
+		tonight: tonight.children
+			.filter((c) => hm < c.until)
+			.map((c) => ({
+				memberId: c.memberId,
+				name: people.find((p) => p.id === c.memberId)?.displayName ?? '',
+				from: c.from,
+				early: c.early,
+				running: hm >= c.from
+			})),
 		exceptions: exceptions
 			.filter((e) => children.some((c) => c.id === e.memberId))
 			.sort((a, b) => a.day.localeCompare(b.day))
@@ -71,6 +90,15 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
+	early: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const id = raw(form, 'memberId');
+		const { started } = await startEveningEarly(family, id ? [id] : null);
+		return started.length
+			? { saved: 'Die Abendroutine läuft jetzt – das Tablet zeigt sie an.' }
+			: fail(409, { error: 'Die Abendroutine läuft schon oder ist für heute vorbei.' });
+	},
 	save: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();

@@ -890,13 +890,17 @@ export async function eveningPlansFor(
 			const bedtime = profiles.find((p) => p.memberId === kid.id)?.bedtime ?? kid.bedtime;
 			if (kid.role !== 'child' || !bedtime || !plan?.steps.length) return [];
 			const win = eveningWindow(bedtime, plan.leadMinutes);
-			const done = progress.find((p) => p.memberId === kid.id)?.evening ?? [];
+			const row = progress.find((p) => p.memberId === kid.id);
+			const done = row?.evening ?? [];
+			// Früher gestartet: das Fenster beginnt dann (nie später als geplant)
+			const early = row?.eveningEarly && row.eveningEarly < win.from ? row.eveningEarly : null;
 			return [
 				{
 					memberId: kid.id,
 					bedtime,
-					from: win.from,
+					from: early ?? win.from,
 					until: win.until,
+					early: !!early,
 					steps: plan.steps.map((s) => ({ ...s, done: done.includes(s.id) }))
 				}
 			];
@@ -926,6 +930,56 @@ export async function eveningFor(
 			return [{ ...kid, active, minutesLeft: minutesUntil(kid.bedtime, hm) }];
 		})
 	};
+}
+
+/**
+ * Abendroutine heute früher starten (die Kinder sind schon müde). Ohne `memberIds` für alle
+ * Kinder, deren Abend noch nicht läuft. Gibt zurück, für wen gestartet wurde und für wen sie
+ * ohnehin schon lief.
+ */
+export async function startEveningEarly(
+	family: Pick<Family, 'id' | 'timezone' | 'state'>,
+	memberIds: string[] | null,
+	now = new Date()
+) {
+	const hm = localTime(now, family.timezone);
+	const { day, children } = await eveningPlansFor(family, now);
+	const wanted = children.filter((c) => !memberIds || memberIds.includes(c.memberId));
+	const started: string[] = [];
+	const running: string[] = [];
+	for (const kid of wanted) {
+		if (hm >= kid.until) continue;
+		if (hm >= kid.from) {
+			running.push(kid.memberId);
+			continue;
+		}
+		await db
+			.insert(morningProgress)
+			.values({ memberId: kid.memberId, familyId: family.id, day, eveningEarly: hm })
+			.onConflictDoUpdate({
+				target: [morningProgress.memberId, morningProgress.day],
+				set: { eveningEarly: hm }
+			});
+		started.push(kid.memberId);
+	}
+	if (started.length) publish(family.id, 'together');
+	return { started, running, planned: wanted.map((c) => c.memberId) };
+}
+
+/** Früher gestartete Abendroutine zurücknehmen (Rückgängig) */
+export async function cancelEveningEarly(familyId: string, memberIds: string[], day: string) {
+	if (!memberIds.length) return;
+	await db
+		.update(morningProgress)
+		.set({ eveningEarly: null })
+		.where(
+			and(
+				eq(morningProgress.familyId, familyId),
+				eq(morningProgress.day, day),
+				inArray(morningProgress.memberId, memberIds)
+			)
+		);
+	publish(familyId, 'together');
 }
 
 export async function toggleEveningStep(

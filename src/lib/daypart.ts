@@ -32,6 +32,8 @@ export function dayPhase(opts: {
 	bedtimes: string[];
 	/** Zeigt eine Aufsteh-Ampel noch Rot oder Gelb? */
 	ampelWaiting?: boolean;
+	/** Abendroutine heute früher gestartet (läuft gerade) */
+	eveningEarly?: boolean;
 }): { phase: DayPhase; late: boolean } {
 	const now = toMin(opts.now);
 	const hour = Math.floor(now / 60);
@@ -39,15 +41,16 @@ export function dayPhase(opts: {
 	// Morgens vor dem Aufstehen bleibt es Nacht (nachmittags zeigt die Ampel schon „morgen“)
 	if (opts.ampelWaiting && hour < 12) return { phase: 'night', late: true };
 	if (hour < 12) return { phase: 'day', late: false };
+	const earlyEvening = !!opts.eveningEarly;
 
 	const beds = opts.bedtimes.filter(valid).map(toMin);
 	const nightAt = opts.nightStart !== opts.nightEnd ? opts.nightStart * 60 : null;
 	const anchor = beds.length ? Math.min(...beds) : nightAt;
-	if (anchor === null) return { phase: 'day', late: false };
+	if (anchor === null) return { phase: earlyEvening ? 'evening' : 'day', late: false };
 	if (now >= anchor - EVENING_LEAD_MINUTES) {
 		return { phase: 'evening', late: now >= anchor - LATE_MINUTES };
 	}
-	return { phase: 'day', late: false };
+	return { phase: earlyEvening ? 'evening' : 'day', late: false };
 }
 
 /**

@@ -237,18 +237,24 @@
 	const eveningAuto = $derived(
 		eveningClosed !== data.evening.day && data.evening.children.some((c) => c.active)
 	);
-	const board = $derived<'babysitter' | 'morning' | 'evening' | null>(
-		data.babysitter
+	/** Kinder, deren Abendroutine heute noch nicht läuft (für „Schon müde?“) */
+	const earlyKids = $derived(
+		data.quick.evening.filter((c) => localTime(now, data.family.timezone) < c.from)
+	);
+	const board = $derived<'babysitter' | 'morning' | 'evening' | 'eveningEarly' | null>(
+		data.babysitter && chosen !== 'evening-early'
 			? 'babysitter'
-			: chosen === 'morning' && morningReady
-				? 'morning'
-				: chosen === 'evening' && eveningReady
-					? 'evening'
-					: morningAuto
-						? 'morning'
-						: eveningAuto
-							? 'evening'
-							: null
+			: chosen === 'evening-early' && earlyKids.length
+				? 'eveningEarly'
+				: chosen === 'morning' && morningReady
+					? 'morning'
+					: chosen === 'evening' && eveningReady
+						? 'evening'
+						: morningAuto
+							? 'morning'
+							: eveningAuto
+								? 'evening'
+								: null
 	);
 	$effect(() => {
 		ctx.showing(board);
@@ -268,6 +274,36 @@
 		e.preventDefault();
 		const form = (e.currentTarget as HTMLButtonElement).form;
 		ctx.withMember(() => form?.requestSubmit(), prompt);
+	}
+
+	/** Abendroutine früher starten: nur Erwachsene (oder im Babysitter-Modus) */
+	function startEarly(ids: string[]) {
+		const me = ctx.activeMember;
+		if (data.babysitter || (me && (me.role === 'parent' || me.role === 'guest'))) {
+			void sendStart(ids);
+			return;
+		}
+		ctx.withMember(() => void sendStart(ids), 'Mama oder Papa, tippe unten auf dein Bild 👇');
+	}
+
+	async function sendStart(ids: string[]) {
+		try {
+			const res = await fetch('/kiosk/evening', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ start: ids })
+			});
+			if (!res.ok) {
+				ctx.notify(
+					res.status === 403 ? 'Früher starten können Mama oder Papa.' : 'Das hat nicht geklappt.'
+				);
+				return;
+			}
+			eveningClosed = null;
+			await goto('/kiosk?show=evening', { replaceState: true, invalidateAll: true });
+		} catch {
+			ctx.notify('Das hat nicht geklappt.');
+		}
 	}
 
 	/** Abhaken darf nur das Kind selbst oder ein Elternteil (im Babysitter-Modus alle) */
@@ -424,6 +460,46 @@
 		ontoggle={toggleMorning}
 		onclose={() => closeBoard('morning')}
 	/>
+{:else if board === 'eveningEarly'}
+	<section
+		class="flex min-h-0 grow flex-col items-center justify-center gap-6 text-center"
+		data-testid="evening-early"
+		aria-labelledby="early-heading"
+	>
+		<h2 id="early-heading" class="text-4xl font-bold">😴 Schon müde?</h2>
+		<p class="max-w-2xl text-2xl text-muted">
+			Dann fangen wir jetzt mit der Abendroutine an. Starten können Mama oder Papa.
+		</p>
+		<div class="flex flex-wrap justify-center gap-4">
+			{#each earlyKids as c (c.memberId)}
+				<button
+					type="button"
+					class="btn-primary min-h-16 px-8 text-2xl"
+					data-testid="early-{c.memberId}"
+					onclick={() => startEarly([c.memberId])}
+				>
+					{data.members.find((m) => m.id === c.memberId)?.displayName ?? 'Kind'} jetzt
+					<span class="text-lg font-normal">(sonst {c.from})</span>
+				</button>
+			{/each}
+			{#if earlyKids.length > 1}
+				<button
+					type="button"
+					class="btn-secondary min-h-16 px-8 text-2xl"
+					onclick={() => startEarly(earlyKids.map((c) => c.memberId))}
+				>
+					Alle jetzt
+				</button>
+			{/if}
+		</div>
+		<button
+			type="button"
+			class="btn-ghost min-h-14 px-6 text-xl"
+			onclick={() => void goto('/kiosk', { replaceState: true })}
+		>
+			Doch nicht
+		</button>
+	</section>
 {:else if board === 'evening'}
 	<EveningBoard
 		children={data.evening.children}

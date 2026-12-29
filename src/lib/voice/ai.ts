@@ -6,6 +6,7 @@
  */
 import { HOLIDAYS } from './holidays.js';
 import { KIOSK_PAGES, type KioskPage, type VoiceContext, type VoiceIntent } from './intents.js';
+import { COMMANDS, type CommandDef } from './commands.js';
 import type { VoiceTurn } from './context.js';
 
 export const VOICE_AI_MODELS = [
@@ -45,6 +46,7 @@ const AI_KINDS = [
 	'ask',
 	'joke',
 	'story',
+	'command',
 	'unknown'
 ] as const;
 type AiKind = (typeof AI_KINDS)[number];
@@ -53,6 +55,10 @@ const WASTE = ['rest', 'bio', 'paper', 'plastic', 'glass', 'bulky'] as const;
 const nullable = (values: readonly string[]) => ({
 	anyOf: [{ type: 'string', enum: [...values] }, { type: 'null' }]
 });
+
+/** Aktionen aus dem Befehlsregister (Seitenwechsel laufen über navigate) */
+const ACTIONS: readonly CommandDef[] = (COMMANDS as readonly CommandDef[]).filter((c) => !c.page);
+const ACTION_IDS = ACTIONS.map((c) => c.id);
 
 /** JSON-Schema der Antwort (strukturierte Ausgabe) */
 export const AI_SCHEMA = {
@@ -72,7 +78,9 @@ export const AI_SCHEMA = {
 		'items',
 		'list_id',
 		'turn_id',
-		'topic'
+		'topic',
+		'command_id',
+		'command_args'
 	],
 	properties: {
 		intent: { type: 'string', enum: [...AI_KINDS] },
@@ -88,7 +96,20 @@ export const AI_SCHEMA = {
 		items: { type: 'array', items: { type: 'string' } },
 		list_id: { type: ['string', 'null'] },
 		turn_id: { type: ['string', 'null'] },
-		topic: { type: ['string', 'null'] }
+		topic: { type: ['string', 'null'] },
+		command_id: nullable(ACTION_IDS),
+		command_args: {
+			type: 'array',
+			items: {
+				type: 'object',
+				additionalProperties: false,
+				required: ['name', 'value'],
+				properties: {
+					name: { type: 'string', enum: ['text', 'day', 'time', 'member', 'number'] },
+					value: { type: 'string' }
+				}
+			}
+		}
 	}
 } as const;
 
@@ -126,6 +147,10 @@ Absichten (intent):
   sie mit dem, was sie über die Familie weiß.
 - joke: einen Witz hören wollen. story: eine (Gute-Nacht-)Geschichte hören wollen (topic = Thema,
   wenn genannt, z. B. „ein Drache, der nicht fliegen kann“; sonst null).
+- command: eine Aktion aus dieser Liste, wenn keine Absicht oben passt (command_id; command_args =
+  die Angaben als name/value: text = Inhalt ohne Füllwörter, day = Datum JJJJ-MM-TT, time = HH:MM,
+  member = Mitglieds-ID, number = Zahl; nur Angaben, die gesagt wurden):
+${ACTIONS.map((c) => `  - ${c.id}: ${c.label}${c.parentOnly ? ' (nur Eltern)' : ''} – „${c.example}“`).join('\n')}
 - unknown: nichts davon, unverständlich, Hintergrundgespräch oder Fernseher.
 
 Regeln:
@@ -221,6 +246,18 @@ export function toUnderstanding(raw: unknown, ctx: VoiceContext): AiUnderstandin
 	});
 
 	switch (kind) {
+		case 'command': {
+			const id = str(r.command_id);
+			if (!id || !ACTION_IDS.includes(id)) return done({ kind: 'unknown' });
+			const args = (Array.isArray(r.command_args) ? r.command_args : [])
+				.map((x) => x as { name?: unknown; value?: unknown })
+				.filter(
+					(x): x is { name: string; value: string } =>
+						typeof x.name === 'string' && typeof x.value === 'string'
+				)
+				.slice(0, 6);
+			return done({ kind: 'command', id, args });
+		}
 		case 'navigate': {
 			const page = str(r.page);
 			return page && page in KIOSK_PAGES

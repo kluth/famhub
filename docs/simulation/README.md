@@ -92,6 +92,8 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 > Stand: umgesetzt (SPEC Punkte 78 und 79): Wer holt ab, „Ich kann nicht abholen“, Stundenplan, Abfahrten, Fristen, Medizin zuletzt, „Was hab ich verpasst?“, Termin anlegen mit Rückfrage/Anfrage, „Sag Papa …“, Picnic-Korb mit Daumen und Wochenbriefing mit Band. Offen: „Sag Papa“ schickt Text, keine Aufnahme.
 
+> _Stand:_ Sprache überall: Befehlsregister für alle Aktionen mit Nachfrage bei fehlenden Angaben, eigene und KI-Alternativwörter, Befehle in der App abschaltbar (SPEC 106).
+
 ### P3 · Vertrauen: Protokoll, Rückgängig, Wächter ★★★
 
 - **Änderungsprotokoll**: wer (mit Erkennungssicherheit), Kanal, vorher/nachher, je Zeile rückgängig (GF-30).

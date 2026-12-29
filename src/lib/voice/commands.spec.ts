@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import {
+	altPrompt,
+	cleanAlt,
+	commandById,
+	commandsFor,
+	COMMANDS,
+	matchCommand,
+	paramsFromAi,
+	parseAltAnswer,
+	spokenDate
+} from './commands';
+import { tokenize } from './text';
+
+// Dienstag
+const today = '2026-12-29';
+const members = [
+	{ id: 'ben', name: 'Ben' },
+	{ id: 'lina', name: 'Lina', alias: 'Lini' },
+	{ id: 'mama', name: 'Mama' }
+];
+const match = (
+	text: string,
+	extra: Parameters<typeof matchCommand>[1] extends infer O ? Partial<O> : never = {}
+) => matchCommand(tokenize(text), { today, members, ...extra });
+
+describe('Befehlsregister', () => {
+	it('hat eindeutige Kennungen, Beispiele und Auslöse-Sätze', () => {
+		const ids = COMMANDS.map((c) => c.id);
+		expect(new Set(ids).size).toBe(ids.length);
+		for (const c of COMMANDS) {
+			expect(c.phrases.length).toBeGreaterThan(0);
+			expect(c.example.length).toBeGreaterThan(5);
+		}
+	});
+
+	it('jedes Beispiel wird als eigener Befehl erkannt', () => {
+		for (const c of COMMANDS) {
+			expect(match(c.example)?.id, c.example).toBe(c.id);
+		}
+	});
+});
+
+describe('gesprochene Daten', () => {
+	const day = (t: string) => spokenDate(tokenize(t), today)?.day ?? null;
+	it('versteht relative Tage, Wochentage und Daten', () => {
+		expect(day('heute')).toBe('2026-12-29');
+		expect(day('morgen')).toBe('2026-12-30');
+		expect(day('am Freitag')).toBe('2027-01-01');
+		expect(day('nächsten Dienstag')).toBe('2027-01-05');
+		expect(day('in 3 Tagen')).toBe('2027-01-01');
+		expect(day('in zwei Wochen')).toBe('2027-01-12');
+		expect(day('nächste Woche')).toBe('2027-01-04');
+		expect(day('bis 15. März')).toBe('2027-03-15');
+		expect(day('am ersten Mai')).toBe('2027-05-01');
+		expect(day('am 31.12.')).toBe('2026-12-31');
+		expect(day('Reisepass')).toBe(null);
+	});
+});
+
+describe('Erkennung mit Parametern', () => {
+	it('Frist mit Inhalt, Datum und Person', () => {
+		expect(match('Neue Frist für Lina: Reisepass verlängern bis 15. März')).toEqual({
+			id: 'deadline.add',
+			params: { text: 'Reisepass verlängern', day: '2027-03-15', member: 'lina' },
+			missing: [],
+			score: 2
+		});
+	});
+
+	it('Termin verschieben mit Tag und Uhrzeit', () => {
+		const m = match('Verschieb den Zahnarzt auf Freitag um 10 Uhr');
+		expect(m?.id).toBe('event.move');
+		expect(m?.params).toEqual({ text: 'Zahnarzt', day: '2027-01-01', time: '10:00' });
+	});
+
+	it('Punkte mit Abzug und Grund', () => {
+		expect(match('Zieh Ben 3 Punkte ab wegen Streit')?.params).toEqual({
+			member: 'ben',
+			number: -3,
+			text: 'Wegen Streit'
+		});
+		expect(match('Gib Lini 5 Punkte')?.params).toEqual({ member: 'lina', number: 5 });
+	});
+
+	it('zusammengesetzte Wörter bleiben Inhalt', () => {
+		expect(match('Ben schreibt am Freitag eine Mathearbeit')?.params).toEqual({
+			text: 'Mathearbeit',
+			day: '2027-01-01',
+			member: 'ben'
+		});
+	});
+
+	it('fehlende Pflichtangaben', () => {
+		expect(match('Neue Frist')?.missing).toEqual(['text', 'day']);
+		expect(match('Schreib an die Pinnwand')?.missing).toEqual(['text']);
+	});
+
+	it('Alternativwörter und abgeschaltete Befehle', () => {
+		expect(match('Termin canceln Zahnarzt')).toBe(null);
+		expect(
+			match('Termin canceln Zahnarzt', { aliases: { 'event.delete': ['termin canceln'] } })?.id
+		).toBe('event.delete');
+		expect(match('Schreib an die Pinnwand: Hallo', { disabled: new Set(['board.post']) })).toBe(
+			null
+		);
+	});
+
+	it('längere Auslöse-Sätze gewinnen', () => {
+		expect(match('Räum die Einkaufsliste auf')?.id).toBe('shopping.clear');
+		expect(match('Hak Milch ab')?.params).toEqual({ text: 'Milch' });
+	});
+
+	it('Parameter aus der KI-Antwort', () => {
+		const def = commandById('event.move')!;
+		expect(
+			paramsFromAi(
+				def,
+				[
+					{ name: 'text', value: 'Zahnarzt' },
+					{ name: 'day', value: 'übermorgen' },
+					{ name: 'time', value: '25:00' }
+				],
+				{ today, members }
+			)
+		).toEqual({ params: { text: 'Zahnarzt', day: '2026-12-31' }, missing: [] });
+	});
+
+	it('Hilfe je Bereich', () => {
+		expect(commandsFor('zum Kalender').map((c) => c.id)).toEqual(['event.delete', 'event.move']);
+	});
+});
+
+describe('KI-Alternativwörter', () => {
+	it('säubert und prüft die Antwort', () => {
+		expect(cleanAlt('Termin canceln!')).toBe('termin canceln');
+		expect(cleanAlt('Termin um 5 löschen')).toBe(null);
+		expect(cleanAlt('eins zwei drei vier fünf sechs')).toBe(null);
+		const answer = parseAltAnswer(
+			{
+				commands: [
+					{
+						id: 'event.delete',
+						phrases: ['Termin canceln', 'termin löschen', 'fällt aus', 'fällt aus']
+					},
+					{ id: 'gibts.nicht', phrases: ['x y'] }
+				]
+			},
+			['event.delete']
+		);
+		expect([...answer]).toEqual([['event.delete', ['termin canceln', 'fällt aus']]]);
+		expect(parseAltAnswer(null, ['event.delete']).size).toBe(0);
+		expect(altPrompt([commandById('event.delete')!])).toContain('event.delete: Termin löschen');
+	});
+
+	it('Abendroutine früher: mit und ohne Kind', () => {
+		const opts = {
+			today: '2026-12-29',
+			members: [
+				{ id: 'l', name: 'Lina', alias: null },
+				{ id: 'b', name: 'Ben', alias: null }
+			]
+		};
+		expect(matchCommand(tokenize('Lina ist müde, Abendroutine starten'), opts)).toMatchObject({
+			id: 'evening.start',
+			params: { member: 'l' },
+			missing: []
+		});
+		expect(matchCommand(tokenize('Die Kinder sind schon müde'), opts)).toMatchObject({
+			id: 'evening.start',
+			params: {}
+		});
+	});
+
+	it('ein schwaches Wort allein löst nichts aus', () => {
+		expect(
+			matchCommand(tokenize('Die Karre muss bis Ende November weg vom Versicherer'), {
+				today: '2026-12-29',
+				members: []
+			})
+		).toBeNull();
+	});
+});

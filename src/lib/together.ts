@@ -347,6 +347,8 @@ export type EveningChild = {
 	minutesLeft: number;
 	/** Im Abendfenster (sonst gerade vorbei, nur auf Wunsch gezeigt) */
 	active: boolean;
+	/** Heute früher gestartet (die Kinder waren schon müde) */
+	early?: boolean;
 	/** Für morgen: Losgehzeit und was in die Tasche muss (nur auf der Startseite gefüllt) */
 	tomorrow?: { leaveAt: string | null; pack: { icon: string; item: string }[] };
 };

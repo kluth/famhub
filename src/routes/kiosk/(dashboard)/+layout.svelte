@@ -265,7 +265,8 @@
 			nightStart: data.screensaver.nightStart,
 			nightEnd: data.screensaver.nightEnd,
 			bedtimes: data.bedtimes,
-			ampelWaiting: ampel.some((a) => a.state !== 'green')
+			ampelWaiting: ampel.some((a) => a.state !== 'green'),
+			eveningEarly: data.quick.evening.some((c) => c.early && clock >= c.from && clock < c.until)
 		})
 	);
 	const night = $derived(daypart.phase === 'night' && !morningShown);

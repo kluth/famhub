@@ -188,6 +188,7 @@ export const load: LayoutServerLoad = async (event) => {
 				memberId: c.memberId,
 				from: c.from,
 				until: c.until,
+				early: c.early,
 				total: c.steps.length,
 				done: c.steps.filter((s) => s.done).length
 			})),

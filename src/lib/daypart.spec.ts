@@ -42,6 +42,19 @@ describe('dayPhase', () => {
 	});
 });
 
+describe('dayPhase mit früher Abendroutine', () => {
+	it('macht den Nachmittag zum Abend, aber nie die Nacht oder den Vormittag', () => {
+		const base = { nightStart: 22, nightEnd: 6, bedtimes: ['19:30'] };
+		expect(dayPhase({ ...base, now: '15:00' }).phase).toBe('day');
+		expect(dayPhase({ ...base, now: '15:00', eveningEarly: true })).toEqual({
+			phase: 'evening',
+			late: false
+		});
+		expect(dayPhase({ ...base, now: '10:00', eveningEarly: true }).phase).toBe('day');
+		expect(dayPhase({ ...base, now: '23:00', eveningEarly: true }).phase).toBe('night');
+	});
+});
+
 describe('inNight', () => {
 	it('gleiche Stunden: keine Nachtruhe', () => expect(inNight(23, 5, 5)).toBe(false));
 	it('innerhalb eines Tages', () => {

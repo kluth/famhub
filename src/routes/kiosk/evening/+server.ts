@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { babysitterActive } from '#lib/health.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
-import { eveningFor, toggleEveningStep } from '#lib/server/together.js';
+import { eveningFor, startEveningEarly, toggleEveningStep } from '#lib/server/together.js';
 
 const limiter = new RateLimiter(120, 5 * 60 * 1000);
 
@@ -19,6 +19,20 @@ export const POST: RequestHandler = async (event) => {
 	const { device, family } = requireDevice(event);
 	if (!limiter.consume(device.id)) error(429, 'Zu viele Anfragen.');
 	const body = (await event.request.json().catch(() => null)) as Record<string, unknown> | null;
+	// Früher starten (die Kinder sind müde): nur Erwachsene oder im Babysitter-Modus
+	if (body && 'start' in body) {
+		const ids = Array.isArray(body.start)
+			? body.start.filter((x): x is string => typeof x === 'string').slice(0, 12)
+			: null;
+		const adult = await getKioskMember(device);
+		if (
+			!babysitterActive(family.babysitterUntil) &&
+			!(adult && (adult.role === 'parent' || adult.role === 'guest'))
+		) {
+			error(403, 'Früher starten können Mama oder Papa.');
+		}
+		return json({ ok: true, ...(await startEveningEarly(family, ids)) });
+	}
 	if (typeof body?.memberId !== 'string' || typeof body.stepId !== 'string') {
 		error(400, 'Ungültige Anfrage.');
 	}

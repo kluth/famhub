@@ -14,6 +14,18 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Abendroutine früher starten',
+		text: 'Sind die Kinder schon müde, startet ihr die Abendroutine sofort: in der App, am Tablet über den Schnellzugriff („schon müde?“) oder per Sprache („Lina ist müde, Abendroutine starten“). Gilt nur für heute.',
+		href: '/app/evening'
+	},
+	{
+		date: '2026-12-29',
+		title: 'Alles per Sprache',
+		text: 'Das Tablet versteht jetzt viel mehr: Fristen, Countdowns, Wunschzettel, Punkte, Essensplan, Hausaufgaben, Termine verschieben und mehr. Fehlt etwas, fragt es nach. Unter „Sprachbefehle“ seht ihr alles, tragt eigene Wörter ein und lasst die KI weitere ergänzen.',
+		href: '/app/sprachbefehle'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Lange Listen am Tablet',
 		text: 'Einkaufsliste, Vorrat, Rezept und Gesundheit scrollen am Tablet jetzt bis zum letzten Eintrag – auch wenn die Liste länger als der Bildschirm ist. Der Schnellzugriff unten rechts verdeckt nichts mehr.',
 		href: '/app/shopping'

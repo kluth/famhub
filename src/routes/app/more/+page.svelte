@@ -317,6 +317,13 @@
 					keys: 'schulwechsel weiterfuehrende schule gymnasium anmeldung offene tuer schulweg'
 				},
 				{
+					href: '/app/sprachbefehle',
+					label: 'Sprachbefehle',
+					icon: Mic,
+					hint: 'Alles, was das Tablet per Sprache kann – eigene und KI-Wörter',
+					keys: 'sprache sprachbefehle befehle sagen mikrofon alexa wakeword stimme'
+				},
+				{
 					href: '/app/themen',
 					label: 'Was beschäftigt …?',
 					icon: MessageCircleQuestion,

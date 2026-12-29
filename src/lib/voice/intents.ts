@@ -55,7 +55,16 @@ export const KIOSK_PAGES = {
 	'/kiosk/geburtstag': 'die Geburtstagsseite',
 	'/kiosk/ueben': 'die Übungsseite',
 	'/kiosk/lesen': 'die Lese-Seite (Hör mir zu)',
-	'/kiosk/brief': 'Elternbrief fotografieren'
+	'/kiosk/brief': 'Elternbrief fotografieren',
+	'/kiosk/calendar/week': 'die Woche im Kalender',
+	'/kiosk/calendar/month': 'den Monat im Kalender',
+	'/kiosk/shopping/vorrat': 'den Vorrat',
+	'/kiosk/family': 'die Familienseite',
+	'/kiosk/health': 'die Gesundheitsseite',
+	'/kiosk/school': 'die Schulseite',
+	'/kiosk/tiere': 'die Haustiere',
+	'/kiosk/unterwegs': 'die Abfahrten und Wege',
+	'/kiosk/ampel': 'die Aufsteh-Ampel'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 
@@ -236,6 +245,8 @@ export type VoiceIntent =
 	| { kind: 'week.brief'; next: boolean }
 	/** Strichliste: „Ben hatte ein Eis“ */
 	| { kind: 'tally'; memberId: string; label: string }
+	/** Befehl aus dem Befehlsregister (von der KI gewählt; Angaben als Name → gesprochener Wert) */
+	| { kind: 'command'; id: string; args: { name: string; value: string }[] }
 	| { kind: 'unknown' };
 
 export type VoiceContext = {

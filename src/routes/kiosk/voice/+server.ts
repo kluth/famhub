@@ -1,4 +1,5 @@
 import { nightEndToday } from '#lib/server/time-profile.js';
+import { isCommandId } from '#lib/voice/commands.js';
 import { daySleep } from '#lib/server/shifts.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
@@ -67,6 +68,22 @@ function parsePending(value: unknown): VoicePending | null {
 			return { need: 'confirm', action: p.action };
 		}
 		if (p.need === 'hunt') return { need: 'hunt' };
+		// Befehl wartet auf Angaben: nur bekannte Befehle und einfache Werte
+		if (p.need === 'params' && typeof p.id === 'string' && isCommandId(p.id)) {
+			const params: Record<string, string | number> = {};
+			const given = p.params && typeof p.params === 'object' ? p.params : {};
+			for (const [k, v] of Object.entries(given).slice(0, 8)) {
+				if (!/^[a-z]{1,12}$/.test(k)) continue;
+				if (typeof v === 'number' && Number.isFinite(v)) params[k] = v;
+				else if (typeof v === 'string' && v.length <= 200) params[k] = v;
+			}
+			return {
+				need: 'params',
+				id: p.id,
+				params,
+				speakerId: typeof p.speakerId === 'string' ? p.speakerId : null
+			};
+		}
 		if (p.need === 'command' && typeof p.speakerId === 'string') {
 			return { need: 'command', speakerId: p.speakerId };
 		}

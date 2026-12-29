@@ -243,6 +243,36 @@ describe('Antwort von Claude prüfen', () => {
 	});
 });
 
+describe('Befehle aus dem Register', () => {
+	it('nimmt nur bekannte Aktionen und gültige Angaben', () => {
+		expect(
+			understand({
+				intent: 'command',
+				command_id: 'deadline.add',
+				command_args: [
+					{ name: 'text', value: 'Reisepass verlängern' },
+					{ name: 'day', value: '2027-03-15' },
+					{ name: 42, value: 'x' }
+				]
+			})?.intent
+		).toEqual({
+			kind: 'command',
+			id: 'deadline.add',
+			args: [
+				{ name: 'text', value: 'Reisepass verlängern' },
+				{ name: 'day', value: '2027-03-15' }
+			]
+		});
+		expect(understand({ intent: 'command', command_id: 'go.home' })?.intent).toEqual({
+			kind: 'unknown'
+		});
+		expect(understand({ intent: 'command', command_id: 'rm -rf' })?.intent).toEqual({
+			kind: 'unknown'
+		});
+		expect(JSON.stringify(AI_SCHEMA)).toContain('event.move');
+	});
+});
+
 describe('Regeln verstehen mehr Alltagssprache', () => {
 	const parse = (text: string) => parseUtterance(text, ctx).intent;
 	it.each([

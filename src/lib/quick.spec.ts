@@ -30,7 +30,8 @@ describe('quickItems', () => {
 			{ name: 'Lina', from: '18:45', until: '20:00', total: 3, done: 1 },
 			{ name: 'Ben', from: '19:15', until: '20:30', total: 2, done: 2 }
 		];
-		expect(keys({ now: '18:44', evening })).toEqual([]);
+		// Vorher: früher starten anbieten (bis 4 Stunden vorher)
+		expect(keys({ now: '18:44', evening })).toEqual(['eveningEarly']);
 		expect(quickItems({ ...base, now: '18:50', evening })[0]).toMatchObject({
 			key: 'evening',
 			detail: 'Lina 1/3',
@@ -45,6 +46,25 @@ describe('quickItems', () => {
 		expect(quickItems({ ...base, now: '20:40', evening })[0]).toMatchObject({ recent: true });
 		expect(quickItems({ ...base, now: '21:00', evening })[0].detail).toBe('Ben ✓');
 		expect(keys({ now: '21:30', evening })).toEqual([]);
+	});
+
+	it('Abendroutine früher: „schon müde?“ bis 4 Stunden vorher, nur nachmittags', () => {
+		const evening = [
+			{ name: 'Lina', from: '18:45', until: '20:00', total: 3, done: 0 },
+			{ name: 'Ben', from: '19:15', until: '20:30', total: 2, done: 0 }
+		];
+		expect(keys({ now: '14:00', evening })).toEqual([]);
+		expect(quickItems({ ...base, now: '16:00', evening })[0]).toMatchObject({
+			key: 'eveningEarly',
+			detail: 'Lina und Ben schon müde?',
+			href: '/kiosk?show=evening-early'
+		});
+		// Lina läuft schon (früher gestartet: from ist dann jetzt), Ben noch nicht
+		const started = [{ ...evening[0], from: '17:30', early: true }, evening[1]];
+		expect(keys({ now: '17:40', evening: started })).toEqual(['evening', 'eveningEarly']);
+		expect(quickItems({ ...base, now: '17:40', evening: started })[1].detail).toBe(
+			'Ben schon müde?'
+		);
 	});
 
 	it('Babysitter immer, Ampel nur grün und vormittags', () => {

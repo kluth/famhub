@@ -1700,7 +1700,9 @@ export const morningProgress = pgTable(
 		steps: text('steps').array().notNull().default([]),
 		packed: text('packed').array().notNull().default([]),
 		/** Abgehakte Schritte der Abendroutine */
-		evening: text('evening').array().notNull().default([])
+		evening: text('evening').array().notNull().default([]),
+		/** Abendroutine heute früher gestartet um (HH:MM) – die Kinder sind schon müde */
+		eveningEarly: text('evening_early')
 	},
 	(t) => [primaryKey({ columns: [t.memberId, t.day] })]
 );
@@ -3474,4 +3476,25 @@ export const childQuestions = pgTable(
 		askedAt: tstz('asked_at').notNull().defaultNow()
 	},
 	(t) => [index('child_questions_member_idx').on(t.memberId, t.askedAt)]
+);
+
+/**
+ * Sprachbefehle je Familie: Alternativwörter (von der KI oder von Hand) und abgeschaltete
+ * Befehle aus dem Befehlsregister (`#lib/voice/commands.ts`).
+ */
+export const voiceCommandSettings = pgTable(
+	'voice_command_settings',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		commandId: text('command_id').notNull(),
+		/** Von der KI vorgeschlagen (wird beim Ergänzen ersetzt) */
+		aiPhrases: text('ai_phrases').array().notNull().default([]),
+		/** Von Hand eingetragen (bleibt immer) */
+		ownPhrases: text('own_phrases').array().notNull().default([]),
+		disabled: boolean('disabled').notNull().default(false),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.commandId] })]
 );

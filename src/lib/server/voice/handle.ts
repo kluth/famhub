@@ -63,6 +63,14 @@ import type { StapleLevel } from '#lib/stock.js';
 import { budgetAnswer, euroText, spendingAnswer } from '#lib/money.js';
 import type { Viewer } from '#lib/calendar/filters.js';
 import { canSee } from '#lib/presence.js';
+import { commandById, matchCommand, paramsFromAi } from '#lib/voice/commands.js';
+import {
+	commandSettings,
+	fillMissing,
+	matchOptions,
+	runCommand,
+	type CommandTools
+} from './commands.js';
 import { kioskViewer } from '../secrets.js';
 import { companyUntil, setCompany } from '../company.js';
 import { dislikedAnswers } from '../ratings.js';
@@ -166,7 +174,14 @@ export type VoicePending =
 	/** Ja/Nein: Vorschläge eintragen bzw. Zutaten einkaufen (Einzelheiten merkt sich der Server) */
 	| { need: 'confirm'; action: 'mealplan' | 'mealshop' | 'absence' | 'event' | 'picnic' | 'bill' }
 	/** Schatzsuche läuft: der nächste Satz kann das Lösungswort sein */
-	| { need: 'hunt' };
+	| { need: 'hunt' }
+	/** Befehl aus dem Register wartet auf Angaben („Bis wann?“) */
+	| {
+			need: 'params';
+			id: string;
+			params: Record<string, string | number>;
+			speakerId: string | null;
+	  };
 
 export type VoiceReply = {
 	transcript: string;
@@ -542,6 +557,15 @@ export async function handleTranscript(
 		}
 	}
 
+	// Befehl wartet auf Angaben: der Satz ergänzt sie („Bis wann?“ – „Freitag“)
+	if (pending?.need === 'params') {
+		const done = await commandAnswer(ctx, pending, transcript, reply);
+		if (done) {
+			remember(ctx.deviceId, { user: transcript, assistant: done.say }, null);
+			return done;
+		}
+	}
+
 	const memory = recall(ctx.deviceId);
 	const rules = parseUtterance(transcript, ctx.voice);
 	// Übe-Modus (P21c): solange ein Kind übt, hört das Tablet nur auf „fertig mit üben“
@@ -550,6 +574,25 @@ export async function handleTranscript(
 	}
 	let parsed = withContext(rules, transcript, memory, ctx.voice);
 	const fromContext = parsed !== rules;
+
+	// Nichts erkannt (oder nur eine Abfrage): das Befehlsregister mit den Wörtern der Familie.
+	// Eine Abfrage („Fristen?“) weicht einer Aktion mit vollem Auslöser („Neue Frist: …“).
+	const weak = parsed.intent.kind === 'unknown' || QUERY_KINDS.has(parsed.intent.kind);
+	if (weak && !fromContext && pending?.need !== 'speaker') {
+		const settings = await commandSettings(ctx.family.id);
+		const match = matchCommand(tokenize(transcript), matchOptions(ctx, settings));
+		const action = match && !commandById(match.id)?.page && match.id !== 'commands.help';
+		if (match && (parsed.intent.kind === 'unknown' || (action && match.score >= 2))) {
+			const speaker =
+				nameOf(ctx, parsed.speakerId) ??
+				ctx.voiceSpeaker ??
+				nameOf(ctx, memory?.speakerId) ??
+				ctx.activeMember;
+			const done = await runCommand(ctx, match, commandTools(ctx, speaker, reply));
+			remember(ctx.deviceId, { user: transcript, assistant: done.say }, null);
+			return done;
+		}
+	}
 
 	// Freie Sätze: Claude fragen (nicht für Namen auf Rückfrage und Eindeutiges)
 	if (ctx.ai && pending?.need !== 'speaker' && !fromContext && !PLAIN.has(parsed.intent.kind)) {
@@ -1726,6 +1769,17 @@ async function runIntent(
 			const brief = weekBrief(await weekDays(family, ctx.members, ctx.viewer, start, days), today);
 			return reply(brief.say, { week: brief.band });
 		}
+		case 'command': {
+			// Von der KI gewählt: Angaben mit denselben Regeln lesen wie gesprochene
+			const def = commandById(intent.id);
+			const settings = await commandSettings(family.id);
+			if (!def || settings.disabled.has(def.id)) {
+				return reply('Das habe ich leider nicht verstanden.', { understood: false });
+			}
+			const who = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember;
+			const read = paramsFromAi(def, intent.args, matchOptions(ctx, settings));
+			return runCommand(ctx, { id: def.id, ...read }, commandTools(ctx, who, reply));
+		}
 		case 'unknown':
 			return reply(
 				'Das habe ich leider nicht verstanden. Frag mich zum Beispiel: Was gibt es heute zu essen?',
@@ -2760,4 +2814,55 @@ async function picnicReply(ctx: Ctx, speaker: Member | null, reply: Reply): Prom
 		`Für ${picks.length} von ${picks.length + missing.length} Sachen habe ich etwas bei Picnic gefunden, zusammen etwa ${euro(total)}.${miss}${wishText} Soll ich das in den Korb legen? Daumen hoch reicht.`,
 		{ pending: { need: 'confirm', action: 'picnic' } }
 	);
+}
+
+/** Abfragen, die nur lesen: eine erkannte Aktion aus dem Register geht vor */
+const QUERY_KINDS: ReadonlySet<VoiceIntent['kind']> = new Set([
+	'navigate',
+	'meal',
+	'mealplan',
+	'agenda',
+	'countdown',
+	'points',
+	'deadlines',
+	'schedule',
+	'homework',
+	'help',
+	'missed',
+	'departures',
+	'whereis'
+]);
+
+// ---------------------------------------------------------------------------
+// Befehlsregister: Werkzeuge für die Ausführung und Nachfragen
+
+function commandTools(ctx: Ctx, speaker: Member | null, reply: Reply): CommandTools {
+	return {
+		reply,
+		record: (who, kind, summary, undo) => record(ctx, who, kind, summary, undo),
+		parent: parentActing(ctx, speaker),
+		speaker
+	};
+}
+
+async function commandAnswer(
+	ctx: Ctx,
+	pending: Extract<VoicePending, { need: 'params' }>,
+	transcript: string,
+	reply: Reply
+): Promise<VoiceReply | null> {
+	const def = commandById(pending.id);
+	if (!def) return null;
+	if (/^\s*(abbrechen|vergiss es|nichts|stopp?)\W*$/i.test(transcript)) {
+		return reply('Okay, abgebrochen.');
+	}
+	const settings = await commandSettings(ctx.family.id);
+	const required = (def.params ?? []).filter((p) => !p.optional).map((p) => p.name);
+	const before = required.filter((n) => pending.params[n] === undefined);
+	const filled = fillMissing(def, pending.params, before, transcript, matchOptions(ctx, settings));
+	// Nichts davon beantwortet: der Satz zählt neu
+	if (filled.missing.length === before.length) return null;
+	const speaker =
+		nameOf(ctx, pending.speakerId ?? undefined) ?? ctx.voiceSpeaker ?? ctx.activeMember;
+	return runCommand(ctx, { id: def.id, ...filled }, commandTools(ctx, speaker, reply));
 }

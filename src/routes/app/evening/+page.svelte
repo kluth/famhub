@@ -91,6 +91,36 @@
 	</form>
 {/if}
 
+{#if isParent && data.tonight.length}
+	<section class="space-y-3 card" aria-labelledby="tonight-heading" data-testid="evening-tonight">
+		<h2 id="tonight-heading" class="font-semibold">😴 Heute früher anfangen?</h2>
+		<p class="text-sm text-muted">
+			Sind die Kinder schon müde, startet die Abendroutine auf dem Tablet sofort – nur für heute.
+			Die Schlafenszeit bleibt, Punkte gibt es wie immer.
+		</p>
+		<ul class="space-y-2">
+			{#each data.tonight as kid (kid.memberId)}
+				<li class="flex flex-wrap items-center gap-2">
+					<span class="grow">
+						{kid.name}:
+						{kid.running
+							? kid.early
+								? `läuft seit ${kid.from} (früher gestartet)`
+								: `läuft seit ${kid.from}`
+							: `beginnt um ${kid.from}`}
+					</span>
+					{#if !kid.running}
+						<form method="POST" action="?/early" {@attach enhanced()}>
+							<input type="hidden" name="memberId" value={kid.memberId} />
+							<button class="btn-secondary">{kid.name} jetzt starten</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
 {#if !data.children.length}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
