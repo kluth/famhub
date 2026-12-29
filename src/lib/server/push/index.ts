@@ -2,6 +2,7 @@
  * Web-Push-Versand: VAPID-Schlüssel, Abos der Konten und Zustellung der
  * Benachrichtigungen aus notify.ts an die Handys/PCs der Familie.
  */
+import { sleepingMembers } from '../shifts.js';
 import { awayRouting } from '../away.js';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT } from '$app/env/private';
@@ -204,8 +205,14 @@ async function recipientRows(
 export function startPush() {
 	setNotificationSender(async (audience, notice) => {
 		const rows = await recipientRows(audience, notice.kind);
+		// Tagschlaf nach dem Nachtdienst (P16): ankommen ja, aber ohne Ton und Vibration
+		const sleeping = await sleepingMembers(audience.familyId);
+		const quietUsers = new Set(rows.filter((r) => sleeping.has(r.memberId)).map((r) => r.userId));
 		const userIds = [...new Set(rows.map((r) => r.userId))];
-		const sent = await sendToUsers(userIds, notice);
+		const loud = userIds.filter((id) => !quietUsers.has(id));
+		const sent =
+			(await sendToUsers(loud, notice)) +
+			(quietUsers.size ? await sendToUsers([...quietUsers], { ...notice, silent: true }) : 0);
 		// Nur zählen, was wirklich rausging (ohne Abo keine Quote)
 		if (sent > 0)
 			await countSent(

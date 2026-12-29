@@ -2,7 +2,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { and, eq } from 'drizzle-orm';
 import { db } from './db/index.js';
-import { members, shiftPlans, type Family } from './db/schema.js';
+import { families, members, shiftPlans, type Family } from './db/schema.js';
 import { publish } from './events.js';
 import { FormError, raw } from './validation.js';
 import { localTime } from '#lib/time.js';
@@ -179,4 +179,18 @@ export async function readShiftPhoto(family: Family, form: FormData): Promise<Sh
 		);
 	}
 	return suggestion;
+}
+
+/** Wer schläft gerade nach dem Nachtdienst? Mitteilungen an sie kommen ohne Ton (P16). */
+export async function sleepingMembers(familyId: string, now = new Date()): Promise<Set<string>> {
+	const plans = await listShiftPlans(familyId);
+	if (!plans.length) return new Set();
+	const [family] = await db
+		.select({ timezone: families.timezone })
+		.from(families)
+		.where(eq(families.id, familyId));
+	if (!family) return new Set();
+	const day = todayFor(family, now);
+	const time = localTime(now, family.timezone);
+	return new Set(plans.filter((p) => sleepingUntil(p, day, time)).map((p) => p.memberId));
 }
