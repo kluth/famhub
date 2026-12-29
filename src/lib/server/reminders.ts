@@ -14,6 +14,7 @@ import { sendHolidayHeadsUp } from './holidays.js';
 import { sendCareGaps } from './holiday-care.js';
 import { sendSchoolStart, sendTreeChores } from './time-profile.js';
 import { sendWarningNotices } from './warnings.js';
+import { sendStormNotices } from './storm.js';
 import { sendCommuteNotices } from './departures.js';
 import { sendSchoolYearNotices } from './timetable.js';
 import { sendReviewNotices } from './review.js';
@@ -149,6 +150,7 @@ export function startReminders() {
 		sendSchoolStart().catch((e: unknown) => console.error('Schulstart-Liste fehlgeschlagen', e));
 		sendTreeChores().catch((e: unknown) => console.error('Baum-Aufgabe fehlgeschlagen', e));
 		sendWarningNotices().catch((e: unknown) => console.error('Wetterwarnungen fehlgeschlagen', e));
+		sendStormNotices().catch((e: unknown) => console.error('Unwetter-Hinweis fehlgeschlagen', e));
 		sendCommuteNotices().catch((e: unknown) => console.error('Pendel-Hinweis fehlgeschlagen', e));
 		sendSchoolYearNotices().catch((e: unknown) =>
 			console.error('Schuljahres-Hinweis fehlgeschlagen', e)

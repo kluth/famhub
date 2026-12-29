@@ -58,6 +58,7 @@ import { schoolDay } from '#lib/school.js';
 import { inShowWindow } from '#lib/departures.js';
 import { parcelsToday } from '#lib/parcels.js';
 import { localTime } from '#lib/time.js';
+import { stormSoon } from '#lib/hourly.js';
 import {
 	kioskDoses,
 	listCheckups,
@@ -280,6 +281,9 @@ export const load: PageServerLoad = async (event) => {
 			})),
 		uv: weather?.days[0]?.uvIndex ?? null,
 		alerts,
+		storm: weather?.hours.length
+			? stormSoon(weather.hours, `${today}T${localTime(new Date(), family.timezone)}`)
+			: null,
 		pollenSteps: family.pollenSteps.length ? family.pollenSteps : DEFAULT_POLLEN_STEPS,
 		heatSteps: family.heatSteps.length ? family.heatSteps : DEFAULT_HEAT_STEPS,
 		pets: petList.map((p) => ({

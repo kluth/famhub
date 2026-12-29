@@ -13,6 +13,7 @@ import {
 	stopBabysitter
 } from '#lib/server/health.js';
 import { liveKey } from '#lib/live-topics.js';
+import { endShift, startShift } from '#lib/server/sitter-hours.js';
 import { POISON_CENTRES, babysitterActive, poisonCentreFor } from '#lib/health.js';
 import { localTime } from '#lib/time.js';
 
@@ -46,6 +47,7 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		try {
 			const end = await startBabysitter(family, raw(form, 'until'));
+			await startShift(family.id, raw(form, 'sitter'), raw(form, 'rate'), end);
 			return { saved: `Babysitter-Modus läuft bis ${localTime(end, family.timezone)} Uhr.` };
 		} catch (e) {
 			return formFail(e);
@@ -54,6 +56,7 @@ export const actions: Actions = {
 	stop: async (event) => {
 		const { family } = requireParent(event);
 		await stopBabysitter(family.id);
+		await endShift(family.id);
 		return { saved: 'Babysitter-Modus beendet.' };
 	},
 	info: async (event) => {

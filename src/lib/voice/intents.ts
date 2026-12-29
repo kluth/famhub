@@ -2,6 +2,7 @@
  * Versteht kurze deutsche Sätze von Kindern und Eltern am Tablet.
  * Bewusst regelbasiert: vorhersagbar, offline, schnell und testbar.
  */
+import type { DayPart } from '#lib/hourly.js';
 import { sizeKindIn, sizeValueIn, type SizeKind } from '#lib/sizes.js';
 import { guessTopic, tallyLabel, type RuleTopic } from '../rules.js';
 import type { MealSlot } from '#lib/meals.js';
@@ -116,6 +117,14 @@ export type VoiceIntent =
 	| { kind: 'time' }
 	| { kind: 'date' }
 	| { kind: 'weather'; day: number }
+	/** Stundenvorhersage (AM-05): „Regnet es heute Nachmittag?“, „… um 17 Uhr?“ */
+	| { kind: 'weather.when'; day: number; part: DayPart | null; hour: number | null }
+	/** „Wann hört der Regen auf?“ / „Wann fängt es an zu regnen?“ */
+	| { kind: 'weather.rain'; stop: boolean }
+	/** „Wann kann ich Rasen mähen?“ – das nächste trockene Fenster */
+	| { kind: 'weather.dry' }
+	/** „Kommt ein Gewitter?“ – Kurzfrist-Unwetter (JJ-17) */
+	| { kind: 'weather.storm' }
 	| { kind: 'meal'; day: number; slot: MealSlot | null }
 	/** Essensvorschläge: für einen Tag oder (null) die nächsten Tage */
 	| { kind: 'mealplan'; day: number | null }
@@ -1929,6 +1938,54 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'waste', type: type === 'other' ? null : type });
 	}
 
+	// Stundenvorhersage, Regen-Ende, Mähfenster und Unwetter – vor der allgemeinen Wetterfrage
+	{
+		const rainy = has('regnet', 'regen', 'regnen', 'nass', 'schauer', 'regnets');
+		if (
+			has('gewitter', 'unwetter', 'sturm', 'starkregen', 'gewittert') &&
+			has('kommt', 'gibt', 'wird', 'zieht', 'droht', 'kommen') &&
+			!has('morgen', 'uebermorgen')
+		)
+			return result({ kind: 'weather.storm' });
+		if (has('wann') && rainy && has('auf', 'aufhoeren', 'aufhoert', 'vorbei', 'vorbei'))
+			return result({ kind: 'weather.rain', stop: true });
+		if (has('wann') && rainy && !has('auf', 'aufhoeren', 'aufhoert'))
+			return result({ kind: 'weather.rain', stop: false });
+		if (
+			has('maehen', 'rasenmaehen', 'maehfenster') ||
+			(has('wann') && has('trocken')) ||
+			(has('waesche') && has('draussen', 'aufhaengen', 'raushaengen'))
+		)
+			return result({ kind: 'weather.dry' });
+		const parts: DayPart[] = [
+			'morgens',
+			'vormittags',
+			'mittags',
+			'nachmittags',
+			'abends',
+			'nachts'
+		];
+		const partWord = (x: string): DayPart | null => {
+			const m: Record<string, DayPart> = {
+				morgen: 'morgens',
+				vormittag: 'vormittags',
+				mittag: 'mittags',
+				nachmittag: 'nachmittags',
+				abend: 'abends',
+				nacht: 'nachts'
+			};
+			return (parts as string[]).includes(x) ? (x as DayPart) : (m[x] ?? null);
+		};
+		// „heute Morgen“ ist eine Tageszeit, „morgen“ allein ein Tag
+		const idx = w.findIndex((x, i) => partWord(x) && (x !== 'morgen' || w[i - 1] === 'heute'));
+		const part = idx >= 0 ? partWord(w[idx]) : null;
+		const at = /\bum (\d{1,2})(?: uhr)?\b/.exec(s);
+		const hour = at && Number(at[1]) <= 23 ? Number(at[1]) : null;
+		if (rainy && (part || hour !== null)) {
+			const tomorrow = w.some((x, i) => x === 'morgen' && w[i - 1] !== 'heute');
+			return result({ kind: 'weather.when', day: tomorrow ? 1 : 0, part, hour });
+		}
+	}
 	if (
 		has(
 			'wetter',

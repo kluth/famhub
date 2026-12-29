@@ -8,6 +8,9 @@
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import BedDouble from '@lucide/svelte/icons/bed-double';
 	import Scale from '@lucide/svelte/icons/scale';
+	import CalendarHeart from '@lucide/svelte/icons/calendar-heart';
+	import Receipt from '@lucide/svelte/icons/receipt';
+	import Timer from '@lucide/svelte/icons/timer';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import Signature from '@lucide/svelte/icons/signature';
 	import BookOpen from '@lucide/svelte/icons/book-open';
@@ -302,11 +305,32 @@
 					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
 				},
 				{
+					href: '/app/steuer',
+					label: 'Steuer-Mappe',
+					icon: Receipt,
+					hint: 'Belege je Jahr, was fehlt noch, Frist 31. Juli',
+					keys: 'steuer steuererklärung belege lohnsteuer finanzamt mappe quittung'
+				},
+				{
+					href: '/app/babysitter-stunden',
+					label: 'Babysitter-Stunden',
+					icon: Timer,
+					hint: 'Stundenkonto, Monatssumme, Quittung',
+					keys: 'babysitter stunden stundenkonto quittung lohn betreuung'
+				},
+				{
 					href: '/app/vertraege',
 					label: 'Verträge',
 					icon: Signature,
 					hint: 'Vereine, Abos, Versicherungen: Beitrag und Kündigungsfrist',
 					keys: 'vertrag vertraege abo mitgliedschaft verein versicherung kuendigen kuendigungsfrist beitrag'
+				},
+				{
+					href: '/app/fotokalender',
+					label: 'Fotokalender',
+					icon: CalendarHeart,
+					hint: 'Je Monat ein Foto per Daumen wählen, Kalender drucken',
+					keys: 'fotokalender kalender fotos drucken geschenk oma daumen monat'
 				},
 				{
 					href: '/app/meilensteine',

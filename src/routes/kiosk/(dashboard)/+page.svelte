@@ -389,6 +389,7 @@
 		discreet: data.visitors || (!ctx.activeMember && !data.babysitter),
 		uv: data.uv,
 		alerts: data.alerts,
+		storm: data.storm,
 		pollenSteps: data.pollenSteps,
 		pets: data.visitors ? [] : data.pets,
 		heatSteps: data.heatSteps,

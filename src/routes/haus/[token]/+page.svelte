@@ -21,6 +21,14 @@
 	<FormError {form} />
 	{#if form && 'saved' in form}<p class="alert-success" role="status">{form.saved}</p>{/if}
 
+	{#if data.storm}
+		<section class="space-y-1 alert-warn" role="alert" data-testid="sitter-storm">
+			<p class="font-bold">⛈️ {data.storm.title}</p>
+			<ul class="list-disc pl-5">
+				{#each data.storm.steps as step (step)}<li>{step}</li>{/each}
+			</ul>
+		</section>
+	{/if}
 	{#if !data.active}
 		<p class="card text-muted">Heute ist nichts zu tun.</p>
 	{:else if !data.todos.length}

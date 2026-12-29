@@ -41,6 +41,53 @@ const forecast = {
 	}
 };
 
+/**
+ * Stundenwerte ab heute 0 Uhr (Berlin) für 48 Stunden. Standard: trocken und ruhig.
+ * Mit `storm`: es regnet jetzt, hört in zwei Stunden auf, und in drei Stunden kommt ein Gewitter.
+ * @param {boolean} storm
+ */
+function hourly(storm) {
+	const fmt = new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Berlin',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit',
+		hour: '2-digit',
+		hourCycle: 'h23'
+	});
+	const parts = Object.fromEntries(fmt.formatToParts(new Date()).map((p) => [p.type, p.value]));
+	const today = `${parts.year}-${parts.month}-${parts.day}`;
+	const nowH = Number(parts.hour);
+	/** @type {string[]} */ const time = [];
+	/** @type {number[]} */ const temp = [];
+	/** @type {number[]} */ const prob = [];
+	/** @type {number[]} */ const rain = [];
+	/** @type {number[]} */ const code = [];
+	/** @type {number[]} */ const gusts = [];
+	for (let i = 0; i < 48; i++) {
+		const d = new Date(`${today}T12:00:00Z`);
+		d.setUTCDate(d.getUTCDate() + Math.floor(i / 24));
+		const h = i % 24;
+		time.push(`${d.toISOString().slice(0, 10)}T${String(h).padStart(2, '0')}:00`);
+		const ahead = i - nowH;
+		const wet = storm && ahead >= 0 && ahead < 2;
+		const thunder = storm && ahead === 3;
+		temp.push(storm ? 22 : 3);
+		prob.push(wet || thunder ? 90 : 5);
+		rain.push(wet ? 1.5 : thunder ? 6 : 0);
+		code.push(thunder ? 95 : wet ? 61 : 2);
+		gusts.push(thunder ? 75 : 15);
+	}
+	return {
+		time,
+		temperature_2m: temp,
+		precipitation_probability: prob,
+		precipitation: rain,
+		weather_code: code,
+		wind_gusts_10m: gusts
+	};
+}
+
 /** @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res */
 async function handle(req, res) {
 	const url = new URL(req.url ?? '/', `http://localhost:${port}`);
@@ -137,7 +184,11 @@ async function handle(req, res) {
 				}
 			});
 		}
-		return send(200, forecast);
+		// Gewitterdorf (Unwetter in 109-wetter-fotokalender-steuer): Regen jetzt, Gewitter in drei Stunden
+		if (url.searchParams.get('latitude') === '50.500') {
+			return send(200, { ...forecast, hourly: hourly(true) });
+		}
+		return send(200, { ...forecast, hourly: hourly(false) });
 	}
 	if (url.pathname === '/v1/search') {
 		stats.search++;

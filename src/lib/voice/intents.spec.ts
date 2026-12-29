@@ -456,6 +456,31 @@ describe('Zurück per Sprache', () => {
 	});
 });
 
+describe('Stundenvorhersage', () => {
+	it('Regen zur Tageszeit, zur Uhrzeit, Ende, Mähfenster, Unwetter', () => {
+		const p = (t: string) => parseUtterance(t, ctx).intent;
+		expect(p('Regnet es heute Nachmittag?')).toEqual({
+			kind: 'weather.when',
+			day: 0,
+			part: 'nachmittags',
+			hour: null
+		});
+		expect(p('Regnet es morgen um 17 Uhr')).toEqual({
+			kind: 'weather.when',
+			day: 1,
+			part: null,
+			hour: 17
+		});
+		expect(p('Regnet es heute Morgen')).toMatchObject({ kind: 'weather.when', part: 'morgens' });
+		expect(p('Wann hört der Regen auf?')).toEqual({ kind: 'weather.rain', stop: true });
+		expect(p('Wann fängt es an zu regnen')).toEqual({ kind: 'weather.rain', stop: false });
+		expect(p('Wann kann ich Rasen mähen?')).toEqual({ kind: 'weather.dry' });
+		expect(p('Kommt ein Gewitter?')).toEqual({ kind: 'weather.storm' });
+		expect(p('Wie wird das Wetter morgen')).toMatchObject({ kind: 'weather', day: 1 });
+		expect(p('Regnet es morgen')).toMatchObject({ kind: 'weather', day: 1 });
+	});
+});
+
 describe('Überraschungen', () => {
 	it('Adventskalender, Schatzsuche, Wichteln, Geschenke', () => {
 		expect(parseUtterance('Türchen öffnen', ctx).intent).toEqual({ kind: 'advent' });

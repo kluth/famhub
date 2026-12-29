@@ -3802,3 +3802,89 @@ export const sharedListItems = pgTable(
 	},
 	(t) => [index('shared_list_items_list_idx').on(t.listId)]
 );
+
+/** Fotokalender (ON-19): Daumen je Foto und Person */
+export const photoVotes = pgTable(
+	'photo_votes',
+	{
+		photoId: uuid('photo_id')
+			.notNull()
+			.references(() => photos.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.photoId, t.memberId] })]
+);
+
+/** Fotokalender: von den Eltern festgelegtes Foto je Monat */
+export const photoCalendar = pgTable(
+	'photo_calendar',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		month: integer('month').notNull(),
+		photoId: uuid('photo_id')
+			.notNull()
+			.references(() => photos.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.year, t.month] })]
+);
+
+/** Babysitter-Stundenkonto (FM-16): aus dem Babysitter-Modus oder von Hand */
+export const sitterShifts = pgTable(
+	'sitter_shifts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		startAt: tstz('start_at').notNull(),
+		/** Beim Start das geplante Ende; „Beenden“ kürzt auf die echte Zeit */
+		endAt: tstz('end_at').notNull(),
+		rateCents: integer('rate_cents').notNull().default(0),
+		/** mode = aus dem Babysitter-Modus, manual = von Hand */
+		source: text('source').notNull().default('manual'),
+		note: text('note'),
+		paidAt: tstz('paid_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('sitter_shifts_family_idx').on(t.familyId, t.startAt)]
+);
+
+/** Steuer-Mappe (FM-17): Belege je Steuerjahr und Kategorie, nur für Eltern */
+export const taxDocs = pgTable(
+	'tax_docs',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		category: text('category').notNull(),
+		title: text('title').notNull(),
+		mime: text('mime').notNull(),
+		size: integer('size').notNull(),
+		data: bytea('data').notNull(),
+		addedBy: uuid('added_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('tax_docs_family_year_idx').on(t.familyId, t.year)]
+);
+
+/** Steuer-Mappe: Kategorien, die die Familie in einem Jahr nicht braucht */
+export const taxSkips = pgTable(
+	'tax_skips',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		category: text('category').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.year, t.category] })]
+);

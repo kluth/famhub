@@ -3,6 +3,7 @@
  * höchstens drei weitere klein daneben – je nach Tageszeit etwas anderes: der nächste
  * Termin, abends die Mülltonne, wer gleich abholt, der Geburtstag heute …
  */
+import { STORM_CHECKLIST, STORM_LABEL, inWords as stormIn, type Storm } from './hourly.js';
 import { sleepsUntilBack } from './escort.js';
 import { quietLine } from './quiet.js';
 import { selfcareContact, selfcareStep, selfcareTitle, type Selfcare } from './selfcare.js';
@@ -100,6 +101,8 @@ export type FocusInput = {
 	} | null;
 	/** Amtliche Wetterwarnungen (DWD), schwerste zuerst */
 	alerts?: WeatherAlert[];
+	/** Kurzfrist-Unwetter aus der Stundenvorhersage (JJ-17): Countdown und Checkliste */
+	storm?: Storm | null;
 	/** P20c: Haustiere – was gerade dran ist (Füttern, Gassi) */
 	pets?: { petId: string; name: string; icon: string; time: string; task: string; late: boolean }[];
 	/** P20: Schritte an Pollen- und Hitzetagen */
@@ -273,6 +276,22 @@ export function focusItems(input: FocusInput): FocusItem[] {
 				alertKind(a.event) === 'heat' && input.heatSteps?.length
 					? `${alertWhen(a, input.now, input.timeZone)} · ${input.heatSteps.slice(0, 2).join(' · ')}`
 					: alertWhen(a, input.now, input.timeZone),
+			memberIds: [],
+			href: null
+		});
+	}
+
+	// Kurzfrist-Unwetter: nur, wenn nicht schon eine amtliche Warnung vorn steht
+	if (input.storm && !(input.alerts ?? []).some((x) => x.severity !== 'minor')) {
+		const st = input.storm;
+		items.push({
+			key: `storm:${st.hour.time}`,
+			score: st.minutes <= 120 ? 96 : 85,
+			tone: st.minutes <= 120 ? 'alert' : 'warn',
+			icon: st.kind === 'gewitter' ? '⛈️' : st.kind === 'sturm' ? '🌬️' : '🌧️',
+			eyebrow: `${STORM_LABEL[st.kind]} ${stormIn(st.minutes)}`,
+			title: `Gegen ${Number(st.hour.time.slice(11, 13))} Uhr: ${STORM_LABEL[st.kind]}`,
+			detail: STORM_CHECKLIST[st.kind].slice(0, 3).join(' · '),
 			memberIds: [],
 			href: null
 		});

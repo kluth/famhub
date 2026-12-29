@@ -1,4 +1,5 @@
 import { dailyHint, describeWeather } from '#lib/weather-codes.js';
+import type { Hour } from '#lib/hourly.js';
 
 export type Weather = {
 	current: {
@@ -22,6 +23,8 @@ export type Weather = {
 		icon: string;
 	}[];
 	hint: string | null;
+	/** Stundenwerte (Ortszeit), leer wenn die API keine liefert */
+	hours: Hour[];
 	fetchedAt: string;
 };
 
@@ -41,7 +44,27 @@ export type ForecastResponse = {
 		precipitation_probability_max?: (number | null)[];
 		uv_index_max?: (number | null)[];
 	};
+	hourly?: {
+		time: string[];
+		temperature_2m?: (number | null)[];
+		precipitation_probability?: (number | null)[];
+		precipitation?: (number | null)[];
+		weather_code?: (number | null)[];
+		wind_gusts_10m?: (number | null)[];
+	};
 };
+
+function parseHours(h: ForecastResponse['hourly']): Hour[] {
+	if (!h?.time) return [];
+	return h.time.map((time, i) => ({
+		time,
+		temp: round(h.temperature_2m?.[i] ?? 0),
+		rainProb: h.precipitation_probability?.[i] ?? null,
+		rain: h.precipitation?.[i] ?? 0,
+		code: h.weather_code?.[i] ?? 0,
+		gusts: h.wind_gusts_10m?.[i] ?? null
+	}));
+}
 
 /** Kaufmännisch runden, auch bei negativen Werten (-3,5 → -4) */
 function round(n: number): number {
@@ -80,6 +103,7 @@ export function parseForecast(json: ForecastResponse, now = new Date()): Weather
 		},
 		days,
 		hint: days[0] ? dailyHint(days[0]) : null,
+		hours: parseHours(json.hourly),
 		fetchedAt: now.toISOString()
 	};
 }

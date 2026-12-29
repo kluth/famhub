@@ -2,6 +2,8 @@
  * Übergabe-Briefing und Haussitter-Link (P16): Links ohne Konto mit Zeitfenster.
  * Das Briefing entsteht aus den Daten der Familie – nichts muss doppelt eingetragen werden.
  */
+import { stormFor } from './storm.js';
+import { STORM_CHECKLIST, STORM_LABEL, inWords } from '#lib/hourly.js';
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm';
 import { db } from './db/index.js';
@@ -353,6 +355,8 @@ export async function sitterView(token: string) {
 		.from(sitterChecks)
 		.where(and(eq(sitterChecks.linkId, link.id), eq(sitterChecks.day, today)));
 	const todos = active ? sitterTodos(today, link.fromDay, link.tasks, pickups) : [];
+	// Kurzfrist-Unwetter: die Haussitterin soll Fenster und Gartenmöbel sichern
+	const storm = active ? await stormFor(family).catch(() => null) : null;
 	return {
 		name: link.name,
 		family: family.name,
@@ -361,6 +365,12 @@ export async function sitterView(token: string) {
 		note: link.note,
 		today,
 		active,
+		storm: storm
+			? {
+					title: `${STORM_LABEL[storm.kind]} ${inWords(storm.minutes)} (gegen ${Number(storm.hour.time.slice(11, 13))} Uhr)`,
+					steps: [...STORM_CHECKLIST[storm.kind]]
+				}
+			: null,
 		todos: todos.map((t) => ({
 			...t,
 			done: done.some((d) => d.task === t.key),

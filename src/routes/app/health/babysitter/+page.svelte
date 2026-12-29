@@ -63,7 +63,22 @@
 				<label class="label" for="bs-until">Bis wann?</label>
 				<input class="input w-36" id="bs-until" name="until" type="time" required value="23:00" />
 			</div>
+			<div>
+				<label class="label" for="bs-sitter">Wer passt auf?</label>
+				<input class="input w-40" id="bs-sitter" name="sitter" maxlength="40" placeholder="Lea" />
+			</div>
+			<div>
+				<label class="label" for="bs-rate">Stundenlohn (€)</label>
+				<input
+					class="input w-28"
+					id="bs-rate"
+					name="rate"
+					inputmode="decimal"
+					placeholder="12,50"
+				/>
+			</div>
 			<button class="btn-primary">Babysitter-Modus starten</button>
+			<a class="text-sm underline" href="/app/babysitter-stunden">Stundenkonto</a>
 		</form>
 	{:else}
 		<p class="text-sm text-muted">Aus. Starten können ihn Mama oder Papa.</p>

@@ -120,7 +120,11 @@
 		"src/lib/load.ts",
 		"src/lib/waste-duty.ts",
 		"src/lib/milestones.ts",
-		"src/lib/contracts.ts"
+		"src/lib/contracts.ts",
+		"src/lib/hourly.ts",
+		"src/lib/photo-calendar.ts",
+		"src/lib/sitter-hours.ts",
+		"src/lib/tax-folder.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

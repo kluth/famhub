@@ -280,6 +280,34 @@ export const COMMANDS = [
 
 	// --- Pinnwand -----------------------------------------------------------------------
 	{
+		id: 'weather.when',
+		area: 'Wetter',
+		label: 'Regen zur Tageszeit oder Uhrzeit',
+		example: 'Regnet es heute Nachmittag?',
+		phrases: ['regnet es heute nachmittag', 'regnet es um 17 uhr', 'wird es heute abend nass']
+	},
+	{
+		id: 'weather.rain',
+		area: 'Wetter',
+		label: 'Wann der Regen kommt oder aufhört',
+		example: 'Wann hört der Regen auf?',
+		phrases: ['wann hoert der regen auf', 'wann faengt es an zu regnen', 'wann regnet es']
+	},
+	{
+		id: 'weather.dry',
+		area: 'Wetter',
+		label: 'Trockenes Fenster (Rasen mähen, Wäsche)',
+		example: 'Wann kann ich Rasen mähen?',
+		phrases: ['wann kann ich rasen maehen', 'maehfenster', 'wann ist es trocken']
+	},
+	{
+		id: 'weather.storm',
+		area: 'Wetter',
+		label: 'Kommt ein Unwetter?',
+		example: 'Kommt ein Gewitter?',
+		phrases: ['kommt ein gewitter', 'gibt es unwetter', 'zieht ein sturm auf']
+	},
+	{
 		id: 'milestones.month',
 		area: 'Familie',
 		label: 'Monatsrückblick der Erfolge-Wand',

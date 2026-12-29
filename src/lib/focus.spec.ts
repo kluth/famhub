@@ -170,6 +170,28 @@ describe('Fokus der Startseite', () => {
 		expect(items.find((i) => i.key === 'alert:FROST')?.tone).toBe('info');
 	});
 
+	it('Kurzfrist-Unwetter mit Countdown und Checkliste', () => {
+		const hour = {
+			time: '2026-12-20T18:00',
+			temp: 20,
+			rainProb: 90,
+			rain: 6,
+			code: 95,
+			gusts: 75
+		};
+		const [hero] = focusItems(input('16:05', { storm: { hour, kind: 'gewitter', minutes: 115 } }));
+		expect(hero).toMatchObject({
+			key: 'storm:2026-12-20T18:00',
+			tone: 'alert',
+			icon: '⛈️',
+			eyebrow: 'Gewitter in etwa 2 Stunden',
+			title: 'Gegen 18 Uhr: Gewitter',
+			detail: 'Gartenmöbel und Sonnenschirm rein · Fenster und Dachfenster zu · Trampolin sichern'
+		});
+		const later = focusItems(input('12:05', { storm: { hour, kind: 'sturm', minutes: 300 } }));
+		expect(later.find((i) => i.key.startsWith('storm:'))?.tone).toBe('warn');
+	});
+
 	it('was gerade läuft, zeigt das Ende', () => {
 		const [hero] = focusItems(
 			input('16:45', { events: [ev('Schwimmkurs', t('16:30'), t('17:30'))] })

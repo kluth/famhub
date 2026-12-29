@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Gewitter-Countdown, Fotokalender, Steuer-Mappe',
+		text: 'Fragt am Tablet „Wann hört der Regen auf?“ oder „Kommt ein Gewitter?“ – zieht etwas auf, zeigt die Startseite einen Countdown mit Checkliste. Neu sind außerdem der Fotokalender mit Daumen-Abstimmung, das Babysitter-Stundenkonto mit Quittung und die Steuer-Mappe mit „fehlt noch“.',
+		href: '/app/fotokalender'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Erfolge-Wand, Verträge, Listen per Link',
 		text: 'Meilensteine je Kind mit Monatsrückblick, Verträge mit Kündigungsfrist im Fristenwächter und „Wer bringt was?“-Listen für andere Familien.',
 		href: '/app/meilensteine'

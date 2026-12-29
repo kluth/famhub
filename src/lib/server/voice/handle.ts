@@ -80,6 +80,17 @@ import { privacyText, setCameraOff } from '../presence.js';
 import { pickupsBetween } from '../waste.js';
 import { listCountdowns, specialSources } from '../special-days.js';
 import { getWeather } from '../weather.js';
+import {
+	dryWindow,
+	hourAt,
+	isWet,
+	nextRain,
+	partSummary,
+	rainStops,
+	stormSay,
+	stormSoon,
+	type Hour
+} from '#lib/hourly.js';
 import { drawIdea } from '../boredom.js';
 import { listBeds, listStays } from '../sleepover.js';
 import { findStay, nights } from '#lib/sleepover.js';
@@ -949,6 +960,11 @@ async function runIntent(
 
 		case 'weather':
 			return reply(await weatherText(family, intent.day));
+		case 'weather.when':
+		case 'weather.rain':
+		case 'weather.dry':
+		case 'weather.storm':
+			return reply(await hourlyText(family, intent));
 
 		case 'meal':
 			return reply(await mealText(ctx, intent.day, intent.slot));
@@ -2569,6 +2585,69 @@ function rememberJoke(familyId: string, joke: string) {
 }
 
 // ---------------------------------------------------------------------------
+
+/** Stundenvorhersage (AM-05) und Kurzfrist-Unwetter (JJ-17) */
+async function hourlyText(
+	family: Family,
+	intent: Extract<
+		VoiceIntent,
+		{ kind: 'weather.when' | 'weather.rain' | 'weather.dry' | 'weather.storm' }
+	>
+): Promise<string> {
+	const weather = await getWeather(family.latitude, family.longitude, family.timezone);
+	if (!weather?.hours.length)
+		return 'Ich kenne das Wetter gerade nicht. In der App kann man einen Ort einstellen.';
+	const now = new Date();
+	const nowLocal = `${localDate(now, family.timezone)}T${localTime(now, family.timezone)}`;
+	const today = nowLocal.slice(0, 10);
+	const at = (h: Hour) =>
+		`${h.time.slice(0, 10) === today ? '' : 'morgen '}gegen ${Number(h.time.slice(11, 13))} Uhr`;
+	switch (intent.kind) {
+		case 'weather.storm': {
+			const storm = stormSoon(weather.hours, nowLocal);
+			return storm ? stormSay(storm) : 'In den nächsten Stunden ist kein Unwetter in Sicht.';
+		}
+		case 'weather.rain': {
+			if (intent.stop) {
+				const stop = rainStops(weather.hours, nowLocal);
+				if (stop === null) return 'Gerade regnet es nicht.';
+				if (stop === 'later') return 'Ein Ende ist noch nicht in Sicht – es bleibt nass.';
+				return `Der Regen hört ${at(stop)} auf.`;
+			}
+			const next = nextRain(weather.hours, nowLocal);
+			if (!next) return 'In den nächsten zwei Tagen sieht es trocken aus.';
+			return next.time.slice(0, 13) === nowLocal.slice(0, 13)
+				? 'Es regnet gerade oder gleich.'
+				: `Regen kommt ${at(next)}, mit ${next.rainProb ?? 50} Prozent Wahrscheinlichkeit.`;
+		}
+		case 'weather.dry': {
+			const win = dryWindow(weather.hours, nowLocal);
+			if (!win)
+				return 'In den nächsten zwei Tagen finde ich kein trockenes Fenster von drei Stunden.';
+			const end = Number(win.end.time.slice(11, 13)) + 1;
+			return `Trocken ist es ${at(win.start)} bis ${end} Uhr – das reicht zum Mähen oder für die Wäsche draußen.`;
+		}
+		case 'weather.when': {
+			const day = addDays(today, intent.day);
+			const when = intent.day === 1 ? 'Morgen' : 'Heute';
+			if (intent.hour !== null) {
+				const h = hourAt(weather.hours, day, intent.hour);
+				if (!h) return 'Für diese Uhrzeit habe ich keine Vorhersage.';
+				return isWet(h)
+					? `${when} um ${intent.hour} Uhr regnet es wahrscheinlich, ${h.rainProb ?? 50} Prozent, ${h.temp} Grad.`
+					: `${when} um ${intent.hour} Uhr bleibt es wohl trocken, ${h.temp} Grad.`;
+			}
+			const part = intent.part ?? 'nachmittags';
+			const sum = partSummary(weather.hours, day, part);
+			if (!sum) return 'Dafür habe ich keine Vorhersage.';
+			const word = part.replace(/s$/, '');
+			const label = `${when} ${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+			return sum.firstWet
+				? `${label} regnet es wahrscheinlich, ab etwa ${Number(sum.firstWet.time.slice(11, 13))} Uhr, bei ${sum.temp} Grad.`
+				: `${label} bleibt es wohl trocken, bei ${sum.temp} Grad.`;
+		}
+	}
+}
 
 async function weatherText(family: Family, day: number): Promise<string> {
 	const weather = await getWeather(family.latitude, family.longitude, family.timezone);
