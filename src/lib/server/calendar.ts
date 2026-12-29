@@ -41,7 +41,9 @@ export async function ensureLocalCalendar(familyId: string) {
 	const [local] = await db
 		.select()
 		.from(calendars)
-		.where(and(eq(calendars.familyId, familyId), isNull(calendars.accountId)));
+		.where(
+			and(eq(calendars.familyId, familyId), isNull(calendars.accountId), isNull(calendars.icsUrl))
+		);
 	if (local) return local;
 	const [{ count }] = await db
 		.select({ count: sql<number>`count(*)::int` })
@@ -66,7 +68,8 @@ export async function listCalendars(familyId: string) {
 			writable: calendars.writable,
 			isDefault: calendars.isDefault,
 			accountId: calendars.accountId,
-			accountEmail: googleAccounts.email
+			accountEmail: googleAccounts.email,
+			isFeed: sql<boolean>`${calendars.icsUrl} is not null`
 		})
 		.from(calendars)
 		.leftJoin(googleAccounts, eq(googleAccounts.id, calendars.accountId))

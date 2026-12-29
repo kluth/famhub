@@ -5,6 +5,7 @@ import { and, isNotNull, lt } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { noticeLog, posts } from './db/schema.js';
 import { refreshWasteFeeds } from './waste.js';
+import { refreshFeeds } from './calendar-feeds.js';
 import { prunePurchases } from './shopping.js';
 import { cleanupTogether } from './together.js';
 import { sendAiNotices, sendOpsAlerts } from './ops.js';
@@ -51,6 +52,7 @@ export function startMaintenance() {
 		cleanupExpiredPosts().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		cleanupNoticeLog().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		refreshWasteFeeds().catch((e) => console.error('Abfuhrkalender fehlgeschlagen', e));
+		refreshFeeds().catch((e) => console.error('Kalender-Abos fehlgeschlagen', e));
 		refreshStaleHolidays().catch((e) => console.error('Schulferien fehlgeschlagen', e));
 		cleanupOrga().catch((e) => console.error('Aufräumen fehlgeschlagen', e));
 		prunePurchases().catch((e) => console.error('Aufräumen fehlgeschlagen', e));

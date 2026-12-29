@@ -140,7 +140,8 @@
 <section class="space-y-3 card">
 	<h2 class="text-lg font-bold">Kalender</h2>
 	<p class="text-sm text-muted">
-		Ordne Kalender einer Person zu: Ihre Termine erscheinen dann in deren Farbe.
+		Ordne Kalender einer Person zu: Ihre Termine erscheinen dann in deren Farbe. Outlook, Dienstplan
+		oder Schule per Link: <a class="underline" href="/app/calendar/abos">Kalender abonnieren</a>.
 	</p>
 	<ul class="space-y-3">
 		{#each data.calendars as cal (cal.id)}

@@ -26,6 +26,7 @@
 		"src/lib/trip.ts",
 		"src/lib/emergency.ts",
 		"src/lib/selfcare.ts",
+		"src/lib/ics-events.ts",
 		"src/lib/letters.ts",
 		"src/lib/motivation/jar.ts",
 		"src/lib/motivation/garden.ts",

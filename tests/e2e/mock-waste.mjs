@@ -34,6 +34,31 @@ function calendar() {
 	].join('\r\n');
 }
 
+/** Dienstplan (Outlook-Stil, P16): Frühdienst morgen 6–14 Uhr, Serie ab übermorgen */
+function shifts() {
+	return [
+		'BEGIN:VCALENDAR',
+		'VERSION:2.0',
+		'PRODID:-//Mock//Dienstplan//DE',
+		'BEGIN:VEVENT',
+		'UID:frueh-1',
+		`DTSTART;TZID=W. Europe Standard Time:${berlinDay(1)}T060000`,
+		`DTEND;TZID=W. Europe Standard Time:${berlinDay(1)}T140000`,
+		'SUMMARY:Frühdienst Station 3',
+		'LOCATION:Klinikum Nord',
+		'END:VEVENT',
+		'BEGIN:VEVENT',
+		'UID:nacht',
+		`DTSTART;TZID=Europe/Berlin:${berlinDay(2)}T213000`,
+		'DURATION:PT9H',
+		'RRULE:FREQ=DAILY;COUNT=3',
+		'SUMMARY:Nachtdienst',
+		'END:VEVENT',
+		'END:VCALENDAR',
+		''
+	].join('\r\n');
+}
+
 /**
  * @param {URL} url
  * @param {import('node:http').ServerResponse} res
@@ -43,6 +68,11 @@ export function handleWaste(url, res) {
 	if (url.pathname === '/mock/waste.ics') {
 		res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' });
 		res.end(calendar());
+		return true;
+	}
+	if (url.pathname === '/mock/dienstplan.ics') {
+		res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' });
+		res.end(shifts());
 		return true;
 	}
 	if (url.pathname === '/mock/waste-redirect') {

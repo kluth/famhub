@@ -39,7 +39,8 @@ export const load: PageServerLoad = async (event) => {
 		googlePublished: google?.published ?? false,
 		syncMinutes: google?.syncMinutes ?? null,
 		isServerAdmin: user.isServerAdmin,
-		calendars,
+		// Abos haben ihre eigene Seite (/app/calendar/abos)
+		calendars: calendars.filter((c) => !c.isFeed),
 		accounts,
 		members: familyMembers.map(publicMember),
 		colors: COLORS,

@@ -1102,6 +1102,12 @@ export const calendars = pgTable(
 		writable: boolean('writable').notNull().default(true),
 		/** Neue Termine landen hier */
 		isDefault: boolean('is_default').notNull().default(false),
+		/** Kalender-Abo (P16): iCal/ICS-Adresse, nur lesen */
+		icsUrl: text('ics_url'),
+		/** full: alle Details · busy: nur „belegt“ */
+		icsMode: text('ics_mode').notNull().default('full'),
+		icsSyncedAt: tstz('ics_synced_at'),
+		icsError: text('ics_error'),
 		createdAt: createdAt()
 	},
 	(t) => [

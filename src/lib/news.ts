@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Outlook und Dienstplan im Familienkalender',
+		text: 'Unter Kalender → „Kalender abonnieren“ fügt ihr einen Kalender-Link (iCal/ICS) hinzu – etwa Outlook aus dem Büro oder den Schichtplan. Wer mag, zeigt nur „belegt“ statt der Details.',
+		href: '/app/calendar/abos'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Fahrdienst für alle – auch ohne Konto',
 		text: 'Unter „Bringen & Abholen“ tragt ihr jetzt auch einzelne Fahrten für Oma oder Papa ein, etwa zum Arzt. Fahrgemeinschaft und Nachbarn brauchen kein Konto: Einmal als „Fahrer ohne Konto“ eintragen, dann stehen sie im Wochenplan zur Auswahl.',
 		href: '/app/escort'
