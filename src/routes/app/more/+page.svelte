@@ -17,6 +17,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Handshake from '@lucide/svelte/icons/handshake';
 	import Luggage from '@lucide/svelte/icons/luggage';
+	import Siren from '@lucide/svelte/icons/siren';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -162,6 +163,13 @@
 					icon: ListChecks,
 					hint: 'Alters-Check zum Geburtstag, Ungenutztes aufräumen',
 					keys: 'aufräumen archiv alter geburtstag schlafenszeit monat'
+				},
+				{
+					href: '/app/notfall',
+					label: 'Notfall-Betreuung',
+					icon: Siren,
+					hint: 'Mehrere auf einmal fragen – die erste Zusage gewinnt',
+					keys: 'notfall betreuung babysitter kita zu streik krank aufpassen'
 				},
 				{
 					href: '/app/verreist',

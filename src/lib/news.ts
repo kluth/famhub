@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Kita zu? Mehrere auf einmal fragen',
+		text: 'Unter Mehr → Notfall-Betreuung fragt ihr Oma, Tante und Nachbarn gleichzeitig – jede Person bekommt ihren eigenen Link, per WhatsApp mit fertigem Text. Die erste Zusage gewinnt, alle anderen sehen „schon geregelt“, und ihr bekommt sofort Bescheid.',
+		href: '/app/notfall'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Wir sind verreist – FamHub passt auf',
 		text: 'Unter Mehr → Wir sind verreist tragt ihr euren Urlaub ein. Aufgaben, Garten und Bringen/Abholen ruhen, Müll- und Aufgaben-Mitteilungen bleiben still. Das Tablet zeigt nur die Uhr (oder ist schwarz), Kamera und Mikro sind aus. Am Tag vor der Rückkehr landet der Rückkehr-Korb auf der Einkaufsliste, und am Rückkehrtag begrüßt euch FamHub mit dem Wichtigsten.',
 		href: '/app/verreist'

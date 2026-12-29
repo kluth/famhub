@@ -2412,3 +2412,49 @@ export const trips = pgTable(
 	},
 	(t) => [index('trips_family_idx').on(t.familyId, t.toDay)]
 );
+
+/**
+ * Notfall-Betreuung (P16): eine Anfrage geht parallel an mehrere Menschen (je ein Link ohne
+ * Konto), die erste Zusage gewinnt – alle anderen sehen „schon geregelt“.
+ */
+export const emergencyRequests = pgTable(
+	'emergency_requests',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		childIds: uuid('child_ids').array().notNull().default([]),
+		day: text('day').notNull(),
+		fromTime: text('from_time').notNull(),
+		toTime: text('to_time').notNull(),
+		message: text('message'),
+		/** Wer zugesagt hat (Empfänger) */
+		takenBy: uuid('taken_by'),
+		takenAt: tstz('taken_at'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt(),
+		expiresAt: tstz('expires_at').notNull()
+	},
+	(t) => [index('emergency_requests_family_idx').on(t.familyId)]
+);
+
+export const emergencyRecipients = pgTable(
+	'emergency_recipients',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		requestId: uuid('request_id')
+			.notNull()
+			.references(() => emergencyRequests.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		phone: text('phone'),
+		token: text('token').notNull().unique(),
+		/** yes | no */
+		answer: text('answer'),
+		answeredAt: tstz('answered_at')
+	},
+	(t) => [index('emergency_recipients_request_idx').on(t.requestId)]
+);
