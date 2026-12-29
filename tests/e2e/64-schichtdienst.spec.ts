@@ -111,7 +111,12 @@ test('Nach dem Nachtdienst: Tablet zeigt „schläft bis …“', async ({ brows
 	const until = berlinTime(-6);
 	await mama.goto('/app/schicht');
 	const papa = mama.getByTestId('shift-plan-Papa Dienst');
-	await papa.getByText('Muster ändern').click();
+	// Bis die Seite im Browser läuft, kann das Aufklappen wieder zugehen: wiederholen
+	const anchor = papa.getByLabel('Erster Tag des Musters');
+	await expect(async () => {
+		if (!(await anchor.isVisible())) await papa.getByText('Muster ändern').click();
+		await expect(anchor).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 15_000 });
 	await papa.getByLabel('Muster', { exact: true }).fill('N');
 	await papa.getByLabel('Erster Tag des Musters').fill(berlinDay(-1));
 	await papa.getByLabel('Nachtdienst von').fill(from);
