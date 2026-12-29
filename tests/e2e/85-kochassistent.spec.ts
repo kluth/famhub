@@ -111,6 +111,7 @@ test('Kinder-Kochmodus: Messer und Ofen nur mit Erwachsenem', async () => {
 	await expect(tablet.getByTestId('cook-locked')).toContainText('Backofen');
 	await tablet.getByTestId('member-Mama').click();
 	await enterPin(tablet, '1357');
+	await expect(tablet.getByTestId('member-Mama')).toHaveAttribute('aria-pressed', 'true');
 	await tablet.getByRole('button', { name: 'Erwachsener ist dabei' }).click();
 	await expect(tablet.getByTestId('cook-step')).toContainText('40 Minuten backen');
 	await tablet.getByRole('button', { name: 'Kochen beenden' }).click();
