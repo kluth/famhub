@@ -3,6 +3,8 @@ import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { dishes, meals, members, type Member } from './db/schema.js';
 import { listAbsences } from './escort.js';
+import { listShiftPlans } from './shifts.js';
+import { eatsMeal } from '#lib/shifts.js';
 import { publish } from './events.js';
 import { addItem, addRecipeItems } from './shopping.js';
 import { dishIngredients } from '#lib/recipes/dish.js';
@@ -220,6 +222,7 @@ export async function addIngredientsToList(opts: {
 			.where(and(eq(members.familyId, opts.familyId), inArray(members.role, ['parent', 'child']))),
 		listAbsences(opts.familyId, opts.from, opts.to)
 	]);
+	const shifts = await listShiftPlans(opts.familyId);
 	const memberIds = people.map((p) => p.id);
 	// Gerichte mit Portionsangabe: je Mahlzeit auf die Esser des Tages umrechnen (P16),
 	// ohne Angabe wie bisher einmal je Gericht
@@ -232,7 +235,15 @@ export async function addIngredientsToList(opts: {
 			plain.add(dish.id);
 			continue;
 		}
-		const eaters = eatersOn(memberIds, away, meal.date);
+		// Wer Schicht hat oder nach dem Nachtdienst schläft, isst nicht mit (P16)
+		const atTable = memberIds.filter((id) =>
+			eatsMeal(
+				shifts.find((p) => p.memberId === id),
+				meal.date,
+				meal.slot
+			)
+		);
+		const eaters = eatersOn(atTable, away, meal.date);
 		if (eaters === 0) continue;
 		scaled.push(
 			...dishIngredients(dish.ingredients, dish.servings, eaters).map((i) => ({

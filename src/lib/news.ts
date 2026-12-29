@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Schichtdienst',
+		text: 'Schichtmuster wie FFSSNN-- eintragen: FamHub zeigt, wo Bringen und Abholen mit der Schicht kollidiert, schlägt vor, wer übernimmt, hält das Tablet nach dem Nachtdienst still und kauft nur für die ein, die mitessen.',
+		href: '/app/schicht'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Outlook und Dienstplan im Familienkalender',
 		text: 'Unter Kalender → „Kalender abonnieren“ fügt ihr einen Kalender-Link (iCal/ICS) hinzu – etwa Outlook aus dem Büro oder den Schichtplan. Wer mag, zeigt nur „belegt“ statt der Details.',
 		href: '/app/calendar/abos'

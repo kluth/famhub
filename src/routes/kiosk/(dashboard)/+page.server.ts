@@ -1,3 +1,4 @@
+import { daySleep } from '#lib/server/shifts.js';
 import { awayAdults } from '#lib/server/away.js';
 import { beliefLabel, cleanBeliefs } from '#lib/surprises.js';
 import { fail } from '@sveltejs/kit';
@@ -369,6 +370,8 @@ export const load: PageServerLoad = async (event) => {
 		})),
 		/** Alle Eltern krank (P16): Kinder-Selbstständig-Modus mit Notfall-Kontakt */
 		selfcare: await selfcareFor(family.id, people, adultsAway),
+		/** Schichtdienst (P16): jemand schläft nach dem Nachtdienst */
+		sleep: await daySleep(family),
 		/** Stichwort-Regeln der Mitbringliste – für „Gleich: Schwimmkurs · Denk an Badesachen“ */
 		packRules: (await listPackRules(family.id))
 			.filter((r) => r.keyword)

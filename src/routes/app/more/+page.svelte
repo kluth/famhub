@@ -18,6 +18,7 @@
 	import Handshake from '@lucide/svelte/icons/handshake';
 	import Luggage from '@lucide/svelte/icons/luggage';
 	import Siren from '@lucide/svelte/icons/siren';
+	import Clock8 from '@lucide/svelte/icons/clock-8';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -170,6 +171,13 @@
 					icon: Siren,
 					hint: 'Mehrere auf einmal fragen – die erste Zusage gewinnt',
 					keys: 'notfall betreuung babysitter kita zu streik krank aufpassen'
+				},
+				{
+					href: '/app/schicht',
+					label: 'Schichtdienst',
+					icon: Clock8,
+					hint: 'Schichtmuster, Konflikte beim Bringen, Tagschlaf-Ruhe',
+					keys: 'schicht dienstplan frühdienst spätdienst nachtdienst tagschlaf'
 				},
 				{
 					href: '/app/verreist',

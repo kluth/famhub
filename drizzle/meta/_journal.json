@@ -442,6 +442,13 @@
       "when": 1798504442809,
       "tag": "0062_p16_kalender_abos",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1798505292153,
+      "tag": "0063_p16_schichtdienst",
+      "breakpoints": true
     }
   ]
 }

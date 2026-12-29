@@ -207,7 +207,7 @@
 						{voice.reply}
 					</p>
 					{#if voice.quiet}
-						<p class="text-lg text-muted" data-testid="voice-quiet">🤫 Nachts nur zum Lesen</p>
+						<p class="text-lg text-muted" data-testid="voice-quiet">🤫 Gerade nur zum Lesen</p>
 					{/if}
 					{#if voice.asking}
 						{#key voice.repliedAt}

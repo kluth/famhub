@@ -2473,3 +2473,21 @@ export const emergencyRecipients = pgTable(
 	},
 	(t) => [index('emergency_recipients_request_idx').on(t.requestId)]
 );
+
+/** Schichtdienst (P16): rollierendes Muster je Person */
+export const shiftPlans = pgTable('shift_plans', {
+	memberId: uuid('member_id')
+		.primaryKey()
+		.references(() => members.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	/** Ein Zeichen je Tag: F, S, N, T oder - (frei) */
+	pattern: text('pattern').notNull(),
+	/** An diesem Tag gilt das erste Zeichen */
+	anchorDay: text('anchor_day').notNull(),
+	times: jsonb('times').$type<Record<string, { from: string; to: string }>>().notNull(),
+	/** Tagschlaf nach dem Nachtdienst in Stunden (0 = keiner) */
+	sleepHours: integer('sleep_hours').notNull().default(7),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});

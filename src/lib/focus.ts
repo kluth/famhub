@@ -125,6 +125,8 @@ export type FocusInput = {
 	welcome?: string[] | null;
 	/** Alle Eltern krank: Kinder-Selbstständig-Modus */
 	selfcare?: Selfcare | null;
+	/** Tagschlaf nach dem Nachtdienst (P16): „Papa schläft bis 13:00 – bitte leise“ */
+	sleep?: string | null;
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -465,7 +467,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...familyItems(input, nowMin),
 		...awayItems(input),
 		...welcomeItems(input),
-		...selfcareItems(input, nowMin)
+		...selfcareItems(input, nowMin),
+		...sleepItems(input)
 	);
 
 	return items
@@ -832,6 +835,23 @@ export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] }
 
 /** Wer ist unterwegs und wann wieder da? Kinder zählen die Nächte. */
 /** Kinder-Selbstständig-Modus (P16): ganz oben, Schritt je Tageszeit und Notfall-Kontakt */
+function sleepItems(input: FocusInput): FocusItem[] {
+	if (!input.sleep) return [];
+	return [
+		{
+			key: 'sleep',
+			score: 72,
+			tone: 'info',
+			icon: '🤫',
+			eyebrow: 'Tagschlaf nach dem Nachtdienst',
+			title: input.sleep,
+			detail: 'Das Tablet antwortet nur auf dem Bildschirm.',
+			memberIds: [],
+			href: null
+		}
+	];
+}
+
 function selfcareItems(input: FocusInput, nowMin: number): FocusItem[] {
 	const s = input.selfcare;
 	if (!s) return [];
