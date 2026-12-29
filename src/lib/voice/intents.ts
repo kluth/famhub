@@ -167,6 +167,8 @@ export type VoiceIntent =
 	| { kind: 'bill.paid'; query: string }
 	/** P9: „Reste Bolognese“, „Die Sahne ist angebrochen“ */
 	| { kind: 'stock.add'; stock: 'leftover' | 'opened'; name: string }
+	/** P12: „Ich schlage vor, dass wir am Sonntag in den Zoo gehen“ – ins Vorschlags-Postfach */
+	| { kind: 'proposal'; text: string }
 	/** P9: „Was ist noch übrig?“ */
 	| { kind: 'stock.query' }
 	/** P9: „Mehl wird knapp“ – Grundvorrat */
@@ -671,6 +673,19 @@ const BILL_FILLER = new Set(
 	)
 );
 
+/** „Ich schlage vor, …“, „Mein Vorschlag: …“, „Ich hab eine Idee: …“ */
+export function parseProposalSpeech(text: string): string | null {
+	const m = text
+		.trim()
+		.match(
+			/^(?:ich (?:schlage|schlag) vor|ich würde vorschlagen|mein vorschlag(?: ist)?|ich hab(?:e)? (?:einen vorschlag|eine idee))[:,]?\s*(?:dass\s+|,\s*)?(.+)$/i
+		);
+	if (!m) return null;
+	const rest = m[1].trim().replace(/[.!]+$/, '');
+	if (rest.length < 3) return null;
+	return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 /** Die ersten `n` Wörter (Aktivierungswort, Füllwörter) aus dem Originaltext entfernen */
 function withoutLead(text: string, n: number): string {
 	let rest = text;
@@ -741,6 +756,9 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		/(was hast du (gerade )?gesagt|sag (das )?(bitte )?(noch ?mal|noch einmal)|wiederhol)/.test(s)
 	)
 		return result({ kind: 'repeat' });
+	// „Ich schlage vor …“ – wie beim Ausrichten: was folgt, ist kein Befehl
+	const proposal = parseProposalSpeech(withoutLead(text, tokenize(text).length - all.length));
+	if (proposal) return result({ kind: 'proposal', text: proposal });
 	// „Sag Papa, dass …“ – vor allem anderen: was drinsteht, ist kein Befehl
 	const tell = parseTell(w, all, mentions);
 	if (tell) return result(tell);

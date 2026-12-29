@@ -33,6 +33,7 @@ export const actions: Actions = {
 			return {
 				completed: result.points,
 				pending: result.pending,
+				badge: result.badge ? `${result.badge.icon} ${result.badge.label}` : null,
 				memberId: result.memberId,
 				bloomed: result.bloomed,
 				jarFull: result.jarFull

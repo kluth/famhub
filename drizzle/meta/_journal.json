@@ -498,6 +498,13 @@
       "when": 1798520198932,
       "tag": "0070_p12a_motivation",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798521970797,
+      "tag": "0071_p12b_proposals",
+      "breakpoints": true
     }
   ]
 }

@@ -49,6 +49,7 @@ import {
 } from '#lib/motivation/fairness.js';
 import { SITTER_PHOTO_MAX, imageMime } from '#lib/handover.js';
 import { hourIn } from '#lib/time.js';
+import { awardBadges } from './progress.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Actor = Pick<Member, 'id' | 'role' | 'displayName'>;
@@ -489,6 +490,8 @@ export async function completeChore(opts: {
 	if (!done) throw new FormError('Schon erledigt.');
 	const bloomed = chore.habit ? await checkBloom(opts.familyId, chore.id, doerId, opts.date) : null;
 	const jarFull = pending ? false : await checkJar(opts.familyId);
+	// Zwischen-Abzeichen (P12): Punkte-Meilensteine und Serien
+	const badge = pending ? null : await awardBadges(await familyOf(opts.familyId), doerId);
 	publish(opts.familyId, 'chores');
 	if (pending || after) {
 		notify(
@@ -516,7 +519,16 @@ export async function completeChore(opts: {
 			}
 		);
 	}
-	return { points, bonus, memberId: doerId, bloomed, jarFull, completionId: done.id, pending };
+	return {
+		points,
+		bonus,
+		memberId: doerId,
+		bloomed,
+		jarFull,
+		completionId: done.id,
+		pending,
+		badge
+	};
 }
 
 async function readPhoto(file: FormDataEntryValue | null) {
@@ -649,6 +661,7 @@ export async function reviewCompletion(
 			}
 		});
 		await checkJar(familyId);
+		await awardBadges(await familyOf(familyId), row.memberId);
 		body =
 			given < full
 				? `${given} von ${full} Punkten – ${note}`

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Kinder reden mit: Vorschläge, Abzeichen, Joker',
+		text: 'Kinder schlagen Aufgaben, Belohnungen oder Abstimmungen vor – in der App oder am Tablet mit „Ich schlage vor …“. Ihr sagt mit 👍 ja, und FamHub legt es an. Dazu Abzeichen für Sterne und Serien, ein Joker für verpasste Tage und ein Hinweis, wenn die Motivation sinkt.',
+		href: '/app/chores#vorschlaege'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Aufgaben mit Nachweis, faire Punkte',
 		text: 'Aufgaben können jetzt ein Foto oder euren Daumen brauchen, auch Teilpunkte mit Begründung gehen. Belohnungen bekommen Grenzen (z. B. 1× am Tag, nicht kurz vor dem Schlafen), und jüngere Kinder können für dieselbe Aufgabe mehr Sterne bekommen.',
 		href: '/app/chores/rewards'

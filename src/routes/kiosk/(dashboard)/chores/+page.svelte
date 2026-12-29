@@ -151,6 +151,11 @@
 				icon: result.bloomed,
 				text: `${who}, deine Pflanze blüht! „${chore?.title ?? ''}“ ist jetzt Gewohnheit.`
 			};
+		} else if (typeof result?.badge === 'string') {
+			celebration = {
+				icon: result.badge.split(' ')[0],
+				text: `Neues Abzeichen, ${who}: ${result.badge.split(' ').slice(1).join(' ')}!`
+			};
 		} else if (result?.pending === true) {
 			celebration = {
 				icon: '👀',

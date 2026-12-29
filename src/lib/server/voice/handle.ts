@@ -1,6 +1,8 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { createProposal, guessKind } from '../proposals.js';
+import { PROPOSAL_TITLE_MAX } from '#lib/motivation/progress.js';
 import { arrivedHome, setHardDay } from '../child-self.js';
 import { greetingFacts } from '../greeting.js';
 import { aloneGreeting, hardDayReply, trustedPeople } from '#lib/child-self.js';
@@ -1282,6 +1284,31 @@ async function runIntent(
 		case 'staple.level':
 		case 'staple.count':
 			return stockReply(ctx, intent, speaker ?? ctx.activeMember ?? null, reply);
+		case 'proposal': {
+			const who = speaker ?? ctx.activeMember ?? null;
+			if (!who) {
+				return reply('Wer schlägt das vor? Bitte kurz am Tablet anmelden, dann merke ich es mir.');
+			}
+			if (who.role === 'parent') {
+				return reply(
+					'Du entscheidest doch selbst! Leg es einfach an – oder frag die Familie mit einer Abstimmung.'
+				);
+			}
+			try {
+				await createProposal(family, who, {
+					kind: guessKind(intent.text),
+					title: intent.text.slice(0, PROPOSAL_TITLE_MAX),
+					detail: intent.text.length > PROPOSAL_TITLE_MAX ? intent.text : null,
+					points: null
+				});
+			} catch (e) {
+				if (e instanceof FormError) return reply(e.message);
+				throw e;
+			}
+			return reply(
+				`Gute Idee, ${who.displayName}! Das entscheiden Mama oder Papa – ich frag sie und sag dir Bescheid.`
+			);
+		}
 		case 'week.brief': {
 			const { start, days } = weekStart(today, intent.next);
 			const brief = weekBrief(await weekDays(family, ctx.members, ctx.viewer, start, days), today);

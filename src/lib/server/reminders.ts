@@ -30,6 +30,7 @@ import { syncSchools } from './untis.js';
 import { refreshParcels } from './parcels.js';
 import { sendHealthNotices } from './health.js';
 import { sendTogetherNotices } from './together.js';
+import { sendMotivationTrends } from './progress.js';
 import { REMINDER_LEAD_MINUTES, reminderDue, reminderText } from '#lib/calendar/reminders.js';
 
 const MINUTE = 60_000;
@@ -132,6 +133,9 @@ export function startReminders() {
 	if (timer) return;
 	timer = setInterval(() => {
 		sendDueReminders().catch((e: unknown) => console.error('Erinnerungen fehlgeschlagen', e));
+		sendMotivationTrends().catch((e: unknown) =>
+			console.error('Motivationstrend fehlgeschlagen', e)
+		);
 		sendEveningNotices().catch((e: unknown) => console.error('Tages-Hinweise fehlgeschlagen', e));
 		sendWasteNotices().catch((e: unknown) => console.error('Müll-Hinweise fehlgeschlagen', e));
 		sendHolidayHeadsUp().catch((e: unknown) => console.error('Ferien-Hinweis fehlgeschlagen', e));

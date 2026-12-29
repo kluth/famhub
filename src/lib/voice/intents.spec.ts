@@ -863,3 +863,18 @@ describe('P2: Aktionen per Sprache', () => {
 		expect(kind('Emma hat ihr Zimmer aufgeräumt').kind).not.toBe('stock.add');
 	});
 });
+
+describe('Vorschläge per Sprache (P12)', () => {
+	const kind = (text: string) => parse(text).intent;
+	it('„Ich schlage vor …“ landet im Postfach, nicht als Befehl', () => {
+		expect(kind('Ich schlage vor, dass wir am Sonntag in den Zoo gehen')).toEqual({
+			kind: 'proposal',
+			text: 'Wir am Sonntag in den Zoo gehen'
+		});
+		expect(kind('Ich hab eine Idee: Pizza am Freitag')).toEqual({
+			kind: 'proposal',
+			text: 'Pizza am Freitag'
+		});
+		expect(kind('Mein Vorschlag ist Milch auf die Einkaufsliste').kind).toBe('proposal');
+	});
+});

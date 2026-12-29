@@ -1139,6 +1139,49 @@ export const pointsLedger = pgTable(
 	(t) => [index('points_ledger_member_idx').on(t.familyId, t.memberId)]
 );
 
+/** Vorschlags-Postfach (P12): Kinder schlagen vor, Eltern entscheiden mit 👍 */
+export const proposals = pgTable(
+	'proposals',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		kind: text('kind')
+			.$type<'chore' | 'habit' | 'reward' | 'poll' | 'points' | 'other'>()
+			.notNull(),
+		title: text('title').notNull(),
+		detail: text('detail'),
+		points: integer('points'),
+		status: text('status').$type<'open' | 'accepted' | 'declined'>().notNull().default('open'),
+		note: text('note'),
+		decidedBy: uuid('decided_by').references(() => members.id, { onDelete: 'set null' }),
+		decidedAt: tstz('decided_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('proposals_family_idx').on(t.familyId, t.status)]
+);
+
+/** Abzeichen (P12): einmal verdient, bleibt es – für die Feier am Tablet genau einmal */
+export const memberBadges = pgTable(
+	'member_badges',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		earnedOn: text('earned_on').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.memberId, t.key] })]
+);
+
 /** Verbundenes Google-Konto eines Elternteils. Tokens verschlüsselt (siehe google/crypto.ts). */
 export const googleAccounts = pgTable(
 	'google_accounts',

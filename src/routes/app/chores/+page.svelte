@@ -14,6 +14,11 @@
 	import { STAGE_LABELS } from '#lib/motivation/garden.js';
 	import { describeAssignment, describeTiming } from '#lib/chores/schedule.js';
 	import { goalProgress } from '#lib/motivation/fairness.js';
+	import {
+		PROPOSAL_DETAIL_MAX,
+		PROPOSAL_KINDS,
+		PROPOSAL_TITLE_MAX
+	} from '#lib/motivation/progress.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -56,6 +61,14 @@
 	function membersOf(ids: string[]) {
 		return ids.map(memberOf).filter((m) => m !== null);
 	}
+
+	const kindOf = (key: string) => PROPOSAL_KINDS.find((k) => k.key === key);
+	let proposalKind = $state('chore');
+	const STATUS: Record<string, string> = {
+		open: 'wartet auf Mama oder Papa',
+		accepted: '👍 angenommen',
+		declined: 'diesmal nicht'
+	};
 
 	function proofOf(choreId: string) {
 		return data.board.find((c) => c.id === choreId)?.proof ?? 'none';
@@ -372,6 +385,199 @@
 		</button>
 	</form>
 {/snippet}
+
+{#if data.progress.length}
+	<section class="space-y-3 card" id="fortschritt" aria-labelledby="progress-heading">
+		<h2 id="progress-heading" class="eyebrow">Fortschritt</h2>
+		<ul class="divide-y divide-line">
+			{#each data.progress as p (p.memberId)}
+				<li class="space-y-1 py-2" data-testid="progress-{memberOf(p.memberId)?.displayName}">
+					<div class="flex flex-wrap items-center gap-3">
+						{#if memberOf(p.memberId)}<Avatar member={memberOf(p.memberId)!} size="sm" />{/if}
+						<span class="font-semibold">{memberOf(p.memberId)?.displayName}</span>
+						<span class="text-sm" title="Tage am Stück alles geschafft" data-testid="streak">
+							🔥 {p.streak}
+							{p.streak === 1 ? 'Tag' : 'Tage'}
+						</span>
+						{#if p.jokers}
+							<span class="text-sm" title="Joker retten einen verpassten Tag" data-testid="jokers">
+								🃏 {p.jokers}
+								{p.jokers === 1 ? 'Joker' : 'Joker'}
+							</span>
+						{/if}
+						<span class="flex flex-wrap gap-1">
+							{#each p.badges as b (b.key)}
+								<span
+									role="img"
+									aria-label="Abzeichen: {b.label}"
+									title={b.label}
+									class="text-lg"
+									data-testid="badge"
+								>
+									{b.icon}
+								</span>
+							{/each}
+						</span>
+					</div>
+					{#if p.next}
+						<p class="text-sm text-muted">
+							Nächstes Abzeichen: {p.next.icon}
+							{p.next.label} – noch {p.next.left} Sterne
+						</p>
+					{/if}
+					{#if isParent}
+						{@render trendLine(p.memberId)}
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#snippet trendLine(id: string)}
+	{@render trendInner(data.trends.find((t) => t.memberId === id))}
+{/snippet}
+
+{#snippet trendInner(t: (typeof data.trends)[number] | undefined)}
+	{#if t?.trend}
+		<p
+			class="text-sm {t.trend.direction === 'down'
+				? 'text-warn'
+				: t.trend.direction === 'up'
+					? 'text-success'
+					: 'text-muted'}"
+			data-testid="trend"
+		>
+			{t.trend.direction === 'down' ? '📉' : t.trend.direction === 'up' ? '📈' : '➡️'}
+			Diese Woche {t.thisWeek} erledigt, sonst etwa {Math.round(t.trend.average)}
+		</p>
+	{/if}
+{/snippet}
+
+<section class="space-y-3 card" id="vorschlaege" aria-labelledby="proposals-heading">
+	<h2 id="proposals-heading" class="eyebrow">Vorschläge</h2>
+	{#if !isParent}
+		<form method="POST" action="?/propose" class="space-y-3" {@attach enhanced()}>
+			<fieldset>
+				<legend class="label">Ich schlage vor:</legend>
+				<div class="flex flex-wrap gap-2">
+					{#each PROPOSAL_KINDS as k (k.key)}
+						<label class="chip min-h-10 px-3" title={k.hint}>
+							<input
+								type="radio"
+								name="kind"
+								value={k.key}
+								bind:group={proposalKind}
+								class="sr-only"
+							/>
+							{k.icon}
+							{k.label}
+						</label>
+					{/each}
+				</div>
+				<p class="mt-1 text-sm text-muted">{kindOf(proposalKind)?.hint}</p>
+			</fieldset>
+			<label class="block">
+				<span class="label">Was genau?</span>
+				<input
+					class="input"
+					name="title"
+					maxlength={PROPOSAL_TITLE_MAX}
+					required
+					placeholder={proposalKind === 'poll'
+						? 'z. B. Ausflug am Sonntag: Zoo oder Schwimmbad?'
+						: 'z. B. Ich gieße jeden Abend die Blumen'}
+				/>
+			</label>
+			<label class="block">
+				<span class="label">Mehr dazu (optional)</span>
+				<textarea class="input" name="detail" rows="2" maxlength={PROPOSAL_DETAIL_MAX}></textarea>
+			</label>
+			{#if ['chore', 'habit', 'reward', 'points'].includes(proposalKind)}
+				<label class="block w-40">
+					<span class="label">{proposalKind === 'reward' ? 'Kostet Sterne' : 'Sterne'}</span>
+					<input class="input" type="number" name="points" min="1" max="1000" />
+				</label>
+			{/if}
+			<button class="btn-primary">Vorschlagen</button>
+			{#if form && 'proposed' in form}
+				<p class="alert-success" role="status">
+					Abgeschickt! Das entscheiden Mama oder Papa – sie bekommen Bescheid.
+				</p>
+			{/if}
+		</form>
+	{/if}
+	{#if data.proposals.length === 0}
+		<p class="text-sm text-muted">
+			{isParent
+				? 'Noch keine Vorschläge. Kinder können hier Aufgaben, Belohnungen, Gewohnheiten und Abstimmungen vorschlagen.'
+				: 'Noch keine Vorschläge von dir.'}
+		</p>
+	{:else}
+		<ul class="divide-y divide-line">
+			{#each data.proposals as p (p.id)}
+				<li class="space-y-2 py-2" data-testid="proposal">
+					<p>
+						<span aria-hidden="true">{kindOf(p.kind)?.icon}</span>
+						<span class="font-semibold">{p.title}</span>
+						{#if p.points}<span class="text-star"> · ⭐ {p.points}</span>{/if}
+						{#if isParent}<span class="text-sm text-muted">
+								· {memberOf(p.memberId)?.displayName}
+							</span>{/if}
+					</p>
+					{#if p.detail}<p class="text-sm text-muted">{p.detail}</p>{/if}
+					<p class="text-sm" data-testid="proposal-status">
+						{STATUS[p.status]}{p.note ? ` – ${p.note}` : ''}
+					</p>
+					{#if isParent && p.status === 'open'}
+						<div class="flex flex-wrap items-end gap-2">
+							<form
+								method="POST"
+								action="?/decide"
+								class="flex items-end gap-2"
+								{@attach enhanced()}
+							>
+								<input type="hidden" name="id" value={p.id} />
+								<input type="hidden" name="verdict" value="accept" />
+								{#if ['chore', 'habit', 'reward', 'points'].includes(p.kind)}
+									<label class="block w-28">
+										<span class="label">Sterne</span>
+										<input
+											class="input"
+											type="number"
+											name="points"
+											min="0"
+											max="1000"
+											value={p.points ?? ''}
+										/>
+									</label>
+								{/if}
+								<button class="btn-primary">👍 Ja</button>
+							</form>
+							<details class="rounded-control border border-line px-3 py-2">
+								<summary class="cursor-pointer text-sm font-semibold">Nein</summary>
+								<form
+									method="POST"
+									action="?/decide"
+									class="mt-2 flex flex-wrap items-end gap-2"
+									{@attach enhanced()}
+								>
+									<input type="hidden" name="id" value={p.id} />
+									<input type="hidden" name="verdict" value="decline" />
+									<label class="block grow">
+										<span class="label">Warum nicht? (optional)</span>
+										<input class="input" name="note" maxlength="120" />
+									</label>
+									<button class="btn-secondary">Ablehnen</button>
+								</form>
+							</details>
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</section>
 
 {#if data.plants.length}
 	<section class="space-y-3 card" aria-labelledby="garden-heading">

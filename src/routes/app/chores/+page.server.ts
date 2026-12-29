@@ -16,6 +16,13 @@ import {
 	weekPoints
 } from '#lib/server/chores.js';
 import { addDays } from '#lib/chores/schedule.js';
+import { childProgress, trends } from '#lib/server/progress.js';
+import {
+	createProposal,
+	decideProposal,
+	listProposals,
+	parseProposal
+} from '#lib/server/proposals.js';
 import { todayFor } from '#lib/server/today.js';
 import { garden, replant } from '#lib/server/garden.js';
 import { formFail, raw } from '#lib/server/validation.js';
@@ -26,6 +33,11 @@ export const load: PageServerLoad = async (event) => {
 	event.depends(liveKey('chores'), liveKey('members'));
 	const today = todayFor(family);
 	const isParent = member.role === 'parent';
+	const [progress, trendList, proposalList] = await Promise.all([
+		childProgress(family),
+		isParent ? trends(family) : Promise.resolve([]),
+		listProposals(family.id)
+	]);
 	const [familyMembers, board, allChores, points, plants, last, review, week] = await Promise.all([
 		listFamilyMembers(family.id),
 		choreBoard(family.id, today),
@@ -46,6 +58,10 @@ export const load: PageServerLoad = async (event) => {
 		lastDone: Object.fromEntries(last),
 		review,
 		week,
+		progress,
+		trends: trendList,
+		// Kinder sehen nur die eigenen Vorschläge
+		proposals: isParent ? proposalList : proposalList.filter((p) => p.memberId === member.id),
 		goals: Object.fromEntries(familyMembers.map((m) => [m.id, m.weekGoal]))
 	};
 };
@@ -88,6 +104,32 @@ export const actions: Actions = {
 		try {
 			await replant(family.id, raw(form, 'choreId'), raw(form, 'memberId'), todayFor(family));
 			return { replanted: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	propose: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await createProposal(family, member, parseProposal(form));
+			return { proposed: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	decide: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const body = await decideProposal(family, member, raw(form, 'id'), {
+				verdict: raw(form, 'verdict'),
+				points: raw(form, 'points'),
+				note: raw(form, 'note')
+			});
+			return { decided: body };
 		} catch (e) {
 			return formFail(e);
 		}

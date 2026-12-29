@@ -76,7 +76,8 @@
 		"src/lib/picnic-basket.ts",
 		"src/lib/money.ts",
 		"src/lib/stock.ts",
-		"src/lib/motivation/fairness.ts"
+		"src/lib/motivation/fairness.ts",
+		"src/lib/motivation/progress.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,
