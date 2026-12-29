@@ -7,6 +7,8 @@ import {
 	parseStep,
 	phraseMatches,
 	readSteps,
+	runInGroups,
+	stepGroups,
 	stepSummary,
 	templateByKey,
 	TEMPLATES
@@ -70,6 +72,65 @@ describe('parseStep', () => {
 		}
 		expect(templateByKey('oversleep')?.name).toBe('Wir haben verschlafen');
 		expect(templateByKey('nix')).toBeNull();
+	});
+});
+
+describe('gleichzeitig ausführen', () => {
+	it('merkt sich „gleichzeitig mit dem davor“ und liest es wieder', () => {
+		expect(parseStep({ kind: 'say', text: 'Los', together: 'on' })).toEqual({
+			kind: 'say',
+			text: 'Los',
+			together: true
+		});
+		expect(parseStep({ kind: 'say', text: 'Los', together: '' })).toEqual({
+			kind: 'say',
+			text: 'Los'
+		});
+		expect(parseStep({ kind: 'say', text: '', together: 'on' })).toBe('Bitte einen Text eingeben.');
+		expect(
+			readSteps([
+				{ kind: 'drivers', minutes: 30, together: true },
+				{ kind: 'say', text: 'x', together: 'ja' }
+			])
+		).toEqual([
+			{ kind: 'drivers', minutes: 30, together: true },
+			{ kind: 'say', text: 'x' }
+		]);
+	});
+	it('bildet Gruppen; der erste Baustein beginnt immer eine', () => {
+		expect(stepGroups([])).toEqual([]);
+		expect(
+			stepGroups([{ together: true }, {}, { together: true }, { together: true }, {}])
+		).toEqual([[0], [1, 2, 3], [4]]);
+	});
+	it('Gruppen laufen nacheinander, innen gleichzeitig; Ergebnisse in Listen-Reihenfolge', async () => {
+		const log: string[] = [];
+		const open: Record<string, () => void> = {};
+		const steps = [{ id: 'a' }, { id: 'b' }, { id: 'c', together: true }, { id: 'd' }];
+		const done = runInGroups(steps, (s) => {
+			log.push(`start ${s.id}`);
+			return new Promise<string>((resolve) => {
+				open[s.id] = () => {
+					log.push(`end ${s.id}`);
+					resolve(s.id.toUpperCase());
+				};
+			});
+		});
+		const tick = () => new Promise((r) => setTimeout(r, 0));
+		await tick();
+		expect(log).toEqual(['start a']);
+		open.a();
+		await tick();
+		// b und c laufen zugleich los, d wartet
+		expect(log).toEqual(['start a', 'end a', 'start b', 'start c']);
+		open.c();
+		await tick();
+		expect(log).not.toContain('start d');
+		open.b();
+		await tick();
+		expect(log.at(-1)).toBe('start d');
+		open.d();
+		expect(await done).toEqual(['A', 'B', 'C', 'D']);
 	});
 });
 

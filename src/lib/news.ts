@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Routinen: Bausteine gleichzeitig',
+		text: 'Bausteine einer Routine können jetzt auch parallel laufen: „⇉ gleichzeitig“ hängt einen Baustein an den davor. Das Tablet liest trotzdem alles in der Reihenfolge der Liste vor.',
+		href: '/app/routinen'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Eigene Routinen',
 		text: 'Baut euch Abläufe aus Bausteinen: „Wir haben verschlafen!“ zeigt die Schnell-fertig-Liste, sagt, wer fahren kann, warnt vor Terminkonflikten und schreibt den Eltern. Jeder Sprachbefehl kann ein Baustein sein – auslösen per Satz oder per Knopf im Schnellzugriff.',
 		href: '/app/routinen'

@@ -1,6 +1,6 @@
 /**
  * Eigene Routinen aus Bausteinen (Idee aus dem Familienrat): ein Satz wie „Wir haben
- * verschlafen!“ löst mehrere Funktionen der App nacheinander aus – Checkliste aufs Tablet,
+ * verschlafen!“ löst mehrere Funktionen der App nacheinander oder gleichzeitig aus – Checkliste aufs Tablet,
  * „Wer kann fahren?“, Terminkonflikte, Push an die Eltern, beliebige Sprachbefehle …
  *
  * Reine Logik ohne Datenbank: Bausteine, Prüfung, Vorlagen, Auslöse-Sätze, Konflikte.
@@ -41,7 +41,7 @@ export const STEP_KINDS = {
 
 export type StepKind = keyof typeof STEP_KINDS;
 
-export type RoutineStep =
+type StepBody =
 	| { kind: 'say'; text: string }
 	| { kind: 'voice'; text: string }
 	| { kind: 'checklist'; text: string; items: string[] }
@@ -50,6 +50,9 @@ export type RoutineStep =
 	| { kind: 'notify'; text: string }
 	| { kind: 'show'; page: KioskPage }
 	| { kind: 'timer'; minutes: number; text: string };
+
+/** `together`: läuft gleichzeitig mit dem Baustein davor (statt danach) */
+export type RoutineStep = StepBody & { together?: boolean };
 
 export function isStepKind(v: string): v is StepKind {
 	return Object.hasOwn(STEP_KINDS, v);
@@ -65,6 +68,8 @@ export type StepInput = {
 	items?: string;
 	minutes?: string;
 	page?: string;
+	/** „on“: gleichzeitig mit dem Baustein davor */
+	together?: string;
 };
 
 const clean = (s: string | undefined, max: number) =>
@@ -72,6 +77,12 @@ const clean = (s: string | undefined, max: number) =>
 
 /** Baustein aus Formularfeldern; Fehlertext statt Baustein, wenn etwas fehlt */
 export function parseStep(input: StepInput): RoutineStep | string {
+	const body = parseBody(input);
+	if (typeof body === 'string' || input.together !== 'on') return body;
+	return { ...body, together: true };
+}
+
+function parseBody(input: StepInput): StepBody | string {
 	const kind = input.kind;
 	if (!isStepKind(kind)) return 'Bitte einen Baustein wählen.';
 	const text = clean(input.text, 200);
@@ -125,9 +136,40 @@ export function readSteps(value: unknown): RoutineStep[] {
 				typeof o.minutes === 'number' || typeof o.minutes === 'string'
 					? String(o.minutes)
 					: undefined,
-			page: typeof o.page === 'string' ? o.page : undefined
+			page: typeof o.page === 'string' ? o.page : undefined,
+			together: o.together === true ? 'on' : undefined
 		});
 		if (typeof step !== 'string') out.push(step);
+	}
+	return out;
+}
+
+/**
+ * Bausteine in Gruppen: Ein Baustein mit `together` läuft gleichzeitig mit dem davor,
+ * sonst beginnt eine neue Gruppe. Gruppen laufen nacheinander (Indizes in Reihenfolge).
+ */
+export function stepGroups(steps: readonly { together?: boolean }[]): number[][] {
+	const groups: number[][] = [];
+	steps.forEach((s, i) => {
+		const last = groups.at(-1);
+		if (s.together && last) last.push(i);
+		else groups.push([i]);
+	});
+	return groups;
+}
+
+/**
+ * Bausteine ausführen: Gruppen nacheinander, innerhalb einer Gruppe gleichzeitig.
+ * Die Ergebnisse kommen in der Reihenfolge der Bausteine zurück, egal wer zuerst fertig ist.
+ */
+export async function runInGroups<S, R>(
+	steps: readonly (S & { together?: boolean })[],
+	run: (step: S, index: number) => Promise<R>
+): Promise<R[]> {
+	const out: R[] = [];
+	for (const group of stepGroups(steps)) {
+		const results = await Promise.all(group.map((i) => run(steps[i], i)));
+		group.forEach((i, k) => (out[i] = results[k]));
 	}
 	return out;
 }
@@ -317,8 +359,12 @@ export const TEMPLATES: readonly RoutineTemplate[] = [
 				]
 			},
 			{ kind: 'drivers', minutes: 60 },
-			{ kind: 'conflicts', minutes: 180 },
-			{ kind: 'notify', text: 'Wir haben verschlafen – Schnell-fertig-Liste läuft am Tablet.' }
+			{ kind: 'conflicts', minutes: 180, together: true },
+			{
+				kind: 'notify',
+				text: 'Wir haben verschlafen – Schnell-fertig-Liste läuft am Tablet.',
+				together: true
+			}
 		]
 	},
 	{

@@ -108,7 +108,8 @@ export async function addStep(familyId: string, form: FormData) {
 		text: raw(form, 'text'),
 		items: raw(form, 'items'),
 		minutes: raw(form, 'minutes'),
-		page: raw(form, 'page')
+		page: raw(form, 'page'),
+		together: raw(form, 'together')
 	});
 	if (typeof step === 'string') throw new FormError(step);
 	await saveSteps(familyId, r.id, [...r.steps, step]);
@@ -138,6 +139,20 @@ export async function moveStep(familyId: string, form: FormData) {
 	const steps = [...r.steps];
 	[steps[i], steps[j]] = [steps[j], steps[i]];
 	await saveSteps(familyId, r.id, steps);
+}
+
+/** Baustein gleichzeitig mit dem davor – oder wieder danach */
+export async function toggleTogether(familyId: string, form: FormData) {
+	const r = await getRoutine(familyId, raw(form, 'id'));
+	const i = stepIndex(form, r.steps.length);
+	if (i === 0) throw new FormError('Der erste Baustein hat keinen davor.');
+	const steps = r.steps.map((s, k) => {
+		if (k !== i) return s;
+		const { together, ...rest } = s;
+		return together ? rest : { ...rest, together: true };
+	}) as RoutineStep[];
+	await saveSteps(familyId, r.id, steps);
+	return !r.steps[i].together;
 }
 
 export async function markRun(id: string) {

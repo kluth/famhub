@@ -12,7 +12,14 @@ import { notify } from '../notify.js';
 import { addItem, createList, listLists } from '../shopping.js';
 import { markRun, type RoutineRow } from '../routines.js';
 import { publish } from '../events.js';
-import { conflictsAnswer, driversAnswer, normalize, type BusyEvent } from '#lib/routines.js';
+import {
+	conflictsAnswer,
+	driversAnswer,
+	normalize,
+	runInGroups,
+	type BusyEvent,
+	type RoutineStep
+} from '#lib/routines.js';
 import { KIOSK_PAGES } from '#lib/voice/intents.js';
 import type { VoiceReply } from './handle.js';
 
@@ -57,6 +64,13 @@ async function busyEvents(ctx: RoutineRunCtx): Promise<BusyEvent[]> {
 	}));
 }
 
+/** Was ein einzelner Baustein beiträgt; `show` setzt die Seite auch über frühere hinweg */
+type StepOut = Partial<Omit<RoutineResult, 'say'>> & { say?: string; show?: boolean };
+
+/**
+ * Bausteine ausführen: nacheinander oder – mit „gleichzeitig mit dem davor“ – parallel.
+ * Die Ansage folgt immer der Reihenfolge der Bausteine, egal welcher zuerst fertig ist.
+ */
 export async function runRoutine(
 	ctx: RoutineRunCtx,
 	routine: RoutineRow,
@@ -64,77 +78,82 @@ export async function runRoutine(
 	runVoice: (text: string) => Promise<VoiceReply>,
 	now = new Date()
 ): Promise<RoutineResult> {
-	const parts: string[] = [];
-	const out: RoutineResult = { say: '' };
-	let events: BusyEvent[] | null = null;
 	const adults = ctx.members.filter((m) => m.role === 'parent');
+	// Gleichzeitige Bausteine teilen sich eine Abfrage der Termine
+	let eventsOnce: Promise<BusyEvent[]> | null = null;
+	const events = () => (eventsOnce ??= busyEvents(ctx));
 
-	for (const step of routine.steps) {
-		try {
-			switch (step.kind) {
-				case 'say':
-					parts.push(step.text);
-					break;
-				case 'voice': {
-					const r = await runVoice(step.text);
-					if (r.say) parts.push(r.say);
-					out.navigate ??= r.navigate;
-					out.navigateTo ??= r.navigateTo;
-					out.timer ??= r.timer;
-					break;
-				}
-				case 'checklist': {
-					const id = await fillChecklist(ctx.family, step.text, step.items, by);
-					out.navigateTo ??= `/kiosk/shopping/${id}`;
-					parts.push(`Die Checkliste „${step.text}“ ist am Tablet.`);
-					break;
-				}
-				case 'drivers': {
-					events ??= await busyEvents(ctx);
-					const away = await awayAdults(ctx.family.id, ctx.today);
-					const list = adults.map((a) => {
-						const hit = away.find((x) => x.memberId === a.id);
-						return {
-							id: a.id,
-							name: a.displayName,
-							away: hit && hit.reason !== 'off' ? (AWAY_WORDS[hit.reason] ?? 'nicht da') : null
-						};
-					});
-					parts.push(driversAnswer(list, events, now, step.minutes, ctx.family.timezone));
-					break;
-				}
-				case 'conflicts': {
-					events ??= await busyEvents(ctx);
-					const names = Object.fromEntries(ctx.members.map((m) => [m.id, m.displayName]));
-					parts.push(conflictsAnswer(events, names, now, step.minutes, ctx.family.timezone));
-					break;
-				}
-				case 'notify':
-					notify(
-						{ familyId: ctx.family.id, onlyParents: true },
-						{
-							title: `${routine.icon} ${routine.name}`,
-							body: step.text,
-							url: '/app',
-							tag: `routine-${routine.id}`,
-							kind: 'family'
-						}
-					);
-					parts.push('Die Eltern haben eine Nachricht bekommen.');
-					break;
-				case 'show':
-					out.navigateTo = step.page;
-					parts.push(`Ich zeige ${KIOSK_PAGES[step.page]}.`);
-					break;
-				case 'timer':
-					out.timer ??= { seconds: step.minutes * 60, label: step.text };
-					parts.push(`Timer ${step.text}: ${step.minutes} Minuten.`);
-					break;
+	async function step(s: RoutineStep): Promise<StepOut> {
+		switch (s.kind) {
+			case 'say':
+				return { say: s.text };
+			case 'voice': {
+				const r = await runVoice(s.text);
+				return { say: r.say, navigate: r.navigate, navigateTo: r.navigateTo, timer: r.timer };
 			}
-		} catch (e) {
-			console.warn('Routine: Baustein fehlgeschlagen', step.kind, e);
-			parts.push('Ein Schritt hat nicht geklappt.');
+			case 'checklist': {
+				const id = await fillChecklist(ctx.family, s.text, s.items, by);
+				return {
+					say: `Die Checkliste „${s.text}“ ist am Tablet.`,
+					navigateTo: `/kiosk/shopping/${id}`
+				};
+			}
+			case 'drivers': {
+				const [busy, away] = await Promise.all([events(), awayAdults(ctx.family.id, ctx.today)]);
+				const list = adults.map((a) => {
+					const hit = away.find((x) => x.memberId === a.id);
+					return {
+						id: a.id,
+						name: a.displayName,
+						away: hit && hit.reason !== 'off' ? (AWAY_WORDS[hit.reason] ?? 'nicht da') : null
+					};
+				});
+				return { say: driversAnswer(list, busy, now, s.minutes, ctx.family.timezone) };
+			}
+			case 'conflicts': {
+				const names = Object.fromEntries(ctx.members.map((m) => [m.id, m.displayName]));
+				return {
+					say: conflictsAnswer(await events(), names, now, s.minutes, ctx.family.timezone)
+				};
+			}
+			case 'notify':
+				notify(
+					{ familyId: ctx.family.id, onlyParents: true },
+					{
+						title: `${routine.icon} ${routine.name}`,
+						body: s.text,
+						url: '/app',
+						tag: `routine-${routine.id}`,
+						kind: 'family'
+					}
+				);
+				return { say: 'Die Eltern haben eine Nachricht bekommen.' };
+			case 'show':
+				return { say: `Ich zeige ${KIOSK_PAGES[s.page]}.`, navigateTo: s.page, show: true };
+			case 'timer':
+				return {
+					say: `Timer ${s.text}: ${s.minutes} Minuten.`,
+					timer: { seconds: s.minutes * 60, label: s.text }
+				};
 		}
+	}
+
+	const results = await runInGroups(routine.steps, async (s) => {
+		try {
+			return await step(s);
+		} catch (e) {
+			console.warn('Routine: Baustein fehlgeschlagen', s.kind, e);
+			return { say: 'Ein Schritt hat nicht geklappt.' } satisfies StepOut;
+		}
+	});
+
+	const out: RoutineResult = { say: '' };
+	const parts: string[] = [];
+	for (const r of results) {
+		if (r.say) parts.push(r.say);
+		out.navigate ??= r.navigate;
+		out.navigateTo = r.show ? r.navigateTo : (out.navigateTo ?? r.navigateTo);
+		out.timer ??= r.timer;
 	}
 	await markRun(routine.id);
 	out.say = parts.length

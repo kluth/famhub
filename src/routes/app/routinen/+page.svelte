@@ -20,7 +20,8 @@
 	Ein Satz am Tablet – und FamHub erledigt mehrere Dinge auf einmal. „Wir haben verschlafen!“ zeigt
 	die Schnell-fertig-Liste, schaut, wer fahren kann, und warnt vor Terminen. Jede Funktion der App
 	kann ein Baustein sein: Der Baustein „Sprachbefehl“ nimmt jeden Satz, den das Tablet versteht. Die
-	Bausteine laufen nacheinander, das Tablet fasst alles in einer Ansage zusammen. Routinen „im
+	Bausteine laufen nacheinander – oder mit „⇉ gleichzeitig“ zusammen mit dem Baustein davor; das
+	Tablet fasst alles in der Reihenfolge der Liste zu einer Ansage zusammen. Routinen „im
 	Schnellzugriff“ stehen am Tablet auch als Knopf bereit.
 </p>
 
@@ -89,10 +90,31 @@
 		<ol class="space-y-2" aria-label="Bausteine von {r.name}">
 			{#each r.steps as s, i (i)}
 				<li
-					class="flex flex-wrap items-center gap-2 rounded border border-line p-2"
+					class="flex flex-wrap items-center gap-2 rounded border border-line p-2 {s.together
+						? 'ml-6 border-l-4 border-l-accent'
+						: ''}"
 					data-testid="routine-step"
 				>
-					<span class="grow">{iconOf(s.kind)} {s.summary}</span>
+					<span class="grow">
+						{#if s.together}<span class="block text-sm font-semibold text-accent">
+								⇉ gleichzeitig mit dem davor
+							</span>{/if}
+						{iconOf(s.kind)}
+						{s.summary}
+					</span>
+					{#if i > 0}
+						<form method="POST" action="?/together" {@attach enhanced()}>
+							<input type="hidden" name="id" value={r.id} />
+							<input type="hidden" name="index" value={i} />
+							<button
+								class="btn-secondary"
+								aria-pressed={s.together}
+								aria-label="Baustein {i + 1} ⇉ gleichzeitig"
+							>
+								⇉ gleichzeitig
+							</button>
+						</form>
+					{/if}
 					<form method="POST" action="?/moveStep" {@attach enhanced()}>
 						<input type="hidden" name="id" value={r.id} />
 						<input type="hidden" name="index" value={i} />
@@ -169,6 +191,11 @@
 						</select>
 					</label>
 				</div>
+				{#if r.steps.length}
+					<label class="flex items-center gap-2 sm:col-span-2">
+						<input type="checkbox" name="together" /> Gleichzeitig mit dem Baustein davor
+					</label>
+				{/if}
 				<button class="btn-primary sm:col-span-2">Baustein hinzufügen</button>
 			</form>
 		</details>

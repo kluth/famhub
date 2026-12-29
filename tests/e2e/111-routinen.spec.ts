@@ -67,10 +67,15 @@ test('Routine aus Vorlage bauen und per Sprache und Knopf auslösen', async ({ b
 	await expect(papa.getByRole('status')).toHaveText('Vorlage übernommen.');
 	const routine = papa.getByTestId('routine');
 	await expect(routine.getByTestId('routine-step')).toHaveCount(5);
+	// Die Vorlage prüft Fahren, Konflikte und Push gleichzeitig
+	const together = routine.getByTestId('routine-step').filter({
+		hasText: 'gleichzeitig mit dem davor'
+	});
+	await expect(together).toHaveCount(2);
 
 	await routine.getByText('➕ Baustein hinzufügen').click();
 	const add = routine.getByTestId('routine-add-step');
-	await add.getByLabel('Baustein').selectOption('voice');
+	await add.getByRole('combobox', { name: /^Baustein/ }).selectOption('voice');
 	await add.getByLabel(/^Text/).fill('Setz Kaffee auf die Liste');
 	await add.getByRole('button', { name: 'Baustein hinzufügen' }).click();
 	await expect(papa.getByRole('status')).toHaveText('Baustein hinzugefügt.');
@@ -83,6 +88,17 @@ test('Routine aus Vorlage bauen und per Sprache und Knopf auslösen', async ({ b
 	await routine.getByRole('button', { name: 'Baustein 6 nach oben' }).click();
 	await expect(papa.getByRole('status')).toHaveText('Reihenfolge geändert.');
 	await expect(routine.getByTestId('routine-step').nth(4)).toContainText('Setz Kaffee');
+
+	// Der Sprachbefehl läuft gleichzeitig mit den Konflikten davor
+	await expect(routine.getByRole('button', { name: 'Baustein 1 ⇉ gleichzeitig' })).toHaveCount(0);
+	const toggle = routine.getByRole('button', { name: 'Baustein 5 ⇉ gleichzeitig' });
+	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+	await toggle.click();
+	await expect(papa.getByRole('status')).toHaveText(
+		'Läuft jetzt gleichzeitig mit dem Baustein davor.'
+	);
+	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(together).toHaveCount(3);
 
 	await routine.getByText('⚙️ Einstellungen').click();
 	await routine.getByLabel('Nur Erwachsene dürfen auslösen').check();
@@ -107,6 +123,17 @@ test('Routine aus Vorlage bauen und per Sprache und Knopf auslösen', async ({ b
 	expect(r.say).toContain('Lina');
 	expect(r.say).toContain('Kaffee');
 	expect(r.say).toContain('Die Eltern haben eine Nachricht bekommen.');
+	// Gleichzeitig ausgeführt, aber vorgelesen in der Reihenfolge der Liste
+	const order = [
+		'Keine Panik',
+		'Schnell fertig',
+		'Papa hat um',
+		'Konflikt',
+		'Kaffee',
+		'Die Eltern'
+	];
+	const pos = order.map((t) => r.say.indexOf(t));
+	expect(pos).toEqual([...pos].sort((x, y) => x - y));
 	expect(r.navigateTo).toMatch(/^\/kiosk\/shopping\/[0-9a-f-]{36}$/);
 
 	const items = async () =>
