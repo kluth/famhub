@@ -2233,9 +2233,35 @@ export const wishes = pgTable(
 		/** Reserviert über den Wunschzettel-Link (Name, den die Person angegeben hat) */
 		reservedName: text('reserved_name'),
 		reservedAt: tstz('reserved_at'),
+		/** Bekommen (P11): wann und von wem – auch von Leuten ohne Konto („Oma Hilde“) */
+		receivedAt: tstz('received_at'),
+		receivedFrom: text('received_from'),
+		/** Bedankt */
+		thankedAt: tstz('thanked_at'),
 		createdAt: createdAt()
 	},
 	(t) => [index('wishes_member_idx').on(t.familyId, t.memberId)]
+);
+
+/** Glückwunsch zum Geburtstag (P11): erscheint am Tag selbst am Tablet */
+export const birthdayGreetings = pgTable(
+	'birthday_greetings',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** Zu welchem Geburtstag (Jahr) */
+		year: integer('year').notNull(),
+		fromName: text('from_name').notNull(),
+		fromMemberId: uuid('from_member_id').references(() => members.id, { onDelete: 'set null' }),
+		text: text('text').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('birthday_greetings_member_idx').on(t.familyId, t.memberId, t.year)]
 );
 
 /** Geheime Geschenkidee für eine Person – sichtbar für alle außer ihr. */

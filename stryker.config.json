@@ -94,12 +94,18 @@
 		"src/lib/timers.ts",
 		"src/lib/cooking.ts",
 		"src/lib/eaters.ts",
-		"src/lib/party.ts"
+		"src/lib/party.ts",
+		"src/lib/birthday.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,
 	"incrementalFile": "reports/stryker-incremental.json",
-	"reporters": ["clear-text", "progress", "html", "json"],
+	"reporters": [
+		"clear-text",
+		"progress",
+		"html",
+		"json"
+	],
 	"htmlReporter": {
 		"fileName": "reports/mutation/index.html"
 	},

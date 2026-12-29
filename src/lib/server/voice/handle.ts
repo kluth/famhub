@@ -26,6 +26,8 @@ import { matchTimers, timerQueryText } from '#lib/timers.js';
 import { approveCook, cookAmount, endCook, getCook, moveCook } from '#lib/server/cooking.js';
 import { rateByVoice } from '#lib/server/meal-ratings.js';
 import { partyVoice } from '#lib/server/parties.js';
+import { birthdayScene } from '../birthday.js';
+import { sceneSpeech } from '#lib/birthday.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
@@ -325,6 +327,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'cook.end',
 	'meal.rate',
 	'party.query',
+	'birthday.scene',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -689,6 +692,15 @@ async function runIntent(
 			);
 		case 'party.query':
 			return reply(await partyVoice(family));
+		case 'birthday.scene': {
+			const people = await birthdayScene(family, ctx.today);
+			return reply(
+				sceneSpeech(
+					people.map((p) => ({ name: p.name, age: p.age, greetings: p.greetings.length }))
+				),
+				people.length ? { navigate: '/kiosk/geburtstag' } : {}
+			);
+		}
 		case 'meal.rate': {
 			const who = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null;
 			if (!who) return askSpeaker();

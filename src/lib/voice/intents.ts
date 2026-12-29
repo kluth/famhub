@@ -49,7 +49,8 @@ export const KIOSK_PAGES = {
 	'/kiosk/rewards': 'die Belohnungen',
 	'/kiosk/shopping': 'die Einkaufsliste',
 	'/kiosk/meals': 'den Essensplan',
-	'/kiosk/garden': 'den Garten'
+	'/kiosk/garden': 'den Garten',
+	'/kiosk/geburtstag': 'die Geburtstagsseite'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 
@@ -72,6 +73,8 @@ export type VoiceIntent =
 	| { kind: 'cook.end' }
 	| { kind: 'meal.rate'; rating: number }
 	| { kind: 'party.query' }
+	/** „Sing ein Ständchen“, „Wer hat heute Geburtstag?“ – Geburtstagsseite am Tablet */
+	| { kind: 'birthday.scene' }
 	| { kind: 'greet' }
 	| { kind: 'navigate'; page: KioskPage }
 	| { kind: 'time' }
@@ -889,6 +892,13 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
 	)
 		return result({ kind: 'party.query' });
+	// ── P11 Geburtstag: „Sing ein Ständchen“, „Wer hat heute Geburtstag?“ ─
+	if (
+		has('staendchen', 'geburtstagslied', 'geburtstagsseite') ||
+		/^(sing|spiel|singt) (mal )?(das |ein )?(lied )?(zum geburtstag|happy birthday)/.test(s) ||
+		/^wer hat heute geburtstag$/.test(s)
+	)
+		return result({ kind: 'birthday.scene' });
 	// ── P10 Essen bewerten: „Das war lecker“, „Hat mir nicht geschmeckt“ ─
 	const rs = s.replace(/^(ich bin|hier ist|hier spricht) [a-z]+ /, '');
 	if (

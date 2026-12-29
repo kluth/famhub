@@ -3,7 +3,7 @@ import { requireFamilyMember } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
-import { formFail, raw } from '#lib/server/validation.js';
+import { FormError, formFail, raw } from '#lib/server/validation.js';
 import {
 	addGiftIdea,
 	addWish,
@@ -19,6 +19,16 @@ import { liveKey } from '#lib/live-topics.js';
 import { giftIdeasFor, wishForViewer } from '#lib/together.js';
 import { nextOccurrence } from '#lib/special-days.js';
 import { dayNumber } from '#lib/chores/schedule.js';
+import {
+	addGreeting,
+	markReceived,
+	removeGreeting,
+	thanksChore,
+	toggleThanked,
+	upcomingGreetings
+} from '#lib/server/birthday.js';
+import { thanksList } from '#lib/birthday.js';
+import { localDate } from '#lib/time.js';
 
 const daysUntil = (day: string | null, today: string) =>
 	day ? dayNumber(day) - dayNumber(today) : null;
@@ -32,7 +42,20 @@ export const load: PageServerLoad = async (event) => {
 		listWishes(family.id),
 		listGiftIdeas(family.id)
 	]);
+	// Glückwünsche zum nächsten Geburtstag – nie für die Person selbst (Überraschung)
+	const greetings = Object.fromEntries(
+		await Promise.all(
+			people
+				.filter((p) => p.id !== member.id && p.birthday)
+				.map(async (p) => [p.id, await upcomingGreetings(family.id, p, today)] as const)
+		)
+	);
+	const thanks = Object.fromEntries(
+		people.map((p) => [p.id, thanksList(wishes.filter((w) => w.memberId === p.id))] as const)
+	);
 	return {
+		greetings,
+		thanks,
 		people: people.map((p) => ({
 			...publicMember(p),
 			/** Tage bis zum nächsten Geburtstag */
@@ -52,7 +75,10 @@ export const load: PageServerLoad = async (event) => {
 				reserved: v.reserved,
 				reservedBy: v.reservedBy,
 				reservedName: v.reservedName,
-				mine: v.mine
+				mine: v.mine,
+				receivedOn: w.receivedAt ? localDate(w.receivedAt, family.timezone) : null,
+				receivedFrom: w.receivedFrom,
+				thanked: !!w.thankedAt
 			};
 		}),
 		ideas: giftIdeasFor(ideas, member).map(
@@ -104,6 +130,64 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+	received: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const now = await markReceived(family.id, raw(form, 'id'), member, raw(form, 'from'));
+			return { saved: now ? 'Als bekommen markiert. 🎁' : 'Wieder offen.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	thanked: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await toggleThanked(family.id, raw(form, 'id'), member);
+			return {};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	thanksChore: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const title = await thanksChore(family.id, raw(form, 'memberId'), member, todayFor(family));
+			return { saved: `Aufgabe angelegt: ${title}` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	greet: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const people = await listFamilyMembers(family.id);
+			const to = people.find((p) => p.id === raw(form, 'memberId'));
+			if (!to || to.id === member.id) throw new FormError('Person nicht gefunden.');
+			await addGreeting({
+				family,
+				member: to,
+				fromName: member.displayName,
+				fromMemberId: member.id,
+				text: raw(form, 'text'),
+				today: todayFor(family)
+			});
+			return {
+				saved: `Glückwunsch gespeichert – ${to.displayName} sieht ihn am Geburtstag am Tablet.`
+			};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	removeGreeting: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		await removeGreeting(family.id, raw(form, 'id'), member);
+		return { saved: 'Gelöscht.' };
 	},
 	idea: async (event) => {
 		const { family, member } = requireFamilyMember(event);

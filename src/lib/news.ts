@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Geburtstag: Ständchen, Glückwünsche und Danke-Liste',
+		text: 'Am Geburtstag zeigt das Tablet eine eigene Seite mit Ständchen, Fotos aus dem letzten Jahr und Glückwünschen – auch von Verwandten über den Wunschzettel-Link. Wünsche lassen sich als „bekommen von …“ markieren, daraus wird die Danke-Liste.',
+		href: '/app/wishes'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Fest-Planer für den Kindergeburtstag',
 		text: 'Unter „Mehr → Feste“: Gäste eintragen, jedem einen Zusage-Link schicken, Allergien und Abholer auf einen Blick, Mitgebsel und eigene Einkaufsliste. Eine Woche danach werden die Gastdaten gelöscht.',
 		href: '/app/feste'

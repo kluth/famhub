@@ -184,7 +184,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 ### P11 · Feste und Anlässe ★★
 
-_Stand:_ Fest-Planer mit Zusage-Links, Allergien, Abholern, Mitgebseln, Ablauf, eigener Einkaufsliste und automatischem Löschen der Gastdaten umgesetzt (SPEC 97).
+_Stand:_ Fest-Planer mit Zusage-Links, Allergien, Abholern, Mitgebseln, Ablauf, eigener Einkaufsliste und automatischem Löschen der Gastdaten umgesetzt (SPEC 97). Geburtstagsseite am Tablet (Ständchen, „So warst du mit 8“, Glückwünsche), Wünsche „bekommen ✓ von …“, Geschenke-Verlauf und Danke-Liste als Kinderaufgabe umgesetzt (SPEC 98).
 
 - **Fest-Planer**: Gäste, Zusagen, Allergien, Abholer, Fahrdienste, Mitgebsel, eigene Einkaufsliste, Ablauf; Gastdaten danach löschen (W3-18).
 - Geburtstagsszene am Tablet (Ständchen, „so warst du mit 9“, Glückwünsche) (W3-27).

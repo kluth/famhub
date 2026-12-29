@@ -28,6 +28,37 @@
 		Dein Name (für die Eltern)
 		<input class="input" bind:value={name} maxlength="40" placeholder="z. B. Oma Hilde" />
 	</label>
+	{#if data.hasBirthday}
+		<section class="space-y-2 card" aria-labelledby="greet-heading">
+			<h2 id="greet-heading" class="text-lg font-bold">💬 Glückwunsch zum Geburtstag</h2>
+			<p class="text-sm text-muted">
+				{data.name} sieht ihn am Geburtstag auf dem Familien-Tablet – vorher nicht.
+			</p>
+			{#if form && 'greeted' in form}
+				<p class="alert-success" role="status">
+					Danke! Dein Glückwunsch wartet auf den großen Tag.
+				</p>
+			{:else}
+				<form method="POST" action="?/greet" class="space-y-2" {@attach enhanced()}>
+					<input type="hidden" name="fromName" value={name} />
+					<label class="flex flex-col gap-1">
+						Dein Glückwunsch
+						<textarea
+							class="input"
+							name="text"
+							required
+							maxlength="280"
+							rows="3"
+							placeholder="Alles Liebe zum Geburtstag!"></textarea>
+					</label>
+					<button class="btn-secondary" disabled={!name.trim()}>Glückwunsch schicken</button>
+					{#if !name.trim()}<p class="text-sm text-muted">
+							Bitte oben deinen Namen eintragen.
+						</p>{/if}
+				</form>
+			{/if}
+		</section>
+	{/if}
 	{#if data.wishes.length === 0}
 		<p class="card text-muted">Noch keine Wünsche eingetragen.</p>
 	{:else}

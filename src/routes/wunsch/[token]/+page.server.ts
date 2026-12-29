@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { reserveByToken, wishListByToken } from '#lib/server/surprises.js';
+import { greetByToken } from '#lib/server/birthday.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { formFail, raw, str } from '#lib/server/validation.js';
 
@@ -15,20 +16,35 @@ export const load: PageServerLoad = async (event) => {
 	if (!list) error(404, 'Diesen Wunschzettel gibt es nicht (mehr).');
 	return {
 		name: list.owner.displayName,
+		hasBirthday: !!list.owner.birthday,
 		avatar: list.owner.avatar,
-		wishes: list.wishes.map((w) => ({
-			id: w.id,
-			title: w.title,
-			note: w.note,
-			url: w.url && /^https?:\/\//.test(w.url) ? w.url : null,
-			favorite: w.favorite,
-			// Wer reserviert hat, sehen Verwandte nicht – nur, dass es weg ist
-			taken: !!(w.reservedBy || w.reservedName)
-		}))
+		wishes: list.wishes
+			.filter((w) => !w.receivedAt)
+			.map((w) => ({
+				id: w.id,
+				title: w.title,
+				note: w.note,
+				url: w.url && /^https?:\/\//.test(w.url) ? w.url : null,
+				favorite: w.favorite,
+				// Wer reserviert hat, sehen Verwandte nicht – nur, dass es weg ist
+				taken: !!(w.reservedBy || w.reservedName)
+			}))
 	};
 };
 
 export const actions: Actions = {
+	greet: async (event) => {
+		if (!limiter.consume(event.getClientAddress())) {
+			return fail(429, { error: 'Bitte später nochmal versuchen.' });
+		}
+		const form = await event.request.formData();
+		try {
+			await greetByToken(event.params.token, raw(form, 'fromName'), raw(form, 'text'));
+			return { greeted: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
 	reserve: async (event) => {
 		if (!limiter.consume(event.getClientAddress())) {
 			return fail(429, { error: 'Bitte später nochmal versuchen.' });

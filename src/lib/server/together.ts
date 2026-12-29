@@ -461,7 +461,7 @@ export async function addWish(familyId: string, by: Member, form: FormData) {
 	const [{ n }] = await db
 		.select({ n: sql<number>`count(*)::int` })
 		.from(wishes)
-		.where(eq(wishes.memberId, memberId));
+		.where(and(eq(wishes.memberId, memberId), isNull(wishes.receivedAt)));
 	if (n >= MAX_WISHES) throw new FormError(`Höchstens ${MAX_WISHES} Wünsche.`);
 	await db.insert(wishes).values({
 		familyId,

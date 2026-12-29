@@ -9,6 +9,7 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
+	import { receivedLabel } from '#lib/birthday.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -20,7 +21,25 @@
 	let chosen = $state<string | null>(page.url.searchParams.get('fuer'));
 	const current = $derived(data.people.find((p) => p.id === (chosen ?? me)) ?? data.people[0]);
 	const own = $derived(current?.id === me);
-	const wishes = $derived(data.wishes.filter((w) => w.memberId === current?.id));
+	const all = $derived(data.wishes.filter((w) => w.memberId === current?.id));
+	const wishes = $derived(all.filter((w) => !w.receivedOn));
+	/** Geschenke-Verlauf: bekommene Wünsche nach Jahr, neuestes zuerst */
+	const history = $derived.by(() => {
+		const got = all
+			.filter((w) => w.receivedOn)
+			.toSorted((a, b) => b.receivedOn!.localeCompare(a.receivedOn!));
+		const years: { year: string; gifts: typeof got }[] = [];
+		for (const w of got) {
+			const year = w.receivedOn!.slice(0, 4);
+			const slot = years.find((y) => y.year === year);
+			if (slot) slot.gifts.push(w);
+			else years.push({ year, gifts: [w] });
+		}
+		return years;
+	});
+	const thanks = $derived(current ? (data.thanks[current.id] ?? []) : []);
+	const greetings = $derived(current ? data.greetings[current.id] : undefined);
+	const dayLabel = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.`;
 	const ideas = $derived(data.ideas.filter((i) => i.forMemberId === current?.id));
 	const nameOf = (id: string | null) => data.people.find((p) => p.id === id)?.displayName ?? '–';
 	/** Rückmeldung erscheint im Abschnitt, in dem getippt wurde */
@@ -137,6 +156,29 @@
 							{/if}
 						</div>
 					</div>
+					{#if own || isParent}
+						<details class="shrink-0" data-testid="wish-received">
+							<summary class="btn-ghost min-h-11 cursor-pointer px-3 text-sm">Bekommen?</summary>
+							<form
+								method="POST"
+								action="?/received"
+								class="mt-2 flex flex-col gap-2"
+								{@attach enhanced(from('wish'))}
+							>
+								<input type="hidden" name="id" value={w.id} />
+								<label class="text-sm">
+									Von wem? (optional)
+									<input
+										class="input"
+										name="from"
+										maxlength="40"
+										placeholder={w.reservedName ?? 'z. B. Oma Hilde'}
+									/>
+								</label>
+								<button class="btn-secondary">Als bekommen markieren</button>
+							</form>
+						</details>
+					{/if}
 					{#if !own && (!w.reserved || w.mine)}
 						<form method="POST" action="?/reserve" {@attach enhanced(from('wish'))}>
 							<input type="hidden" name="id" value={w.id} />
@@ -222,6 +264,123 @@
 			</form>
 		{/if}
 	</section>
+
+	{#if history.length}
+		<section class="card p-0" aria-labelledby="gifts-heading" data-testid="gift-history">
+			<h2 id="gifts-heading" class="px-4 pt-4 text-lg font-bold">
+				🎉 {own ? 'Das hast du bekommen' : `Das hat ${current.displayName} bekommen`}
+			</h2>
+			{#if at === 'gifts'}<div class="px-4 pt-3">{@render feedback()}</div>{/if}
+			{#each history as y (y.year)}
+				<h3 class="px-4 pt-3 text-sm font-bold text-muted">{y.year}</h3>
+				<ul class="divide-y divide-line">
+					{#each y.gifts as g (g.id)}
+						<li class="flex items-center gap-3 px-4 py-2.5" data-testid="gift">
+							<span class="min-w-0 grow">
+								<span class="block font-semibold">{g.title}</span>
+								<span class="text-sm text-success" data-testid="gift-from">
+									{receivedLabel(g.receivedFrom)} · {dayLabel(g.receivedOn!)}
+								</span>
+							</span>
+							{#if own || isParent}
+								<form method="POST" action="?/thanked" {@attach enhanced(from('gifts', false))}>
+									<input type="hidden" name="id" value={g.id} />
+									<button class="btn-ghost min-h-11 px-3 text-sm" aria-pressed={g.thanked}>
+										{g.thanked ? '💌 bedankt' : 'Bedankt?'}
+									</button>
+								</form>
+								<form method="POST" action="?/received" {@attach enhanced(from('gifts', false))}>
+									<input type="hidden" name="id" value={g.id} />
+									<button
+										class="btn-ghost min-w-11 px-0 text-muted"
+										aria-label="{g.title}: doch nicht bekommen"
+										title="Doch nicht bekommen"
+									>
+										↩
+									</button>
+								</form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/each}
+			{#if thanks.length}
+				<div class="border-t border-line p-4" data-testid="thanks-list">
+					<p class="text-sm font-semibold">
+						Noch Danke sagen: {thanks.map((t) => t.from).join(', ')}
+					</p>
+					{#if isParent && !own}
+						<form
+							method="POST"
+							action="?/thanksChore"
+							class="mt-2"
+							{@attach enhanced(from('gifts'))}
+						>
+							<input type="hidden" name="memberId" value={current.id} />
+							<button class="btn-secondary">
+								💌 Danke-Liste als Aufgabe für {current.displayName}
+							</button>
+						</form>
+					{/if}
+				</div>
+			{/if}
+		</section>
+	{/if}
+
+	{#if greetings && current.birthdayIn !== null && current.birthdayIn <= 60}
+		<section class="card p-0" aria-labelledby="greet-heading" data-testid="greetings">
+			<h2 id="greet-heading" class="px-4 pt-4 text-lg font-bold">
+				💬 Glückwünsche für {current.displayName}
+			</h2>
+			<p class="px-4 text-sm text-muted">
+				Erscheinen am Geburtstag am Tablet – vorher sieht {current.displayName} sie nicht.
+			</p>
+			{#if at === 'greet'}<div class="px-4 pt-3">{@render feedback(['text'])}</div>{/if}
+			<ul class="mt-2 divide-y divide-line">
+				{#each greetings as g (g.id)}
+					<li class="flex items-start gap-3 px-4 py-2.5" data-testid="greeting">
+						<span class="min-w-0 grow">
+							<span class="block break-words">„{g.text}“</span>
+							<span class="text-sm text-muted">– {g.fromName}</span>
+						</span>
+						{#if isParent}
+							<form
+								method="POST"
+								action="?/removeGreeting"
+								{@attach enhanced(confirmFirst('greet', 'Diesen Glückwunsch löschen?'))}
+							>
+								<input type="hidden" name="id" value={g.id} />
+								<button
+									class="btn-ghost min-w-11 px-0 text-danger"
+									aria-label="Glückwunsch von {g.fromName} löschen"
+								>
+									<Trash2 class="size-5" aria-hidden="true" />
+								</button>
+							</form>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			<form
+				method="POST"
+				action="?/greet"
+				class="flex flex-col gap-2 border-t border-line p-4"
+				{@attach enhanced(from('greet'))}
+			>
+				<input type="hidden" name="memberId" value={current.id} />
+				<label class="label" for="g-text">Dein Glückwunsch</label>
+				<textarea
+					class="input"
+					id="g-text"
+					name="text"
+					required
+					maxlength="280"
+					rows="2"
+					placeholder="Alles Liebe zum Geburtstag!"></textarea>
+				<div><button class="btn-secondary">Glückwunsch speichern</button></div>
+			</form>
+		</section>
+	{/if}
 
 	{#if !own}
 		<section class="card p-0" aria-labelledby="ideas-heading" data-testid="gift-ideas">

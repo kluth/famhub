@@ -366,7 +366,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 			title: d.title,
 			detail: null,
 			memberIds: [],
-			href: null
+			// Geburtstag heute: zur Geburtstagsseite mit Ständchen und Glückwünschen
+			href: d.days === 0 && d.key.startsWith('member:') ? '/kiosk/geburtstag' : null
 		});
 	}
 

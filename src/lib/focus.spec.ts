@@ -265,6 +265,16 @@ describe('Fokus der Startseite', () => {
 		]);
 		expect(items[0].tone).toBe('happy');
 		expect(focusItems(input('18:00', { special: [special[1]] }))[0].score).toBe(55);
+		expect(items[0].href).toBeNull();
+		const birthday = focusItems(
+			input('10:00', {
+				special: [
+					{ ...special[0], key: 'member:1' },
+					{ ...special[1], key: 'member:2' }
+				]
+			})
+		);
+		expect(birthday.map((i) => i.href)).toEqual(['/kiosk/geburtstag', null]);
 	});
 
 	it('Aufgaben: nachmittags vorn, erledigt nur noch klein', () => {

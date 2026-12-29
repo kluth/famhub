@@ -74,18 +74,21 @@ export const load: PageServerLoad = async (event) => {
 			})),
 		tip: tip ? { id: tip.outing.id, weather: tip.weather } : null,
 		/** Ohne Anmeldung: keine Reservierungen; angemeldet: wie in der App */
-		wishes: wishes.map((w) => {
-			const v = wishForViewer(w, viewer ?? null);
-			return {
-				id: v.id,
-				memberId: v.memberId,
-				title: v.title,
-				note: v.note,
-				favorite: v.favorite,
-				reserved: v.reserved,
-				mine: v.mine
-			};
-		}),
+		// Bekommene Wünsche stehen nicht mehr auf dem Zettel (Verlauf: in der App)
+		wishes: wishes
+			.filter((w) => !w.receivedAt)
+			.map((w) => {
+				const v = wishForViewer(w, viewer ?? null);
+				return {
+					id: v.id,
+					memberId: v.memberId,
+					title: v.title,
+					note: v.note,
+					favorite: v.favorite,
+					reserved: v.reserved,
+					mine: v.mine
+				};
+			}),
 		ideas: giftIdeasFor(ideas, viewer ?? null).map(({ id, forMemberId, title, done }) => ({
 			id,
 			forMemberId,

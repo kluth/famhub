@@ -1154,5 +1154,10 @@ describe('Fest-Planer per Sprache (P11)', () => {
 		expect(intent('Wer kommt zum Geburtstag?')).toEqual({ kind: 'party.query' });
 		expect(intent('Wer hat für die Party zugesagt?')).toEqual({ kind: 'party.query' });
 		expect(intent('Wann hat Ben Geburtstag?').kind).not.toBe('party.query');
+		expect(intent('Sing ein Ständchen')).toEqual({ kind: 'birthday.scene' });
+		expect(intent('Sing das Lied zum Geburtstag')).toEqual({ kind: 'birthday.scene' });
+		expect(intent('Wer hat heute Geburtstag?')).toEqual({ kind: 'birthday.scene' });
+		expect(intent('Zeig die Geburtstagsseite')).toEqual({ kind: 'birthday.scene' });
+		expect(intent('Wann hat Ben Geburtstag?').kind).not.toBe('birthday.scene');
 	});
 });
