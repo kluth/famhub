@@ -77,7 +77,8 @@
 		"src/lib/money.ts",
 		"src/lib/stock.ts",
 		"src/lib/motivation/fairness.ts",
-		"src/lib/motivation/progress.ts"
+		"src/lib/motivation/progress.ts",
+		"src/lib/motivation/kids.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

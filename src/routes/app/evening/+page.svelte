@@ -70,6 +70,27 @@
 	{@render feedback()}
 {/if}
 
+{#if isParent && data.children.length}
+	<form
+		method="POST"
+		action="?/quiet"
+		class="space-y-2 card"
+		aria-labelledby="quiet-heading"
+		{@attach enhanced()}
+	>
+		<h2 id="quiet-heading" class="font-semibold">🌙 Sprachruhe ab der Schlafenszeit</h2>
+		<label class="flex items-start gap-3">
+			<input type="checkbox" name="kidsQuiet" class="mt-1 size-5" checked={data.kidsQuiet} />
+			<span>
+				Nach der Schlafenszeit gibt das Tablet Kindern nur noch eine Gute-Nacht-Geschichte. Alles
+				andere: „Psst – jetzt ist Schlafenszeit.“ Ihr bekommt einmal am Abend Bescheid, wenn noch
+				jemand wach ist.
+			</span>
+		</label>
+		<button class="btn-secondary">Speichern</button>
+	</form>
+{/if}
+
 {#if !data.children.length}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
@@ -228,6 +249,26 @@
 					disabled={!isParent}
 				/>
 				{#if at === child.id}<FieldError {form} name="yellowMinutes" />{/if}
+			</div>
+			<div>
+				<label class="label" for="wait-{child.id}">Sterne fürs Warten bis Grün</label>
+				<input
+					class="input w-32"
+					id="wait-{child.id}"
+					name="waitPoints"
+					type="number"
+					inputmode="numeric"
+					min="0"
+					max="50"
+					value={child.waitPoints}
+					disabled={!isParent}
+					aria-describedby="wait-hint-{child.id}"
+				/>
+				<p class="mt-1 text-xs text-muted" id="wait-hint-{child.id}">
+					Wird die Ampel grün, kann {child.displayName} „Ich hab gewartet!“ antippen – einmal am Morgen,
+					leise gelobt. 0 = aus.
+				</p>
+				{#if at === child.id}<FieldError {form} name="waitPoints" />{/if}
 			</div>
 		</fieldset>
 

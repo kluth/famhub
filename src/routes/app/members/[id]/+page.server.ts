@@ -110,7 +110,15 @@ export const actions: Actions = {
 			const callName = str(form, 'callName', { label: 'Rufname', max: 30, optional: true }) || null;
 			await db
 				.update(members)
-				.set({ displayName, avatar, color, birthday, callName })
+				.set({
+					displayName,
+					avatar,
+					color,
+					birthday,
+					callName,
+					// Vorlese-Modus (P12) nur für Kinder
+					readAloud: target.role === 'child' && form.has('readAloud')
+				})
 				.where(eq(members.id, target.id));
 			publish(family.id, 'members');
 			return { saved: 'Profil gespeichert.' };

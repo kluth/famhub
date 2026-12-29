@@ -16,6 +16,11 @@ import { addDays } from '#lib/chores/schedule.js';
 import { isValidDate } from '#lib/special-days.js';
 import { liveKey } from '#lib/live-topics.js';
 
+import { eq } from 'drizzle-orm';
+import { db } from '#lib/server/db/index.js';
+import { families } from '#lib/server/db/schema.js';
+import { publish } from '#lib/server/events.js';
+
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const load: PageServerLoad = async (event) => {
@@ -28,9 +33,11 @@ export const load: PageServerLoad = async (event) => {
 		exceptionsBetween(family.id, today, addDays(today, 60))
 	]);
 	const fallback = defaultEveningSteps();
+	const kidsQuiet = family.kidsQuiet;
 	const children = people.filter((p) => p.role === 'child');
 	return {
 		today,
+		kidsQuiet,
 		children: children.map((p) => {
 			const plan = plans.find((x) => x.memberId === p.id);
 			return {
@@ -41,6 +48,7 @@ export const load: PageServerLoad = async (event) => {
 				leadMinutes: plan?.leadMinutes ?? 45,
 				yellowMinutes: plan?.yellowMinutes ?? 15,
 				points: plan?.points ?? 10,
+				waitPoints: plan?.waitPoints ?? 0,
 				wakeTimes: plan?.wakeTimes ?? Array(7).fill(''),
 				holidayWake: plan?.holidayWake ?? '',
 				holidayBedtime: plan?.holidayBedtime ?? '',
@@ -72,6 +80,16 @@ export const actions: Actions = {
 		} catch (e) {
 			return formFail(e);
 		}
+	},
+	quiet: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		await db
+			.update(families)
+			.set({ kidsQuiet: form.has('kidsQuiet') })
+			.where(eq(families.id, family.id));
+		publish(family.id, 'members');
+		return { saved: 'Sprachruhe gespeichert.' };
 	},
 	addException: async (event) => {
 		const { family, member } = requireParent(event);

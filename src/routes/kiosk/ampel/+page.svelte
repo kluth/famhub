@@ -26,7 +26,7 @@
 				localDate(now, data.timezone),
 				localTime(now, data.timezone)
 			);
-			return member && s ? [{ member, ...s }] : [];
+			return member && s ? [{ member, ...s, waitPoints: a.waitPoints }] : [];
 		})
 	);
 </script>

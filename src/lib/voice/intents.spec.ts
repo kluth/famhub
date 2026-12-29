@@ -878,3 +878,12 @@ describe('Vorschläge per Sprache (P12)', () => {
 		expect(kind('Mein Vorschlag ist Milch auf die Einkaufsliste').kind).toBe('proposal');
 	});
 });
+
+describe('Medienzeit per Sprache (P12)', () => {
+	const kind = (text: string) => parse(text).intent;
+	it('fragt das Konto ab', () => {
+		expect(kind('Wie viel Medienzeit habe ich noch?')).toEqual({ kind: 'media.query' });
+		expect(kind('Wie lange darf ich noch fernsehen?')).toEqual({ kind: 'media.query' });
+		expect(kind('Wie viele Punkte habe ich?').kind).toBe('points');
+	});
+});

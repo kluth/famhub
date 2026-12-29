@@ -186,6 +186,10 @@ export const families = pgTable('families', {
 	standInBonus: integer('stand_in_bonus').notNull().default(2),
 	/** P12: Am Tablet nur die Punkte der erkannten Person zeigen */
 	pointsPrivate: boolean('points_private').notNull().default(false),
+	/** Kinder-Sprachruhe (P12): ab der Schlafenszeit nur noch eine Geschichte, sonst „Psst“ */
+	kidsQuiet: boolean('kids_quiet').notNull().default(false),
+	/** Medienzeit-Konto (P12): Minuten je Woche, Sanduhr am Tablet – aus, bis Eltern es einschalten */
+	mediaTime: boolean('media_time').notNull().default(false),
 	/** Kinderkrankentage je Kind und Elternteil im Jahr (Richtwert der Krankenkasse) */
 	sickDayLimit: integer('sick_day_limit').notNull().default(15),
 	/** Nachts (Nachtzeit oben) antwortet das Tablet nur auf dem Bildschirm, ohne Ton */
@@ -288,6 +292,12 @@ export const members = pgTable(
 		aloneHome: boolean('alone_home').notNull().default(false),
 		/** „Ab 10“: Punkte und Sterne ausblenden, Abmachungen statt Aufgaben */
 		hidePoints: boolean('hide_points').notNull().default(false),
+		/** Kann noch nicht lesen (P12): das Tablet liest vor, was angetippt wird */
+		readAloud: boolean('read_aloud').notNull().default(false),
+		/** Sparziel (P12): eine Belohnung, auf die das Kind spart (Balken am Tablet) */
+		savingGoalId: uuid('saving_goal_id'),
+		/** Medienzeit je Woche in Minuten (null: kein Konto) */
+		mediaWeekMinutes: integer('media_week_minutes'),
 		/** So nennen die Kinder diese Person (Papa, Oma …) – damit „Sag Papa …“ ankommt */
 		callName: text('call_name'),
 		createdAt: createdAt()
@@ -1093,6 +1103,8 @@ export const rewards = pgTable(
 		toTime: text('to_time'),
 		/** Gesperrt so viele Minuten vor der Schlafenszeit des Kindes */
 		bedLock: integer('bed_lock'),
+		/** Statt etwas Anfassbarem: so viele Minuten Medienzeit (P12) */
+		mediaMinutes: integer('media_minutes'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},
@@ -1137,6 +1149,29 @@ export const pointsLedger = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('points_ledger_member_idx').on(t.familyId, t.memberId)]
+);
+
+/** Medienzeit-Konto (P12): Minuten dazu (Belohnung, Eltern) oder verbraucht (Sanduhr) */
+export const mediaLog = pgTable(
+	'media_log',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** Positiv: dazu, negativ: verbraucht */
+		minutes: integer('minutes').notNull(),
+		kind: text('kind').$type<'use' | 'earn' | 'adjust'>().notNull(),
+		note: text('note'),
+		byMemberId: uuid('by_member_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Laufende Sanduhr: bis wann (die Minuten sind schon abgezogen) */
+		endsAt: tstz('ends_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('media_log_member_idx').on(t.memberId, t.createdAt)]
 );
 
 /** Vorschlags-Postfach (P12): Kinder schlagen vor, Eltern entscheiden mit 👍 */
@@ -2173,6 +2208,8 @@ export const eveningPlans = pgTable('evening_plans', {
 	dstEase: boolean('dst_ease').notNull().default(false),
 	/** Punkte, wenn die ganze Abendroutine abgehakt ist (0: keine) */
 	points: integer('points').notNull().default(10),
+	/** Sterne, wenn das Kind gewartet hat, bis die Ampel grün ist (0: aus) */
+	waitPoints: integer('wait_points').notNull().default(0),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
 

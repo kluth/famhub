@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
+	mediaLog,
 	choreCompletions,
 	families,
 	chores,
@@ -832,7 +833,9 @@ export function parseRewardForm(form: FormData) {
 		icon: REWARD_ICONS.includes(icon) ? icon : '🎁',
 		memberIds,
 		minAge,
-		...parseLimits(form)
+		...parseLimits(form),
+		// Medienzeit (P12): die Belohnung schreibt Minuten aufs Konto
+		mediaMinutes: optionalCount(form, 'mediaMinutes', 600, 'Medienzeit')
 	};
 }
 
@@ -897,7 +900,8 @@ export async function listRewards(familyId: string) {
 			perWeek: rewards.perWeek,
 			fromTime: rewards.fromTime,
 			toTime: rewards.toTime,
-			bedLock: rewards.bedLock
+			bedLock: rewards.bedLock,
+			mediaMinutes: rewards.mediaMinutes
 		})
 		.from(rewards)
 		.where(and(eq(rewards.familyId, familyId), isNull(rewards.archivedAt)))
@@ -985,6 +989,16 @@ export async function redeemReward(familyId: string, rewardId: string, member: A
 			reason: `${reward.icon} ${reward.title}`,
 			byMemberId: member.id
 		});
+		if (reward.mediaMinutes) {
+			await tx.insert(mediaLog).values({
+				familyId,
+				memberId: member.id,
+				minutes: reward.mediaMinutes,
+				kind: 'earn',
+				note: `${reward.icon} ${reward.title}`,
+				byMemberId: member.id
+			});
+		}
 		return created.id;
 	});
 	if (!redemptionId) throw new FormError('Dafür reichen die Punkte noch nicht.');

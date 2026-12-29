@@ -1,6 +1,8 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { kidsQuietCheck, mediaAccounts } from '../little-ones.js';
+import { QUIET_REPLY, minutesWords } from '#lib/motivation/kids.js';
 import { createProposal, guessKind } from '../proposals.js';
 import { PROPOSAL_TITLE_MAX } from '#lib/motivation/progress.js';
 import { arrivedHome, setHardDay } from '../child-self.js';
@@ -386,6 +388,9 @@ const ACTOR_INTENTS = new Set<VoiceIntent['kind']>([
 	'staple.count'
 ]);
 /** Danach ergibt Nachfragen keinen Sinn */
+/** Gehen auch in der Sprachruhe: Abbrechen, Rückgängig, Wiederholen */
+const QUIET_PASS = new Set<VoiceIntent['kind']>(['cancel', 'undo', 'repeat', 'unknown']);
+
 const FINAL = new Set<VoiceIntent['kind']>([
 	'cancel',
 	'thanks',
@@ -557,6 +562,22 @@ async function runIntent(
 	const company = ctx.viewer.kind === 'kiosk' && ctx.viewer.strangers;
 	if (company && COMPANY_QUIET.has(intent.kind)) {
 		return reply('Gerade ist Besuch da – das sage ich lieber später oder in der App.');
+	}
+
+	// Kinder-Sprachruhe (P12): ab der Schlafenszeit eine Geschichte, sonst „Psst“
+	if (!QUIET_PASS.has(intent.kind)) {
+		const quiet = await kidsQuietCheck(
+			family,
+			speaker ?? ctx.activeMember ?? null,
+			intent.kind === 'story' ? 'story' : 'other'
+		);
+		if (!quiet.allowed) {
+			return reply(
+				quiet.reason === 'storyDone'
+					? 'Eine Geschichte gab es heute schon. Jetzt wird geschlafen – gute Nacht!'
+					: QUIET_REPLY
+			);
+		}
 	}
 
 	switch (intent.kind) {
@@ -1284,6 +1305,33 @@ async function runIntent(
 		case 'staple.level':
 		case 'staple.count':
 			return stockReply(ctx, intent, speaker ?? ctx.activeMember ?? null, reply);
+		case 'media.query': {
+			const who = speaker ?? ctx.activeMember ?? null;
+			if (!family.mediaTime) return reply('Ein Medienzeit-Konto habt ihr nicht eingeschaltet.');
+			if (!who) return askSpeaker();
+			const accounts = await mediaAccounts(family);
+			const mine = accounts.find((a) => a.memberId === who.id);
+			if (!mine) {
+				return reply(
+					who.role === 'parent'
+						? listJoin(
+								accounts.map(
+									(a) =>
+										`${ctx.members.find((m) => m.id === a.memberId)?.displayName ?? ''} hat noch ${minutesWords(a.balance)}`
+								)
+							) + '.'
+						: 'Für dich gibt es kein Medienzeit-Konto.'
+				);
+			}
+			if (mine.running) {
+				const left = Math.max(
+					0,
+					Math.ceil((Date.parse(mine.running.endsAt) - Date.now()) / 60_000)
+				);
+				return reply(`Die Sanduhr läuft noch ${minutesWords(left)}.`);
+			}
+			return reply(`Diese Woche hast du noch ${minutesWords(mine.balance)} Medienzeit.`);
+		}
 		case 'proposal': {
 			const who = speaker ?? ctx.activeMember ?? null;
 			if (!who) {

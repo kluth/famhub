@@ -9,6 +9,7 @@
 	import KioskEmpty from '#lib/components/KioskEmpty.svelte';
 	import ScrollMore from '#lib/components/ScrollMore.svelte';
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
+	import { mediaSteps, minutesText } from '#lib/motivation/kids.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -17,6 +18,9 @@
 	type Reward = (typeof data.rewards)[number];
 
 	let confirmId = $state<string | null>(null);
+	/** Noch nicht genug Punkte: als Sparziel merken? */
+	let goalOffer = $state<string | null>(null);
+	let now = $state(Date.now());
 	let celebration = $state<{ icon: string; text: string } | null>(null);
 
 	const me = $derived(ctx.activeMember);
@@ -26,8 +30,25 @@
 	const memberById = $derived(new Map(data.members.map((m) => [m.id, m])));
 
 	$effect(() => {
-		if (!me) confirmId = null;
+		if (!me) {
+			confirmId = null;
+			goalOffer = null;
+		}
 	});
+
+	$effect(() => {
+		const tick = setInterval(() => (now = Date.now()), 1000);
+		return () => clearInterval(tick);
+	});
+
+	const myGoal = $derived(me ? (data.goals.find((g) => g.memberId === me.id) ?? null) : null);
+	const offerReward = $derived(data.rewards.find((r) => r.id === goalOffer) ?? null);
+	const myMedia = $derived(me ? (data.media.find((a) => a.memberId === me.id) ?? null) : null);
+	const runLeft = $derived(
+		myMedia?.running ? Math.max(0, Date.parse(myMedia.running.endsAt) - now) : 0
+	);
+	const clock = (ms: number) =>
+		`${Math.floor(ms / 60_000)}:${String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')}`;
 
 	function choose(reward: Reward) {
 		ctx.withMember(
@@ -36,7 +57,9 @@
 				if (reward.privilege) {
 					ctx.notify(`„${reward.title}“ ist ein Privileg – das darfst du einfach. 🎉`);
 				} else if (points < reward.cost) {
-					ctx.notify(`Noch ${reward.cost - points} Punkte bis „${reward.title}“ – weiter so! 💪`);
+					if (ctx.activeMember?.role === 'child') goalOffer = reward.id;
+					else
+						ctx.notify(`Noch ${reward.cost - points} Punkte bis „${reward.title}“ – weiter so! 💪`);
 				} else confirmId = reward.id;
 			},
 			'Wer möchte etwas einlösen? Tippe unten auf dein Bild 👇',
@@ -92,7 +115,9 @@
 						onclick={() => choose(reward)}
 						aria-label="{reward.title}, {reward.privilege
 							? 'Privileg'
-							: `${reward.cost} Punkte`}{me && !reward.privilege && myPoints >= reward.cost
+							: me && myPoints < reward.cost
+								? `${reward.cost} – noch ${reward.cost - myPoints} Punkte`
+								: `${reward.cost} Punkte`}{me && !reward.privilege && myPoints >= reward.cost
 							? ', kannst du einlösen'
 							: ''}"
 						data-testid="kiosk-reward"
@@ -146,6 +171,82 @@
 	</section>
 
 	<aside class="flex min-h-0 flex-col gap-4">
+		{#if myGoal}
+			<section
+				class="rounded-card border border-star/60 bg-warn-soft p-4"
+				aria-label="Sparziel"
+				data-testid="saving-goal"
+			>
+				<h3 class="mb-2 eyebrow">Mein Sparziel</h3>
+				<p class="flex items-center gap-2 text-xl font-semibold">
+					<span class="text-3xl" aria-hidden="true">{myGoal.icon}</span>
+					<span class="min-w-0 break-words hyphens-auto">{myGoal.title}</span>
+				</p>
+				<span
+					class="mt-2 block h-4 w-full overflow-hidden rounded-full bg-overlay"
+					role="progressbar"
+					aria-label="Sparziel {myGoal.title}"
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={myGoal.percent}
+				>
+					<span class="block h-full rounded-full bg-star" style="width: {myGoal.percent}%"></span>
+				</span>
+				<p class="mt-1 text-lg tabular-nums">
+					{myGoal.reached ? 'Geschafft – du kannst einlösen! 🎉' : `noch ${myGoal.left} ⭐`}
+				</p>
+			</section>
+		{/if}
+		{#if myMedia}
+			<section
+				class="rounded-card border border-line bg-surface p-4"
+				aria-label="Medienzeit"
+				data-testid="media-account"
+			>
+				<h3 class="mb-2 eyebrow">Medienzeit</h3>
+				{#if myMedia.running && runLeft > 0}
+					<p class="text-4xl font-bold tabular-nums" data-testid="media-running">
+						⏳ {clock(runLeft)}
+					</p>
+					<form
+						method="POST"
+						action="?/mediaStop"
+						class="mt-2"
+						{@attach enhanced(
+							kioskSubmit(ctx, () =>
+								ctx.notify('Sanduhr angehalten – der Rest bleibt auf dem Konto.')
+							)
+						)}
+					>
+						<button class="btn-secondary min-h-14 w-full text-xl">Anhalten</button>
+					</form>
+				{:else}
+					<p class="text-2xl font-bold tabular-nums" data-testid="media-balance">
+						noch {minutesText(myMedia.balance)}
+					</p>
+					{#if mediaSteps(myMedia.balance).length}
+						<div class="mt-2 grid grid-cols-3 gap-2">
+							{#each mediaSteps(myMedia.balance).slice(0, 6) as minutes (minutes)}
+								<form
+									method="POST"
+									action="?/mediaStart"
+									{@attach enhanced(
+										kioskSubmit(ctx, () => ctx.notify(`⏳ ${minutes} Minuten – viel Spaß!`))
+									)}
+								>
+									<input type="hidden" name="minutes" value={minutes} />
+									<button class="btn-secondary min-h-14 w-full text-lg tabular-nums">
+										{minutes}′
+									</button>
+								</form>
+							{/each}
+						</div>
+					{:else}
+						<p class="text-lg text-muted">Diese Woche ist nichts mehr übrig.</p>
+					{/if}
+				{/if}
+			</section>
+		{/if}
 		{#if data.jar}
 			<section
 				class="rounded-card border p-4 {data.jar.full
@@ -175,29 +276,30 @@
 			</ul>
 		</section>
 		<section
-			class="min-h-0 grow overflow-y-auto rounded-card border border-line bg-surface p-5"
+			class="flex min-h-0 grow flex-col overflow-hidden rounded-card border border-line bg-surface p-5"
 			aria-label="Eingelöst"
 		>
 			<h3 class="mb-3 eyebrow">Eingelöst, noch offen</h3>
 			{#if data.wishes.length === 0}
 				<p class="text-lg text-muted">Nichts offen.</p>
 			{:else}
-				<ul class="space-y-2">
+				<!-- Wird es eng (Sparziel, Medienzeit), blättert „+N“ weiter: kein Bereich ohne Knopf -->
+				<ScrollMore class="flex flex-col gap-2" size="sm" label="weitere">
 					{#each data.wishes as wish (wish.id)}
 						{@render wishRow(wish, memberOf(wish.memberId))}
 					{/each}
-				</ul>
+				</ScrollMore>
 			{/if}
 		</section>
 	</aside>
 </div>
 
 {#snippet wishRow(wish: (typeof data.wishes)[number], m: ReturnType<typeof memberOf>)}
-	<li class="flex items-center gap-2">
+	<div class="flex items-center gap-2">
 		{#if m}<Avatar member={m} size="sm" />{/if}
 		<span class="text-2xl" aria-hidden="true">{wish.icon}</span>
 		<span class="min-w-0 text-lg break-words hyphens-auto">{wish.title}</span>
-	</li>
+	</div>
 {/snippet}
 
 {#if confirmReward && me}
@@ -233,6 +335,42 @@
 					Abbrechen
 				</button>
 				<button class="btn-primary min-h-14 px-7 text-xl">Einlösen</button>
+			</div>
+		</form>
+	</div>
+{/if}
+
+{#if offerReward && me}
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Sparziel">
+		<form
+			method="POST"
+			action="?/savingGoal"
+			class="w-[34rem] space-y-6 panel p-8 text-center"
+			data-testid="goal-offer"
+			{@attach enhanced(
+				kioskSubmit(ctx, () => {
+					goalOffer = null;
+					ctx.notify('🎯 Gemerkt! Dein Sparziel steht jetzt rechts.');
+				})
+			)}
+		>
+			<input type="hidden" name="rewardId" value={offerReward.id} />
+			<p class="text-7xl" aria-hidden="true">{offerReward.icon}</p>
+			<p class="text-2xl font-semibold">
+				Noch {offerReward.cost - myPoints} Sterne bis „{offerReward.title}“.
+			</p>
+			<p class="text-lg text-muted">
+				Willst du darauf sparen? Dann siehst du immer, wie weit du bist.
+			</p>
+			<div class="flex justify-center gap-3">
+				<button
+					type="button"
+					class="btn-ghost min-h-14 px-6 text-xl"
+					onclick={() => (goalOffer = null)}
+				>
+					Nein, danke
+				</button>
+				<button class="btn-primary min-h-14 px-7 text-xl">🎯 Darauf spare ich</button>
 			</div>
 		</form>
 	</div>

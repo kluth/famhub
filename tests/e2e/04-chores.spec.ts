@@ -153,10 +153,14 @@ test('Belohnungen: zu wenig Punkte, Bonus, Einlösen, Erfüllen', async () => {
 	await expect(tablet.getByTestId('my-points')).toHaveText('2');
 	// Einlösen fragt jedes Mal, wer es ist
 	const ask = tablet.getByText('Wer möchte etwas einlösen?');
-	await tablet.getByRole('button', { name: 'Kino, 100 Punkte' }).click();
+	await tablet.getByRole('button', { name: /^Kino, 100/ }).click();
 	await expect(ask).toBeVisible();
 	await tablet.getByTestId('member-Lina').click();
-	await expect(tablet.getByText('Noch 98 Punkte bis „Kino“ – weiter so!')).toBeVisible();
+	// Zu teuer: Kinder bekommen das Sparziel angeboten (P12)
+	const offer = tablet.getByTestId('goal-offer');
+	await expect(offer).toContainText('Kino');
+	await offer.getByRole('button', { name: 'Nein, danke' }).click();
+	await expect(offer).toHaveCount(0);
 	await tablet.screenshot({ path: 'test-results/kiosk-belohnungen.png' });
 
 	// Bonus aus der App

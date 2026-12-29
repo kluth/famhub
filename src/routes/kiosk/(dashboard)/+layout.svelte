@@ -44,6 +44,7 @@
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
 	import TimerDisc from '#lib/components/TimerDisc.svelte';
 	import QuickFab from '#lib/components/QuickFab.svelte';
+	import { labelOf, speakLocal } from '#lib/read-aloud.js';
 	import { quickItems, type QuickKey } from '#lib/quick.js';
 	import { VOICE_PHRASES } from '#lib/voice/phrases.js';
 	import {
@@ -112,7 +113,7 @@
 				localDate(now, data.family.timezone),
 				localTime(now, data.family.timezone)
 			);
-			return member && s ? [{ member, ...s }] : [];
+			return member && s ? [{ member, ...s, waitPoints: a.waitPoints }] : [];
 		})
 	);
 
@@ -214,6 +215,32 @@
 	const activeMember = $derived(
 		(data.members.find((m) => m.id === data.activeMemberId) as KioskMember | undefined) ?? null
 	);
+	/**
+	 * Vorlese-Modus (P12): Wer noch nicht lesen kann, hört, was er antippt – die Aktion läuft
+	 * trotzdem. Dazu „Was kommt jetzt?“ unten in der Leiste.
+	 */
+	const readAloud = $derived(
+		!!activeMember &&
+			!!(data.members.find((m) => m.id === activeMember.id) as { readAloud?: boolean } | undefined)
+				?.readAloud
+	);
+	$effect(() => {
+		if (!readAloud) return;
+		const onTap = (e: PointerEvent) => {
+			const text = labelOf(e.target);
+			if (text) speakLocal(text);
+		};
+		document.addEventListener('pointerdown', onTap, true);
+		return () => document.removeEventListener('pointerdown', onTap, true);
+	});
+	async function whatNext() {
+		const res = await fetch('/kiosk/vorlesen');
+		const { say } = (await res.json()) as { say: string };
+		notify(say);
+		// Nach dem Antippen-Vorlesen („Was kommt jetzt?“) die eigentliche Antwort sagen
+		setTimeout(() => speakLocal(say), 900);
+	}
+
 	/** Morgenansicht offen: kein Bildschirmschoner, nicht abdunkeln */
 	const morningShown = $derived.by(() => {
 		const morning = (page.data as { morning?: MorningView }).morning;
@@ -1192,6 +1219,17 @@
 				>
 					<SprayCan class="size-7" aria-hidden="true" />
 				</button>
+				{#if readAloud}
+					<button
+						type="button"
+						class="flex min-h-16 shrink-0 items-center gap-2 rounded-full bg-accent px-5 text-xl font-bold text-on-accent active:scale-95"
+						data-say="Was kommt jetzt?"
+						data-testid="what-next"
+						onclick={whatNext}
+					>
+						<span aria-hidden="true">🔊</span> Was kommt jetzt?
+					</button>
+				{/if}
 				<QuickFab items={quick} onopen={(key) => key === 'timer' && (timerHidden = false)} />
 			</footer>
 		</div>

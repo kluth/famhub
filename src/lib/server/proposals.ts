@@ -232,7 +232,8 @@ async function carryOut(
 				perWeek: null,
 				fromTime: null,
 				toTime: null,
-				bedLock: null
+				bedLock: null,
+				mediaMinutes: null
 			});
 			return `Ja! Für „${p.title}“ kannst du jetzt ${points ?? 50} Sterne sammeln.`;
 		case 'poll': {

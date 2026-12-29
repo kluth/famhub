@@ -774,6 +774,13 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 	if (points !== undefined && (!Number.isInteger(points) || points < 0 || points > 100)) {
 		throw new FormError('Punkte zwischen 0 und 100.', 'points');
 	}
+	const waitPoints = form.has('waitPoints') ? Number(raw(form, 'waitPoints') || 0) : undefined;
+	if (
+		waitPoints !== undefined &&
+		(!Number.isInteger(waitPoints) || waitPoints < 0 || waitPoints > 50)
+	) {
+		throw new FormError('Sterne fürs Warten zwischen 0 und 50.', 'waitPoints');
+	}
 	const wakeTimes = Array.from({ length: 7 }, (_, i) => raw(form, `wake${i}`));
 	if (wakeTimes.some((t) => t && !TIME.test(t))) throw new FormError('Bitte Uhrzeiten HH:MM.');
 	// Ferienprofil (P8): ohne Felder bleibt alles, wie es ist
@@ -829,6 +836,7 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 			wakeTimes,
 			yellowMinutes: yellow,
 			points,
+			...(waitPoints === undefined ? {} : { waitPoints }),
 			...holiday
 		})
 		.onConflictDoUpdate({
@@ -839,6 +847,7 @@ export async function saveEveningPlan(familyId: string, form: FormData) {
 				wakeTimes,
 				yellowMinutes: yellow,
 				...(points === undefined ? {} : { points }),
+				...(waitPoints === undefined ? {} : { waitPoints }),
 				...holiday,
 				updatedAt: new Date()
 			}
@@ -1028,7 +1037,9 @@ export async function togetherFlags(family: Pick<Family, 'id' | 'timezone' | 'st
 			.map((p) => ({
 				memberId: p.memberId,
 				wakeTimes: profiles.find((t) => t.memberId === p.memberId)?.wakeTimes ?? p.wakeTimes,
-				yellowMinutes: p.yellowMinutes
+				yellowMinutes: p.yellowMinutes,
+				/** Sterne fürs Warten bis Grün (P12), 0: aus */
+				waitPoints: p.waitPoints
 			}))
 	};
 }

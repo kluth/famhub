@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Für die Kleinen: Vorlesen, Sparziel, Sprachruhe und Medienzeit',
+		text: 'Für Kinder, die noch nicht lesen, sagt das Tablet laut, was sie antippen, und auf „🔊 Was kommt jetzt?“ die nächste Aufgabe. Ist eine Belohnung zu teuer, wird sie zum Sparziel mit Balken. Wer an der Ampel bis Grün wartet, bekommt Sterne. Ein volles Familien-Glas tragt ihr gleich als Ausflug ein. Ab der Schlafenszeit gibt es für Kinder nur noch eine Geschichte, und das Medienzeit-Konto mit Sanduhr könnt ihr bei Belohnungen einschalten.',
+		href: '/app/chores/rewards#medienzeit'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Kinder reden mit: Vorschläge, Abzeichen, Joker',
 		text: 'Kinder schlagen Aufgaben, Belohnungen oder Abstimmungen vor – in der App oder am Tablet mit „Ich schlage vor …“. Ihr sagt mit 👍 ja, und FamHub legt es an. Dazu Abzeichen für Sterne und Serien, ein Joker für verpasste Tage und ein Hinweis, wenn die Motivation sinkt.',
 		href: '/app/chores#vorschlaege'

@@ -16,6 +16,7 @@
 		limitText,
 		type RewardLimits
 	} from '#lib/motivation/fairness.js';
+	import { mediaSteps, minutesText } from '#lib/motivation/kids.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -37,13 +38,16 @@
 		return memberById.get(id) ?? null;
 	}
 
-	const NO_LIMITS: RewardLimits = {
+	const NO_LIMITS: RewardLimits & { mediaMinutes: number | null } = {
 		perDay: null,
 		perWeek: null,
 		fromTime: null,
 		toTime: null,
-		bedLock: null
+		bedLock: null,
+		mediaMinutes: null
 	};
+	const goalOf = (id: string) => data.goals.find((g) => g.memberId === id) ?? null;
+	const myGoal = $derived(data.member ? goalOf(data.member.id) : null);
 	const FACTORS = [50, 75, 100, 125, 150, 200, 300].filter(
 		(f) => f >= MIN_FACTOR && f <= MAX_FACTOR
 	);
@@ -71,6 +75,39 @@
 	</p>
 	{#if data.jar}
 		<FamilyJar jar={data.jar} />
+		{#if isParent && data.jar.full}
+			<div
+				class="space-y-3 rounded-control border border-accent bg-accent-soft p-3"
+				data-testid="jar-next"
+			>
+				<h3 class="font-bold">Voll! Und jetzt?</h3>
+				<form
+					method="POST"
+					action="?/jarOuting"
+					class="flex flex-wrap items-end gap-2"
+					{@attach enhanced()}
+				>
+					<label class="block">
+						<span class="label">Wann lösen wir es ein? (optional)</span>
+						<input class="input" type="date" name="startOn" />
+					</label>
+					<button class="btn-primary">📅 Als Ausflug eintragen</button>
+				</form>
+				<form method="POST" action="?/jarPoll" class="space-y-2" {@attach enhanced()}>
+					<label class="block">
+						<span class="label">
+							Abstimmen: Wofür sammeln wir als Nächstes? (eine Idee je Zeile)
+						</span>
+						<textarea
+							class="input"
+							name="options"
+							rows="3"
+							placeholder="z. B. Kino, Pizza-Abend, Schwimmbad – je eine Zeile"></textarea>
+					</label>
+					<button class="btn-secondary">🗳️ Abstimmung starten</button>
+				</form>
+			</div>
+		{/if}
 		{#if isParent}
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="text-sm text-muted">Bonus für Teamarbeit:</span>
@@ -206,6 +243,41 @@
 	</li>
 {/snippet}
 
+{#if data.goals.length}
+	<section class="space-y-3 card" aria-labelledby="goals-heading">
+		<h2 id="goals-heading" class="text-lg font-bold">🎯 Sparziele</h2>
+		<ul class="space-y-3">
+			{#each data.goals as g (g.memberId)}
+				<li data-testid="saving-goal-{name(g.memberId)}">
+					<p class="flex flex-wrap items-center gap-2">
+						<span class="text-2xl" aria-hidden="true">{g.icon}</span>
+						<span class="font-semibold">{g.title}</span>
+						{#if isParent}<span class="text-sm text-muted">· {name(g.memberId)}</span>{/if}
+						<span class="ml-auto text-sm tabular-nums">
+							{g.reached ? 'geschafft 🎉' : `noch ${g.left} ⭐`}
+						</span>
+					</p>
+					<span
+						class="mt-1 block h-3 w-full overflow-hidden rounded-full bg-overlay"
+						role="progressbar"
+						aria-label="Sparziel {g.title}"
+						aria-valuemin={0}
+						aria-valuemax={100}
+						aria-valuenow={g.percent}
+					>
+						<span class="block h-full rounded-full bg-star" style="width: {g.percent}%"></span>
+					</span>
+					<form method="POST" action="?/savingGoal" class="mt-1" {@attach enhanced()}>
+						<input type="hidden" name="memberId" value={g.memberId} />
+						<input type="hidden" name="rewardId" value="" />
+						<button class="btn-ghost min-h-9 px-2 text-sm">Sparziel entfernen</button>
+					</form>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
 <section class="space-y-3 card">
 	<h2 class="text-lg font-bold">Belohnungen</h2>
 	{#if data.rewards.length === 0}
@@ -268,6 +340,12 @@
 							</form>
 						{/if}
 					</details>
+					{#if !isParent && data.member?.role === 'child' && !isPrivilege(reward) && myGoal?.rewardId !== reward.id}
+						<form method="POST" action="?/savingGoal" class="mt-1" {@attach enhanced()}>
+							<input type="hidden" name="rewardId" value={reward.id} />
+							<button class="btn-ghost min-h-9 px-2 text-sm">🎯 Darauf spare ich</button>
+						</form>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -295,7 +373,7 @@
 	icon: string,
 	only: string[],
 	minAge: number | null,
-	limits: RewardLimits
+	limits: RewardLimits & { mediaMinutes?: number | null }
 )}
 	<div class="grid grid-cols-3 gap-3">
 		<label class="col-span-2 block">
@@ -315,6 +393,20 @@
 		</label>
 	</div>
 	<p class="text-sm text-muted">0 Punkte = Privileg: Das darf man einfach, ohne einzulösen.</p>
+	{#if data.mediaTime}
+		<label class="block w-56">
+			<span class="label">Gibt Medienzeit (Minuten)</span>
+			<input
+				class="input"
+				type="number"
+				name="mediaMinutes"
+				min="1"
+				max="600"
+				value={limits.mediaMinutes ?? ''}
+				placeholder="z. B. 30"
+			/>
+		</label>
+	{/if}
 	{#if kids.length}
 		<fieldset class="flex flex-wrap items-center gap-3">
 			<legend class="label">Nur für (leer: alle)</legend>
@@ -392,6 +484,115 @@
 		{/each}
 	</div>
 {/snippet}
+
+{#if data.media.length || isParent}
+	<section class="space-y-3 card" id="medienzeit" aria-labelledby="media-heading">
+		<h2 id="media-heading" class="text-lg font-bold">⏳ Medienzeit-Konto</h2>
+		{#if isParent}
+			<p class="text-sm text-muted">
+				Freiwillig: Jedes Kind hat Minuten je Woche, die Sanduhr am Tablet zieht sie ab. Belohnungen
+				können Minuten dazugeben. Ausgeschaltet merkt niemand etwas davon.
+			</p>
+			<form method="POST" action="?/media" class="space-y-3" {@attach enhanced()}>
+				<label class="flex items-center gap-3">
+					<input type="checkbox" name="mediaTime" class="size-5" checked={data.mediaTime} />
+					<span class="font-semibold">Medienzeit-Konto einschalten</span>
+				</label>
+				{#if data.mediaTime && data.mediaWeeks}
+					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+						{#each kids as k (k.id)}
+							<label class="block">
+								<span class="label">{k.displayName}: Minuten je Woche</span>
+								<input
+									class="input"
+									type="number"
+									name="week:{k.id}"
+									min="0"
+									max="1200"
+									value={data.mediaWeeks[k.id] ?? ''}
+									placeholder="leer: kein Konto"
+								/>
+							</label>
+						{/each}
+					</div>
+				{/if}
+				<button class="btn-secondary">Speichern</button>
+			</form>
+		{/if}
+		{#if data.media.length}
+			<ul class="divide-y divide-line">
+				{#each data.media as a (a.memberId)}
+					<li class="space-y-2 py-2" data-testid="media-{name(a.memberId)}">
+						<p class="flex flex-wrap items-center gap-2">
+							{#if memberOf(a.memberId)}<Avatar member={memberOf(a.memberId)!} size="sm" />{/if}
+							<span class="font-semibold">{name(a.memberId)}</span>
+							<span class="ml-auto tabular-nums" data-testid="media-balance">
+								noch {minutesText(a.balance)} von {minutesText(a.week)}
+							</span>
+						</p>
+						{#if a.running}
+							<form
+								method="POST"
+								action="?/mediaStop"
+								class="flex items-center gap-2"
+								{@attach enhanced()}
+							>
+								<input type="hidden" name="memberId" value={a.memberId} />
+								<span>
+									⏳ Läuft bis {new Date(a.running.endsAt).toLocaleTimeString('de-DE', {
+										hour: '2-digit',
+										minute: '2-digit'
+									})}
+								</span>
+								<button class="btn-secondary min-h-9 px-3">Anhalten</button>
+							</form>
+						{:else if mediaSteps(a.balance).length}
+							<div class="flex flex-wrap gap-2">
+								{#each mediaSteps(a.balance) as minutes (minutes)}
+									<form method="POST" action="?/mediaStart" {@attach enhanced()}>
+										<input type="hidden" name="memberId" value={a.memberId} />
+										<input type="hidden" name="minutes" value={minutes} />
+										<button class="btn-secondary min-h-9 px-3 tabular-nums">
+											⏳ {minutes} Min.
+										</button>
+									</form>
+								{/each}
+							</div>
+						{/if}
+						{#if isParent}
+							<form
+								method="POST"
+								action="?/mediaAdjust"
+								class="flex flex-wrap items-end gap-2"
+								{@attach enhanced()}
+							>
+								<input type="hidden" name="memberId" value={a.memberId} />
+								<label class="block w-28">
+									<span class="label">Minuten ±</span>
+									<input class="input" type="number" name="minutes" min="-600" max="600" required />
+								</label>
+								<label class="block grow">
+									<span class="label">Warum? (optional)</span>
+									<input class="input" name="note" maxlength="80" />
+								</label>
+								<button class="btn-ghost">Buchen</button>
+							</form>
+						{/if}
+						{#if a.recent.length}
+							<ul class="text-sm text-muted">
+								{#each a.recent as r, i (i)}
+									<li>
+										{r.minutes > 0 ? '+' : ''}{r.minutes} Min. · {r.note ?? ''}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+{/if}
 
 {#if isParent && data.fairness}
 	<section class="space-y-3 card" aria-labelledby="fair-heading">

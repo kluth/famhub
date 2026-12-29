@@ -192,7 +192,7 @@ Die KI bekommt lesenden Zugriff auf alle Bereiche (Kalender, Bringen/Abholen, Ab
 
 ### P12 · Kinder: Motivation, Fairness, Mitbestimmung ★★★
 
-_Stand:_ Nachweis-Stufen, Teilpunkte, Belohnungs-Grenzen, Gutscheine in der Übergabe und Fairness (Faktor, Wochenziel, private Punkte) sind umgesetzt (SPEC 83). Vorschlags-Postfach, Zwischen-Abzeichen, Serien-Joker und Motivationstrend umgesetzt (SPEC 84).
+_Stand:_ Nachweis-Stufen, Teilpunkte, Belohnungs-Grenzen, Gutscheine in der Übergabe und Fairness (Faktor, Wochenziel, private Punkte) sind umgesetzt (SPEC 83). Vorschlags-Postfach, Zwischen-Abzeichen, Serien-Joker und Motivationstrend umgesetzt (SPEC 84). Vorlese-Modus, Sparziel, Ampel-Lob, Glas-Folgeaktion, Kinder-Sprachruhe und Medienzeit-Konto umgesetzt (SPEC 85); das Medienzeit-Konto ist bewusst freiwillig und ab Werk aus – manche Familien wollen Bildschirmzeit nicht zählen.
 
 - **Nachweis-Stufen** je Aufgabe (keine / Foto vorher-nachher / Eltern-Daumen), Stichproben, Teilpunkte mit Begründung (W4-03).
 - **Belohnungs-Grenzen** je Tag/Woche, Zeitfenster, Sperrzeiten vor dem Schlafen, Gutscheine im Babysitter-Modus sichtbar (W4-05, W2-27).

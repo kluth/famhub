@@ -30,6 +30,18 @@ import { liveKey } from '#lib/live-topics.js';
 import { rewardsFor } from '#lib/reward-rules.js';
 import { todayFor } from '#lib/server/today.js';
 
+import {
+	adjustMedia,
+	jarNextPoll,
+	jarToOuting,
+	mediaAccounts,
+	saveMediaSettings,
+	savingGoals,
+	setSavingGoal,
+	startMedia,
+	stopMedia
+} from '#lib/server/little-ones.js';
+
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
 	event.depends(liveKey('chores'), liveKey('members'));
@@ -44,6 +56,8 @@ export const load: PageServerLoad = async (event) => {
 			pastJars(family.id)
 		]
 	);
+	const [goals, media] = await Promise.all([savingGoals(family.id), mediaAccounts(family)]);
+	const own = (id: string) => member.role === 'parent' || id === member.id;
 	return {
 		members: familyMembers.map(publicMember),
 		// Kinder sehen nur, was für sie gilt (P18)
@@ -59,6 +73,17 @@ export const load: PageServerLoad = async (event) => {
 					)
 				: null,
 		pointsPrivate: family.pointsPrivate,
+		/** Sparziele (P12): Kinder sehen das eigene, Eltern alle */
+		goals: goals.filter((g) => own(g.memberId)),
+		/** Medienzeit-Konto (P12): aus, bis Eltern es einschalten */
+		mediaTime: family.mediaTime,
+		media: media.filter((a) => own(a.memberId)),
+		mediaWeeks:
+			member.role === 'parent'
+				? Object.fromEntries(
+						familyMembers.filter((m) => m.role === 'child').map((m) => [m.id, m.mediaWeekMinutes])
+					)
+				: null,
 		jar,
 		jars: jars.map((j) => ({
 			...j,
@@ -88,6 +113,53 @@ export const actions: Actions = {
 	updateJar: parentAction(({ family }, form) => updateJar(family.id, parseJarForm(form))),
 	jarBonus: parentAction(({ family }, form) => addBonus(family.id, Number(raw(form, 'delta')))),
 	closeJar: parentAction(({ family }) => closeJar(family.id)),
+	jarOuting: parentAction(({ family, member }, form) => jarToOuting(family, member, form)),
+	jarPoll: parentAction(({ family, member }, form) => jarNextPoll(family, member, form)),
+	media: parentAction(({ family }, form) => saveMediaSettings(family.id, form)),
+	mediaAdjust: parentAction(({ family, member }, form) =>
+		adjustMedia(family.id, member, raw(form, 'memberId'), form)
+	),
+	/** Sparziel: Kinder für sich, Eltern für ein Kind */
+	savingGoal: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await setSavingGoal(
+				family,
+				member,
+				raw(form, 'memberId') || member.id,
+				raw(form, 'rewardId')
+			);
+			return { ok: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	mediaStart: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await startMedia(
+				family.id,
+				member,
+				raw(form, 'memberId') || member.id,
+				Number(raw(form, 'minutes'))
+			);
+			return { ok: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	mediaStop: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await stopMedia(family.id, member, raw(form, 'memberId') || member.id);
+			return { ok: true };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
 	createReward: parentAction(({ family }, form) => createReward(family.id, parseRewardForm(form))),
 	updateReward: parentAction(({ family }, form) =>
 		updateReward(family.id, raw(form, 'id'), parseRewardForm(form))

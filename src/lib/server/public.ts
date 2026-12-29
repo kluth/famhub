@@ -23,7 +23,9 @@ export function publicMember(member: Member) {
 		startTopics: member.startTopics,
 		hasPin: !!member.pinHash,
 		/** „Ab 10“: Punkte und Sterne für diese Person ausblenden (P18) */
-		hidePoints: member.hidePoints
+		hidePoints: member.hidePoints,
+		/** Kann noch nicht lesen (P12): das Tablet liest vor */
+		readAloud: member.readAloud
 	};
 }
 

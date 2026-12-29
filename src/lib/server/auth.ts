@@ -1,3 +1,4 @@
+import { forget } from './voice/memory.js';
 import { guestActive, parentMayAct, type SignInVia } from '#lib/roles.js';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
@@ -184,6 +185,12 @@ export async function setKioskMember(
 	memberId: string | null,
 	via: SignInVia = 'tap'
 ) {
+	// Jemand anderes am Tablet: das laufende Gespräch gehört nicht mehr zu ihm
+	const [before] = await db
+		.select({ id: devices.activeMemberId })
+		.from(devices)
+		.where(eq(devices.id, deviceId));
+	if (before && before.id !== memberId) forget(deviceId);
 	await db
 		.update(devices)
 		.set({

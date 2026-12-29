@@ -107,6 +107,24 @@
 					value={data.target.birthday ?? ''}
 				/>
 			</div>
+			{#if data.target.role === 'child'}
+				<label class="flex items-start gap-3">
+					<input
+						type="checkbox"
+						name="readAloud"
+						class="mt-1 size-5"
+						checked={data.target.readAloud}
+						aria-describedby="readAloud-hint"
+					/>
+					<span>
+						<span class="font-semibold">Kann noch nicht lesen – Tablet liest vor</span>
+						<span class="block text-sm text-muted" id="readAloud-hint">
+							Am Tablet sagt FamHub laut, was {data.target.displayName} antippt, und zeigt den Knopf „Was
+							kommt jetzt?“.
+						</span>
+					</span>
+				</label>
+			{/if}
 			{#if data.target.role !== 'child'}
 				<div>
 					<label class="label" for="callName">So nennen die Kinder diese Person (optional)</label>

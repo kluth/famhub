@@ -169,6 +169,8 @@ export type VoiceIntent =
 	| { kind: 'stock.add'; stock: 'leftover' | 'opened'; name: string }
 	/** P12: „Ich schlage vor, dass wir am Sonntag in den Zoo gehen“ – ins Vorschlags-Postfach */
 	| { kind: 'proposal'; text: string }
+	/** P12: „Wie viel Medienzeit habe ich noch?“ */
+	| { kind: 'media.query' }
 	/** P9: „Was ist noch übrig?“ */
 	| { kind: 'stock.query' }
 	/** P9: „Mehl wird knapp“ – Grundvorrat */
@@ -1198,6 +1200,13 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		/(hab|habe) ich (noch )?(was|etwas) zu tun/.test(s)
 	)
 		return result({ kind: 'chores.list' });
+	if (
+		has('medienzeit', 'bildschirmzeit', 'fernsehzeit', 'tabletzeit', 'zockzeit') ||
+		/wie (lange|viel) darf ich (heute |diese woche )?(noch )?(fernsehen|zocken|tablet|computer|konsole|handy)/.test(
+			s
+		)
+	)
+		return result({ kind: 'media.query' });
 	if (has('punkte', 'punktestand', 'sterne', 'sternchen')) return result({ kind: 'points' });
 
 	// Countdowns: „Wie oft noch schlafen bis Weihnachten?“, „Wann hat Emma Geburtstag?“
