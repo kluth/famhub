@@ -460,6 +460,15 @@ describe('Überraschungen', () => {
 	it('Adventskalender, Schatzsuche, Wichteln, Geschenke', () => {
 		expect(parseUtterance('Türchen öffnen', ctx).intent).toEqual({ kind: 'advent' });
 		const candle = (t: string) => parseUtterance(t, ctx).intent;
+		expect(parseUtterance('Was hat Ben diesen Monat geschafft?', ctx).intent).toMatchObject({
+			kind: 'milestones.month',
+			last: false
+		});
+		expect(parseUtterance('Monatsrückblick letzten Monat', ctx).intent).toEqual({
+			kind: 'milestones.month',
+			memberId: null,
+			last: true
+		});
 		expect(parseUtterance('Wo schläft Oma?', ctx).intent).toEqual({
 			kind: 'sleepWhere',
 			name: 'oma'

@@ -118,7 +118,9 @@
 		"src/lib/boredom.ts",
 		"src/lib/sleepover.ts",
 		"src/lib/load.ts",
-		"src/lib/waste-duty.ts"
+		"src/lib/waste-duty.ts",
+		"src/lib/milestones.ts",
+		"src/lib/contracts.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

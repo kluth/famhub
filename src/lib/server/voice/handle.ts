@@ -83,6 +83,8 @@ import { getWeather } from '../weather.js';
 import { drawIdea } from '../boredom.js';
 import { listBeds, listStays } from '../sleepover.js';
 import { findStay, nights } from '#lib/sleepover.js';
+import { monthFacts } from '../milestones.js';
+import { addMonths } from '#lib/deadlines.js';
 import { dutiesFor, dutySentence } from '../waste-duty.js';
 import { todayFor } from '../today.js';
 import { FormError } from '../validation.js';
@@ -1198,6 +1200,15 @@ async function runIntent(
 			return reply(aloneGreeting(facts));
 		}
 
+		case 'milestones.month': {
+			const id = intent.memberId ?? (ctx.activeMember ?? ctx.voiceSpeaker)?.id ?? null;
+			const who = id ? ctx.members.find((m) => m.id === id) : null;
+			if (!who) return reply('Wessen Monat? Sag zum Beispiel: Was hat Leo diesen Monat geschafft?');
+			const month = intent.last
+				? addMonths(`${ctx.today.slice(0, 7)}-01`, -1).slice(0, 7)
+				: ctx.today.slice(0, 7);
+			return reply((await monthFacts(family.id, who, month)).text);
+		}
 		case 'sleepWhere': {
 			const stays = await listStays(family.id, ctx.today);
 			const stay = findStay(stays, intent.name, ctx.today);

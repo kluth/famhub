@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Erfolge-Wand, Verträge, Listen per Link',
+		text: 'Meilensteine je Kind mit Monatsrückblick, Verträge mit Kündigungsfrist im Fristenwächter und „Wer bringt was?“-Listen für andere Familien.',
+		href: '/app/meilensteine'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Besuch, Belastung, Einladungen',
 		text: 'Übernachtungsplan mit „Wo schläft Oma?“, „Wer trägt was?“ für Eltern und Anlässe von anderen mit Geschenk und Zusage.',
 		href: '/app/uebernachtung'

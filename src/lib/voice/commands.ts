@@ -280,6 +280,24 @@ export const COMMANDS = [
 
 	// --- Pinnwand -----------------------------------------------------------------------
 	{
+		id: 'milestones.month',
+		area: 'Familie',
+		label: 'Monatsrückblick der Erfolge-Wand',
+		example: 'Was habe ich diesen Monat geschafft?',
+		phrases: [
+			'monatsrueckblick',
+			'was habe ich diesen monat geschafft',
+			'was hat sie im monat erreicht'
+		]
+	},
+	{
+		id: 'sleepWhere',
+		area: 'Zuhause',
+		label: 'Wer schläft wo (Übernachtungsplan)',
+		example: 'Wo schläft Oma?',
+		phrases: ['wo schlaeft oma', 'wo uebernachtet opa', 'wo pennt der besuch']
+	},
+	{
 		id: 'candles.on',
 		area: 'Zuhause',
 		label: 'Kerzen-Wächter an',

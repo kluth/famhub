@@ -8,6 +8,8 @@
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import BedDouble from '@lucide/svelte/icons/bed-double';
 	import Scale from '@lucide/svelte/icons/scale';
+	import Link2 from '@lucide/svelte/icons/link-2';
+	import Signature from '@lucide/svelte/icons/signature';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import School from '@lucide/svelte/icons/school';
@@ -298,6 +300,27 @@
 					icon: Trophy,
 					hint: 'Vereine und Kurse mit Block-Ende, Mensa-Guthaben, Üben fürs Instrument',
 					keys: 'kurs verein training schwimmen fussball musikschule mensa mittagessen guthaben ueben instrument klavier'
+				},
+				{
+					href: '/app/vertraege',
+					label: 'Verträge',
+					icon: Signature,
+					hint: 'Vereine, Abos, Versicherungen: Beitrag und Kündigungsfrist',
+					keys: 'vertrag vertraege abo mitgliedschaft verein versicherung kuendigen kuendigungsfrist beitrag'
+				},
+				{
+					href: '/app/meilensteine',
+					label: 'Meilensteine',
+					icon: Trophy,
+					hint: 'Erfolge-Wand je Kind und Monatsrückblick',
+					keys: 'meilenstein erfolge wand geschafft seepferdchen rueckblick monat stolz'
+				},
+				{
+					href: '/app/listen-link',
+					label: 'Listen per Link',
+					icon: Link2,
+					hint: 'Wer bringt was? Fahrgemeinschaft – mit anderen Familien teilen',
+					keys: 'liste link teilen wer bringt was fahrgemeinschaft klassenfest mitbringen nachbarn'
 				},
 				{
 					href: '/app/anlaesse',

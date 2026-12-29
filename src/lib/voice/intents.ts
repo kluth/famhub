@@ -137,6 +137,8 @@ export type VoiceIntent =
 	| { kind: 'joke' }
 	| { kind: 'boredom' }
 	| { kind: 'sleepWhere'; name: string }
+	/** „Was hat Leo diesen Monat geschafft?“ – Monatsrückblick der Erfolge-Wand (AM-09) */
+	| { kind: 'milestones.month'; memberId: string | null; last: boolean }
 	/** „Ich habe einen schweren Tag“ (P18): kein Necken heute, einfühlsame Antwort */
 	| { kind: 'hardDay' }
 	/** „Ich bin zu Hause“ (P18): Kind ist angekommen – stille Push an die Eltern */
@@ -1643,6 +1645,16 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'arrived' });
 	// Vor allem anderen: „Erzähl eine Geschichte über einen Hund mit Hunger“ ist kein Essen
 	if (has('witz', 'witze', 'flachwitz') && !has('kein', 'keine')) return result({ kind: 'joke' });
+	// Monatsrückblick: „Was hat Leo diesen Monat geschafft?“, „Monatsrückblick“
+	if (
+		has('monatsrueckblick') ||
+		(has('monat') && has('geschafft', 'erreicht', 'rueckblick') && !has('wann', 'wie'))
+	)
+		return result({
+			kind: 'milestones.month',
+			memberId: mentions[0]?.id ?? null,
+			last: has('letzten', 'letzte', 'vorigen', 'vergangenen')
+		});
 	// Übernachtungsplan: „Wo schläft Oma?“, „Wo schlafen Onkel Tom und Tante Eva?“
 	{
 		const m =

@@ -3717,3 +3717,88 @@ export const occasions = pgTable(
 	},
 	(t) => [index('occasions_family_idx').on(t.familyId, t.date)]
 );
+
+/** Verträge und Mitgliedschaften (AS-18): Beitrag, Laufzeit, Kündigungsfrist. Nur Eltern. */
+export const contracts = pgTable(
+	'contracts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		kind: text('kind').notNull().default('other'),
+		/** Für wen (Verein des Kindes) */
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'set null' }),
+		amountCents: integer('amount_cents').notNull(),
+		everyMonths: integer('every_months').notNull().default(1),
+		/** Laufzeitende (YYYY-MM-DD) oder null: jederzeit kündbar ohne festes Ende */
+		endsOn: text('ends_on'),
+		noticeDays: integer('notice_days').notNull().default(0),
+		renewMonths: integer('renew_months').notNull().default(0),
+		note: text('note'),
+		/** Gekündigt: läuft bis currentEnd aus */
+		cancelledAt: tstz('cancelled_at'),
+		deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('contracts_family_idx').on(t.familyId)]
+);
+
+/** Meilensteine je Kind (AM-09): Erfolge-Wand und Monatsrückblick */
+export const milestones = pgTable(
+	'milestones',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** YYYY-MM-DD */
+		day: text('day').notNull(),
+		title: text('title').notNull(),
+		icon: text('icon').notNull().default('⭐'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('milestones_member_idx').on(t.familyId, t.memberId, t.day)]
+);
+
+/** Listen per Link (AM-23): „Wer bringt was“ und Fahrgemeinschaften mit anderen Haushalten */
+export const sharedLists = pgTable(
+	'shared_lists',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		note: text('note'),
+		token: text('token').notNull().unique(),
+		/** Danach ist der Link tot und die Namen der anderen werden gelöscht (YYYY-MM-DD) */
+		expiresOn: text('expires_on').notNull(),
+		/** Dürfen andere eigene Zeilen ergänzen? */
+		othersAdd: boolean('others_add').notNull().default(true),
+		createdAt: createdAt()
+	},
+	(t) => [index('shared_lists_family_idx').on(t.familyId)]
+);
+
+export const sharedListItems = pgTable(
+	'shared_list_items',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		listId: uuid('list_id')
+			.notNull()
+			.references(() => sharedLists.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		/** Name von außen („Familie Becker“) oder aus der eigenen Familie */
+		takenBy: text('taken_by'),
+		/** Von außen ergänzt */
+		external: boolean('external').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [index('shared_list_items_list_idx').on(t.listId)]
+);
