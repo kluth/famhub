@@ -11,6 +11,7 @@ import { usesItem } from '#lib/pantry.js';
 import { dayNumber, isoWeekday } from '#lib/chores/schedule.js';
 import type { MealSlot } from '#lib/meals.js';
 import { dayWords } from '#lib/voice/intents.js';
+import type { DishTaste } from '#lib/eaters.js';
 
 export type SuggestDish = {
 	id: string;
@@ -55,6 +56,10 @@ export type SuggestInput = {
 	offerFor: (ingredient: string) => OfferHit | null;
 	pantry: PantryHint[];
 	random?: () => number;
+	/** Was die Familie davon hält (P10, „war lecker“) */
+	taste?: (dish: { id: string; name: string }) => DishTaste;
+	/** Geburtstagskinder je Tag (id, Name): sie suchen das Essen aus */
+	birthdays?: Map<string, { id: string; name: string }[]>;
 };
 
 /** So viele Ausweich-Gerichte je Tag zum Tauschen */
@@ -104,6 +109,8 @@ export function rateDish(
 		offerFor: SuggestInput['offerFor'];
 		pantry: PantryHint[];
 		neighbours: string[];
+		taste?: DishTaste;
+		birthday?: { id: string; name: string }[];
 	}
 ): Choice {
 	const reasons: string[] = [];
@@ -188,6 +195,20 @@ export function rateDish(
 		}
 	}
 
+	// Bewertungen (P10): was geschmeckt hat, kommt öfter; was nicht, seltener
+	const taste = ctx.taste;
+	const kids = (ctx.birthday ?? []).filter((b) => taste?.likedBy.has(b.id));
+	if (kids.length) {
+		score += 12;
+		reasons.unshift(`🎂 Geburtstag: ${list(kids.map((k) => k.name))} mag das`);
+	}
+	if (taste?.likes.length) {
+		score += Math.min(taste.likes.length, 3) * 1.2;
+		if (!kids.length)
+			reasons.push(`${taste.likes.length > 1 ? 'Mögen' : 'Mag'} ${list(taste.likes)}`);
+	}
+	if (taste?.dislikes.length) score -= Math.min(taste.dislikes.length, 3) * 2;
+
 	// Abwechslung: nicht dasselbe Bild (Nudeln, Pizza, Suppe …) direkt nebeneinander
 	if (ctx.neighbours.includes(dish.icon)) score -= 3;
 
@@ -236,7 +257,9 @@ export function suggestWeek(input: SuggestInput): Suggestion[] {
 					history: input.history,
 					offerFor: input.offerFor,
 					pantry,
-					neighbours
+					neighbours,
+					taste: input.taste?.(d),
+					birthday: input.birthdays?.get(date)
 				});
 				return { ...choice, score: choice.score + random() * 1.5 };
 			})

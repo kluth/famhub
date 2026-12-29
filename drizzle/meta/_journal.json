@@ -575,6 +575,13 @@
       "when": 1798547374833,
       "tag": "0081_p10_kochassistent",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798548066194,
+      "tag": "0082_p10_esser_bewertung",
+      "breakpoints": true
     }
   ]
 }

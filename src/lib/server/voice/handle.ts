@@ -24,6 +24,7 @@ import { activeHunt, huntTurn, latestWichtel, listGifts, openAdventDoor } from '
 import { runningTimers, startTimer, stopTimers } from '../timers.js';
 import { matchTimers, timerQueryText } from '#lib/timers.js';
 import { approveCook, cookAmount, endCook, getCook, moveCook } from '#lib/server/cooking.js';
+import { rateByVoice } from '#lib/server/meal-ratings.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
 import { UNDO_MINUTES, voiceHow, type ChangeUndo } from '#lib/changes.js';
 import { addRule, addTally, listRules } from '#lib/server/rules.js';
@@ -321,6 +322,7 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'cook.amount',
 	'cook.approve',
 	'cook.end',
+	'meal.rate',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -683,6 +685,11 @@ async function runIntent(
 					speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null
 				)
 			);
+		case 'meal.rate': {
+			const who = speaker ?? ctx.voiceSpeaker ?? ctx.activeMember ?? null;
+			if (!who) return askSpeaker();
+			return reply(await rateByVoice(family, who, intent.rating));
+		}
 		case 'cook.end':
 			await endCook(family.id, ctx.deviceId);
 			return reply('Kochen beendet. Guten Appetit!');

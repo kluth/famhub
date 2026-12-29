@@ -15,7 +15,7 @@
 	const dish = $derived(data.dish);
 	const cook = $derived(data.cook);
 	// svelte-ignore state_referenced_locally
-	let local = $state(data.dish.servings ?? 4);
+	let local = $state(data.eaters ?? data.dish.servings ?? 4);
 	/** Beim Kochen gelten die Portionen des Tablets (auch für „Wie viel Mehl?“) */
 	const portions = $derived(cook?.portions ?? local);
 	let kids = $state(false);

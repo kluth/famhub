@@ -70,6 +70,7 @@ export type VoiceIntent =
 	| { kind: 'cook.amount'; item: string }
 	| { kind: 'cook.approve' }
 	| { kind: 'cook.end' }
+	| { kind: 'meal.rate'; rating: number }
 	| { kind: 'greet' }
 	| { kind: 'navigate'; page: KioskPage }
 	| { kind: 'time' }
@@ -881,6 +882,28 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		return result({ kind: 'cancel' });
 	if (/^(danke|dankeschoen|danke schoen|vielen dank|super danke|toll danke)$/.test(s))
 		return result({ kind: 'thanks' });
+	// ── P10 Essen bewerten: „Das war lecker“, „Hat mir nicht geschmeckt“ ─
+	const rs = s.replace(/^(ich bin|hier ist|hier spricht) [a-z]+ /, '');
+	if (
+		/^(das |es )?(war|ist) (nicht|gar nicht|ueberhaupt nicht) (so )?(lecker|gut|fein)( heute)?$/.test(
+			rs
+		) ||
+		/^(das |es )?hat (mir |uns )?(nicht|gar nicht|ueberhaupt nicht) (so )?(gut )?geschmeckt$/.test(
+			rs
+		) ||
+		/^(das |es )?(war|ist) (eklig|ekelhaft|nicht meins|bah)$/.test(rs)
+	)
+		return result({ kind: 'meal.rate', rating: -1 });
+	if (
+		/^((mmh?|hmm|boah|oh|wow) )?(das |es |essen |das essen )?(war|ist) (echt |voll |sehr |total |richtig |super ?)?(lecker|gut|fein|koestlich)( heute)?$/.test(
+			rs
+		) ||
+		/^(das |es )?hat (mir |uns )?(echt |voll |sehr |total |richtig |super ?)?(gut |lecker )?geschmeckt$/.test(
+			rs
+		) ||
+		/^(lecker|sehr lecker|super lecker|mega lecker|voll lecker)$/.test(rs)
+	)
+		return result({ kind: 'meal.rate', rating: 1 });
 	// ── P10 Kochassistent: „weiter“, „zurück“, „Schritt nochmal“, „Ich helfe“ ─
 	if (
 		/^((okay|ok|und|dann|gut|fertig) )?(weiter|weiter bitte|naechster|naechster schritt|naechsten schritt|der naechste schritt)$/.test(

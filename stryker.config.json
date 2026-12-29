@@ -92,7 +92,8 @@
 		"src/lib/practice.ts",
 		"src/lib/sizes.ts",
 		"src/lib/timers.ts",
-		"src/lib/cooking.ts"
+		"src/lib/cooking.ts",
+		"src/lib/eaters.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

@@ -14,11 +14,16 @@ import {
 } from '#lib/server/cooking.js';
 import { cookView, DANGER_LABELS } from '#lib/cooking.js';
 import { liveKey } from '#lib/live-topics.js';
+import { portionsToday } from '#lib/server/meal-ratings.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, device } = requireDevice(event);
 	event.depends(liveKey('meals'));
-	const [dish, cook] = await Promise.all([getDish(family.id, event.params.id), getCook(device.id)]);
+	const [dish, cook, eaters] = await Promise.all([
+		getDish(family.id, event.params.id),
+		getCook(device.id),
+		portionsToday(family, event.params.id).catch(() => null)
+	]);
 	if (!dish) error(404, 'Gericht nicht gefunden.');
 	const here = cook?.dish.id === dish.id ? cook.session : null;
 	const view = here ? cookView(dish.steps, here.step, here.kids, here.approved) : null;
@@ -42,7 +47,9 @@ export const load: PageServerLoad = async (event) => {
 						kids: here.kids,
 						portions: here.portions
 					}
-				: null
+				: null,
+		/** Heute auf dem Plan: so viele essen mit (P10) */
+		eaters
 	};
 };
 

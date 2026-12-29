@@ -1473,9 +1473,33 @@ export const meals = pgTable(
 		title: text('title').notNull(),
 		icon: text('icon').notNull(),
 		dishId: uuid('dish_id').references(() => dishes.id, { onDelete: 'set null' }),
+		/** Gäste, die mitessen (P10: Portionen nach Essern) */
+		guests: integer('guests').notNull().default(0),
 		createdAt: createdAt()
 	},
 	(t) => [uniqueIndex('meals_family_day_slot_idx').on(t.familyId, t.date, t.slot)]
+);
+
+/** „War lecker“ (P10): je Person und Mahlzeit die letzte Bewertung, +1 oder −1 */
+export const mealRatings = pgTable(
+	'meal_ratings',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		mealId: uuid('meal_id')
+			.notNull()
+			.references(() => meals.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		dishId: uuid('dish_id').references(() => dishes.id, { onDelete: 'set null' }),
+		title: text('title').notNull(),
+		rating: integer('rating').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('meal_ratings_meal_member_idx').on(t.mealId, t.memberId)]
 );
 
 /** Fester Abfuhr-Rhythmus, z. B. „Restmüll ab 6.1. alle 2 Wochen“ (ohne iCal). */

@@ -23,6 +23,7 @@
 	let title = $state('');
 	let icon = $state('');
 	let newIcon = $state('');
+	let guests = $state(0);
 
 	const mealMap = $derived(new Map(data.meals.map((m) => [mealKey(m.date, m.slot), m])));
 	const dishNames = $derived(new Set(data.dishes.map((d) => d.name.toLocaleLowerCase('de-DE'))));
@@ -32,6 +33,7 @@
 	function open(date: string, slot: MealSlot, meal: Meal | undefined) {
 		editing = { date, slot };
 		title = meal?.title ?? '';
+		guests = meal?.guests ?? 0;
 		icon = meal && !dishNames.has(meal.title.toLocaleLowerCase('de-DE')) ? meal.icon : '';
 	}
 
@@ -166,6 +168,12 @@
 					<p class="mb-2 eyebrow {day === data.today ? 'text-accent' : ''}">
 						{dayLabel(day, data.today)}
 					</p>
+					{#if data.birthdayHints[day]}
+						<p class="mb-2 text-sm font-semibold text-accent" data-testid="meal-birthday">
+							<span aria-hidden="true">🎂</span>
+							{data.birthdayHints[day]}
+						</p>
+					{/if}
 					{#if data.mensaHints[day]}
 						<p class="mb-2 text-sm text-muted" data-testid="meal-mensa">
 							<span aria-hidden="true">🍽️</span>
@@ -179,6 +187,54 @@
 	</ul>
 </section>
 
+{#snippet rating(meal: Meal)}
+	<form
+		method="POST"
+		action="?/rate"
+		class="flex w-full flex-wrap items-center gap-2 text-sm"
+		{@attach enhanced(
+			() =>
+				async ({ update }) =>
+					update({ reset: false })
+		)}
+	>
+		<input type="hidden" name="mealId" value={meal.id} />
+		<span class="text-muted">Wie war's?</span>
+		<button
+			name="rating"
+			value={data.rated[meal.id].mine > 0 ? '0' : '1'}
+			class="min-h-11 rounded-full border px-3 {data.rated[meal.id].mine > 0
+				? 'border-success bg-success-soft text-success'
+				: 'border-line'}"
+			aria-pressed={data.rated[meal.id].mine > 0}
+			aria-label="Lecker: {meal.title}"
+		>
+			👍
+		</button>
+		<button
+			name="rating"
+			value={data.rated[meal.id].mine < 0 ? '0' : '-1'}
+			class="min-h-11 rounded-full border px-3 {data.rated[meal.id].mine < 0
+				? 'border-danger bg-danger-soft text-danger'
+				: 'border-line'}"
+			aria-pressed={data.rated[meal.id].mine < 0}
+			aria-label="Nicht so lecker: {meal.title}"
+		>
+			👎
+		</button>
+		{#if data.rated[meal.id].likes.length || data.rated[meal.id].dislikes.length}
+			<span class="text-muted" data-testid="meal-rated">
+				{[
+					data.rated[meal.id].likes.length ? `👍 ${data.rated[meal.id].likes.join(', ')}` : '',
+					data.rated[meal.id].dislikes.length ? `👎 ${data.rated[meal.id].dislikes.join(', ')}` : ''
+				]
+					.filter(Boolean)
+					.join(' · ')}
+			</span>
+		{/if}
+	</form>
+{/snippet}
+
 {#snippet slots(day: string)}
 	<div class="grid gap-2 sm:grid-cols-2">
 		{#each MEAL_SLOTS as slot (slot)}
@@ -189,7 +245,8 @@
 
 {#snippet slotRow(day: string, slot: MealSlot, meal: Meal | undefined)}
 	<div
-		class="flex min-h-14 min-w-0 items-center gap-3 rounded-control border border-line bg-raised px-3 py-2"
+		class="flex min-h-14 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line bg-raised px-3 py-2"
+		data-testid="meal-slot-{day}-{slot}"
 	>
 		<span class="w-14 shrink-0 text-xs font-bold text-subtle uppercase">
 			{SLOT_LABELS[slot]}
@@ -228,6 +285,15 @@
 			>
 				{#if meal}Ändern{:else}<Plus class="size-4" aria-hidden="true" />Eintragen{/if}
 			</button>
+		{/if}
+		{#if meal && day >= data.today && data.eaterTexts[`${day}|${slot}`]}
+			<p class="w-full text-xs text-muted" data-testid="meal-eaters">
+				<span aria-hidden="true">👥</span>
+				{data.eaterTexts[`${day}|${slot}`]}
+			</p>
+		{/if}
+		{#if meal && day <= data.today && data.rated[meal.id]}
+			{@render rating(meal)}
 		{/if}
 	</div>
 {/snippet}
@@ -631,6 +697,19 @@
 				/>
 			</div>
 			{@render iconPicker('meal-icon', 'icon')}
+			<div class="flex items-center gap-3">
+				<label class="label mb-0" for="meal-guests">Gäste, die mitessen</label>
+				<input
+					class="input w-24"
+					id="meal-guests"
+					name="guests"
+					type="number"
+					min="0"
+					max="30"
+					inputmode="numeric"
+					value={guests}
+				/>
+			</div>
 			<a
 				class="inline-flex items-center gap-2 text-sm font-semibold text-accent underline"
 				href="/app/meals/rezepte?date={editing.date}&slot={editing.slot}"

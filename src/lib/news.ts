@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Wer isst mit – und war es lecker?',
+		text: 'Der Essensplan zählt, wer mitisst (Abwesende, Mensa, Gäste), und das Tablet rechnet die Portionen. 👍/👎 oder „Das war lecker“ fließen in die Vorschläge ein – und am Geburtstag gibt es das Lieblingsessen.',
+		href: '/app/meals'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Kochassistent am Tablet',
 		text: 'Rezept öffnen, „Kochen“ tippen – dann Schritt für Schritt per Sprache: „weiter“, „Wie viel Mehl?“, Timer je Schritt. Im Kinder-Kochmodus geben Erwachsene Ofen- und Messer-Schritte frei.',
 		href: '/app/meals'

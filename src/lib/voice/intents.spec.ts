@@ -1134,3 +1134,16 @@ describe('Kochassistent per Sprache (P10)', () => {
 		expect(intent('Zurück zur Startseite').kind).not.toBe('cook.step');
 	});
 });
+
+describe('Essen bewerten per Sprache (P10)', () => {
+	const intent = (t: string) => parseUtterance(t, ctx).intent;
+	it('lecker und nicht lecker', () => {
+		expect(intent('Das war lecker!')).toEqual({ kind: 'meal.rate', rating: 1 });
+		expect(intent('Mmh, das war echt lecker')).toEqual({ kind: 'meal.rate', rating: 1 });
+		expect(intent('Hat super geschmeckt')).toEqual({ kind: 'meal.rate', rating: 1 });
+		expect(intent('Ich bin Ben, das war lecker')).toEqual({ kind: 'meal.rate', rating: 1 });
+		expect(intent('Das hat mir nicht geschmeckt')).toEqual({ kind: 'meal.rate', rating: -1 });
+		expect(intent('Das war nicht so lecker')).toEqual({ kind: 'meal.rate', rating: -1 });
+		expect(intent('Was gibt es heute zu essen?').kind).not.toBe('meal.rate');
+	});
+});

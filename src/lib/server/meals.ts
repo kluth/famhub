@@ -33,7 +33,8 @@ export function listMeals(familyId: string, from: string, to: string) {
 			slot: meals.slot,
 			title: meals.title,
 			icon: meals.icon,
-			dishId: meals.dishId
+			dishId: meals.dishId,
+			guests: meals.guests
 		})
 		.from(meals)
 		.where(and(eq(meals.familyId, familyId), gte(meals.date, from), lte(meals.date, to)))
@@ -102,7 +103,8 @@ export function parseMealForm(form: FormData) {
 	const title = str(form, 'title', { label: 'Gericht', max: MAX_MEAL_TITLE });
 	const icon = raw(form, 'icon');
 	if (icon && !MEAL_ICONS.includes(icon)) throw new FormError('Bitte ein Bild auswählen.');
-	return { date, slot, title, icon: icon || null };
+	const guests = Math.max(0, Math.min(30, Math.round(Number(raw(form, 'guests')) || 0)));
+	return { date, slot, title, icon: icon || null, guests };
 }
 
 export function parseClearForm(form: FormData) {
@@ -115,13 +117,14 @@ export function parseClearForm(form: FormData) {
  */
 export async function setMeal(
 	familyId: string,
-	input: { date: string; slot: MealSlot; title: string; icon: string | null }
+	input: { date: string; slot: MealSlot; title: string; icon: string | null; guests?: number }
 ) {
 	const dish = await dishByName(familyId, input.title);
 	const values = {
 		title: dish?.name ?? input.title,
 		icon: input.icon ?? dish?.icon ?? guessMealIcon(input.title),
-		dishId: dish?.id ?? null
+		dishId: dish?.id ?? null,
+		...(input.guests === undefined ? {} : { guests: input.guests })
 	};
 	await db
 		.insert(meals)

@@ -24,6 +24,8 @@ import { isValidDate } from '#lib/special-days.js';
 import { listMensa, mensaDays } from '#lib/server/courses.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { dinnerHint } from '#lib/mensa.js';
+import { birthdaysBetween, eatersFor, rateMeal, ratingsFor } from '#lib/server/meal-ratings.js';
+import { birthdayHint, eatersText } from '#lib/eaters.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
@@ -44,9 +46,44 @@ export const load: PageServerLoad = async (event) => {
 			dinnerHint(ids.map((id) => people.find((p) => p.id === id)?.displayName ?? ''))
 		])
 	);
+	// Wer isst mit, wer hat Geburtstag, wie hat es geschmeckt (P10)
+	const guestMap = new Map(mealList.map((m) => [`${m.date}|${m.slot}`, m.guests]));
+	const [{ eaters, people: eaterList }, ratings] = await Promise.all([
+		eatersFor(family, days[0], days[6], guestMap),
+		ratingsFor(
+			family.id,
+			mealList.filter((m) => m.date <= today).map((m) => m.id)
+		)
+	]);
+	const nameOf = new Map(people.map((p) => [p.id, p.displayName]));
+	const eaterTexts = Object.fromEntries(
+		[...eaters].map(([k, info]) => [k, eatersText(info, guestMap.get(k) ?? 0)])
+	);
+	const birthdayHints = Object.fromEntries(
+		[...birthdaysBetween(eaterList, days[0], days[6])].map(([day, kids]) => [
+			day,
+			birthdayHint(kids.map((k) => k.name))
+		])
+	);
+	const rated = Object.fromEntries(
+		mealList.map((m) => {
+			const rs = ratings.filter((r) => r.mealId === m.id);
+			return [
+				m.id,
+				{
+					mine: rs.find((r) => r.memberId === member.id)?.rating ?? 0,
+					likes: rs.filter((r) => r.rating > 0).map((r) => nameOf.get(r.memberId) ?? ''),
+					dislikes: rs.filter((r) => r.rating < 0).map((r) => nameOf.get(r.memberId) ?? '')
+				}
+			];
+		})
+	);
 	return {
 		today,
 		days,
+		eaterTexts,
+		birthdayHints,
+		rated,
 		prevWeek: addDays(days[0], -7),
 		nextWeek: addDays(days[0], 7),
 		meals: mealList,
@@ -118,6 +155,25 @@ export const actions: Actions = {
 		try {
 			const meal = await setMeal(family.id, parseMealForm(form));
 			return { saved: `${meal.icon} ${meal.title} eingetragen.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	rate: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const rating = Number(raw(form, 'rating'));
+			const meal = await rateMeal(family.id, raw(form, 'mealId'), member, rating, todayFor(family));
+			return {
+				saved:
+					rating > 0
+						? `👍 ${meal.title} gemerkt.`
+						: rating < 0
+							? `👎 ${meal.title} gemerkt.`
+							: 'Bewertung entfernt.'
+			};
 		} catch (e) {
 			return formFail(e);
 		}

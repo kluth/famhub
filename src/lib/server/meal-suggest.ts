@@ -2,6 +2,7 @@
  * Essensvorschläge für die Woche: sammelt Rezeptbuch, Verlauf, Vorräte und Angebote und lässt
  * die Regeln (#lib/meal-suggest) – mit KI auch die Wünsche der Familie – die freien Tage füllen.
  */
+import { birthdaysBetween, familyTaste } from './meal-ratings.js';
 import { eq } from 'drizzle-orm';
 import { db } from './db/index.js';
 import { dishes, type Family } from './db/schema.js';
@@ -125,6 +126,15 @@ export async function suggestMeals(
 		title: m.title
 	}));
 	const pantryHints = pantry.map((p) => ({ name: p.name, expiresOn: p.expiresOn }));
+	// Was der Familie schmeckt und wer Geburtstag hat (P10)
+	const people = (await listFamilyMembers(family.id)).map((m) => ({
+		id: m.id,
+		name: m.displayName,
+		role: m.role,
+		birthday: m.birthday
+	}));
+	const taste = await familyTaste(family.id, today, people);
+	const birthdays = birthdaysBetween(people, days[0], days.at(-1)!);
 	const rules = suggestWeek({
 		dishes: dishList,
 		history: pastMeals,
@@ -133,7 +143,9 @@ export async function suggestMeals(
 		today,
 		offerFor,
 		pantry: pantryHints,
-		random: opts.random
+		random: opts.random,
+		taste,
+		birthdays
 	});
 	const base = {
 		week: planWeek(days[0])[0],
