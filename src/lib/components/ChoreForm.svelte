@@ -365,7 +365,9 @@
 		{/each}
 	</div>
 	{#if assignment === 'anyone'}
-		<p class="mt-2 text-xs text-muted">Niemand ausgewählt = alle dürfen.</p>
+		<p class="mt-2 text-xs text-muted">
+			Gemeint sind die Ausgewählten (niemand ausgewählt = alle) – abhaken darf aber jeder.
+		</p>
 	{/if}
 </fieldset>
 

@@ -610,6 +610,13 @@
       "when": 1798553954103,
       "tag": "0086_p13_lernen",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798555971918,
+      "tag": "0087_p13_hausaufgaben",
+      "breakpoints": true
     }
   ]
 }

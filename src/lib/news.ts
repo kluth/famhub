@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Hausaufgaben & Klassenarbeiten',
+		text: 'Tragt Hausaufgaben und Arbeiten je Kind ein – oder fotografiert den Wochenplan. Für jede Arbeit gibt es einen kleinen Lernplan, am Tablet fragt ihr „Was habe ich auf?“.',
+		href: '/app/hausaufgaben'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Üben am Tablet',
 		text: 'Lernwörter und Einmaleins-Reihen unter Mehr → Lernen anlegen, auch per Foto vom Blatt. Am Tablet: „Frag mich das Einmaleins“, „Diktat üben“ oder „Lernwörter abfragen“. Nach dem Diktat das Blatt in die Kamera halten. Bei Hausaufgaben erklärt das Tablet den Weg, sagt aber nicht das Ergebnis.',
 		href: '/app/lernen'

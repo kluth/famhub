@@ -153,7 +153,7 @@ export function occurrenceIndex(rule: ChoreTiming, date: string) {
  * Wer ist in diesem Zeitraum dran?
  * - each: alle Zugeordneten, jeder für sich
  * - rotating: reihum genau einer
- * - anyone: wer zuerst kommt (leere Liste = alle dürfen)
+ * - anyone: wer zuerst kommt (die Ausgewählten sind gemeint, abhaken darf jeder)
  */
 export function assigneesFor(rule: ChoreRule, date: string): string[] {
 	if (rule.assignment === 'anyone') return rule.assigneeIds;
@@ -170,7 +170,8 @@ export function slotFor(rule: Pick<ChoreRule, 'assignment'>, memberId: string): 
 /** Darf `memberId` die Aufgabe am Tag `date` für sich abhaken? */
 export function canDo(rule: ChoreRule, date: string, memberId: string): boolean {
 	if (!occursOn(rule, date)) return false;
-	if (rule.assignment === 'anyone' && rule.assigneeIds.length === 0) return true;
+	// „Wer zuerst kommt“ ist für alle frei: die Ausgewählten sind gemeint, abhaken darf jeder
+	if (rule.assignment === 'anyone') return true;
 	return assigneesFor(rule, date).includes(memberId);
 }
 

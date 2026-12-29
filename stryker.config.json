@@ -98,7 +98,8 @@
 		"src/lib/birthday.ts",
 		"src/lib/outing-assist.ts",
 		"src/lib/vouchers.ts",
-		"src/lib/drill.ts"
+		"src/lib/drill.ts",
+		"src/lib/schoolwork.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

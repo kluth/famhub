@@ -28,6 +28,8 @@ import { rateByVoice } from '#lib/server/meal-ratings.js';
 import { partyVoice } from '#lib/server/parties.js';
 import { birthdayScene } from '../birthday.js';
 import { voucherVoice } from '../vouchers.js';
+import { finishHomeworkBySubject, listSchoolWork } from '../schoolwork.js';
+import { examSpeech, homeworkSpeech, type Work } from '#lib/schoolwork.js';
 import {
 	answerDrill,
 	drillFor,
@@ -352,6 +354,9 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'drill.hide',
 	'drill.end',
 	'homework',
+	'schoolwork.query',
+	'exam.query',
+	'schoolwork.done',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -712,6 +717,27 @@ async function runIntent(
 				);
 			}
 			return reply(await moveCook(family.id, ctx.deviceId, intent.delta));
+		case 'schoolwork.query':
+		case 'exam.query': {
+			const kids = schoolKids(ctx, intent.memberId, speaker);
+			if (!kids.length) return reply('Hier ist noch kein Kind angelegt.');
+			const speech = intent.kind === 'exam.query' ? examSpeech : homeworkSpeech;
+			const parts = await Promise.all(
+				kids.map(async (k) =>
+					speech(k.displayName, (await listSchoolWork(family.id, k.id)).map(asWork), ctx.today)
+				)
+			);
+			return reply(parts.join(' '), { navigate: '/kiosk/ueben' });
+		}
+		case 'schoolwork.done': {
+			const kids = schoolKids(ctx, intent.memberId, speaker);
+			if (kids.length !== 1) {
+				return reply(
+					`Wer hat sie gemacht? Sag zum Beispiel: „${ctx.members.find((m) => m.role === 'child')?.displayName ?? 'Ben'}, ${intent.subject}-Hausaufgabe fertig“.`
+				);
+			}
+			return reply(await finishHomeworkBySubject(family, kids[0].id, intent.subject));
+		}
 		case 'drill.start': {
 			const child = (m: Member | null | undefined) => (m?.role === 'child' ? m.id : null);
 			const who = intent.memberId ?? child(speaker) ?? child(ctx.activeMember) ?? null;
@@ -2180,6 +2206,21 @@ async function packReply(
 	});
 	return reply(`${upper(when)} – ${lines.join(' ')}`);
 }
+
+/** Für wen fragt jemand? Genannt, sonst das sprechende oder angemeldete Kind, sonst alle Kinder */
+function schoolKids(ctx: Ctx, memberId: string | null, speaker: Member | null): Member[] {
+	const kids = ctx.members.filter((m) => m.role === 'child');
+	const named = kids.find((k) => k.id === memberId);
+	if (named) return [named];
+	const self = [speaker, ctx.activeMember].find((m) => m?.role === 'child');
+	if (self) return [self];
+	return kids;
+}
+
+const asWork = (r: { kind: string } & Omit<Work, 'kind'>): Work => ({
+	...r,
+	kind: r.kind === 'exam' ? 'exam' : 'homework'
+});
 
 /** Beim Diktat zeigt die Antwort-Karte das Wort nicht – sie liest es nur vor */
 async function drillShown(deviceId: string, say: string): Promise<[string, Partial<VoiceReply>]> {

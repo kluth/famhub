@@ -101,6 +101,9 @@ describe('Zuständigkeit', () => {
 	it('wer darf abhaken', () => {
 		const anyoneAll = rule({ assignment: 'anyone', assigneeIds: [] });
 		expect(canDo(anyoneAll, '2026-12-20', 'x')).toBe(true);
+		// Für alle frei heißt: auch wer nicht ausgewählt ist (Papa), darf abhaken
+		const anyoneKids = rule({ assignment: 'anyone', assigneeIds: ['a', 'b'] });
+		expect(canDo(anyoneKids, '2026-12-20', 'papa')).toBe(true);
 		const rot = rule({ assignment: 'rotating' });
 		const today = assigneesFor(rot, '2026-12-20')[0];
 		expect(canDo(rot, '2026-12-20', today)).toBe(true);

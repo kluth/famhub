@@ -1063,8 +1063,9 @@
 									data-testid="kiosk-company"
 									data-mode="visitors"
 								>
-									Besuch{data.company?.mode === 'visitors' ? ` bis ${data.company.untilLabel}` : ''} ·
-									Privates ist ausgeblendet
+									{data.company?.mode === 'visitors'
+										? `Besuch bis ${data.company.untilLabel}`
+										: 'Unbekanntes Gesicht erkannt'} · Privates ausgeblendet
 								</span>
 							{:else if roomNames.length >= 2}
 								<span

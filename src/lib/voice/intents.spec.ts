@@ -1189,6 +1189,34 @@ describe('Fest-Planer per Sprache (P11)', () => {
 		});
 		expect(intent('Ich übe jetzt Klavier').kind).toBe('practice.start');
 		expect(intent('Haben wir noch einen Gutschein?')).toEqual({ kind: 'voucher.query' });
+		expect(intent('Was habe ich auf?')).toEqual({ kind: 'schoolwork.query', memberId: null });
+		expect(intent('Was hat Emma auf?')).toEqual({ kind: 'schoolwork.query', memberId: 'emma' });
+		expect(intent('Welche Hausaufgaben hat Paul noch?')).toEqual({
+			kind: 'schoolwork.query',
+			memberId: 'paul'
+		});
+		expect(intent('Was habe ich auf dem Einkaufszettel?').kind).not.toBe('schoolwork.query');
+		expect(intent('Wann ist die nächste Klassenarbeit?')).toEqual({
+			kind: 'exam.query',
+			memberId: null
+		});
+		expect(intent('Wann schreibt Emma die Mathearbeit?')).toEqual({
+			kind: 'exam.query',
+			memberId: 'emma'
+		});
+		expect(intent('Was steht heute im Lernplan?')).toEqual({ kind: 'exam.query', memberId: null });
+		expect(intent('Wann muss Mama zur Arbeit?').kind).not.toBe('exam.query');
+		expect(intent('Mathe-Hausaufgabe fertig')).toEqual({
+			kind: 'schoolwork.done',
+			subject: 'Mathe',
+			memberId: null
+		});
+		expect(intent('Ich habe die Hausaufgaben in Deutsch erledigt')).toEqual({
+			kind: 'schoolwork.done',
+			subject: 'Deutsch',
+			memberId: null
+		});
+		expect(intent('Kannst du mir bei der Matheaufgabe helfen?').kind).toBe('homework');
 		expect(intent('Was müssen wir für den Ausflug einpacken?')).toEqual({ kind: 'outing.pack' });
 		expect(intent('Zeig die Packliste')).toEqual({ kind: 'outing.pack' });
 		expect(intent('Wie wird das Wetter beim Ausflug?')).toEqual({ kind: 'outing.pack' });

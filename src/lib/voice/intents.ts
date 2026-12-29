@@ -17,6 +17,7 @@ import {
 } from '#lib/stock.js';
 import type { AbsenceReason } from '#lib/escort.js';
 import { spokenAnswer, type PracticeMode } from '#lib/drill.js';
+import { subjectIn } from '#lib/schoolwork.js';
 import { fold, numberWord, similarity, titleScore, tokenize, type Token } from './text.js';
 
 export const VOICE_WAKE_WORDS = [
@@ -77,6 +78,10 @@ export type VoiceIntent =
 	| { kind: 'party.query' }
 	/** „Sing ein Ständchen“, „Wer hat heute Geburtstag?“ – Geburtstagsseite am Tablet */
 	| { kind: 'birthday.scene' }
+	/** P13b Hausaufgaben und Klassenarbeiten */
+	| { kind: 'schoolwork.query'; memberId: string | null }
+	| { kind: 'exam.query'; memberId: string | null }
+	| { kind: 'schoolwork.done'; subject: string; memberId: string | null }
 	/** P13 Lern-Übungen am Tablet */
 	| { kind: 'drill.start'; mode: PracticeMode; memberId: string | null }
 	| { kind: 'drill.answer'; value: number | null }
@@ -906,6 +911,56 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
 	)
 		return result({ kind: 'party.query' });
+	// ── P13b Hausaufgaben & Klassenarbeiten: „Was habe ich auf?“, „Mathe-Hausaufgabe fertig“ ─
+	{
+		const other = (mentions.find((m) => m.id !== speakerId) ?? mentions[0])?.id ?? null;
+		const homeworkWord = w.some((x) => /hausaufgabe|hausaufgaben$/.test(x));
+		const subject = subjectIn(w);
+		// „Arbeit“/„Test“ allein ist zu allgemein („Wann muss Papa zur Arbeit?“) – nur mit Fach
+		const examWord =
+			w.some((x) =>
+				/^(klassenarbeit|klassenarbeiten|schulaufgabe|schulaufgaben|lernplan|lernzielkontrolle|lzk|schulprobe)$/.test(
+					x
+				)
+			) ||
+			(!!subject && w.some((x) => /(arbeit|test|probe)$/.test(x)));
+		if (
+			subject &&
+			homeworkWord &&
+			has('fertig', 'erledigt', 'geschafft', 'gemacht', 'abhaken', 'abgehakt')
+		)
+			return result({ kind: 'schoolwork.done', subject, memberId: other });
+		if (
+			examWord &&
+			!has('hilf', 'hilfst', 'helfen', 'erklaer', 'erklaere') &&
+			(has(
+				'wann',
+				'naechste',
+				'naechsten',
+				'welche',
+				'welcher',
+				'lernplan',
+				'lernen',
+				'ueben',
+				'heute'
+			) ||
+				/^(was steht|wie viele tage)/.test(s))
+		)
+			return result({ kind: 'exam.query', memberId: other });
+		if (
+			(homeworkWord &&
+				has('welche', 'was', 'habe', 'hab', 'hat', 'haben', 'noch', 'offen', 'morgen', 'auf')) ||
+			/^was (habe|hab|hast|hat|haben) (ich|du|wir|er|sie|\S+) (heute |noch |morgen |fuer morgen )?auf( fuer (morgen|heute))?$/.test(
+				s
+			)
+		) {
+			if (
+				!has('hilf', 'hilfst', 'helfen', 'hilfe', 'erklaer', 'erklaere', 'kapiere', 'verstehe') &&
+				!has('fertig', 'sind')
+			)
+				return result({ kind: 'schoolwork.query', memberId: other });
+		}
+	}
 	// ── P13 Lern-Übungen: „Frag mich das Einmaleins“, „Diktat üben“, Antworten ─
 	const drillMode: PracticeMode | null = has(
 		'einmaleins',

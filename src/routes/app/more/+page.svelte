@@ -5,10 +5,10 @@
 	import Bell from '@lucide/svelte/icons/bell';
 	import Ticket from '@lucide/svelte/icons/ticket';
 	import BookOpen from '@lucide/svelte/icons/book-open';
+	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import Heart from '@lucide/svelte/icons/heart';
 	import HandHeart from '@lucide/svelte/icons/hand-heart';
 	import PawPrint from '@lucide/svelte/icons/paw-print';
-	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import Handshake from '@lucide/svelte/icons/handshake';
 	import Bus from '@lucide/svelte/icons/bus';
 	import TreePalm from '@lucide/svelte/icons/tree-palm';
@@ -299,6 +299,13 @@
 					icon: PartyPopper,
 					hint: 'Geburtstagsfeier: Gäste mit Zusage-Link, Allergien, Abholer, Mitgebsel, Ablauf',
 					keys: 'geburtstag party feier kindergeburtstag einladung gaeste mitgebsel'
+				},
+				{
+					href: '/app/hausaufgaben',
+					label: 'Hausaufgaben & Arbeiten',
+					icon: NotebookPen,
+					hint: 'Je Kind, mit Countdown und Lernplan – auch vom Wochenplan-Foto',
+					keys: 'hausaufgaben klassenarbeit arbeit test probe schulaufgabe lernplan wochenplan schule'
 				},
 				{
 					href: '/app/lernen',

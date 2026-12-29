@@ -1,3 +1,4 @@
+import { mergeDuplicates } from '#lib/calendar/merge.js';
 import { and, asc, eq, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
@@ -90,7 +91,8 @@ export async function listEvents(familyId: string, from: Date, to: Date, viewer?
 		listFilters(familyId)
 	]);
 	const away = await awayFor(familyId, rows, from, to);
-	return rows.flatMap(({ ownerId, ...event }) => {
+	// Derselbe Termin in mehreren Kalendern erscheint nur einmal (mit allen Beteiligten)
+	const visible = rows.flatMap(({ ownerId, ...event }) => {
 		const target = { title: event.title, ownerId };
 		if (viewer && (!isVisible(target, filters, viewer) || !canSee(event, viewer))) return [];
 		return [
@@ -101,6 +103,7 @@ export async function listEvents(familyId: string, from: Date, to: Date, viewer?
 			}
 		];
 	});
+	return mergeDuplicates(visible);
 }
 
 /**

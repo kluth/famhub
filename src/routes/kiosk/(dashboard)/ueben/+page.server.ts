@@ -12,6 +12,9 @@ import {
 	stepDrill
 } from '#lib/server/drill.js';
 import { checkSheet } from '#lib/server/drill-sheet.js';
+import { openSchoolWork, setWorkDone, togglePlanStep } from '#lib/server/schoolwork.js';
+import { todayFor } from '#lib/server/today.js';
+import { daysUntil, dueLabel, todayStep, workName } from '#lib/schoolwork.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
 import { isPracticeMode, roundDone, roundSpeech, type PracticeMode } from '#lib/drill.js';
@@ -20,11 +23,13 @@ import { isPracticeMode, roundDone, roundSpeech, type PracticeMode } from '#lib/
 export const load: PageServerLoad = async (event) => {
 	const { family, device } = requireDevice(event);
 	event.depends(liveKey('learn'));
-	const [sets, people, drill] = await Promise.all([
+	const [sets, people, drill, work] = await Promise.all([
 		listDrillSets(family.id),
 		listFamilyMembers(family.id),
-		getDrill(device.id)
+		getDrill(device.id),
+		openSchoolWork(family)
 	]);
+	const today = todayFor(family);
 	const nameOf = new Map(people.map((p) => [p.id, p.displayName]));
 	let current = null;
 	if (drill) {
@@ -53,6 +58,22 @@ export const load: PageServerLoad = async (event) => {
 	}
 	return {
 		current,
+		// Hausaufgaben und Arbeiten der nächsten zwei Wochen, mit Lernschritt für heute
+		work: work
+			.filter((w) => daysUntil(w.dueOn, today) <= 14)
+			.slice(0, 12)
+			.map((w) => {
+				const step = w.kind === 'exam' ? todayStep(w.plan, today) : null;
+				return {
+					id: w.id,
+					kind: w.kind,
+					name: nameOf.get(w.memberId) ?? '',
+					label: workName(w),
+					due: daysUntil(w.dueOn, today) < 0 ? 'überfällig' : dueLabel(w.dueOn, today),
+					days: daysUntil(w.dueOn, today),
+					step: step ? { day: step.day, text: step.step, done: step.done } : null
+				};
+			}),
 		sets: sets.map((s) => ({
 			id: s.id,
 			kind: s.kind,
@@ -107,6 +128,26 @@ export const actions: Actions = {
 			const photo = form.get('photo');
 			const result = await checkSheet(family, device.id, photo instanceof File ? photo : null);
 			return { say: result.say, items: result.items };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	workDone: async (event) => {
+		const { family } = requireDevice(event);
+		const form = await event.request.formData();
+		try {
+			const name = await setWorkDone(family.id, raw(form, 'id'), true);
+			return { say: `Super, ${name} ist abgehakt.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	planStep: async (event) => {
+		const { family } = requireDevice(event);
+		const form = await event.request.formData();
+		try {
+			const done = await togglePlanStep(family.id, raw(form, 'id'), raw(form, 'day'));
+			return { say: done ? 'Lernschritt geschafft – stark!' : 'Lernschritt wieder offen.' };
 		} catch (e) {
 			return formFail(e);
 		}

@@ -30,6 +30,56 @@
 
 <div class="flex min-h-0 grow flex-col gap-4">
 	{#if !cur}
+		{#if data.work.length}
+			<section aria-labelledby="work-heading" class="flex flex-col gap-2">
+				<h2 id="work-heading" class="text-2xl font-black">📝 Hausaufgaben & Arbeiten</h2>
+				<ul class="grid grid-cols-2 gap-3" data-testid="kiosk-work">
+					{#each data.work as w (w.id)}
+						<li class="flex items-center gap-3 rounded-card border border-line bg-surface p-4">
+							<span class="text-3xl" aria-hidden="true">{w.kind === 'exam' ? '📝' : '📚'}</span>
+							<div class="min-w-0 grow">
+								<p class="truncate text-xl font-bold">{w.label}</p>
+								<p
+									class="text-lg {w.days < 0
+										? 'text-danger'
+										: w.days <= 1
+											? 'text-warn'
+											: 'text-muted'}"
+								>
+									{w.name} · {w.kind === 'exam' ? w.due : `bis ${w.due}`}
+								</p>
+								{#if w.step}
+									<p class="text-lg">Heute: {w.step.text}</p>
+								{/if}
+							</div>
+							{#if w.step}
+								<form method="POST" action="?/planStep" {@attach submit()}>
+									<input type="hidden" name="id" value={w.id} />
+									<input type="hidden" name="day" value={w.step.day} />
+									<button
+										class="min-h-14 rounded-full border border-line bg-raised px-5 text-lg"
+										aria-pressed={w.step.done}
+										aria-label="Lernschritt {w.step.done ? 'geschafft' : 'abhaken'}: {w.label}"
+									>
+										{w.step.done ? '✅' : '⬜'} Lernschritt
+									</button>
+								</form>
+							{:else if w.kind === 'homework'}
+								<form method="POST" action="?/workDone" {@attach submit()}>
+									<input type="hidden" name="id" value={w.id} />
+									<button
+										class="btn-primary min-h-14 px-5 text-lg"
+										aria-label="Erledigt: {w.label}"
+									>
+										✓ Erledigt
+									</button>
+								</form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 		{#if !data.sets.length}
 			<KioskEmpty
 				icon="📚"

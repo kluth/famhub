@@ -34,6 +34,11 @@
 	üben“ oder „Lernwörter abfragen“. Was beim letzten Mal schwer war, kommt zuerst dran – mehr wird
 	nicht gespeichert.
 </p>
+<p>
+	<a class="text-accent underline" href="/app/hausaufgaben">
+		📝 Hausaufgaben & Klassenarbeiten mit Lernplan
+	</a>
+</p>
 
 <FormError {form} fields={['words']} />
 {#if form && 'saved' in form}<p class="alert-success" role="status">{form.saved}</p>{/if}

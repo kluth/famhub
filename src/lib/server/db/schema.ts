@@ -3376,3 +3376,35 @@ export const drillSessions = pgTable('drill_sessions', {
 	note: text('note'),
 	updatedAt: tstz('updated_at').notNull().defaultNow()
 });
+
+/** Hausaufgaben und Klassenarbeiten je Kind (P13b), auch vom Wochenplan-Foto */
+export const schoolWork = pgTable(
+	'school_work',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** 'homework' | 'exam' */
+		kind: text('kind').notNull(),
+		subject: text('subject').notNull().default(''),
+		title: text('title').notNull().default(''),
+		dueOn: text('due_on').notNull(),
+		/** Lernplan einer Klassenarbeit: je Tag ein kleiner Schritt */
+		plan: jsonb('plan')
+			.$type<{ day: string; step: string; done: boolean }[]>()
+			.notNull()
+			.default([]),
+		/** Optional: Lernwörter-Liste zum Üben (z. B. fürs Diktat) */
+		drillSetId: uuid('drill_set_id').references(() => drillSets.id, { onDelete: 'set null' }),
+		doneAt: tstz('done_at'),
+		/** Erinnert an diesem Tag (höchstens eine Erinnerung je Tag) */
+		remindedOn: text('reminded_on'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: tstz('created_at').notNull().defaultNow()
+	},
+	(t) => [index('school_work_member_idx').on(t.memberId, t.dueOn)]
+);

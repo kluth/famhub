@@ -74,11 +74,12 @@
 		return data.board.find((c) => c.id === choreId)?.proof ?? 'none';
 	}
 
-	/** Wer darf bei „wer zuerst kommt“ abhaken? */
+	/** „Wer zuerst kommt“: die Ausgewählten zuerst – abhaken darf aber jeder, also auch ich */
 	function eligible(choreId: string) {
 		const chore = data.chores.find((c) => c.id === choreId);
 		const ids = chore?.assigneeIds.length ? chore.assigneeIds : data.members.map((m) => m.id);
-		return membersOf(ids);
+		const me = data.member?.id;
+		return membersOf(me && !ids.includes(me) ? [...ids, me] : ids);
 	}
 </script>
 
