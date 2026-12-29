@@ -4,6 +4,7 @@
 	import { mayOpen } from '#lib/roles.js';
 	import Bell from '@lucide/svelte/icons/bell';
 	import Ticket from '@lucide/svelte/icons/ticket';
+	import BookOpen from '@lucide/svelte/icons/book-open';
 	import Heart from '@lucide/svelte/icons/heart';
 	import HandHeart from '@lucide/svelte/icons/hand-heart';
 	import PawPrint from '@lucide/svelte/icons/paw-print';
@@ -298,6 +299,13 @@
 					icon: PartyPopper,
 					hint: 'Geburtstagsfeier: Gäste mit Zusage-Link, Allergien, Abholer, Mitgebsel, Ablauf',
 					keys: 'geburtstag party feier kindergeburtstag einladung gaeste mitgebsel'
+				},
+				{
+					href: '/app/lernen',
+					label: 'Lernen',
+					icon: BookOpen,
+					hint: 'Lernwörter, Diktat und Einmaleins fürs Tablet',
+					keys: 'lernen lernwoerter diktat einmaleins ueben hausaufgaben schule rechnen'
 				},
 				{
 					href: '/app/gutscheine',

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Üben am Tablet',
+		text: 'Lernwörter und Einmaleins-Reihen unter Mehr → Lernen anlegen, auch per Foto vom Blatt. Am Tablet: „Frag mich das Einmaleins“, „Diktat üben“ oder „Lernwörter abfragen“. Nach dem Diktat das Blatt in die Kamera halten. Bei Hausaufgaben erklärt das Tablet den Weg, sagt aber nicht das Ergebnis.',
+		href: '/app/lernen'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Ausflüge vorbereiten und Gutscheine',
 		text: 'Bei jeder Ausflugsidee gibt es jetzt „Vorbereiten“: Wetter am Zielort, eine Packliste mit Vorlagen und eine Notiz fürs nächste Mal. Geschenkte Gutscheine wie „Kino von Oma“ stehen unter Mehr → Gutscheine – FamHub erinnert, bevor sie ablaufen. Am Tablet: „Was müssen wir für den Ausflug einpacken?“ und „Welche Gutscheine haben wir?“',
 		href: '/app/gutscheine'

@@ -9,7 +9,9 @@ import {
 	JOKES,
 	jokePrompt,
 	MAX_STORY,
-	storyPrompt
+	storyPrompt,
+	TUTOR_SYSTEM,
+	tutorPrompt
 } from './fun';
 import { SPEECH_CHUNK, speechChunks } from './say';
 
@@ -105,5 +107,15 @@ describe('Kinderglaube', () => {
 			'<glaube>\nLina: Christkind\n</glaube>'
 		);
 		expect(storyPrompt(null, null, null)).not.toContain('<glaube>');
+	});
+});
+
+describe('Hausaufgabenhilfe', () => {
+	it('erklärt statt vorzusagen und kürzt die Frage', () => {
+		expect(TUTOR_SYSTEM).toContain('NIE das Ergebnis');
+		expect(TUTOR_SYSTEM).toContain('ähnlichen Beispiel');
+		const p = tutorPrompt(`Was ist 8 durch 4? ${'x'.repeat(500)}`, null);
+		expect(p).toContain('<aufgabe>\nWas ist 8 durch 4?');
+		expect(p.length).toBeLessThan(600);
 	});
 });

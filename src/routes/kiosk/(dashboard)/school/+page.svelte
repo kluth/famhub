@@ -31,6 +31,13 @@
 		<h2 class="flex items-center gap-3 text-2xl font-bold">
 			<span aria-hidden="true">🎒</span>Stundenplan
 		</h2>
+		<a
+			href="/kiosk/ueben"
+			class="ml-auto flex min-h-14 items-center rounded-full border border-line bg-raised px-5 text-xl"
+			data-testid="to-drill"
+		>
+			📚 Üben
+		</a>
 		{#if linked.length > 1}
 			<div class="flex flex-wrap gap-2" role="group" aria-label="Kind">
 				{#each linked as l (l.memberId)}

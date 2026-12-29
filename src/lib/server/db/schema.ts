@@ -3323,3 +3323,56 @@ export const partyGuests = pgTable(
 		uniqueIndex('party_guests_token_idx').on(t.token)
 	]
 );
+
+/** Lern-Übungen (P13): Lernwörter oder Einmaleins-Reihen je Kind */
+export const drillSets = pgTable(
+	'drill_sets',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		/** 'words' | 'times' */
+		kind: text('kind').notNull(),
+		title: text('title').notNull(),
+		words: text('words').array().notNull().default([]),
+		rows: integer('rows').array().notNull().default([]),
+		/** Was beim nächsten Mal zuerst drankommt (beim letzten Mal falsch) */
+		tricky: text('tricky').array().notNull().default([]),
+		createdAt: createdAt(),
+		updatedAt: tstz('updated_at').notNull().defaultNow()
+	},
+	(t) => [index('drill_sets_member_idx').on(t.memberId)]
+);
+
+/** Laufende Übung an einem Tablet */
+export const drillSessions = pgTable('drill_sessions', {
+	deviceId: uuid('device_id')
+		.primaryKey()
+		.references(() => devices.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	setId: uuid('set_id')
+		.notNull()
+		.references(() => drillSets.id, { onDelete: 'cascade' }),
+	/** 'times' | 'diktat' | 'words' */
+	mode: text('mode').notNull(),
+	round: jsonb('round')
+		.$type<{
+			tasks: { q: string; a: string; say: string }[];
+			index: number;
+			wrong: string[];
+			right: number;
+			retry: number;
+		}>()
+		.notNull(),
+	/** Lernwörter: Wort gerade verdeckt (zum Schreiben) */
+	hidden: boolean('hidden').notNull().default(false),
+	/** Letzte Rückmeldung („Richtig!“) zum Anzeigen */
+	note: text('note'),
+	updatedAt: tstz('updated_at').notNull().defaultNow()
+});

@@ -16,6 +16,7 @@ import {
 	type StapleLevel
 } from '#lib/stock.js';
 import type { AbsenceReason } from '#lib/escort.js';
+import { spokenAnswer, type PracticeMode } from '#lib/drill.js';
 import { fold, numberWord, similarity, titleScore, tokenize, type Token } from './text.js';
 
 export const VOICE_WAKE_WORDS = [
@@ -50,7 +51,8 @@ export const KIOSK_PAGES = {
 	'/kiosk/shopping': 'die Einkaufsliste',
 	'/kiosk/meals': 'den Essensplan',
 	'/kiosk/garden': 'den Garten',
-	'/kiosk/geburtstag': 'die Geburtstagsseite'
+	'/kiosk/geburtstag': 'die Geburtstagsseite',
+	'/kiosk/ueben': 'die Übungsseite'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 
@@ -75,6 +77,14 @@ export type VoiceIntent =
 	| { kind: 'party.query' }
 	/** „Sing ein Ständchen“, „Wer hat heute Geburtstag?“ – Geburtstagsseite am Tablet */
 	| { kind: 'birthday.scene' }
+	/** P13 Lern-Übungen am Tablet */
+	| { kind: 'drill.start'; mode: PracticeMode; memberId: string | null }
+	| { kind: 'drill.answer'; value: number | null }
+	| { kind: 'drill.self'; ok: boolean }
+	| { kind: 'drill.hide'; hidden: boolean }
+	| { kind: 'drill.end' }
+	/** „Erklär mir …“, „Hilf mir bei den Hausaufgaben“ – erklären statt vorsagen */
+	| { kind: 'homework'; question: string }
 	/** „Welche Gutscheine haben wir?“ */
 	| { kind: 'voucher.query' }
 	/** „Was müssen wir für den Ausflug einpacken?“ – Packliste und Wetter am Ziel */
@@ -896,6 +906,51 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 		((has('wer') && has('kommt', 'kommen')) || has('zugesagt', 'abgesagt', 'zusagen', 'gaeste'))
 	)
 		return result({ kind: 'party.query' });
+	// ── P13 Lern-Übungen: „Frag mich das Einmaleins“, „Diktat üben“, Antworten ─
+	const drillMode: PracticeMode | null = has(
+		'einmaleins',
+		'malreihe',
+		'malreihen',
+		'malaufgaben',
+		'malrechnen',
+		'einmaleinsreihe'
+	)
+		? 'times'
+		: has('diktat')
+			? 'diktat'
+			: has('lernwoerter', 'lernwort', 'schreibwoerter')
+				? 'words'
+				: null;
+	if (drillMode) {
+		if (has('fertig', 'beenden', 'aufhoeren', 'stopp', 'stop', 'schluss', 'genug'))
+			return result({ kind: 'drill.end' });
+		const other = (mentions.find((m) => m.id !== speakerId) ?? mentions[0])?.id ?? null;
+		return result({ kind: 'drill.start', mode: drillMode, memberId: other });
+	}
+	if (/^(abfrage|lernen) (beenden|aufhoeren|stoppen)$/.test(s))
+		return result({ kind: 'drill.end' });
+	const spoken = spokenAnswer(s);
+	if (spoken !== null) return result({ kind: 'drill.answer', value: spoken });
+	if (/^((ich )?weiss (es |ich )?nicht|weiss ich nicht|keine ahnung|kein plan)$/.test(s))
+		return result({ kind: 'drill.answer', value: null });
+	if (/^(verdecken|verdeck( es| das wort)?|zudecken|abdecken|wort verdecken)$/.test(s))
+		return result({ kind: 'drill.hide', hidden: true });
+	if (/^(aufdecken|aufdeck|zeig es( wieder)?|zeig das wort( wieder)?|wort aufdecken)$/.test(s))
+		return result({ kind: 'drill.hide', hidden: false });
+	if (/^((das )?(war|ist|hab ich|hatte ich) )?(richtig|korrekt)$|^(stimmt|geschafft)$/.test(s))
+		return result({ kind: 'drill.self', ok: true });
+	if (
+		/^((das )?(war|ist|hab ich|hatte ich) )?falsch$|^(noch nicht|stimmt nicht|nochmal ueben|muss ich noch ueben)$/.test(
+			s
+		)
+	)
+		return result({ kind: 'drill.self', ok: false });
+	if (
+		/^(erklaer|erklaere|erklaerst du) (mir|uns)\b/.test(s) ||
+		(has('hausaufgabe', 'hausaufgaben', 'aufgabe', 'matheaufgabe') &&
+			has('hilf', 'hilfst', 'helfen', 'hilfe', 'verstehe', 'erklaer', 'erklaere', 'kapiere'))
+	)
+		return result({ kind: 'homework', question: text.trim().slice(0, 400) });
 	// ── P11 Gutscheine und Ausflug-Packliste ─
 	if (has('gutschein', 'gutscheine') && !has('punkte', 'belohnung', 'einloesen', 'eingeloest'))
 		return result({ kind: 'voucher.query' });

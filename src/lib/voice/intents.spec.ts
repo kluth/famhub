@@ -1160,6 +1160,34 @@ describe('Fest-Planer per Sprache (P11)', () => {
 		expect(intent('Zeig die Geburtstagsseite')).toEqual({ kind: 'birthday.scene' });
 		expect(intent('Wann hat Ben Geburtstag?').kind).not.toBe('birthday.scene');
 		expect(intent('Welche Gutscheine haben wir?')).toEqual({ kind: 'voucher.query' });
+		expect(intent('Frag mich das Einmaleins')).toEqual({
+			kind: 'drill.start',
+			mode: 'times',
+			memberId: null
+		});
+		expect(intent('Ich will Diktat üben')).toMatchObject({ kind: 'drill.start', mode: 'diktat' });
+		expect(intent('Lernwörter abfragen')).toMatchObject({ kind: 'drill.start', mode: 'words' });
+		expect(intent('Einmaleins beenden')).toEqual({ kind: 'drill.end' });
+		expect(intent('Abfrage beenden')).toEqual({ kind: 'drill.end' });
+		expect(intent('56')).toEqual({ kind: 'drill.answer', value: 56 });
+		expect(intent('Die Antwort ist sechsundfünfzig')).toEqual({ kind: 'drill.answer', value: 56 });
+		expect(intent('Weiß ich nicht')).toEqual({ kind: 'drill.answer', value: null });
+		expect(intent('Keine Ahnung')).toEqual({ kind: 'drill.answer', value: null });
+		expect(intent('Verdecken')).toEqual({ kind: 'drill.hide', hidden: true });
+		expect(intent('Aufdecken')).toEqual({ kind: 'drill.hide', hidden: false });
+		expect(intent('Richtig')).toEqual({ kind: 'drill.self', ok: true });
+		expect(intent('Hatte ich richtig')).toEqual({ kind: 'drill.self', ok: true });
+		expect(intent('Hatte ich falsch')).toEqual({ kind: 'drill.self', ok: false });
+		expect(intent('Falsch')).toEqual({ kind: 'undo' });
+		expect(intent('Noch nicht')).toEqual({ kind: 'drill.self', ok: false });
+		expect(intent('Erklär mir, wie schriftliches Teilen geht')).toEqual({
+			kind: 'homework',
+			question: 'Erklär mir, wie schriftliches Teilen geht'
+		});
+		expect(intent('Kannst du mir bei der Matheaufgabe helfen?')).toMatchObject({
+			kind: 'homework'
+		});
+		expect(intent('Ich übe jetzt Klavier').kind).toBe('practice.start');
 		expect(intent('Haben wir noch einen Gutschein?')).toEqual({ kind: 'voucher.query' });
 		expect(intent('Was müssen wir für den Ausflug einpacken?')).toEqual({ kind: 'outing.pack' });
 		expect(intent('Zeig die Packliste')).toEqual({ kind: 'outing.pack' });

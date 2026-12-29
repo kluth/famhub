@@ -28,6 +28,16 @@ import { rateByVoice } from '#lib/server/meal-ratings.js';
 import { partyVoice } from '#lib/server/parties.js';
 import { birthdayScene } from '../birthday.js';
 import { voucherVoice } from '../vouchers.js';
+import {
+	answerDrill,
+	drillFor,
+	endDrill,
+	getDrill,
+	hideDrill,
+	selfCheckDrill,
+	startDrill,
+	stepDrill
+} from '../drill.js';
 import { outingPackVoice } from '../outing-assist.js';
 import { sceneSpeech } from '#lib/birthday.js';
 import { lastVoiceChange, logChange, undoChange } from '#lib/server/changes.js';
@@ -75,6 +85,8 @@ import { yesNo } from '#lib/voice/intents.js';
 import { ageOn } from '#lib/greeting.js';
 import {
 	ASK_SYSTEM,
+	TUTOR_SYSTEM,
+	tutorPrompt,
 	askPrompt,
 	builtinJoke,
 	cleanSpoken,
@@ -155,6 +167,8 @@ export type VoicePending =
 export type VoiceReply = {
 	transcript: string;
 	say: string;
+	/** Anzeige statt `say` (Diktat: das Wort nur vorlesen, nicht zeigen) */
+	show?: string;
 	navigate?: KioskPage;
 	/** Gleich weiter zuhören (ohne Aktivierungswort) und das hier mitschicken */
 	pending?: VoicePending;
@@ -332,6 +346,12 @@ const PLAIN = new Set<VoiceIntent['kind']>([
 	'birthday.scene',
 	'voucher.query',
 	'outing.pack',
+	'drill.start',
+	'drill.answer',
+	'drill.self',
+	'drill.hide',
+	'drill.end',
+	'homework',
 	'practice.start',
 	'practice.stop',
 	'practice.query',
@@ -683,7 +703,58 @@ async function runIntent(
 			return reply(`Okay! ${what}. Los geht's!`, { timer });
 		}
 		case 'cook.step':
+			if (await getDrill(ctx.deviceId)) {
+				return reply(
+					...(await drillShown(
+						ctx.deviceId,
+						await stepDrill(family.id, ctx.deviceId, intent.delta)
+					))
+				);
+			}
 			return reply(await moveCook(family.id, ctx.deviceId, intent.delta));
+		case 'drill.start': {
+			const child = (m: Member | null | undefined) => (m?.role === 'child' ? m.id : null);
+			const who = intent.memberId ?? child(speaker) ?? child(ctx.activeMember) ?? null;
+			const set = await drillFor(family.id, who, intent.mode);
+			if (!set) {
+				return reply(
+					`Dafür gibt es noch keine Liste. Leg sie in der App unter Mehr → Lernen an – oder wähl hier eine aus.`,
+					{ navigate: '/kiosk/ueben' }
+				);
+			}
+			const [say, extra] = await drillShown(
+				ctx.deviceId,
+				await startDrill(family.id, ctx.deviceId, set.id, intent.mode)
+			);
+			return reply(say, { ...extra, navigate: '/kiosk/ueben' });
+		}
+		case 'drill.answer':
+			return reply(await answerDrill(family.id, ctx.deviceId, intent.value));
+		case 'drill.self':
+			return reply(await selfCheckDrill(family.id, ctx.deviceId, intent.ok));
+		case 'drill.hide':
+			return reply(await hideDrill(family.id, ctx.deviceId, intent.hidden));
+		case 'drill.end':
+			await endDrill(family.id, ctx.deviceId);
+			return reply('Gut gemacht! Üben beendet.');
+		case 'homework': {
+			if (!ctx.ai) {
+				return reply(
+					'Beim Erklären helfe ich nur mit KI. Eure Eltern können sie in der App einschalten.'
+				);
+			}
+			const raw = await aiText(
+				ctx.ai,
+				TUTOR_SYSTEM,
+				tutorPrompt(intent.question, listenerOf(ctx, speaker))
+			);
+			const answer = raw ? cleanSpoken(raw, MAX_ANSWER) : null;
+			return answer
+				? reply(answer)
+				: reply('Das kann ich gerade nicht erklären. Frag doch mal deine Eltern!', {
+						understood: false
+					});
+		}
 		case 'cook.amount':
 			return reply(await cookAmount(ctx.deviceId, intent.item));
 		case 'cook.approve':
@@ -1210,6 +1281,11 @@ async function runIntent(
 		}
 
 		case 'undo': {
+			// „Falsch“ bei der Lernwörter-Abfrage heißt „noch üben“
+			const drill = await getDrill(ctx.deviceId);
+			if (drill?.session.mode === 'words') {
+				return reply(await selfCheckDrill(family.id, ctx.deviceId, false));
+			}
 			const last = await lastVoiceChange(family.id, ctx.deviceId);
 			if (!last) {
 				return reply(
@@ -1341,6 +1417,10 @@ async function runIntent(
 			return reply(started.say, { timer });
 		}
 		case 'practice.stop': {
+			if (await getDrill(ctx.deviceId)) {
+				await endDrill(family.id, ctx.deviceId);
+				return reply('Gut gemacht! Üben beendet.');
+			}
 			const done = await stopPractice(family, null);
 			return reply(done?.say ?? 'Gerade übt niemand.');
 		}
@@ -2099,6 +2179,17 @@ async function packReply(
 		return things.length ? `${who}: ${joinList(things)}.${at}` : `${who}: nichts Besonderes.${at}`;
 	});
 	return reply(`${upper(when)} – ${lines.join(' ')}`);
+}
+
+/** Beim Diktat zeigt die Antwort-Karte das Wort nicht – sie liest es nur vor */
+async function drillShown(deviceId: string, say: string): Promise<[string, Partial<VoiceReply>]> {
+	const drill = await getDrill(deviceId);
+	if (drill?.session.mode !== 'diktat' || !/Schreib: /.test(say)) return [say, {}];
+	const { index, tasks } = drill.session.round;
+	return [
+		say,
+		{ show: `✏️ Wort ${index + 1} von ${tasks.length} – hör gut zu und schreib es auf.` }
+	];
 }
 
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

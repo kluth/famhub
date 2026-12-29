@@ -29,6 +29,8 @@ export type VoiceConfig = {
 type Reply = {
 	transcript: string;
 	say: string;
+	/** Anzeige statt `say` (Diktat: das Wort nur vorlesen, nicht zeigen) */
+	show?: string;
 	navigate?: KioskPage;
 	pending?: unknown;
 	understood: boolean;
@@ -461,7 +463,7 @@ export class VoiceAssistant {
 			return;
 		}
 		this.transcript = reply.transcript || this.transcript;
-		this.reply = reply.say;
+		this.reply = reply.show ?? reply.say;
 		this.rated = null;
 		this.undoId = reply.undoId ?? null;
 		this.week = reply.week ?? null;
