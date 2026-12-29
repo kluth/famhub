@@ -3015,3 +3015,41 @@ export const petDone = pgTable(
 	},
 	(t) => [primaryKey({ columns: [t.petId, t.day, t.slot] })]
 );
+
+/** Schuljahres-Akte je Kind (P21b): Klasse, Lehrkräfte, Elternvertreter, Regeln, Kosten, Notizen */
+export const schoolFiles = pgTable(
+	'school_files',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		year: text('year').notNull(),
+		className: text('class_name').notNull().default(''),
+		teachers: text('teachers').notNull().default(''),
+		parentReps: text('parent_reps').notNull().default(''),
+		rules: text('rules').notNull().default(''),
+		costs: text('costs').notNull().default(''),
+		notes: text('notes').notNull().default(''),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+	},
+	(t) => [uniqueIndex('school_files_member_year_uq').on(t.memberId, t.year)]
+);
+
+/** Termin vor- und nachbereiten (P21b): Fragen vorher, Ergebnis und Folgefrist danach */
+export const eventPrep = pgTable('event_prep', {
+	eventId: uuid('event_id')
+		.primaryKey()
+		.references(() => events.id, { onDelete: 'cascade' }),
+	familyId: uuid('family_id')
+		.notNull()
+		.references(() => families.id, { onDelete: 'cascade' }),
+	questions: jsonb('questions').$type<string[]>().notNull().default([]),
+	result: text('result'),
+	deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+	doneAt: timestamp('done_at', { withTimezone: true }),
+	doneBy: uuid('done_by').references(() => members.id, { onDelete: 'set null' })
+});

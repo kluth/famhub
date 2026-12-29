@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { requireFamilyMember } from '#lib/server/auth.js';
+import { requireFamilyMember, requireParent } from '#lib/server/auth.js';
 import {
 	getEvent,
 	listCalendars,
@@ -11,18 +11,20 @@ import {
 import { listFamilyMembers } from '#lib/server/families.js';
 import { deleteEventLogged } from '#lib/server/changes.js';
 import { publicMember } from '#lib/server/public.js';
-import { formFail, raw } from '#lib/server/validation.js';
+import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { eventToValues } from '#lib/calendar/form.js';
 import { memberViewer } from '#lib/calendar/filters.js';
 import { mayKeepPrivate, parseSecret } from '#lib/server/secrets.js';
+import { addPrepQuestion, finishPrep, getPrep, removePrepQuestion } from '#lib/server/prep.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
 	const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
 	if (!found) error(404, 'Termin nicht gefunden.');
-	const [calendars, familyMembers] = await Promise.all([
+	const [calendars, familyMembers, prep] = await Promise.all([
 		listCalendars(family.id),
-		listFamilyMembers(family.id)
+		listFamilyMembers(family.id),
+		getPrep(family.id, found.event.id)
 	]);
 	return {
 		event: {
@@ -39,7 +41,13 @@ export const load: PageServerLoad = async (event) => {
 		me: member.id,
 		allowPrivate: mayKeepPrivate(member, family),
 		secret: { hiddenFrom: found.event.hiddenFrom, privateTo: found.event.privateTo },
-		initial: eventToValues(found.event, family.timezone)
+		initial: eventToValues(found.event, family.timezone),
+		prep: {
+			questions: prep?.questions ?? [],
+			result: prep?.result ?? null,
+			doneBy: prep?.doneBy ?? null,
+			started: found.event.startAt.getTime() <= Date.now()
+		}
 	};
 };
 
@@ -90,6 +98,57 @@ export const actions: Actions = {
 			return formFail(e);
 		}
 		return { saved: skip ? 'Eingetragen: fällt bei diesem Termin aus.' : 'Ist wieder dabei.' };
+	},
+
+	ask: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
+			if (!found) error(404, 'Termin nicht gefunden.');
+			await addPrepQuestion(family.id, found.event.id, raw(form, 'question'));
+		} catch (e) {
+			return formFail(e);
+		}
+		return { prepSaved: 'Frage notiert.' };
+	},
+
+	unask: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
+		if (!found) error(404, 'Termin nicht gefunden.');
+		await removePrepQuestion(family.id, found.event.id, Number(raw(form, 'index')));
+		return { prepSaved: 'Frage gestrichen.' };
+	},
+
+	done: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
+			if (!found) error(404, 'Termin nicht gefunden.');
+			const followTitle = raw(form, 'followTitle').trim();
+			const followDue = raw(form, 'followDue');
+			if (followTitle && !followDue) throw new FormError('Bis wann ist es zu erledigen?');
+			const schoolFor = raw(form, 'schoolFor') || null;
+			const kids = (await listFamilyMembers(family.id)).filter((m) => m.role === 'child');
+			if (schoolFor && !kids.some((k) => k.id === schoolFor)) {
+				throw new FormError('Unbekanntes Kind.');
+			}
+			await finishPrep(family, member, found.event, {
+				result: raw(form, 'result'),
+				follow: followTitle ? { title: followTitle, due: followDue } : null,
+				schoolFor,
+				open: form
+					.getAll('open')
+					.filter((v): v is string => typeof v === 'string')
+					.slice(0, 20)
+			});
+		} catch (e) {
+			return formFail(e);
+		}
+		return { resultSaved: 'Festgehalten – die anderen Eltern bekommen Bescheid.' };
 	},
 
 	delete: async (event) => {

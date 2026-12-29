@@ -540,6 +540,13 @@
       "when": 1798541385071,
       "tag": "0076_p21a_klassenchat",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798542578319,
+      "tag": "0077_p21b_schulakte",
+      "breakpoints": true
     }
   ]
 }

@@ -176,6 +176,10 @@ export type VoiceIntent =
 	/** P20: „Darf Ben wieder in die Schule?“ */
 	| { kind: 'back.school'; memberId: string | null }
 	| { kind: 'pet.done'; petId: string; task: string | null }
+	| { kind: 'prep.ask'; query: string; question: string }
+	| { kind: 'prep.read'; query: string }
+	| { kind: 'school.note'; memberId: string | null; text: string }
+	| { kind: 'school.read'; memberId: string | null }
 	| { kind: 'pet.query'; petId: string | null }
 	/** P9: „Was ist noch übrig?“ */
 	| { kind: 'stock.query' }
@@ -931,6 +935,58 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			.replace(/^[\s:,-]*(dass\s+)?/i, '')
 			.trim();
 		if (text.length >= 3) return result({ kind: 'rule.add', text: text.slice(0, 300) });
+	}
+	// ── P21b: Schulakte – „Notiz für Linas Schulakte: …“, „Was steht in Bens Schulakte?“ ─
+	{
+		const si = w.findIndex((x) => /^schulakten?$/.test(x));
+		if (si >= 0) {
+			const kid = mentions.filter((m) => m.idx < si).at(-1)?.id ?? mentions[0]?.id ?? null;
+			const rest = all
+				.slice(si + 1)
+				.map((t) => t.raw)
+				.join(' ')
+				.replace(/^[\s:,.-]*/, '')
+				.trim();
+			const before = w.slice(0, si);
+			const asks =
+				['was', 'steht', 'lies', 'zeig', 'vorlesen'].some((x) => before.includes(x)) &&
+				!['notiz', 'notiere', 'schreib'].some((x) => before.includes(x));
+			if (asks || !rest) return result({ kind: 'school.read', memberId: kid });
+			return result({ kind: 'school.note', memberId: kid, text: rest.slice(0, 600) });
+		}
+	}
+	// ── P21b: Termine vorbereiten – „Frage für den Elternabend: …“, „Lies die Fragen vor“ ─
+	{
+		const qi = w.findIndex((x) => x === 'frage' || x === 'fragen');
+		const PREPOSITION = new Set(['fuer', 'beim', 'zum', 'zur', 'vom']);
+		const pi = qi >= 0 ? w.findIndex((x, i) => i > qi && PREPOSITION.has(x)) : -1;
+		if (pi >= 0) {
+			const SKIP = new Set([
+				'den',
+				'die',
+				'das',
+				'dem',
+				'der',
+				'naechsten',
+				'naechste',
+				'morgigen'
+			]);
+			let i = pi + 1;
+			while (i < w.length - 1 && SKIP.has(w[i])) i++;
+			const query = all[i]?.raw ?? '';
+			const rest = all
+				.slice(i + 1)
+				.map((t) => t.raw)
+				.join(' ')
+				.replace(/^[\s:,.-]*/, '')
+				.trim();
+			const before = w.slice(0, pi);
+			const reads =
+				before.some((x) => ['welche', 'lies', 'lese', 'vorlesen', 'haben', 'gibt'].includes(x)) ||
+				/^(bitte )?(vor|vorlesen)?$/i.test(rest);
+			if (reads) return result({ kind: 'prep.read', query });
+			if (rest.split(/\s+/).length >= 2) return result({ kind: 'prep.ask', query, question: rest });
+		}
 	}
 	// ── P20c: Haustiere – „Bello ist gefüttert“, „Hat jemand Bello gefüttert?“ ─
 	{

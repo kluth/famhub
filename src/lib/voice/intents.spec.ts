@@ -963,3 +963,46 @@ describe('Haustiere per Sprache (P20c)', () => {
 		expect(kind('Bello ist gefüttert', {}).kind).not.toBe('pet.done');
 	});
 });
+
+describe('Schulakte und Termine vorbereiten (P21b)', () => {
+	const kind = (text: string) => parseUtterance(text, ctx).intent;
+	it('sammelt Fragen für einen Termin', () => {
+		expect(kind('Frage für den Elternabend: Wann ist die Klassenfahrt?')).toEqual({
+			kind: 'prep.ask',
+			query: 'Elternabend',
+			// Das Fragezeichen ergänzt addQuestion
+			question: 'Wann ist die Klassenfahrt'
+		});
+		expect(kind('Notiere eine Frage für den Kinderarzt ob Emma wieder schwimmen darf')).toEqual({
+			kind: 'prep.ask',
+			query: 'Kinderarzt',
+			question: 'ob Emma wieder schwimmen darf'
+		});
+		expect(kind('Frage zum nächsten Termin welche Hefte gebraucht werden')).toEqual({
+			kind: 'prep.ask',
+			query: 'Termin',
+			question: 'welche Hefte gebraucht werden'
+		});
+	});
+	it('liest die Fragen vor', () => {
+		expect(kind('Lies die Fragen für den Elternabend vor')).toEqual({
+			kind: 'prep.read',
+			query: 'Elternabend'
+		});
+		expect(kind('Welche Fragen haben wir für den Kinderarzt?')).toEqual({
+			kind: 'prep.read',
+			query: 'Kinderarzt'
+		});
+	});
+	it('schreibt in die Schulakte und liest sie', () => {
+		expect(kind('Notiz für Emmas Schulakte: Klassenfahrt im Mai nach Hamburg')).toEqual({
+			kind: 'school.note',
+			memberId: 'emma',
+			text: 'Klassenfahrt im Mai nach Hamburg'
+		});
+		expect(kind('Was steht in Pauls Schulakte?')).toEqual({
+			kind: 'school.read',
+			memberId: 'paul'
+		});
+	});
+});

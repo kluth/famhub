@@ -2,6 +2,7 @@
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
 import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
+import { prepVoiceAsk, prepVoiceRead, schoolVoiceNote, schoolVoiceRead } from '#lib/server/prep.js';
 import { kidsQuietCheck, mediaAccounts } from '../little-ones.js';
 import { QUIET_REPLY, minutesWords } from '#lib/motivation/kids.js';
 import { createProposal, guessKind } from '../proposals.js';
@@ -303,6 +304,10 @@ async function record(
 const PLAIN = new Set<VoiceIntent['kind']>([
 	'pet.done',
 	'pet.query',
+	'prep.ask',
+	'prep.read',
+	'school.note',
+	'school.read',
 	'cabinet.query',
 	'back.school',
 	'hardDay',
@@ -1331,6 +1336,21 @@ async function runIntent(
 			);
 		case 'pet.query':
 			return reply(await petVoiceStatus(family, intent.petId));
+		case 'prep.ask':
+			return reply(await prepVoiceAsk(family, intent.query, intent.question));
+		case 'prep.read':
+			return reply(await prepVoiceRead(family, intent.query));
+		case 'school.note':
+		case 'school.read': {
+			// Die Akte ist Elternsache: am Tablet nur, wenn ein Elternteil spricht
+			const who = speaker ?? ctx.activeMember;
+			if (who?.role !== 'parent') return reply('Die Schulakte ist nur für Mama und Papa.');
+			return reply(
+				intent.kind === 'school.note'
+					? await schoolVoiceNote(family, intent.memberId, intent.text)
+					: await schoolVoiceRead(family, intent.memberId)
+			);
+		}
 		case 'back.school': {
 			const who =
 				ctx.members.find((m) => m.id === intent.memberId) ??

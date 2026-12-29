@@ -272,8 +272,15 @@
 					href: '/app/letters',
 					label: 'Elternbrief lesen',
 					icon: ScanText,
-					hint: 'Foto vom Zettel: Termine und Fristen übernehmen',
-					keys: 'schule kita mitbringen scannen'
+					hint: 'Foto vom Zettel oder Klassenchat: Termine und Fristen übernehmen',
+					keys: 'schule kita mitbringen scannen whatsapp klassenchat'
+				},
+				{
+					href: '/app/schule',
+					label: 'Schulakte',
+					icon: GraduationCap,
+					hint: 'Je Kind und Schuljahr: Lehrkräfte, Elternvertreter, Regeln, Kosten, Notizen',
+					keys: 'schule klasse lehrerin lehrer elternabend elternvertreter klassenkasse'
 				},
 				{
 					href: '/app/parcels',

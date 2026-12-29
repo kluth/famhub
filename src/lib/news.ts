@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Schulakte und Fragen für den Elternabend',
+		text: 'Neu unter Mehr → Schulakte: Klasse, Lehrkräfte, Elternvertreter, Regeln, Kosten und Notizen je Kind und Schuljahr. An jedem Termin könnt ihr Fragen sammeln – auch per Sprache: „Frage für den Elternabend: Wann ist die Klassenfahrt?“ Danach Ergebnis festhalten, Folgefrist anlegen und der Partner bekommt Bescheid.',
+		href: '/app/schule'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Klassenchat? FamHub liest mit',
 		text: 'Nachrichten aus dem Klassenchat einfach über „Teilen → FamHub“ schicken oder unter Elternbriefe einfügen: Termine, Mitbringsel, Geld, Materiallisten und früherer Schluss landen als Vorschläge zum Prüfen. Kinder können auch teilen – ihr entscheidet. Zeitfenster für Elterngespräche prüft FamHub gegen Kalender und Schichtplan, Vertrauliches bleibt vor den Kindern verborgen.',
 		href: '/app/letters'
