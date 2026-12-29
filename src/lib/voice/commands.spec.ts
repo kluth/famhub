@@ -173,6 +173,33 @@ describe('KI-Alternativwörter', () => {
 		});
 	});
 
+	it('Leise-Modus und leise rufen', () => {
+		const opts = {
+			today: '2026-12-29',
+			members: [
+				{ id: 'm', name: 'Mama', alias: null },
+				{ id: 'l', name: 'Lina', alias: null }
+			]
+		};
+		const m = (t: string) => matchCommand(tokenize(t), opts);
+		expect(m('Ich bin im Call bis 10 Uhr')).toMatchObject({
+			id: 'quiet.start',
+			params: { time: '10:00' }
+		});
+		expect(m('Ich bin für 45 Minuten im Meeting')).toMatchObject({
+			id: 'quiet.start',
+			params: { number: 45 }
+		});
+		expect(m('Leise Modus aus')?.id).toBe('quiet.stop');
+		expect(m('Leise-Modus bis 11 Uhr')?.id).toBe('quiet.start');
+		expect(m('Der Call ist vorbei')?.id).toBe('quiet.stop');
+		expect(m('Mama, kannst du kommen?')).toMatchObject({
+			id: 'call.parent',
+			params: { member: 'm' }
+		});
+		expect(m('Ich kann nicht schlafen')).toMatchObject({ id: 'call.parent', params: {} });
+	});
+
 	it('ein schwaches Wort allein löst nichts aus', () => {
 		expect(
 			matchCommand(tokenize('Die Karre muss bis Ende November weg vom Versicherer'), {

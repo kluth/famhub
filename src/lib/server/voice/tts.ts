@@ -56,7 +56,7 @@ async function audioFrom(res: Response, source: string): Promise<Speech> {
 	return { audio, type };
 }
 
-async function fromServer(text: string): Promise<Speech> {
+async function fromServer(text: string, speed = 1): Promise<Speech> {
 	if (!VOICE_STT_URL) throw new TtsError('Kein Whisper-Dienst eingerichtet (VOICE_STT_URL).');
 	const request = () =>
 		fetch(`${VOICE_STT_URL}/v1/audio/speech`, {
@@ -67,7 +67,7 @@ async function fromServer(text: string): Promise<Speech> {
 				voice: piperVoice(VOICE_TTS_MODEL),
 				input: text,
 				response_format: 'mp3',
-				speed: 1
+				speed
 			}),
 			signal: AbortSignal.timeout(TIMEOUT_MS)
 		});
@@ -91,9 +91,14 @@ async function fromServer(text: string): Promise<Speech> {
 	}
 }
 
-async function fromElevenLabs(key: string, voice: string, text: string): Promise<Speech> {
+async function fromElevenLabs(
+	key: string,
+	voice: string,
+	text: string,
+	speed = 1
+): Promise<Speech> {
 	try {
-		return await elevenSpeech(key, voice, text);
+		return await elevenSpeech(key, voice, text, speed);
 	} catch (e) {
 		if (e instanceof ElevenLabsError) throw new TtsError(e.message);
 		throw e;
@@ -104,17 +109,20 @@ async function fromElevenLabs(key: string, voice: string, text: string): Promise
 const cache = new Map<string, Speech>();
 const CACHE_ENTRIES = 60;
 
-function cacheKey(config: TtsConfig, text: string) {
+function cacheKey(config: TtsConfig, text: string, speed: number) {
 	return config.provider === 'elevenlabs'
-		? `elevenlabs|${config.voice}|${createHash('sha256').update(config.key).digest('base64url')}|${text}`
-		: `server|${VOICE_TTS_MODEL}|${text}`;
+		? `elevenlabs|${config.voice}|${createHash('sha256').update(config.key).digest('base64url')}|${speed}|${text}`
+		: `server|${VOICE_TTS_MODEL}|${speed}|${text}`;
 }
 
-/** Text → Audio. Wirft TtsError, wenn der Dienst fehlt oder ausfällt. */
-export async function synthesize(config: TtsConfig, text: string): Promise<Speech> {
+/**
+ * Text → Audio. Wirft TtsError, wenn der Dienst fehlt oder ausfällt. `speed` < 1 spricht langsamer
+ * (Barrierefreiheitsprofil, P14).
+ */
+export async function synthesize(config: TtsConfig, text: string, speed = 1): Promise<Speech> {
 	const input = text.replace(/\s+/g, ' ').trim().slice(0, MAX_SPEECH_TEXT);
 	if (!input) throw new TtsError('Kein Text zum Vorlesen.');
-	const key = cacheKey(config, input);
+	const key = cacheKey(config, input, speed);
 	const hit = cache.get(key);
 	if (hit) {
 		cache.delete(key);
@@ -123,8 +131,8 @@ export async function synthesize(config: TtsConfig, text: string): Promise<Speec
 	}
 	const speech =
 		config.provider === 'elevenlabs'
-			? await fromElevenLabs(config.key, config.voice, input)
-			: await fromServer(input);
+			? await fromElevenLabs(config.key, config.voice, input, speed)
+			: await fromServer(input, speed);
 	cache.set(key, speech);
 	if (cache.size > CACHE_ENTRIES) cache.delete(cache.keys().next().value as string);
 	return speech;

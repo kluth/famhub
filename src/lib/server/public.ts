@@ -25,7 +25,13 @@ export function publicMember(member: Member) {
 		/** „Ab 10“: Punkte und Sterne für diese Person ausblenden (P18) */
 		hidePoints: member.hidePoints,
 		/** Kann noch nicht lesen (P12): das Tablet liest vor */
-		readAloud: member.readAloud
+		readAloud: member.readAloud,
+		/** Barrierefreiheitsprofil (P14) */
+		a11y: {
+			textScale: member.textScale,
+			slowSpeech: member.slowSpeech,
+			loudSpeech: member.loudSpeech
+		}
 	};
 }
 

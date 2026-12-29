@@ -14,6 +14,24 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Lesen und Hören',
+		text: 'Größere Schrift, langsamer oder lauter sprechen: Unter „Für mich“ stellt jede Person das für sich ein – für Kinder geht es unter Mitglieder. Das Tablet richtet sich danach, sobald es die Person erkennt.',
+		href: '/app/ich'
+	},
+	{
+		date: '2026-12-29',
+		title: 'Handy verloren?',
+		text: 'Unter „Für mich“ seht ihr, wo ihr angemeldet seid, und meldet einzelne Geräte ab. Ist ein Handy weg, meldet Mama oder Papa die Person unter Mitglieder mit einem Tipp überall ab.',
+		href: '/app/ich'
+	},
+	{
+		date: '2026-12-29',
+		title: 'Leise-Modus für Calls',
+		text: 'Im Call oder Meeting? Unter „Für mich“ oder per Sprache („Ich bin im Call bis 10 Uhr“) bleibt das Tablet still. Die Kinder tippen am Tablet, was sie brauchen, und du bekommst es leise aufs Handy. Und „Mama, kannst du kommen?“ ruft leise statt laut.',
+		href: '/app/ich'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Abendroutine früher starten',
 		text: 'Sind die Kinder schon müde, startet ihr die Abendroutine sofort: in der App, am Tablet über den Schnellzugriff („schon müde?“) oder per Sprache („Lina ist müde, Abendroutine starten“). Gilt nur für heute.',
 		href: '/app/evening'

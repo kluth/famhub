@@ -34,7 +34,7 @@ export const load: PageServerLoad = async (event) => {
 						id: c.id,
 						label: c.label,
 						example: c.example,
-						phrases: [...c.phrases],
+						phrases: c.phrases.map((p) => p.replaceAll('+', '')),
 						parentOnly: !!c.parentOnly,
 						asks: (c.params ?? []).filter((p) => !p.optional).map((p) => p.ask),
 						aiPhrases: row?.aiPhrases ?? [],

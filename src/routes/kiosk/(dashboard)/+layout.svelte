@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NO_PROFILE, type A11yProfile } from '#lib/a11y.js';
 	import { tick } from 'svelte';
 	import Bus from '@lucide/svelte/icons/bus';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
@@ -231,6 +232,11 @@
 		!!activeMember &&
 			!!(data.members.find((m) => m.id === activeMember.id) as { readAloud?: boolean } | undefined)
 				?.readAloud
+	);
+	/** Barrierefreiheitsprofil (P14) der erkannten Person: Stimme und Antwortkarte */
+	const a11y = $derived(
+		(data.members.find((m) => m.id === activeMember?.id) as { a11y?: A11yProfile } | undefined)
+			?.a11y ?? NO_PROFILE
 	);
 	$effect(() => {
 		if (!readAloud) return;
@@ -1238,6 +1244,7 @@
 							startTimer(seconds, label, id ?? null, Date.now() + seconds * 1000)}
 						ontimerstop={stopTimers}
 						config={data.voice}
+						profile={a11y}
 						onclean={() => (cleaning = true)}
 						onnavigate={(target: string) => void goto(target)}
 						onactivity={wake}

@@ -99,7 +99,7 @@ export async function redeemGuestLink(token: string, now = new Date()) {
 		userId = user.id;
 	}
 	await db.update(members).set({ userId, guestTokenHash: null }).where(eq(members.id, guest.id));
-	const session = await createSession(userId, guest.familyId);
+	const session = await createSession(userId, guest.familyId, 'Gastzugang (QR-Code)');
 	publish(guest.familyId, 'members');
 	return { guest, session };
 }

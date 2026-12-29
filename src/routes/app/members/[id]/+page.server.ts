@@ -18,6 +18,8 @@ import { requestEnroll } from '#lib/server/enroll.js';
 import { speakerModelReady } from '#lib/server/voice/speaker.js';
 import { MIN_SAMPLES, parseVectors, type BiometricKind } from '#lib/biometrics.js';
 import { todayFor } from '#lib/server/today.js';
+import { accessCounts, lockOutMember } from '#lib/server/sessions.js';
+import { hasProfile, parseA11y } from '#lib/a11y.js';
 import {
 	START_PRESETS,
 	ageOn,
@@ -69,7 +71,11 @@ export const load: PageServerLoad = async (event) => {
 					.orderBy(desc(devices.createdAt))
 			: Promise.resolve([])
 	]);
+	const access = isParent && !isSelf ? await accessCounts(target) : null;
 	return {
+		/** Handy verloren (P14): Anmeldungen und Push-Geräte dieser Person */
+		access: access && (access.sessions || access.push) ? access : null,
+		a11yOn: hasProfile(publicMember(target).a11y),
 		biometrics: {
 			face: counts[target.id]?.face ?? 0,
 			voice: counts[target.id]?.voice ?? 0,
@@ -117,7 +123,9 @@ export const actions: Actions = {
 					birthday,
 					callName,
 					// Vorlese-Modus (P12) nur für Kinder
-					readAloud: target.role === 'child' && form.has('readAloud')
+					readAloud: target.role === 'child' && form.has('readAloud'),
+					// Barrierefreiheitsprofil (P14)
+					...parseA11y(form)
 				})
 				.where(eq(members.id, target.id));
 			publish(family.id, 'members');
@@ -253,6 +261,16 @@ export const actions: Actions = {
 			.where(eq(members.id, target.id));
 		publish(family.id, 'members');
 		return { saved: 'PIN entfernt.' };
+	},
+
+	lockOut: async (event) => {
+		const { family, member } = requireParent(event);
+		const target = await loadTarget(event, family.id);
+		const done = await lockOutMember(family, member, target.id);
+		if (!done) return fail(400, { error: 'Hier gibt es nichts abzumelden.' });
+		return {
+			saved: `${target.displayName} ist überall abgemeldet (${done.sessions} Anmeldungen, ${done.push} Geräte mit Benachrichtigungen).`
+		};
 	},
 
 	remove: async (event) => {

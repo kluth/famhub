@@ -6,6 +6,7 @@
 	import MicOff from '@lucide/svelte/icons/mic-off';
 	import X from '@lucide/svelte/icons/x';
 	import { VoiceAssistant, type VoiceConfig } from '#lib/voice/assistant.svelte.js';
+	import { NO_PROFILE, type A11yProfile } from '#lib/a11y.js';
 	import { VOICE_WAKE_WORDS, type KioskPage } from '#lib/voice/intents.js';
 	import { gestureAction, type GestureKind } from '#lib/gestures.js';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
@@ -18,9 +19,12 @@
 		onchanged,
 		ontimer,
 		ontimerstop,
-		onclean
+		onclean,
+		profile = NO_PROFILE
 	}: {
 		config: VoiceConfig;
+		/** Barrierefreiheitsprofil der erkannten Person (P14) */
+		profile?: A11yProfile;
 		onnavigate: (page: KioskPage) => void;
 		onactivity: () => void;
 		onchanged: () => void;
@@ -75,6 +79,10 @@
 	// Wechsel von Erkennung und Ausgabe in den Einstellungen gilt sofort
 	$effect(() => {
 		voice.configure(config);
+	});
+
+	$effect(() => {
+		voice.profile = profile;
 	});
 
 	$effect(() => {
@@ -204,8 +212,11 @@
 				</div>
 				{#if voice.reply}
 					<p
-						class="text-[2.6rem] leading-[1.15] font-black [overflow-wrap:anywhere]"
+						class="{profile.textScale > 100
+							? 'text-[3.4rem]'
+							: 'text-[2.6rem]'} leading-[1.15] font-black [overflow-wrap:anywhere]"
 						data-testid="voice-reply"
+						data-big={profile.textScale > 100 ? '' : undefined}
 					>
 						{voice.reply}
 					</p>

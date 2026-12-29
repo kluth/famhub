@@ -105,7 +105,9 @@
 		"src/lib/schoolchange.ts",
 		"src/lib/topics.ts",
 		"src/lib/presence.ts",
-		"src/lib/voice/commands.ts"
+		"src/lib/voice/commands.ts",
+		"src/lib/quiet.ts",
+		"src/lib/a11y.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

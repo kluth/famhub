@@ -11,6 +11,7 @@ import {
 	toggleProgress
 } from '#lib/server/morning.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
+import { quietState } from '#lib/server/quiet.js';
 import { todayFor } from '#lib/server/today.js';
 import { rememberSpoken } from '#lib/server/voice/speech.js';
 import { getWeather } from '#lib/server/weather.js';
@@ -41,6 +42,8 @@ export const POST: RequestHandler = async (event) => {
 
 	if (body.announce === true) {
 		if (!family.morningAnnounce) return json({ say: null });
+		// Leise-Modus (P14): später noch einmal versuchen
+		if (await quietState(family)) return json({ say: null });
 		const [weather, events, people] = await Promise.all([
 			getWeather(family.latitude, family.longitude, family.timezone),
 			eventsForDays(family, day, 1, KIOSK_VIEWER),

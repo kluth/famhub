@@ -18,6 +18,7 @@ import {
 	type User
 } from './db/schema';
 import { generateToken, hashToken } from './crypto';
+import { deviceLabel } from './push/endpoints.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const SESSION_TTL_MS = 30 * DAY;
@@ -33,10 +34,23 @@ export const PAIRING_COOKIE = 'fh_pairing';
 // Benutzer-Sitzungen (Erwachsene)
 // ---------------------------------------------------------------------------
 
-export async function createSession(userId: string, activeFamilyId: string | null = null) {
+const SEEN_EVERY_MS = 10 * 60_000;
+
+export async function createSession(
+	userId: string,
+	activeFamilyId: string | null = null,
+	label = ''
+) {
 	const token = generateToken();
 	const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
-	await db.insert(sessions).values({ id: hashToken(token), userId, activeFamilyId, expiresAt });
+	await db.insert(sessions).values({
+		id: hashToken(token),
+		userId,
+		activeFamilyId,
+		expiresAt,
+		label: label.slice(0, 60),
+		lastSeenAt: new Date()
+	});
 	return { token, expiresAt };
 }
 
@@ -64,7 +78,11 @@ export function setSessionCookie(
 }
 
 export async function startSession(event: RequestEvent, userId: string) {
-	const { token, expiresAt } = await createSession(userId);
+	const { token, expiresAt } = await createSession(
+		userId,
+		null,
+		deviceLabel(event.request.headers.get('user-agent'))
+	);
 	setSessionCookie(event.cookies, token, expiresAt, secureCookies(event.url));
 }
 
@@ -85,9 +103,16 @@ export async function validateSessionToken(
 		await db.delete(sessions).where(eq(sessions.id, id));
 		return null;
 	}
-	if (row.session.expiresAt.getTime() - now < SESSION_TTL_MS / 2) {
-		row.session.expiresAt = new Date(now + SESSION_TTL_MS);
-		await db.update(sessions).set({ expiresAt: row.session.expiresAt }).where(eq(sessions.id, id));
+	const extend = row.session.expiresAt.getTime() - now < SESSION_TTL_MS / 2;
+	// „Zuletzt aktiv“ höchstens alle 10 Minuten schreiben
+	const seen = (row.session.lastSeenAt?.getTime() ?? 0) < now - SEEN_EVERY_MS;
+	if (extend || seen) {
+		if (extend) row.session.expiresAt = new Date(now + SESSION_TTL_MS);
+		row.session.lastSeenAt = new Date(now);
+		await db
+			.update(sessions)
+			.set({ expiresAt: row.session.expiresAt, lastSeenAt: row.session.lastSeenAt })
+			.where(eq(sessions.id, id));
 	}
 	return row;
 }

@@ -4,6 +4,7 @@ import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
 import { disguised, recognize } from '#lib/server/biometrics.js';
 import { getFamilyMember } from '#lib/server/families.js';
+import { quietState } from '#lib/server/quiet.js';
 import { greetingFacts, quietNow, takeTurn, writeGreeting } from '#lib/server/greeting.js';
 import { aloneArrival, arrivedHome, outsidersAround } from '#lib/server/child-self.js';
 import { aloneGreeting } from '#lib/child-self.js';
@@ -30,7 +31,11 @@ export const POST: RequestHandler = async (event) => {
 		return json({ say: null, name: null, off: true });
 	}
 	const now = new Date();
-	if (quietNow(family, now, await nightEndToday(family, now)) || disguised(family, now)) {
+	if (
+		quietNow(family, now, await nightEndToday(family, now)) ||
+		disguised(family, now) ||
+		(await quietState(family, now))
+	) {
 		return json({ say: null, name: null, off: true });
 	}
 	const body = (await event.request.json().catch(() => ({}))) as { face?: unknown };

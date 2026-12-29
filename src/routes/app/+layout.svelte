@@ -24,6 +24,16 @@
 
 	let { data, children }: LayoutProps = $props();
 
+	// Barrierefreiheitsprofil (P14): größere Schrift – alles in rem wächst mit
+	const textScale = $derived(data.member?.a11y.textScale ?? 100);
+	$effect(() => {
+		const root = document.documentElement;
+		root.style.fontSize = textScale === 100 ? '' : `${textScale}%`;
+		return () => {
+			root.style.fontSize = '';
+		};
+	});
+
 	const live = new LiveConnection();
 	$effect(() => live.start());
 

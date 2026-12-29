@@ -60,7 +60,8 @@ export async function elevenVoices(key: string): Promise<ElevenVoice[]> {
 export async function elevenSpeech(
 	key: string,
 	voice: string,
-	text: string
+	text: string,
+	speed = 1
 ): Promise<{ audio: ArrayBuffer; type: string }> {
 	let res: Response;
 	try {
@@ -69,7 +70,13 @@ export async function elevenSpeech(
 			{
 				method: 'POST',
 				headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
-				body: JSON.stringify({ text, model_id: ELEVEN_TTS_MODEL, language_code: 'de' }),
+				body: JSON.stringify({
+					text,
+					model_id: ELEVEN_TTS_MODEL,
+					language_code: 'de',
+					// Langsamer sprechen (Barrierefreiheitsprofil); ElevenLabs erlaubt 0,7–1,2
+					...(speed !== 1 ? { voice_settings: { speed: Math.max(0.7, Math.min(1.2, speed)) } } : {})
+				}),
 				signal: AbortSignal.timeout(20_000)
 			}
 		);

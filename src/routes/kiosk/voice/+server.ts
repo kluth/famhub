@@ -1,6 +1,7 @@
 import { nightEndToday } from '#lib/server/time-profile.js';
 import { isCommandId } from '#lib/voice/commands.js';
 import { daySleep } from '#lib/server/shifts.js';
+import { quietState } from '#lib/server/quiet.js';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
@@ -130,7 +131,8 @@ export const POST: RequestHandler = async (event) => {
 				family.nightStart,
 				await nightEndToday(family)
 			)) ||
-		!!(await daySleep(family));
+		!!(await daySleep(family)) ||
+		!!(await quietState(family));
 	const reply = (body: { say: string } & Record<string, unknown>, init?: ResponseInit) => {
 		if (quiet) return json({ ...body, quiet: true }, init);
 		for (const part of speechChunks(body.say)) rememberSpoken(device.id, part);

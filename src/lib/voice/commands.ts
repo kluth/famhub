@@ -220,6 +220,64 @@ export const COMMANDS = [
 		parentOnly: true
 	},
 
+	// --- Leise / Rufen -------------------------------------------------------------------
+	{
+		id: 'quiet.start',
+		area: 'Leise-Modus',
+		label: 'Leise-Modus (Call, Meeting)',
+		example: 'Ich bin im Call bis 10 Uhr',
+		phrases: [
+			'im call',
+			'in einem call',
+			'im meeting',
+			'in einem meeting',
+			'ich telefoniere',
+			'telefonkonferenz',
+			'videokonferenz',
+			'leise modus',
+			'leisemodus',
+			'tablet leise',
+			'ruhe bitte'
+		],
+		params: [TIME, { name: 'number', type: 'number', ask: 'Wie lange?', optional: true }, WHO()]
+	},
+	{
+		id: 'quiet.stop',
+		area: 'Leise-Modus',
+		label: 'Leise-Modus beenden',
+		example: 'Call ist vorbei',
+		phrases: [
+			'call vorbei',
+			'call ist vorbei',
+			'call beendet',
+			'meeting vorbei',
+			'meeting ist vorbei',
+			'fertig telefoniert',
+			'wieder laut',
+			'leise modus +aus',
+			'leise +aus',
+			'leise modus beenden',
+			'leisemodus +aus',
+			'leise modus ausschalten'
+		]
+	},
+	{
+		id: 'call.parent',
+		area: 'Leise-Modus',
+		label: 'Mama oder Papa leise rufen',
+		example: 'Mama, kannst du kommen?',
+		phrases: [
+			'kannst du kommen',
+			'kannst du mal kommen',
+			'komm mal her',
+			'kann nicht schlafen',
+			'schlecht getraeumt',
+			'albtraum',
+			'ich brauche dich'
+		],
+		params: [WHO()]
+	},
+
 	// --- Pinnwand -----------------------------------------------------------------------
 	{
 		id: 'board.post',
@@ -530,8 +588,15 @@ export type MatchOptions = {
 
 /** Inhaltswörter eines Auslöse-Satzes (gefaltet) */
 export function phraseWords(phrase: string): string[] {
-	const all = tokenize(phrase).map((t) => t.norm);
-	const words = all.filter((w) => !STOPWORDS.has(w));
+	// „+aus“: dieses Wort zählt, obwohl es sonst ein Füllwort ist („Leise-Modus +aus“)
+	const keep = new Set(
+		phrase
+			.split(/\s+/)
+			.filter((w) => w.startsWith('+'))
+			.flatMap((w) => tokenize(w.slice(1)).map((t) => t.norm))
+	);
+	const all = tokenize(phrase.replaceAll('+', ' ')).map((t) => t.norm);
+	const words = all.filter((w) => !STOPWORDS.has(w) || keep.has(w));
 	// Bleiben nur schwache Wörter übrig („hat auf bis“ → „bis“), zählt der ganze Satz
 	return words.every((w) => WEAK.has(w)) ? all : words;
 }
@@ -908,7 +973,10 @@ Regeln:
 
 export function altPrompt(defs: readonly CommandDef[]): string {
 	return defs
-		.map((d) => `${d.id}: ${d.label} – z. B. „${d.example}“ (bisher: ${d.phrases.join(', ')})`)
+		.map(
+			(d) =>
+				`${d.id}: ${d.label} – z. B. „${d.example}“ (bisher: ${d.phrases.join(', ').replaceAll('+', '')})`
+		)
 		.join('\n');
 }
 

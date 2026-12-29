@@ -69,7 +69,7 @@ export async function redeemChildLink(token: string) {
 		userId = user.id;
 	}
 	await db.update(members).set({ userId, guestTokenHash: null }).where(eq(members.id, child.id));
-	const session = await createSession(userId, child.familyId);
+	const session = await createSession(userId, child.familyId, 'Eigenes Handy (QR-Code)');
 	publish(child.familyId, 'members');
 	notify(
 		{ familyId: child.familyId, onlyParents: true },

@@ -11,6 +11,7 @@ import { type KioskPage } from './intents.js';
 import { wakeGrammar, wakeHeard } from './wake.js';
 import { VOICE_PHRASES } from './phrases.js';
 import { speechChunks } from './say.js';
+import { LOUD_GAIN, NO_PROFILE, SLOW_SPEECH, replyHoldMs, type A11yProfile } from '../a11y.js';
 
 export type VoiceStatus =
 	'off' | 'loading' | 'needs-tap' | 'listening' | 'recording' | 'thinking' | 'speaking' | 'error';
@@ -220,7 +221,7 @@ export class VoiceAssistant {
 		}
 		this.reply = say;
 		await this.speak(say);
-		this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+		this.closeTimer = setTimeout(() => (this.overlay = false), this.hold(CLOSE_AFTER_MS));
 	}
 
 	/**
@@ -459,7 +460,7 @@ export class VoiceAssistant {
 		if (reply.silent) {
 			this.backToListening();
 			if (wasFollowUp) this.overlay = false;
-			else this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+			else this.closeTimer = setTimeout(() => (this.overlay = false), this.hold(CLOSE_AFTER_MS));
 			return;
 		}
 		this.transcript = reply.transcript || this.transcript;
@@ -496,7 +497,7 @@ export class VoiceAssistant {
 		const close = reply.quiet
 			? Math.min(20_000, CLOSE_AFTER_MS + reply.say.length * 60)
 			: CLOSE_AFTER_MS;
-		this.closeTimer = setTimeout(() => (this.overlay = false), close);
+		this.closeTimer = setTimeout(() => (this.overlay = false), this.hold(close));
 	}
 
 	/**
@@ -517,7 +518,7 @@ export class VoiceAssistant {
 		this.backToListening();
 		this.closeTimer = setTimeout(
 			() => (this.overlay = false),
-			quiet ? Math.min(20_000, CLOSE_AFTER_MS + text.length * 60) : CLOSE_AFTER_MS
+			this.hold(quiet ? Math.min(20_000, CLOSE_AFTER_MS + text.length * 60) : CLOSE_AFTER_MS)
 		);
 		return true;
 	}
@@ -545,10 +546,18 @@ export class VoiceAssistant {
 		this.status = this.model ? 'listening' : 'off';
 	}
 
+	/** Wie lange eine Antwort stehen bleibt – mit Profil doppelt so lange */
+	private hold(ms: number) {
+		return replyHoldMs(ms, this.profile);
+	}
+
+	/** Barrierefreiheitsprofil der erkannten Person (P14): langsamer, lauter, länger stehen lassen */
+	profile: A11yProfile = $state(NO_PROFILE);
+
 	private async speak(text: string) {
 		this.status = 'speaking';
 		this.muteUntil = Infinity;
-		const estimate = 900 + text.length * 70;
+		const estimate = (900 + text.length * 70) / (this.profile.slowSpeech ? SLOW_SPEECH : 1);
 		const fully = (window as unknown as { fully?: Fully }).fully;
 		try {
 			// Lange Texte (Geschichten) stückweise vom Server – jedes Stück startet schnell
@@ -573,7 +582,8 @@ export class VoiceAssistant {
 						.getVoices()
 						.find((v) => v.lang.toLowerCase().startsWith('de'));
 					if (voice) u.voice = voice;
-					u.rate = 0.95;
+					u.rate = this.profile.slowSpeech ? SLOW_SPEECH : 0.95;
+					u.volume = 1;
 					const done = () => resolve();
 					u.onend = done;
 					u.onerror = done;
@@ -600,7 +610,7 @@ export class VoiceAssistant {
 			const res = await fetch('/kiosk/voice/speech', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ text }),
+				body: JSON.stringify({ text, ...(this.profile.slowSpeech ? { slow: true } : {}) }),
 				// Beim ersten Mal lädt der Server die Stimme herunter – dann lieber selbst sprechen
 				signal: AbortSignal.timeout(15_000)
 			});
@@ -615,7 +625,11 @@ export class VoiceAssistant {
 				const buffer = await ctx.decodeAudioData(audio);
 				const source = ctx.createBufferSource();
 				source.buffer = buffer;
-				source.connect(ctx.destination);
+				if (this.profile.loudSpeech) {
+					const gain = ctx.createGain();
+					gain.gain.value = LOUD_GAIN;
+					source.connect(gain).connect(ctx.destination);
+				} else source.connect(ctx.destination);
 				await new Promise<void>((resolve) => {
 					source.onended = () => resolve();
 					setTimeout(resolve, buffer.duration * 1000 + 1500);
@@ -629,6 +643,7 @@ export class VoiceAssistant {
 		const url = URL.createObjectURL(new Blob([audio], { type: 'audio/mpeg' }));
 		try {
 			const el = new Audio(url);
+			el.volume = 1;
 			await new Promise<void>((resolve, reject) => {
 				el.onended = () => resolve();
 				el.onerror = () => reject(new Error('audio'));
@@ -671,7 +686,7 @@ export class VoiceAssistant {
 		if (!Impl) {
 			this.reply = 'Die Spracherkennung ist auf dem Server noch nicht eingerichtet.';
 			this.backToListening();
-			this.closeTimer = setTimeout(() => (this.overlay = false), CLOSE_AFTER_MS);
+			this.closeTimer = setTimeout(() => (this.overlay = false), this.hold(CLOSE_AFTER_MS));
 			return;
 		}
 		this.mode = 'idle';

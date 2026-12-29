@@ -1,4 +1,5 @@
 <script lang="ts">
+	import A11yFields from '#lib/components/A11yFields.svelte';
 	import { roleLabel } from '#lib/roles.js';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import ScanFace from '@lucide/svelte/icons/scan-face';
@@ -125,6 +126,12 @@
 					</span>
 				</label>
 			{/if}
+			<details class="rounded-lg border border-line p-3" open={data.a11yOn}>
+				<summary class="cursor-pointer font-semibold">👓 Lesen und Hören</summary>
+				<div class="mt-3 space-y-3">
+					<A11yFields profile={data.target.a11y} />
+				</div>
+			</details>
 			{#if data.target.role !== 'child'}
 				<div>
 					<label class="label" for="callName">So nennen die Kinder diese Person (optional)</label>
@@ -515,6 +522,28 @@
 		onshots={(v: number[][]) => saveSamples('voice', v)}
 		onclose={() => (enrolling = null)}
 	/>
+{/if}
+
+{#if data.access}
+	<section class="space-y-3 card" aria-labelledby="lost-heading" data-testid="lost-phone">
+		<h2 id="lost-heading" class="text-lg font-bold">📵 Handy verloren?</h2>
+		<p class="text-sm text-muted">
+			{data.target.displayName} ist auf {data.access.sessions}
+			{data.access.sessions === 1 ? 'Gerät' : 'Geräten'} angemeldet und bekommt auf {data.access
+				.push}
+			{data.access.push === 1 ? 'Gerät' : 'Geräten'} Benachrichtigungen. Mit einem Tipp ist überall Schluss
+			– das Konto bleibt, auf dem neuen Handy geht es mit Passwort oder neuem QR-Code weiter.
+		</p>
+		<form
+			method="POST"
+			action="?/lockOut"
+			{@attach enhanced(({ cancel }) => {
+				if (!confirm(`${data.target.displayName} wirklich überall abmelden?`)) cancel();
+			})}
+		>
+			<button class="btn-danger">Überall abmelden</button>
+		</form>
+	</section>
 {/if}
 
 {#if data.can.remove}

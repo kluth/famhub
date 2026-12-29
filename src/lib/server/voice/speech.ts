@@ -127,12 +127,13 @@ export async function speechChain(family: VoiceFamily): Promise<TtsConfig[]> {
 /** Versucht die Stimmen der Reihe nach. Wirft den letzten Fehler, wenn keine klappt. */
 export async function speakWith(
 	chain: TtsConfig[],
-	text: string
+	text: string,
+	speed = 1
 ): Promise<Speech & { provider: TtsConfig['provider'] }> {
 	let last: unknown = new TtsError('Keine Stimme eingerichtet.');
 	for (const config of chain) {
 		try {
-			return { ...(await synthesize(config, text)), provider: config.provider };
+			return { ...(await synthesize(config, text, speed)), provider: config.provider };
 		} catch (e) {
 			if (!(e instanceof TtsError)) throw e;
 			console.warn(`Sprachausgabe (${config.provider}):`, e.message);

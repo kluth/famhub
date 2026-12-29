@@ -36,6 +36,8 @@ import { createDeadline } from '../deadlines.js';
 import { clearMeal, setMeal } from '../meals.js';
 import { listParcels } from '../parcels.js';
 import { createPost, listPosts } from '../posts.js';
+import { callParent, startQuiet, stopQuiet } from '../quiet.js';
+import { quietEnd } from '#lib/quiet.js';
 import { listOptions } from '../schoolchange.js';
 import { saveSchoolWork } from '../schoolwork.js';
 import { clearChecked, deleteItem, listItems, setChecked } from '../shopping.js';
@@ -355,6 +357,45 @@ async function execute(
 			return reply(`Okay, die Abendroutine für ${names(started)} geht jetzt los. 🌙`, {
 				navigate: '/kiosk'
 			});
+		}
+
+		case 'quiet.start': {
+			const adult = [member, speaker, ctx.activeMember, parent].find(
+				(m): m is Member => !!m && m.role !== 'child'
+			);
+			if (!adult) return reply('Den Leise-Modus schalten Mama oder Papa ein.');
+			const until = quietEnd(new Date(), family.timezone, {
+				time: str(p.time),
+				amount: num(p.number)
+			});
+			if (!until) {
+				return reply('Bis wann genau? Sag zum Beispiel „bis 10 Uhr“ oder „für eine Stunde“.');
+			}
+			const who = member && member.role !== 'child' ? member : adult;
+			await startQuiet(family.id, who.id, until);
+			const at = localTime(until, family.timezone);
+			await record(who, 'quiet.start', `Leise-Modus bis ${at}`, null);
+			return reply(
+				`Okay, ich bin leise bis ${at}. Wer etwas braucht, tippt auf die Karte am Tablet.`,
+				{ quiet: true }
+			);
+		}
+		case 'quiet.stop': {
+			await stopQuiet(family.id);
+			await record(actor ?? ctx.activeMember, 'quiet.stop', 'Leise-Modus beendet', null);
+			return reply('Okay, ich spreche wieder laut.');
+		}
+		case 'call.parent': {
+			const target = member && member.role !== 'child' ? member : null;
+			// „Mama, kannst du kommen?“ – der Name vorne ist die Gerufene, nicht wer spricht
+			const from = [speaker, ctx.activeMember].find((m) => !!m && m.id !== target?.id) ?? null;
+			const sent = await callParent(family, 'voice', from, target);
+			const name = target?.displayName ?? 'Mama und Papa';
+			if (sent === null) return reply(`${name} weiß schon Bescheid und kommt gleich.`);
+			if (!sent) {
+				return reply(`${name} haben kein Handy mit Benachrichtigungen. Geh bitte kurz hin.`);
+			}
+			return reply(`Ich sage ${name} leise Bescheid. 🌙`, { quiet: true });
 		}
 
 		case 'board.post': {

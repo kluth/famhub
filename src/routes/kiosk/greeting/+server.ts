@@ -3,6 +3,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { getFamilyMember } from '#lib/server/families.js';
+import { quietState } from '#lib/server/quiet.js';
 import { claimGreeting, greetingFacts, quietNow, writeGreeting } from '#lib/server/greeting.js';
 import { aloneArrival, arrivedHome, outsidersAround } from '#lib/server/child-self.js';
 import { aloneGreeting } from '#lib/child-self.js';
@@ -23,7 +24,9 @@ export const POST: RequestHandler = async (event) => {
 	if (!limiter.consume(device.id)) error(429, 'Zu viele Anfragen.');
 	if (!family.voiceEnabled || !family.greetOnFace) return json({ say: null });
 	const now = new Date();
-	if (quietNow(family, now, await nightEndToday(family, now))) return json({ say: null });
+	if (quietNow(family, now, await nightEndToday(family, now)) || (await quietState(family, now))) {
+		return json({ say: null });
+	}
 	// Nur wer gerade (noch) angemeldet ist – nach dem Abmelden verfällt die Erkennung
 	const active = await getKioskMember(device);
 	const memberId = claimGreeting(family.id, device.id, active?.id ?? null, now.getTime());

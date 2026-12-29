@@ -4,6 +4,7 @@
  */
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { db } from './db/index.js';
+import type { A11yProfile } from '#lib/a11y.js';
 import {
 	members,
 	noticeLog,
@@ -94,6 +95,12 @@ export async function forgetMe(family: Pick<Family, 'id'>, who: Who) {
 
 export async function setAloneHome(family: Pick<Family, 'id'>, who: Who, on: boolean) {
 	await db.update(members).set({ aloneHome: on }).where(eq(members.id, who.id));
+	publish(family.id, 'members');
+}
+
+/** Barrierefreiheitsprofil (P14) */
+export async function setA11y(family: Pick<Family, 'id'>, who: Who, profile: A11yProfile) {
+	await db.update(members).set(profile).where(eq(members.id, who.id));
 	publish(family.id, 'members');
 }
 

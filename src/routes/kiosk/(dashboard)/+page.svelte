@@ -402,6 +402,7 @@
 		welcome: data.trip.welcome,
 		selfcare: data.selfcare,
 		sleep: data.sleep,
+		quiet: data.quiet,
 		signatures: data.visitors ? [] : data.signatures
 	});
 	/** Das Wichtigste gerade – groß in der Mitte, dahinter bis zu drei weitere */

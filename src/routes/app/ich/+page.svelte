@@ -2,6 +2,7 @@
 	import type { PageProps } from './$types';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import A11yFields from '#lib/components/A11yFields.svelte';
 
 	let { data, form }: PageProps = $props();
 
@@ -13,7 +14,12 @@
 		forgotten: 'Gesicht und Stimme sind gelöscht.',
 		alone: 'Gespeichert.',
 		points: 'Gespeichert.',
-		sent: 'Nachricht geschickt.'
+		sent: 'Nachricht geschickt.',
+		quiet: 'Leise-Modus ist an. Das Tablet antwortet nur auf dem Bildschirm.',
+		loud: 'Leise-Modus ist aus.',
+		ended: 'Das Gerät ist abgemeldet.',
+		a11y: 'Gespeichert – gilt hier und am Tablet, sobald es dich erkennt.',
+		endedAll: 'Alle anderen Geräte sind abgemeldet.'
 	};
 	const saved = $derived(form && 'saved' in form && form.saved ? MESSAGES[form.saved] : null);
 </script>
@@ -101,6 +107,48 @@
 	{/if}
 </section>
 
+{#if !data.me.child}
+	<section class="space-y-3 card" aria-labelledby="quiet-heading" data-testid="me-quiet">
+		<h2 id="quiet-heading" class="text-lg font-bold">🤫 Leise-Modus (Call, Meeting)</h2>
+		{#if data.quiet}
+			<p class="text-sm">
+				An bis <strong>{data.quiet.until}</strong>{data.quiet.name ? ` (${data.quiet.name})` : ''}.
+				Das Tablet antwortet nur auf dem Bildschirm, begrüßt niemanden laut, und die Kinder schicken
+				dir eine stille Nachricht statt zu rufen.
+			</p>
+			<form method="POST" action="?/quiet" {@attach enhanced()}>
+				<input type="hidden" name="off" value="1" />
+				<button class="btn-secondary">Leise-Modus beenden</button>
+			</form>
+		{:else}
+			<p class="text-sm text-muted">
+				Für Telefonate und Meetings: Das Tablet bleibt still, die Kinder tippen am Tablet, was sie
+				brauchen, und du bekommst es leise aufs Handy. Per Sprache: „Ich bin im Call bis 10 Uhr“.
+			</p>
+			<div class="flex flex-wrap gap-2">
+				{#each [30, 60, 120] as m (m)}
+					<form method="POST" action="?/quiet" {@attach enhanced()}>
+						<input type="hidden" name="minutes" value={m} />
+						<button class="btn-secondary">{m < 60 ? `${m} Min.` : `${m / 60} Std.`}</button>
+					</form>
+				{/each}
+			</div>
+			<form
+				method="POST"
+				action="?/quiet"
+				class="flex flex-wrap items-end gap-2"
+				{@attach enhanced()}
+			>
+				<label class="label" for="quiet-until">
+					Bis
+					<input id="quiet-until" class="input" type="time" name="until" required />
+				</label>
+				<button class="btn-primary" data-testid="quiet-start">Leise schalten</button>
+			</form>
+		{/if}
+	</section>
+{/if}
+
 <section class="space-y-3 card" aria-labelledby="rec-heading" data-testid="me-recognition">
 	<h2 id="rec-heading" class="text-lg font-bold">🙈 Erkennung am Tablet</h2>
 	<p class="text-sm text-muted">
@@ -151,3 +199,52 @@
 		</form>
 	</section>
 {/if}
+
+<section class="space-y-3 card" aria-labelledby="a11y-heading" data-testid="me-a11y">
+	<h2 id="a11y-heading" class="text-lg font-bold">👓 Lesen und Hören</h2>
+	<p class="text-sm text-muted">
+		Größere Schrift hier in der App. Am Tablet spricht FamHub langsamer oder lauter, sobald es dich
+		erkennt, und lässt Antworten länger stehen.
+	</p>
+	<form method="POST" action="?/a11y" class="space-y-3" {@attach enhanced()}>
+		<A11yFields profile={data.a11y} />
+		<button class="btn-primary" data-testid="a11y-save">Speichern</button>
+	</form>
+</section>
+
+<section class="space-y-3 card" aria-labelledby="sessions-heading" data-testid="me-sessions">
+	<h2 id="sessions-heading" class="text-lg font-bold">📱 Wo bin ich angemeldet?</h2>
+	<p class="text-sm text-muted">
+		Handy verloren oder ein fremder Rechner? Hier meldest du einzelne Geräte ab. Mama oder Papa
+		können das auch für dich tun (unter Mitglieder).
+	</p>
+	<ul class="divide-y divide-line">
+		{#each data.sessions as s (s.id)}
+			<li class="flex flex-wrap items-center gap-3 py-2" data-testid="session-row">
+				<div class="min-w-0 grow">
+					<p class="font-semibold">
+						{s.label}
+						{#if s.current}<span class="text-sm font-normal text-success">· dieses Gerät</span>{/if}
+					</p>
+					<p class="text-sm text-muted">
+						Angemeldet {s.since}{s.seen ? ` · zuletzt aktiv ${s.seen}` : ''}
+					</p>
+				</div>
+				{#if !s.current}
+					<form method="POST" action="?/endSession" {@attach enhanced()}>
+						<input type="hidden" name="id" value={s.id} />
+						<button class="btn-secondary" aria-label="Abmelden: {s.label}, angemeldet {s.since}">
+							Abmelden
+						</button>
+					</form>
+				{/if}
+			</li>
+		{/each}
+	</ul>
+	{#if data.sessions.length > 1}
+		<form method="POST" action="?/endSession" {@attach enhanced()}>
+			<input type="hidden" name="all" value="1" />
+			<button class="btn-ghost" data-testid="sessions-end-all">Überall sonst abmelden</button>
+		</form>
+	{/if}
+</section>

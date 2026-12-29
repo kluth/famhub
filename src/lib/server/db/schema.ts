@@ -206,6 +206,10 @@ export const families = pgTable('families', {
 	sickDayLimit: integer('sick_day_limit').notNull().default(15),
 	/** Nachts (Nachtzeit oben) antwortet das Tablet nur auf dem Bildschirm, ohne Ton */
 	whisperAtNight: boolean('whisper_at_night').notNull().default(true),
+	/** Leise-/Call-Modus (P14): bis dahin antwortet das Tablet nur auf dem Bildschirm */
+	quietUntil: timestamp('quiet_until', { withTimezone: true }),
+	/** Wer ist im Call? (Mitglied; Kinder schicken ihm eine stille Nachricht statt zu rufen) */
+	quietMemberId: uuid('quiet_member_id'),
 	voiceIdLevel: text('voice_id_level').notNull().default('normal'),
 	/** Bundesland (z. B. DE-NW) für landesweite Feiertage und Schulferien */
 	state: text('state'),
@@ -231,6 +235,9 @@ export const sessions = pgTable(
 			onDelete: 'set null'
 		}),
 		expiresAt: tstz('expires_at').notNull(),
+		/** „Android · Chrome“ – für „Wo bin ich angemeldet?“ und „Handy verloren“ (P14) */
+		label: text('label').notNull().default(''),
+		lastSeenAt: tstz('last_seen_at'),
 		createdAt: createdAt()
 	},
 	(t) => [index('sessions_user_idx').on(t.userId)]
@@ -308,6 +315,10 @@ export const members = pgTable(
 		hidePoints: boolean('hide_points').notNull().default(false),
 		/** Kann noch nicht lesen (P12): das Tablet liest vor, was angetippt wird */
 		readAloud: boolean('read_aloud').notNull().default(false),
+		/** Barrierefreiheitsprofil (P14): Schrift in Prozent, langsamer und lauter sprechen */
+		textScale: integer('text_scale').notNull().default(100),
+		slowSpeech: boolean('slow_speech').notNull().default(false),
+		loudSpeech: boolean('loud_speech').notNull().default(false),
 		/** Grippe-Impfung im Herbst erinnern, auch unter 60 (P20) */
 		fluOptIn: boolean('flu_opt_in').notNull().default(false),
 		/** Sparziel (P12): eine Belohnung, auf die das Kind spart (Balken am Tablet) */

@@ -4,6 +4,7 @@
  * Termin, abends die Mülltonne, wer gleich abholt, der Geburtstag heute …
  */
 import { sleepsUntilBack } from './escort.js';
+import { quietLine } from './quiet.js';
 import { selfcareContact, selfcareStep, selfcareTitle, type Selfcare } from './selfcare.js';
 import { localDate, localTime } from './time.js';
 import { inShowWindow, leaveIn, upcoming, type Departure } from './departures.js';
@@ -139,6 +140,8 @@ export type FocusInput = {
 	selfcare?: Selfcare | null;
 	/** Tagschlaf nach dem Nachtdienst (P16): „Papa schläft bis 13:00 – bitte leise“ */
 	sleep?: string | null;
+	/** Leise-/Call-Modus (P14) */
+	quiet?: { name: string | null; until: string } | null;
 	/** P13: Zettel zum Unterschreiben, fällig heute oder morgen (aus dem Fristenwächter) */
 	signatures?: { id: string; title: string; memberId: string | null; due: string }[];
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
@@ -487,6 +490,7 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...welcomeItems(input),
 		...selfcareItems(input, nowMin),
 		...sleepItems(input),
+		...quietItems(input),
 		...signatureItems(input, nowMin)
 	);
 
@@ -927,6 +931,26 @@ function sleepItems(input: FocusInput): FocusItem[] {
 			detail: 'Das Tablet antwortet nur auf dem Bildschirm.',
 			memberIds: [],
 			href: null
+		}
+	];
+}
+
+/** Leise-/Call-Modus (P14): Kinder tippen hier, statt zu rufen */
+function quietItems(input: FocusInput): FocusItem[] {
+	if (!input.quiet) return [];
+	return [
+		{
+			key: 'quiet',
+			score: 74,
+			tone: 'info',
+			icon: '🤫',
+			eyebrow: 'Leise-Modus',
+			title: quietLine(input.quiet),
+			detail: input.quiet.name
+				? `Etwas Wichtiges? Hier tippen – ${input.quiet.name} bekommt eine stille Nachricht.`
+				: 'Das Tablet antwortet nur auf dem Bildschirm.',
+			memberIds: [],
+			href: '/kiosk/leise'
 		}
 	];
 }
