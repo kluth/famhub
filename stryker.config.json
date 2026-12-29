@@ -23,6 +23,7 @@
 		"src/lib/deadlines.ts",
 		"src/lib/escort.ts",
 		"src/lib/handover.ts",
+		"src/lib/trip.ts",
 		"src/lib/letters.ts",
 		"src/lib/motivation/jar.ts",
 		"src/lib/motivation/garden.ts",

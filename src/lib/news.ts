@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-29',
+		title: 'Wir sind verreist – FamHub passt auf',
+		text: 'Unter Mehr → Wir sind verreist tragt ihr euren Urlaub ein. Aufgaben, Garten und Bringen/Abholen ruhen, Müll- und Aufgaben-Mitteilungen bleiben still. Das Tablet zeigt nur die Uhr (oder ist schwarz), Kamera und Mikro sind aus. Am Tag vor der Rückkehr landet der Rückkehr-Korb auf der Einkaufsliste, und am Rückkehrtag begrüßt euch FamHub mit dem Wichtigsten.',
+		href: '/app/verreist'
+	},
+	{
+		date: '2026-12-29',
 		title: 'Übergabe an Oma – und die Nachbarin gießt mit Foto',
 		text: 'Unter Mehr → Übergabe & Haussitter entsteht ein Link für Oma oder den Babysitter: Allergien, Medizin, Kontakte, Regeln und Tag für Tag, wer wann aufsteht, gebracht und abgeholt wird – alles aus euren Daten, ohne Konto und nur im gewählten Zeitraum. Für die Nachbarin gibt es einen Haussitter-Link mit den Aufgaben von heute, die Tonnen nach dem Müllkalender. Abgehakt (gern mit Foto) meldet sich sofort bei euch.',
 		href: '/app/uebergabe'

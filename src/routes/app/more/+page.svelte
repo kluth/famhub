@@ -16,6 +16,7 @@
 	import History from '@lucide/svelte/icons/history';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Handshake from '@lucide/svelte/icons/handshake';
+	import Luggage from '@lucide/svelte/icons/luggage';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -161,6 +162,13 @@
 					icon: ListChecks,
 					hint: 'Alters-Check zum Geburtstag, Ungenutztes aufräumen',
 					keys: 'aufräumen archiv alter geburtstag schlafenszeit monat'
+				},
+				{
+					href: '/app/verreist',
+					label: 'Wir sind verreist',
+					icon: Luggage,
+					hint: 'Tablet schützen, alles ruht, Rückkehr-Korb, Willkommen zurück',
+					keys: 'urlaub reise verreist weg ferien koffer'
 				},
 				{
 					href: '/app/uebergabe',

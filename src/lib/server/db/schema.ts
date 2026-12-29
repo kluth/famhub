@@ -1557,6 +1557,8 @@ export const absences = pgTable(
 		note: text('note'),
 		/** Erwachsene (P16): wer übernimmt Bringen/Abholen und bekommt die Mitteilungen mit */
 		standInId: uuid('stand_in_id').references(() => members.id, { onDelete: 'set null' }),
+		/** Gehört zu „Wir sind verreist“ (P16) und verschwindet mit der Reise */
+		tripId: uuid('trip_id').references((): AnyPgColumn => trips.id, { onDelete: 'cascade' }),
 		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
 		createdAt: createdAt()
 	},
@@ -2386,4 +2388,27 @@ export const sitterChecks = pgTable(
 		doneAt: tstz('done_at').notNull().defaultNow()
 	},
 	(t) => [uniqueIndex('sitter_checks_uq').on(t.linkId, t.day, t.task)]
+);
+
+/**
+ * „Wir sind verreist“ (P16): alle sind von `fromDay` (Abreise) bis vor `toDay` (Rückkehr) weg.
+ * Das Tablet zeigt nur die Uhr oder bleibt schwarz, Kamera und Mikro sind aus.
+ */
+export const trips = pgTable(
+	'trips',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		fromDay: text('from_day').notNull(),
+		toDay: text('to_day').notNull(),
+		/** neutral (nur Uhr) | off (schwarz) */
+		screen: text('screen').notNull().default('neutral'),
+		/** Rückkehr-Korb: kommt am Tag vor der Rückkehr auf die Einkaufsliste */
+		basket: text('basket').array().notNull().default([]),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('trips_family_idx').on(t.familyId, t.toDay)]
 );

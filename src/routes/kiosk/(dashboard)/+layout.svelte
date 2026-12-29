@@ -378,13 +378,17 @@
 				freshAt = t;
 			} else offlineSince ??= t;
 			dimmed = idle > NIGHT_DIM_AFTER_MS && night;
-			if (saver && (night || data.screensaver.minutes === 0 || data.screensaver.photos === 0)) {
+			if (
+				saver &&
+				(night || data.trip.away || data.screensaver.minutes === 0 || data.screensaver.photos === 0)
+			) {
 				saver = null;
 			} else if (saver && t - saverLoadedAt > SAVER_REFRESH_MS) {
 				void loadSaver();
 			} else if (
 				!saver &&
 				!pinFor &&
+				!data.trip.away &&
 				!morningShown &&
 				saverDue({
 					idleMs: idle,
@@ -1049,7 +1053,7 @@
 							Aus bis {localTime(new Date(data.cameraOffUntil!), data.family.timezone)}
 							<span class="sr-only">– Kamera und Mikro wieder einschalten</span>
 						</button>
-					{:else if data.face.watch && data.voice.enabled}
+					{:else if data.face.watch && data.voice.enabled && !data.trip.away}
 						<FaceWatch
 							paused={!!scanFor || !!faceEnroll || night || party}
 							onseen={seen}
@@ -1155,7 +1159,7 @@
 						<LogOut class="size-5" aria-hidden="true" />Abmelden
 					</button>
 				{/if}
-				{#if data.voice.enabled && !cameraOff}
+				{#if data.voice.enabled && !cameraOff && !data.trip.away}
 					<VoiceControl
 						bind:this={voiceControl}
 						ontimer={(seconds: number, label: string, id?: string) =>
@@ -1233,6 +1237,26 @@
 				Okay
 			</button>
 		</section>
+	{/if}
+
+	{#if data.trip.away}
+		<!--
+		„Wir sind verreist“ (P16): niemand soll durchs Fenster sehen, dass die Familie weg ist –
+		nur die Uhr, oder ganz schwarz. Kamera und Mikro bleiben aus, Antippen tut nichts.
+	-->
+		<div
+			class="fixed inset-0 z-[95] flex flex-col items-center justify-center bg-black text-[#8a8a8a]"
+			data-testid="trip-{data.trip.away.screen}"
+			onpointerdown={(e) => {
+				e.preventDefault();
+				e.stopPropagation();
+			}}
+			role="presentation"
+		>
+			{#if data.trip.away.screen === 'neutral'}
+				<p class="text-[11rem] leading-none font-semibold tabular-nums">{clock}</p>
+			{/if}
+		</div>
 	{/if}
 
 	{#if dimmed}

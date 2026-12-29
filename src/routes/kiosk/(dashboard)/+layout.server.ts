@@ -1,6 +1,7 @@
 import { connectionIssues } from '#lib/server/connections.js';
 import { statusText } from '#lib/connections.js';
 import type { LayoutServerLoad } from './$types';
+import { kioskTrip } from '#lib/server/trip.js';
 import { extendKioskMember, getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicFamily, publicMember } from '#lib/server/public.js';
@@ -89,6 +90,7 @@ export const load: LayoutServerLoad = async (event) => {
 	const now = new Date();
 	const company = companyMode(family, now);
 	const viewer = kioskViewer(device, family, now);
+	const trip = await kioskTrip(family);
 	return {
 		device: { id: device.id, name: device.name },
 		/** Besuch oder Party (P4) */
@@ -97,6 +99,8 @@ export const load: LayoutServerLoad = async (event) => {
 			until: company.until.toISOString(),
 			untilLabel: localTime(company.until, family.timezone)
 		},
+		/** „Wir sind verreist“ (P16): Bildschirm während der Reise, Willkommen am Rückkehrtag */
+		trip,
 		/** Kamera und Mikro aus bis … */
 		cameraOffUntil:
 			device.cameraOffUntil && device.cameraOffUntil > now

@@ -414,6 +414,13 @@
       "when": 1798501033352,
       "tag": "0058_p16_uebergabe",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798501691194,
+      "tag": "0059_p16_verreist",
+      "breakpoints": true
     }
   ]
 }

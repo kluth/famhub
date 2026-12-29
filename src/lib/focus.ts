@@ -114,6 +114,8 @@ export type FocusInput = {
 	packRules?: PackRuleLike[];
 	/** Erwachsene unterwegs (P16): „Mama ist unterwegs – noch 3-mal schlafen“ */
 	away?: { memberId: string; reason: string; toDay: string; note: string | null }[];
+	/** Rückkehrtag nach „Wir sind verreist“: was lief und was ansteht */
+	welcome?: string[] | null;
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -452,7 +454,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...parcelItems(input, nowMin),
 		...healthItems(input, nowMin),
 		...familyItems(input, nowMin),
-		...awayItems(input)
+		...awayItems(input),
+		...welcomeItems(input)
 	);
 
 	return items
@@ -818,6 +821,24 @@ export function focus(input: FocusInput): { hero: FocusItem; more: FocusItem[] }
 }
 
 /** Wer ist unterwegs und wann wieder da? Kinder zählen die Nächte. */
+/** Willkommen zurück (P16): am Rückkehrtag ganz oben, solange der Tag läuft */
+function welcomeItems(input: FocusInput): FocusItem[] {
+	if (!input.welcome) return [];
+	return [
+		{
+			key: 'welcome',
+			score: 70,
+			tone: 'happy',
+			icon: '🏡',
+			eyebrow: 'Wieder zu Hause',
+			title: 'Willkommen zurück!',
+			detail: input.welcome.length ? input.welcome.join(' · ') : null,
+			memberIds: [],
+			href: null
+		}
+	];
+}
+
 function awayItems(input: FocusInput): FocusItem[] {
 	return (input.away ?? [])
 		.filter((a) => a.reason === 'away' || a.reason === 'vacation')

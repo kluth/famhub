@@ -686,3 +686,20 @@ describe('Fokus: Familie', () => {
 		expect(ev).toMatchObject({ title: 'Ostsee', detail: '1 Foto', image: null });
 	});
 });
+
+describe('Fokus: Willkommen zurück (P16)', () => {
+	it('steht am Rückkehrtag ganz oben, mit dem Briefing als Detail', () => {
+		const items = focusItems(
+			input('10:00', {
+				welcome: ['Frau Berg hat 3× nach dem Rechten geschaut', 'Morgen: Schwimmen']
+			})
+		);
+		expect(items[0]).toMatchObject({
+			key: 'welcome',
+			title: 'Willkommen zurück!',
+			detail: 'Frau Berg hat 3× nach dem Rechten geschaut · Morgen: Schwimmen'
+		});
+		expect(focusItems(input('10:00', { welcome: [] }))[0]).toMatchObject({ detail: null });
+		expect(keys(input('10:00', { welcome: null }))).not.toContain('welcome');
+	});
+});
