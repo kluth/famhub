@@ -126,10 +126,11 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 			csp.replace("script-src 'self'", "script-src 'self' 'unsafe-eval'")
 		);
 	}
-	// Mikrofon und Kamera nur für die eigene Seite (Sprachsteuerung, Anmeldung per Gesicht)
+	// Mikrofon und Kamera nur für die eigene Seite (Sprachsteuerung, Anmeldung per Gesicht),
+	// Standort nur für „Entfernung von mir“ bei Terminen (bleibt im Browser)
 	response.headers.set(
 		'Permissions-Policy',
-		'microphone=(self), camera=(self), geolocation=(), payment=(), usb=()'
+		'microphone=(self), camera=(self), geolocation=(self), payment=(), usb=()'
 	);
 	return response;
 };

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-30',
+		title: 'Richtige Entfernungen auf der Karte',
+		text: 'Tragt in den Einstellungen die Adresse eures Haushalts ein – dann stimmen die Entfernungen zu Terminen. Am Handy zeigt „Entfernung von mir“ die Strecke von dort, wo du gerade bist. Orte, die weit weg gefunden werden, markiert FamHub zum Prüfen.',
+		href: '/app/settings#zuhause'
+	},
+	{
+		date: '2026-12-30',
 		title: 'Aufgaben-Pool und Runden',
 		text: 'Aufgaben ohne feste Zuständigkeit landen im Pool – wer mag, tippt „Nehm ich“ oder sagt „Ich übernehme die Wäsche“. Außerdem können Aufgaben mehrmals anfallen: fest (3× am Tag) oder je nach Personenzahl im Haushalt.',
 		href: '/app/chores#pool'

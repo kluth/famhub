@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { MAP_GEOCODER_URL, MAP_TILE_URL } from '$app/env/private';
 import { db } from './db/index.js';
-import { placeGeocodes, type Family } from './db/schema.js';
+import { families, placeGeocodes, type Family } from './db/schema.js';
 import { getSetting, setSetting } from './settings.js';
 import { publish } from './events.js';
 import { FormError } from './validation.js';
@@ -14,11 +14,14 @@ import {
 	distanceKm,
 	geocoderProblem,
 	placeKey,
+	readAddresses,
 	readGeocode,
+	looksFar,
 	tileTemplateProblem,
 	tileUrl,
 	viewbox,
 	whenLabel,
+	type AddressHit,
 	type LatLon,
 	type Place
 } from '#lib/maps.js';
@@ -91,24 +94,89 @@ function throttled<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /** Einen Ort suchen; null heißt „nicht gefunden“, ein Fehler heißt „später nochmal“ */
-async function lookup(
+async function search(
 	geocoder: string,
 	text: string,
-	home: LatLon | null
-): Promise<(LatLon & { label: string }) | null> {
+	area: LatLon | null,
+	extra: Record<string, string> = {}
+): Promise<unknown> {
 	const url = new URL(`${geocoder}/search`);
 	url.searchParams.set('q', text);
 	url.searchParams.set('format', 'jsonv2');
 	url.searchParams.set('limit', '1');
 	url.searchParams.set('accept-language', 'de');
-	const box = viewbox(home);
+	const box = viewbox(area);
 	if (box) url.searchParams.set('viewbox', box);
+	for (const [k, v] of Object.entries(extra)) url.searchParams.set(k, v);
 	const res = await fetch(url, {
 		headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
 		signal: AbortSignal.timeout(10_000)
 	});
 	if (!res.ok) throw new Error(`Ortssuche: HTTP ${res.status}`);
-	return readGeocode(await res.json());
+	return res.json();
+}
+
+async function lookup(
+	geocoder: string,
+	text: string,
+	area: LatLon | null
+): Promise<(LatLon & { label: string }) | null> {
+	return readGeocode(await search(geocoder, text, area));
+}
+
+/** Adresse des Haushalts suchen (bis zu fünf Treffer zum Auswählen) */
+export async function searchHomeAddress(
+	family: Pick<Family, 'latitude' | 'longitude' | 'homeLatitude' | 'homeLongitude'>,
+	query: string
+): Promise<AddressHit[]> {
+	const { geocoder } = await mapConfig();
+	const body = await throttled(() =>
+		search(geocoder, query, areaOf(family), { limit: '5', addressdetails: '1' })
+	);
+	return readAddresses(body);
+}
+
+/**
+ * Adresse des Haushalts speichern. Fehlt noch der Wetter-Ort, gilt der Ort der Adresse.
+ * Automatisch gefundene Orte werden danach neu gesucht – jetzt rund um die richtige Adresse.
+ */
+export async function setHome(
+	family: Pick<Family, 'id' | 'latitude'>,
+	home: { address: string; lat: number; lon: number; city: string | null }
+) {
+	const { address, lat, lon, city } = home;
+	if (!address.trim() || address.length > 200) throw new FormError('Bitte eine Adresse wählen.');
+	if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+		throw new FormError('Ungültige Adresse.');
+	}
+	await db.transaction(async (tx) => {
+		await tx
+			.update(families)
+			.set({
+				homeAddress: address.trim(),
+				homeLatitude: lat,
+				homeLongitude: lon,
+				...(family.latitude == null
+					? { locationName: city ?? address.trim(), latitude: lat, longitude: lon }
+					: {})
+			})
+			.where(eq(families.id, family.id));
+		await tx
+			.delete(placeGeocodes)
+			.where(and(eq(placeGeocodes.familyId, family.id), eq(placeGeocodes.manual, false)));
+	});
+	publish(family.id, 'family');
+	publish(family.id, 'calendar');
+}
+
+/** Adresse des Haushalts entfernen: dann gibt es keine Entfernungen mehr */
+export async function clearHome(familyId: string) {
+	await db
+		.update(families)
+		.set({ homeAddress: null, homeLatitude: null, homeLongitude: null })
+		.where(eq(families.id, familyId));
+	publish(familyId, 'family');
+	publish(familyId, 'calendar');
 }
 
 const pending = new Set<string>();
@@ -120,17 +188,19 @@ export function searching(familyId: string): boolean {
 }
 
 /** Fehlende Orte im Hintergrund suchen; danach aktualisieren sich offene Seiten */
-function searchLater(family: Pick<Family, 'id' | 'latitude' | 'longitude'>, keys: string[]) {
+type Located = Pick<Family, 'latitude' | 'longitude' | 'homeLatitude' | 'homeLongitude'>;
+
+function searchLater(family: Pick<Family, 'id'> & Located, keys: string[]) {
 	const todo = keys.filter((k) => !pending.has(`${family.id}|${k}`));
 	if (!todo.length) return;
 	for (const k of todo) pending.add(`${family.id}|${k}`);
-	const home = homeOf(family);
+	const area = areaOf(family);
 	void (async () => {
 		let changed = false;
 		const { geocoder } = await mapConfig();
 		for (const key of todo) {
 			try {
-				const hit = await throttled(() => lookup(geocoder, key, home));
+				const hit = await throttled(() => lookup(geocoder, key, area));
 				await db
 					.insert(placeGeocodes)
 					.values({
@@ -165,20 +235,39 @@ function searchLater(family: Pick<Family, 'id' | 'latitude' | 'longitude'>, keys
 	})();
 }
 
-export function homeOf(family: Pick<Family, 'latitude' | 'longitude'>): LatLon | null {
-	return family.latitude != null && family.longitude != null
-		? { lat: family.latitude, lon: family.longitude }
+/**
+ * Das Zuhause für Entfernungen und Routen: nur die eingetragene Adresse. Der Wetter-Ort ist nur
+ * die Ortsmitte – Entfernungen von dort wären irreführend.
+ */
+export function homeOf(family: Pick<Family, 'homeLatitude' | 'homeLongitude'>): LatLon | null {
+	return family.homeLatitude != null && family.homeLongitude != null
+		? { lat: family.homeLatitude, lon: family.homeLongitude }
 		: null;
 }
 
-export type PlaceInfo = Place & { km: number | null };
+/** Wo die Familie ungefähr wohnt: Adresse, sonst Wetter-Ort. Für die Ortssuche und Plausibilität. */
+export function areaOf(family: Located): LatLon | null {
+	return (
+		homeOf(family) ??
+		(family.latitude != null && family.longitude != null
+			? { lat: family.latitude, lon: family.longitude }
+			: null)
+	);
+}
+
+export type PlaceInfo = Place & {
+	/** Luftlinie von der Haushaltsadresse; null ohne Adresse */
+	km: number | null;
+	/** Weit weg vom Wohnort gefunden – vielleicht ein Namensvetter */
+	far: boolean;
+};
 
 /**
  * Gefundene Orte zu Terminen (Termin-ID → Ort). Liefert nur Gespeichertes und stößt die Suche nach
  * dem Rest an. Mit ausgeschalteter Karte: nichts.
  */
 export async function placesFor(
-	family: Pick<Family, 'id' | 'latitude' | 'longitude' | 'mapsEnabled'>,
+	family: Pick<Family, 'id' | 'mapsEnabled'> & Located,
 	items: { id: string; location?: string | null }[]
 ): Promise<Record<string, PlaceInfo>> {
 	if (!family.mapsEnabled) return {};
@@ -203,6 +292,7 @@ export async function placesFor(
 		})
 	);
 	const home = homeOf(family);
+	const area = areaOf(family);
 	const out: Record<string, PlaceInfo> = {};
 	for (const [id, key] of keyOf) {
 		const row = byKey.get(key);
@@ -212,7 +302,8 @@ export async function placesFor(
 			...place,
 			label: row.label,
 			manual: row.manual,
-			km: home ? distanceKm(home, place) : null
+			km: home ? distanceKm(home, place) : null,
+			far: looksFar(area, place, row.manual)
 		};
 	}
 	return out;

@@ -56,9 +56,9 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 	await fetch(`${MOCK_URL}/nominatim/_reset`);
 	const papa = await createFamily(browser, PAPA);
 	const [fam] = await sql<{ id: string }[]>`select id from families where name = ${PAPA.family}`;
-	// Zuhause: Bad Homburg
-	await sql`update families set latitude = 50.2268, longitude = 8.6182, voice_enabled = true,
-		whisper_at_night = false where id = ${fam.id}`;
+	// Nur der Wetter-Ort (Ortsmitte Bad Homburg) – noch keine Adresse des Haushalts
+	await sql`update families set location_name = 'Bad Homburg', latitude = 50.2268,
+		longitude = 8.6182, voice_enabled = true, whisper_at_night = false where id = ${fam.id}`;
 	await papa.goto('/app/calendar');
 	const [cal] = await sql<{ id: string }[]>`
 		select id from calendars where family_id = ${fam.id} limit 1`;
@@ -76,6 +76,8 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 			${at(berlin(2), '10:00')}, ${at(berlin(2), '13:00')}),
 			(${fam.id}, ${cal.id}, 'Elternabend', 'Turnhalle Irgendwo-Nirgends',
 			${at(berlin(3), '19:00')}, ${at(berlin(3), '21:00')}),
+			(${fam.id}, ${cal.id}, 'Konzert', 'Stadthalle',
+			${at(berlin(4), '20:00')}, ${at(berlin(4), '22:00')}),
 			(${fam.id}, ${cal.id}, 'Videocall Oma', 'https://meet.example.test/oma',
 			${at(berlin(3), '17:00')}, ${at(berlin(3), '17:30')})
 		returning id`;
@@ -85,7 +87,31 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 	const place = papa.getByTestId('event-place');
 	await expect(place.getByRole('heading', { name: 'Wo?' })).toBeVisible();
 	await expect(place.getByTestId('map')).toHaveAttribute('data-points', '1', { timeout: 15_000 });
-	await expect(place.getByTestId('place-distance')).toContainText('von zu Hause');
+	// Ohne Adresse keine Entfernung von der Ortsmitte – stattdessen der Weg zur Einstellung
+	await expect(place.getByTestId('place-distance')).toHaveCount(0);
+	await expect(place.getByTestId('place-no-home')).toBeVisible();
+	await place.getByRole('link', { name: 'Adresse des Haushalts eintragen' }).click();
+	await expect(papa).toHaveURL(/\/app\/settings#zuhause$/);
+	const homeCard = papa.getByTestId('home-address');
+	await homeCard.getByLabel('Adresse suchen').fill('Am Wiesenhang 3, Bad Homburg');
+	await homeCard.getByRole('button', { name: 'Adresse finden' }).click();
+	await homeCard
+		.getByRole('button', { name: 'Übernehmen: Am Wiesenhang 3, 61352 Bad Homburg vor der Höhe' })
+		.click();
+	await expect(homeCard.getByRole('status')).toHaveText(
+		'Adresse „Am Wiesenhang 3, 61352 Bad Homburg vor der Höhe“ gespeichert.'
+	);
+	await expect(homeCard.locator('strong')).toBeVisible();
+	await audit(papa, 'Einstellungen mit Adresse');
+	const [saved] = await sql<{ home_latitude: number; location_name: string }[]>`
+		select home_latitude, location_name from families where id = ${fam.id}`;
+	expect(saved).toEqual({ home_latitude: 50.2268, location_name: 'Bad Homburg' });
+
+	// Mit Adresse: Entfernung von zu Hause
+	await papa.goto(`/app/calendar/${swim.id}`);
+	await expect(place.getByTestId('map')).toHaveAttribute('data-points', '1', { timeout: 15_000 });
+	await expect(place.getByTestId('place-distance')).toContainText('ca. 1,6 km von zu Hause');
+	await expect(place.getByTestId('place-no-home')).toHaveCount(0);
 	await expect(place.getByText(/Gefunden: Hallenbad/)).toBeVisible();
 	await expect(place.getByRole('link', { name: 'Route planen' })).toHaveAttribute(
 		'href',
@@ -101,6 +127,28 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 		/^\/media\/map\/\d+\/\d+\/\d+$/
 	);
 	await audit(papa, 'Termin mit Karte');
+
+	// Am Handy: Entfernung vom eigenen Standort – erst auf Knopfdruck, ab der Freigabe von selbst
+	await expect(place.getByRole('button', { name: 'Entfernung von mir' })).toBeVisible();
+	await expect(place.getByTestId('place-here')).toHaveCount(0);
+	await papa.context().grantPermissions(['geolocation']);
+	await papa.context().setGeolocation({ latitude: 50.1109, longitude: 8.6821 });
+	await papa.reload();
+	await expect(place.getByTestId('place-here')).toHaveText(/ca\. 14 km von dir \(Luftlinie\)/);
+	await expect(place.getByRole('link', { name: 'Route planen' })).toHaveAttribute(
+		'href',
+		/directions\?from=50\.11090,8\.68210/
+	);
+	await papa.context().clearPermissions();
+
+	// Gleichnamiger Ort weit weg: FamHub warnt statt „ca. 390 km“ stehen zu lassen
+	const [concert] = await sql<{ id: string }[]>`
+		select id from events where family_id = ${fam.id} and title = 'Konzert'`;
+	await papa.goto(`/app/calendar/${concert.id}`);
+	await expect(place.getByTestId('place-far')).toContainText('weit weg von zu Hause', {
+		timeout: 15_000
+	});
+	await expect(place.getByTestId('place-far')).toContainText('Stadthalle, Hamburg');
 
 	// Ort nicht gefunden: Eltern tippen die Stelle selbst an
 	const [missing] = await sql<{ id: string }[]>`
@@ -130,9 +178,13 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 	await papa.goto('/app/calendar');
 	await papa.getByRole('link', { name: 'Termine auf der Karte' }).click();
 	await expect(papa).toHaveURL(/\/app\/calendar\/karte$/);
+	// Der Namensvetter in Hamburg kommt nicht auf die Karte, sondern unter „Ort prüfen“
 	await expect(papa.getByTestId('map')).toHaveAttribute('data-points', '3', { timeout: 15_000 });
 	const stops = papa.getByTestId('map-stops');
 	await expect(stops.getByRole('listitem')).toHaveCount(3);
+	await expect(papa.getByTestId('map-suspect')).toContainText('Konzert');
+	await expect(papa.getByTestId('map-suspect')).toContainText('Stadthalle, Hamburg');
+	await expect(stops.getByRole('listitem').first()).toContainText('von zu Hause');
 	await expect(stops.getByRole('listitem').first()).toContainText('Schwimmkurs');
 	await expect(stops.getByRole('listitem').first()).toContainText(/morgen 15:00/);
 	await expect(stops).not.toContainText('Videocall');
@@ -173,6 +225,7 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 	await gotoReady(tablet, '/kiosk/karte');
 	await expect(tablet.getByRole('heading', { name: /Wohin geht's/ })).toBeVisible();
 	await expect(tablet.getByTestId('map')).toHaveAttribute('data-points', '3');
+	await expect(tablet.getByTestId('kiosk-map-suspect')).toContainText('Konzert');
 	await expect(tablet.getByTestId('kiosk-map-stops')).toContainText('Zoobesuch');
 	await audit(tablet, 'Tablet-Karte');
 	void zoo;

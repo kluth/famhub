@@ -16,6 +16,7 @@ export const load: PageServerLoad = async (event) => {
 		enabled: family.mapsEnabled,
 		stops,
 		home: homeOf(family),
+		parent: member.role === 'parent',
 		attribution: config.attribution,
 		searching: searching(family.id)
 	};

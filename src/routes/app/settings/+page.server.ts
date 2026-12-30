@@ -25,6 +25,7 @@ import { FormError, formFail, optionalNumber, password, str, raw } from '#lib/se
 import { publish } from '#lib/server/events.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { searchLocation } from '#lib/server/weather.js';
+import { clearHome, searchHomeAddress, setHome } from '#lib/server/maps.js';
 import { sttStatus } from '#lib/server/voice/stt.js';
 import { encryptToken } from '#lib/server/google/crypto.js';
 import { ElevenLabsError, elevenVoices, type ElevenVoice } from '#lib/server/voice/elevenlabs.js';
@@ -113,6 +114,8 @@ export const load: PageServerLoad = async (event) => {
 		timezones: TIMEZONES.has(family.timezone) ? [...TIMEZONES] : [family.timezone, ...TIMEZONES],
 		states: STATES,
 		holidays: parent ? await holidayStatus(family.id) : null,
+		/** Haushaltsadresse – nur für Eltern sichtbar */
+		homeAddress: parent ? family.homeAddress : null,
 		/** Whisper-Dienst für die Sprachsteuerung (nur für Eltern interessant) */
 		stt: parent ? await sttStatus() : null,
 		/** Spracherkennung und -ausgabe; der Schlüssel selbst verlässt den Server nie */
@@ -711,6 +714,50 @@ export const actions: Actions = {
 		voiceCache.delete(family.id);
 		publish(family.id, 'family');
 		return { saved: 'ElevenLabs-Schlüssel gelöscht.' };
+	},
+
+	searchHome: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const homeQuery = str(form, 'homeQuery', { label: 'Adresse', min: 3, max: 160 });
+			if (!searchLimiter.consume(`geo:${event.locals.user?.id}`)) {
+				throw new FormError('Zu viele Suchanfragen. Bitte kurz warten.');
+			}
+			let homeResults;
+			try {
+				homeResults = await searchHomeAddress(family, homeQuery);
+			} catch {
+				throw new FormError(
+					'Die Adresssuche ist gerade nicht erreichbar. Bitte später erneut versuchen.'
+				);
+			}
+			return { homeQuery, homeResults };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	setHome: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const address = str(form, 'address', { label: 'Adresse', max: 200 });
+			const lat = optionalNumber(form, 'lat', { min: -90, max: 90, label: 'Breitengrad' });
+			const lon = optionalNumber(form, 'lon', { min: -180, max: 180, label: 'Längengrad' });
+			if (lat === null || lon === null) throw new FormError('Koordinaten fehlen.');
+			const city = raw(form, 'city').trim().slice(0, 120) || null;
+			await setHome(family, { address, lat, lon, city });
+			return { saved: `Adresse „${address}“ gespeichert.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	clearHome: async (event) => {
+		const { family } = requireParent(event);
+		await clearHome(family.id);
+		return { saved: 'Adresse entfernt.' };
 	},
 
 	clearLocation: async (event) => {

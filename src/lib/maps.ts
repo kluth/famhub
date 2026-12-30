@@ -157,6 +157,61 @@ export function readGeocode(body: unknown): (LatLon & { label: string }) | null 
 	return { lat, lon, label };
 }
 
+/** Ab dieser Luftlinie vom Wohnort ist ein gefundener Ort verdächtig (Namensvetter woanders?) */
+export const FAR_KM = 150;
+
+/** Gefundener Ort weit weg vom Wohnort – und nicht von Hand gesetzt? */
+export function looksFar(area: LatLon | null, place: LatLon, manual: boolean): boolean {
+	return !manual && !!area && distanceKm(area, place) > FAR_KM;
+}
+
+/** Gefundene Adresse für das Zuhause */
+export type AddressHit = LatLon & { label: string; city: string | null };
+
+/**
+ * Antwort der Adresssuche (Nominatim, `addressdetails=1`) lesen:
+ * „Seedammweg 7, 61352 Bad Homburg“ statt der langen Kette mit Kreis und Bundesland.
+ */
+export function readAddresses(body: unknown, max = 5): AddressHit[] {
+	if (!Array.isArray(body)) return [];
+	const out: AddressHit[] = [];
+	for (const item of body as unknown[]) {
+		if (!item || typeof item !== 'object') continue;
+		const hit = item as Record<string, unknown>;
+		const lat = Number(hit.lat);
+		const lon = Number(hit.lon);
+		if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180)
+			continue;
+		const a =
+			hit.address && typeof hit.address === 'object'
+				? (hit.address as Record<string, unknown>)
+				: {};
+		const text = (k: string) => {
+			const v = a[k];
+			return typeof v === 'string' ? v : '';
+		};
+		const city = text('city') || text('town') || text('village') || text('municipality') || null;
+		const street = [text('road') || text('pedestrian') || text('footway'), text('house_number')]
+			.filter(Boolean)
+			.join(' ');
+		const place = [text('postcode'), city ?? ''].filter(Boolean).join(' ');
+		const name = typeof hit.display_name === 'string' ? hit.display_name : '';
+		const label =
+			street && place
+				? `${street}, ${place}`
+				: name
+						.split(',')
+						.map((x) => x.trim())
+						.filter(Boolean)
+						.slice(0, 3)
+						.join(', ');
+		if (!label || out.some((o) => o.label === label)) continue;
+		out.push({ lat, lon, label, city });
+		if (out.length >= max) break;
+	}
+	return out;
+}
+
 /** Suchbereich um das Zuhause (Nominatim `viewbox`), etwa ±0,5° ≈ 50 km */
 export function viewbox(home: LatLon | null): string | null {
 	if (!home) return null;

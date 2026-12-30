@@ -7,8 +7,10 @@
 
 	let { data }: PageProps = $props();
 
-	const found = $derived(data.stops.filter((s) => s.place));
-	const missing = $derived(data.stops.length - found.length);
+	// Weit weg gefundene Orte (Namensvettern?) nicht auf die Karte – sie würden alles verkleinern
+	const found = $derived(data.stops.filter((s) => s.place && !s.place.far));
+	const suspect = $derived(data.stops.filter((s) => s.place?.far));
+	const missing = $derived(data.stops.length - found.length - suspect.length);
 	const points = $derived(
 		found.flatMap((s) =>
 			s.place
@@ -68,6 +70,11 @@
 						</li>
 					{/each}
 				</ol>
+				{#if suspect.length}
+					<p class="p-3 text-base text-warn" data-testid="kiosk-map-suspect">
+						Weit weg gefunden – Ort prüfen: {suspect.map((x) => x.title).join(', ')}
+					</p>
+				{/if}
 				{#if missing}
 					<p class="p-3 text-base text-muted">
 						{missing === 1 ? 'Ein Ort wird' : `${missing} Orte werden`} noch gesucht.

@@ -448,6 +448,11 @@
 							data-testid="kiosk-place-distance"
 						>
 							· {distanceLabel(data.places[openEvent.id].km ?? 0)}
+						</span>{/if}{#if data.places[openEvent.id]?.far}<span
+							class="text-warn"
+							data-testid="kiosk-place-far"
+						>
+							· weit weg – Ort prüfen
 						</span>{/if}
 				</p>{/if}
 			{#if data.places[openEvent.id]}

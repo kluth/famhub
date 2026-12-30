@@ -778,6 +778,13 @@
       "when": 1798626047919,
       "tag": "0110_aufgaben_pool",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1798629499137,
+      "tag": "0111_haushaltsadresse",
+      "breakpoints": true
     }
   ]
 }

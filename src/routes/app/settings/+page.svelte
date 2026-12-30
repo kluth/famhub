@@ -416,6 +416,78 @@
 		</p>
 	</section>
 
+	<section
+		class="scroll-mt-20 space-y-4 card"
+		id="zuhause"
+		aria-labelledby="home-title"
+		data-testid="home-address"
+	>
+		<h3 class="text-lg font-bold" id="home-title">Adresse des Haushalts</h3>
+		<p class="text-sm text-muted">
+			Für Entfernungen und Routen bei Terminen mit Ort. Ohne Adresse zeigt FamHub keine Entfernung
+			an – die Ortsmitte des Wetter-Standorts wäre zu ungenau. Die Adresse bleibt auf eurem Server;
+			nur die Suche fragt einmal beim Kartendienst nach.
+		</p>
+		{@render feedback('home')}
+		{#if data.homeAddress}
+			<div class="flex items-center justify-between gap-3">
+				<p class="flex items-center gap-2">
+					<MapPin class="size-4 text-muted" aria-hidden="true" /><strong>{data.homeAddress}</strong>
+				</p>
+				<form method="POST" action="?/clearHome" {@attach enhanced(mark('home'))}>
+					<button class="btn-secondary">Adresse entfernen</button>
+				</form>
+			</div>
+		{/if}
+		<form
+			method="POST"
+			action="?/searchHome"
+			{@attach enhanced(keep('home'))}
+			class="flex gap-3"
+			role="search"
+			aria-label="Adresse des Haushalts suchen"
+		>
+			<input
+				class="input"
+				name="homeQuery"
+				placeholder="Straße, Hausnummer, Ort"
+				aria-label="Adresse suchen"
+				autocomplete="street-address"
+				value={form && 'homeQuery' in form ? form.homeQuery : ''}
+				required
+				minlength="3"
+			/>
+			<button class="btn-secondary">Adresse finden</button>
+		</form>
+		{#if form && 'homeResults' in form && form.homeResults}
+			{#if form.homeResults.length === 0}
+				<p class="text-sm text-muted">
+					Keine Adresse gefunden – mit Ort oder Postleitzahl probieren.
+				</p>
+			{:else}
+				<ul class="divide-y divide-line" aria-label="Gefundene Adressen">
+					{#each form.homeResults as r, i (i)}
+						<li>
+							<form
+								method="POST"
+								action="?/setHome"
+								{@attach enhanced(mark('home'))}
+								class="flex items-center justify-between gap-3 py-2"
+							>
+								<input type="hidden" name="address" value={r.label} />
+								<input type="hidden" name="lat" value={r.lat} />
+								<input type="hidden" name="lon" value={r.lon} />
+								<input type="hidden" name="city" value={r.city ?? ''} />
+								<span>{r.label}</span>
+								<button class="btn-secondary" aria-label="Übernehmen: {r.label}">Übernehmen</button>
+							</form>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		{/if}
+	</section>
+
 	<section class="card" id="warnungen" aria-labelledby="warnings-title">
 		<form
 			method="POST"

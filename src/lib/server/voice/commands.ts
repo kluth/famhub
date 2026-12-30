@@ -369,8 +369,11 @@ async function execute(
 			}
 			const far =
 				hit.place?.km != null ? ` – ${distanceSpoken(hit.place.km)} Luftlinie von zu Hause` : '';
+			const unsure = hit.place?.far
+				? ' Gefunden habe ich den Ort aber weit weg – schaut lieber nach, ob er stimmt.'
+				: '';
 			return reply(
-				`„${hit.title}“ ${hit.when.replace(/ (\d{1,2}:\d{2})$/, ' um $1 Uhr')}: ${hit.location}${far}.`,
+				`„${hit.title}“ ${hit.when.replace(/ (\d{1,2}:\d{2})$/, ' um $1 Uhr')}: ${hit.location}${far}.${unsure}`,
 				{
 					navigateTo: '/kiosk/karte'
 				}

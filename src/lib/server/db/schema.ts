@@ -77,6 +77,10 @@ export const families = pgTable('families', {
 	locationName: text('location_name'),
 	latitude: doublePrecision('latitude'),
 	longitude: doublePrecision('longitude'),
+	/** Adresse des Haushalts für Karten und Entfernungen (nur auf dem eigenen Server) */
+	homeAddress: text('home_address'),
+	homeLatitude: doublePrecision('home_latitude'),
+	homeLongitude: doublePrecision('home_longitude'),
 	/** Abfuhrkalender als iCal-Adresse (https) */
 	wasteIcalUrl: text('waste_ical_url'),
 	/** Letzter Abruf des Abfuhrkalenders (auch wenn er fehlschlug) */

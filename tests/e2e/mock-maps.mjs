@@ -17,6 +17,25 @@ const PLACES = [
 		name: 'Hallenbad, Seedammweg, Bad Homburg, Hessen, Deutschland'
 	},
 	{
+		match: 'am wiesenhang',
+		lat: 50.2268,
+		lon: 8.6182,
+		name: '3, Am Wiesenhang, Kirdorf, Bad Homburg vor der Höhe, Hochtaunuskreis, Hessen, 61352, Deutschland',
+		address: {
+			house_number: '3',
+			road: 'Am Wiesenhang',
+			postcode: '61352',
+			town: 'Bad Homburg vor der Höhe'
+		}
+	},
+	{
+		// Namensvetter weit weg: die „Stadthalle“ in Hamburg
+		match: 'stadthalle',
+		lat: 53.5511,
+		lon: 9.9937,
+		name: 'Stadthalle, Hamburg, Deutschland'
+	},
+	{
 		match: 'zoo',
 		lat: 50.1162,
 		lon: 8.6997,
@@ -46,7 +65,16 @@ export function handleMaps(url, req, send, res) {
 		return (
 			send(
 				200,
-				hit ? [{ lat: String(hit.lat), lon: String(hit.lon), display_name: hit.name }] : []
+				hit
+					? [
+							{
+								lat: String(hit.lat),
+								lon: String(hit.lon),
+								display_name: hit.name,
+								...(hit.address ? { address: hit.address } : {})
+							}
+						]
+					: []
 			),
 			true
 		);
