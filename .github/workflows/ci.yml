@@ -113,7 +113,8 @@ jobs:
   mutation:
     name: Mutationstests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Ändern sich Sprachbefehl-Tests, wird commands.ts komplett neu mutiert (~35 min)
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
