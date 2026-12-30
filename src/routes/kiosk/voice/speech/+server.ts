@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { requireDevice } from '#lib/server/auth.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { maySpeak, speakWith, speechChain } from '#lib/server/voice/speech.js';
+import { familySpeechStore } from '#lib/server/voice/speech-store.js';
 import { MAX_SPEECH_TEXT, TtsError } from '#lib/server/voice/tts.js';
 import { SLOW_SPEECH } from '#lib/a11y.js';
 
@@ -22,7 +23,7 @@ export const POST: RequestHandler = async (event) => {
 	if (!maySpeak(device.id, text)) error(403, 'Diesen Text liest das Tablet nicht vor.');
 	if (!limiter.consume(device.id)) error(429, 'Zu viele Ansagen');
 
-	const chain = await speechChain(family);
+	const chain = await speechChain(family, familySpeechStore(family.id));
 	if (chain.length === 0) return new Response(null, { status: 204 });
 	try {
 		// Barrierefreiheitsprofil (P14): langsamer sprechen

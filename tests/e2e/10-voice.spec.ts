@@ -302,6 +302,20 @@ test('ElevenLabs: Schlüssel prüfen, Stimme wählen, damit erkennen und vorlese
 		voice: 'voiceBen02',
 		model: 'eleven_flash_v2_5'
 	});
+	// Gespeichert: die zweite Hörprobe kostet kein ElevenLabs-Kontingent mehr
+	const elevenCalls = async () =>
+		(await ttsLog()).spoken.filter((x) => x.via === 'elevenlabs').length;
+	const before = await elevenCalls();
+	await parent.reload();
+	await section.getByRole('button', { name: 'Hörprobe' }).click();
+	await expect(parent.getByTestId('voice-sample-note')).toContainText(/ElevenLabs/);
+	expect(await elevenCalls()).toBe(before);
+	await parent.reload();
+	const saved = parent.getByTestId('speech-saved');
+	await expect(saved).toContainText('Eine Ansage gespeichert');
+	await expect(saved).toContainText('1-mal wiederverwendet');
+	await expect(saved).toContainText(/etwa 55 Zeichen/);
+	await expect(section.getByLabel('Ansagen Satz für Satz speichern')).toBeChecked();
 
 	// Aufnahme vom Tablet geht jetzt an ElevenLabs – mit Namen als Fachbegriffe
 	await tablet.request.post(`${MOCK_URL}/mock/stt`, {
@@ -332,6 +346,12 @@ test('ElevenLabs: Schlüssel prüfen, Stimme wählen, damit erkennen und vorlese
 			voice: 'voiceBen02',
 			text: expect.stringMatching(/^Es ist/)
 		});
+
+	// Gespeicherte Ansagen lassen sich löschen
+	await parent.reload();
+	await saved.getByRole('button', { name: 'Gespeicherte Ansagen löschen' }).click();
+	await expect(parent.getByText(/gespeicherte Ansagen? gelöscht/)).toBeVisible();
+	await expect(saved).toContainText('Noch keine');
 
 	// Schlüssel löschen → zurück auf den eigenen Server
 	await parent.getByTestId('eleven-forget').click();

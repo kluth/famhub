@@ -109,8 +109,9 @@ test('Schon müde: in der App, per Sprache und am Tablet früher anfangen', asyn
 		const r = await tablet.request.post('/kiosk/voice', {
 			data: { text: 'Lina ist müde, Abendroutine starten' }
 		});
+		// Gesprochene Antworten kommen ohne Emoji zurück (die Sprachausgabe würde es vorlesen)
 		expect(((await r.json()) as { say: string }).say).toBe(
-			'Okay, die Abendroutine für Lina geht jetzt los. 🌙'
+			'Okay, die Abendroutine für Lina geht jetzt los.'
 		);
 	}
 	expect(await early('Lina')).toMatch(/^\d{2}:\d{2}$/);

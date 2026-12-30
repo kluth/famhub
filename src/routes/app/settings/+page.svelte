@@ -14,6 +14,12 @@
 
 	let { data, form }: PageProps = $props();
 
+	/** „17 KB“, „4,2 MB“ */
+	const megabytes = (bytes: number) =>
+		bytes < 1024 * 1024
+			? `${Math.max(1, Math.round(bytes / 1024))} KB`
+			: `${(bytes / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+
 	function dateText(iso: string, withTime = false) {
 		return new Date(iso).toLocaleString('de-DE', {
 			day: 'numeric',
@@ -862,6 +868,25 @@
 							</div>
 						{/if}
 					{/if}
+					{#if data.speech.hasKey}
+						<input type="hidden" name="cacheSentencesShown" value="1" />
+						<label class="flex items-start gap-3">
+							<input
+								type="checkbox"
+								name="cacheSentences"
+								class="mt-1"
+								checked={data.speech.cacheSentences}
+							/>
+							<span>
+								Ansagen Satz für Satz speichern
+								<span class="block text-sm text-muted">
+									Jede Ansage wird gespeichert und wiederverwendet. Satzweise kosten auch Sätze, die
+									in neuen Antworten wiederkehren („Sag „zurück“, wenn das falsch war.“), kein
+									Kontingent mehr. Klingt an den Satzgrenzen minimal anders.
+								</span>
+							</span>
+						</label>
+					{/if}
 				</div>
 				{@render feedback('speech')}
 				<div class="flex flex-wrap items-center gap-3">
@@ -874,6 +899,32 @@
 					<p class="text-sm" role="status" data-testid="voice-sample-note">{sampleNote}</p>
 				{/if}
 			</form>
+			{#if data.speech.hasKey || data.speech.saved.count > 0}
+				<div class="space-y-2 rounded-control p-3 ring-1 ring-line" data-testid="speech-saved">
+					<h4 class="font-semibold">Gespeicherte Ansagen</h4>
+					<p class="text-sm">
+						{#if data.speech.saved.count === 0}
+							Noch keine. Jede Ansage von ElevenLabs wird ab jetzt gespeichert und beim nächsten Mal
+							wiederverwendet.
+						{:else}
+							{data.speech.saved.count === 1
+								? 'Eine Ansage'
+								: `${data.speech.saved.count.toLocaleString('de-DE')} Ansagen`} gespeichert ({megabytes(
+								data.speech.saved.bytes
+							)}), {data.speech.saved.hits.toLocaleString('de-DE')}-mal wiederverwendet – {`etwa ${data.speech.saved.savedChars.toLocaleString('de-DE')} Zeichen`}
+							ElevenLabs-Kontingent gespart.
+						{/if}
+					</p>
+					<p class="text-xs text-muted">
+						Höchstens 50 MB je Familie; was am längsten nicht gebraucht wurde, fliegt zuerst raus.
+					</p>
+					{#if data.speech.saved.count > 0}
+						<form method="POST" action="?/forgetSpeech" {@attach enhanced(keep('speech'))}>
+							<button class="btn-ghost">Gespeicherte Ansagen löschen</button>
+						</form>
+					{/if}
+				</div>
+			{/if}
 			{#if data.speech.hasKey}
 				<form method="POST" action="?/forgetElevenKey" {@attach enhanced(keep('speech'))}>
 					<button class="btn-ghost text-danger" data-testid="eleven-forget">

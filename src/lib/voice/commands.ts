@@ -189,15 +189,14 @@ export const COMMANDS = [
 		id: 'event.where',
 		area: 'Kalender',
 		label: 'Wo ist ein Termin?',
-		example: 'Wo ist das Schwimmen? / Wie weit ist es zum nächsten Termin?',
+		example: 'Wo findet das Schwimmen statt?',
 		phrases: [
 			'wo ist der termin',
 			'wo ist der naechste termin',
-			'wo findet',
-			'wo ist das',
+			'wo findet statt',
 			'wohin muessen wir',
-			'wie weit ist es',
-			'wie weit ist der termin'
+			'wie weit ist der termin',
+			'wie weit ist es zum naechsten termin'
 		],
 		params: [TEXT('Welcher Termin?', true)],
 		strong: true

@@ -102,3 +102,62 @@ export function speechChunks(text: string, max = SPEECH_CHUNK): string[] {
 	if (rest) out.push(rest);
 	return out;
 }
+
+/** Abkürzungen, nach deren Punkt kein neuer Satz beginnt */
+const ABBREVIATIONS = new Set([
+	'z',
+	'b',
+	'd',
+	'h',
+	'u',
+	'a',
+	'bzw',
+	'ca',
+	'dr',
+	'hr',
+	'fr',
+	'nr',
+	'st',
+	'usw',
+	'ggf',
+	'inkl',
+	'evtl',
+	'vgl',
+	'max',
+	'min',
+	'std',
+	'mio',
+	'tel'
+]);
+
+/**
+ * Text in Sätze teilen, damit eine Sprachausgabe wiederkehrende Sätze einzeln speichern kann
+ * („Sag „zurück“, wenn das falsch war.“). Nicht nach Zahlen („am 3. März“) und Abkürzungen
+ * („z. B.“); sehr kurze Stücke bleiben am Satz davor.
+ */
+export function speechSentences(text: string): string[] {
+	const clean = text.replace(/\s+/g, ' ').trim();
+	if (!clean) return [];
+	const out: string[] = [];
+	let start = 0;
+	const re = /[.!?…]+[“”"»)]*\s+(?=[„"«(]?[\p{Lu}\d])/gu;
+	for (const m of clean.matchAll(re)) {
+		const end = m.index + m[0].length;
+		const before = /([\p{L}\d]+)[.!?…]$/u.exec(clean.slice(start, m.index + 1));
+		const word = before?.[1] ?? '';
+		if (m[0].startsWith('.') && (/^\d+$/.test(word) || ABBREVIATIONS.has(word.toLowerCase()))) {
+			continue;
+		}
+		out.push(clean.slice(start, end).trim());
+		start = end;
+	}
+	out.push(clean.slice(start).trim());
+	// Sehr kurze Stücke („Ja.“, „Okay!“) an den nächsten Satz hängen: lohnt sich nicht einzeln
+	const merged: string[] = [];
+	for (const part of out.filter(Boolean)) {
+		const last = merged[merged.length - 1];
+		if (last !== undefined && last.length < 12) merged[merged.length - 1] = `${last} ${part}`;
+		else merged.push(part);
+	}
+	return merged;
+}

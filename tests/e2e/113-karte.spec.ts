@@ -159,7 +159,7 @@ test('Termine mit Ort erscheinen auf der Karte – App, Tablet, Sprache', async 
 	const reply = await tablet.request.post('/kiosk/voice', { data: { text: 'zeig die karte' } });
 	expect(((await reply.json()) as { navigate?: string }).navigate).toBe('/kiosk/karte');
 	const where = (await (
-		await tablet.request.post('/kiosk/voice', { data: { text: 'wo ist der zoobesuch' } })
+		await tablet.request.post('/kiosk/voice', { data: { text: 'wo findet der zoobesuch statt' } })
 	).json()) as { say: string; navigateTo?: string };
 	expect(where.say).toContain('Zoobesuch');
 	expect(where.say).toContain('Zoo Frankfurt');

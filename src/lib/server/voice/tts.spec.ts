@@ -15,8 +15,9 @@ const env = vi.hoisted(
 );
 vi.mock('$app/env/private', () => env);
 
-const { clearSpeechCache, isTtsProvider, piperVoice, synthesize, TtsError } =
+const { clearSpeechCache, isTtsProvider, piperVoice, speechHash, synthesize, TtsError } =
 	await import('./tts.js');
+type Speech = import('./tts.js').Speech;
 
 type Call = { url: string; init?: RequestInit };
 function fakeFetch(...responses: Response[]) {
@@ -127,5 +128,103 @@ describe('synthesize (ElevenLabs)', () => {
 		await synthesize({ provider: 'elevenlabs', key: 'b', voice: 'v2' }, 'Hallo');
 		await synthesize({ provider: 'elevenlabs', key: 'b', voice: 'v2' }, 'Hallo');
 		expect(calls).toHaveLength(3);
+	});
+});
+
+describe('gespeicherte Ansagen (ElevenLabs)', () => {
+	/** Speicher wie in der Datenbank, nur im Arbeitsspeicher */
+	function memoryStore() {
+		const saved = new Map<string, { text: string; speech: Speech }>();
+		const hits: string[] = [];
+		return {
+			saved,
+			hits,
+			store: {
+				get: (hash: string) => {
+					const hit = saved.get(hash);
+					if (hit) hits.push(hit.text);
+					return Promise.resolve(hit?.speech ?? null);
+				},
+				put: (hash: string, entry: { voice: string; text: string }, speech: Speech) => {
+					saved.set(hash, { text: entry.text, speech });
+					return Promise.resolve();
+				}
+			}
+		};
+	}
+	/** MPEG1-Frame (417 Bytes) mit Füllwert, damit man die Stücke wiedererkennt */
+	const frame = (fill: number) => {
+		const f = new Uint8Array(417).fill(fill);
+		f.set([0xff, 0xfb, 0x90, 0x00]);
+		return new Response(f, { headers: { 'content-type': 'audio/mpeg' } });
+	};
+	const sent = (calls: Call[]) =>
+		calls.map((c) => (JSON.parse(c.init?.body as string) as { text: string }).text);
+
+	it('erzeugt jeden Text nur einmal, auch nach einem Neustart', async () => {
+		const { store, saved } = memoryStore();
+		const config = { provider: 'elevenlabs' as const, key: 'sk', voice: 'v1', store };
+		const calls = fakeFetch(mp3());
+		await synthesize(config, 'Ich habe nichts gehört.');
+		expect(saved.size).toBe(1);
+		expect([...saved.keys()]).toEqual([speechHash('v1', 'Ich habe nichts gehört.', 1)]);
+		clearSpeechCache(); // wie nach einem Neustart: nur noch der Speicher weiß es
+		await synthesize({ ...config, key: 'neuer-schluessel' }, 'Ich habe nichts gehört.');
+		expect(calls).toHaveLength(1);
+		// Andere Stimme oder anderes Tempo: neu erzeugen
+		expect(speechHash('v2', 'Ich habe nichts gehört.', 1)).not.toBe(
+			speechHash('v1', 'Ich habe nichts gehört.', 1)
+		);
+		expect(speechHash('v1', 'Ich habe nichts gehört.', 0.85)).not.toBe(
+			speechHash('v1', 'Ich habe nichts gehört.', 1)
+		);
+	});
+
+	it('speichert Satz für Satz und setzt die Stücke zusammen', async () => {
+		const { store, hits } = memoryStore();
+		const config = {
+			provider: 'elevenlabs' as const,
+			key: 'sk',
+			voice: 'v1',
+			store,
+			sentences: true
+		};
+		const calls = fakeFetch(frame(1), frame(2), frame(3));
+		const first = await synthesize(
+			config,
+			'„Zahnarzt“ ist gelöscht. Sag „zurück“, wenn das falsch war.'
+		);
+		expect(sent(calls)).toEqual(['„Zahnarzt“ ist gelöscht.', 'Sag „zurück“, wenn das falsch war.']);
+		expect(first.type).toBe('audio/mpeg');
+		expect(first.audio.byteLength).toBe(834);
+		// Der zweite Satz kommt aus dem Speicher – ElevenLabs erzeugt nur den neuen
+		const second = await synthesize(
+			config,
+			'„Turnen“ ist gelöscht. Sag „zurück“, wenn das falsch war.'
+		);
+		expect(sent(calls)).toEqual([
+			'„Zahnarzt“ ist gelöscht.',
+			'Sag „zurück“, wenn das falsch war.',
+			'„Turnen“ ist gelöscht.'
+		]);
+		expect(hits).toEqual(['Sag „zurück“, wenn das falsch war.']);
+		const bytes = new Uint8Array(second.audio);
+		expect([bytes[10], bytes[427]]).toEqual([3, 2]);
+	});
+
+	it('ohne Satz-Modus am Stück; ein kaputter Speicher stört nicht', async () => {
+		const calls = fakeFetch(mp3());
+		const broken = {
+			get: () => Promise.reject(new Error('DB weg')),
+			put: () => Promise.reject(new Error('DB weg'))
+		};
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await synthesize(
+			{ provider: 'elevenlabs', key: 'sk', voice: 'v1', store: broken, sentences: false },
+			'Erster Satz. Zweiter Satz.'
+		);
+		expect(sent(calls)).toEqual(['Erster Satz. Zweiter Satz.']);
+		expect(warn).toHaveBeenCalledTimes(2);
+		warn.mockRestore();
 	});
 });

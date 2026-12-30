@@ -49,6 +49,17 @@ function sendAudio(res) {
 }
 
 /**
+ * Stille als MP3 wie bei ElevenLabs: 20 leere Frames (MPEG1 Layer III, 128 kbit/s, Mono)
+ * @param {import('node:http').ServerResponse} res
+ */
+function sendMp3(res) {
+	const frame = Buffer.alloc(417);
+	frame.set([0xff, 0xfb, 0x90, 0xc4]);
+	res.writeHead(200, { 'content-type': 'audio/mpeg' });
+	res.end(Buffer.concat(Array.from({ length: 20 }, () => frame)));
+}
+
+/**
  * @param {URL} url
  * @param {import('node:http').IncomingMessage} req
  * @param {(status: number, body?: unknown) => void} send
@@ -116,7 +127,7 @@ export async function handleStt(url, req, send, res) {
 				voice: tts[1] ?? '',
 				model: body.model_id
 			});
-			sendAudio(res);
+			sendMp3(res);
 			return true;
 		}
 		if (path === '/v1/speech-to-text' && req.method === 'POST') {

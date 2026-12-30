@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-30',
+		title: 'ElevenLabs-Ansagen werden gespeichert',
+		text: 'Was ElevenLabs einmal vorgelesen hat, liegt jetzt in FamHub und wird wiederverwendet – Satz für Satz. Das spart Kontingent; in den Einstellungen siehst du, wie viel.',
+		href: '/app/settings#sprachausgabe'
+	},
+	{
+		date: '2026-12-30',
 		title: 'Termine auf der Karte',
 		text: 'Termine mit Ort zeigen jetzt eine Karte mit Entfernung und Route. Alle Ziele der nächsten zwei Wochen siehst du unter Kalender → Karte, am Tablet fragst du „Wo ist der nächste Termin?“.',
 		href: '/app/calendar/karte'

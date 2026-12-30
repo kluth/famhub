@@ -29,6 +29,7 @@ import { sttStatus } from '#lib/server/voice/stt.js';
 import { encryptToken } from '#lib/server/google/crypto.js';
 import { ElevenLabsError, elevenVoices, type ElevenVoice } from '#lib/server/voice/elevenlabs.js';
 import { elevenKey, isSttProvider } from '#lib/server/voice/speech.js';
+import { forgetSavedSpeech, speechStoreStats } from '#lib/server/voice/speech-store.js';
 import { isTtsProvider, serverVoiceConfigured } from '#lib/server/voice/tts.js';
 import { isWakeWord } from '#lib/voice/intents.js';
 import { AiError, checkAiKey } from '#lib/server/voice/ai.js';
@@ -122,7 +123,10 @@ export const load: PageServerLoad = async (event) => {
 					serverVoice: serverVoiceConfigured(),
 					hasKey: !!family.voiceElevenKey,
 					voice: family.voiceElevenVoice,
-					eleven: family.voiceElevenKey ? await loadElevenVoices(family) : null
+					eleven: family.voiceElevenKey ? await loadElevenVoices(family) : null,
+					cacheSentences: family.voiceCacheSentences,
+					/** Gespeicherte ElevenLabs-Ansagen: wie viele, wie groß, wie viel gespart */
+					saved: await speechStoreStats(family.id)
 				}
 			: null,
 		/** Anmeldung am Tablet per Gesicht / Stimme */
@@ -487,7 +491,11 @@ export const actions: Actions = {
 					voiceStt: stt,
 					voiceTts: tts,
 					voiceElevenKey: sealed,
-					voiceElevenVoice: voice || null
+					voiceElevenVoice: voice || null,
+					// Nur ändern, wenn das Häkchen zu sehen war (also ElevenLabs eingerichtet ist)
+					...(form.has('cacheSentencesShown')
+						? { voiceCacheSentences: raw(form, 'cacheSentences') === 'on' }
+						: {})
 				})
 				.where(eq(families.id, family.id));
 			publish(family.id, 'family');
@@ -673,6 +681,20 @@ export const actions: Actions = {
 		await db.update(families).set({ voiceAiKey: null }).where(eq(families.id, family.id));
 		publish(family.id, 'family');
 		return { saved: 'Anthropic-Schlüssel gelöscht. Das Tablet versteht wieder nur mit Regeln.' };
+	},
+
+	/** Gespeicherte ElevenLabs-Ansagen löschen (z. B. nach einem Stimmwechsel) */
+	forgetSpeech: async (event) => {
+		const { family } = requireParent(event);
+		const n = await forgetSavedSpeech(family.id);
+		return {
+			saved:
+				n === 0
+					? 'Es waren keine Ansagen gespeichert.'
+					: n === 1
+						? 'Eine gespeicherte Ansage gelöscht.'
+						: `${n} gespeicherte Ansagen gelöscht.`
+		};
 	},
 
 	forgetElevenKey: async (event) => {

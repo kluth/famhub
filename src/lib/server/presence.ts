@@ -42,6 +42,11 @@ export function privacyText(family: Family, opts: { ai: boolean }) {
 			? 'Was ihr zu mir sagt, wird zu Text; zum Verstehen geht dieser Text an die eingestellte KI, danach wird er verworfen.'
 			: 'Was ihr zu mir sagt, wird zu Text und danach verworfen.'
 	);
+	if (family.voiceTts === 'elevenlabs' && family.voiceElevenKey) {
+		parts.push(
+			'Meine eigenen Antworten von ElevenLabs speichere ich, damit sie beim nächsten Mal nichts kosten – in den Einstellungen kann man sie löschen.'
+		);
+	}
 	parts.push(
 		'Was ich ändere, steht im Änderungsprotokoll, wer erkannt wurde 90 Tage lang im Trefferprotokoll.'
 	);

@@ -59,6 +59,8 @@ describe('gesprochene Daten', () => {
 	});
 });
 
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
 describe('Erkennung mit Parametern', () => {
 	it('Frist mit Inhalt, Datum und Person', () => {
 		expect(match('Neue Frist für Lina: Reisepass verlängern bis 15. März')).toEqual({
@@ -138,11 +140,13 @@ describe('Erkennung mit Parametern', () => {
 	it('Karte und „Wo ist …?“', () => {
 		expect(match('zeig die Karte')?.id).toBe('go.map');
 		expect(match('Wo ist der nächste Termin?')).toMatchObject({ id: 'event.where', params: {} });
-		expect(match('Wo ist das Schwimmen?')).toMatchObject({
-			id: 'event.where',
-			params: { text: 'Schwimmen' }
-		});
-		expect(match('Wie weit ist es zum Zoo?')?.id).toBe('event.where');
+		expect(match('Wo findet das Schwimmen statt?')).toMatchObject({ id: 'event.where' });
+		expect(str(match('Wo findet das Schwimmen statt?')?.params.text)).toContain('Schwimmen');
+		expect(match('Wie weit ist es zum nächsten Termin?')?.id).toBe('event.where');
+		// Wissensfragen und „Wo ist Mama?“ bleiben, was sie sind
+		expect(match('Wie weit ist der Mond?')?.id).not.toBe('event.where');
+		expect(match('Wo ist Mama?')?.id).not.toBe('event.where');
+		expect(match('Wo ist das Ladekabel?')?.id).not.toBe('event.where');
 	});
 });
 

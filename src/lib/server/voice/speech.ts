@@ -12,6 +12,7 @@ import {
 	synthesize,
 	TtsError,
 	type Speech,
+	type SpeechStore,
 	type TtsConfig
 } from './tts.js';
 
@@ -22,7 +23,8 @@ export function isSttProvider(value: unknown): value is SttProvider {
 	return STT_PROVIDERS.includes(value as SttProvider);
 }
 
-type VoiceFamily = Pick<Family, 'voiceStt' | 'voiceTts' | 'voiceElevenKey' | 'voiceElevenVoice'>;
+type VoiceFamily = Pick<Family, 'voiceStt' | 'voiceTts' | 'voiceElevenKey' | 'voiceElevenVoice'> &
+	Partial<Pick<Family, 'voiceCacheSentences'>>;
 
 const FIXED = new Set<string>(Object.values(VOICE_PHRASES));
 const TTL_MS = 10 * 60_000;
@@ -111,14 +113,20 @@ export async function transcribeFor(
 
 /**
  * Stimmen in der Reihenfolge, in der sie versucht werden: ElevenLabs (falls gewählt), danach
- * die Server-Stimme als Ersatz. Leer = das Tablet spricht selbst.
+ * die Server-Stimme als Ersatz. Leer = das Tablet spricht selbst. Mit `store` werden
+ * ElevenLabs-Ansagen gespeichert und wiederverwendet.
  */
-export async function speechChain(family: VoiceFamily): Promise<TtsConfig[]> {
+export async function speechChain(family: VoiceFamily, store?: SpeechStore): Promise<TtsConfig[]> {
 	if (!serverSpeaks(family)) return [];
 	const chain: TtsConfig[] = [];
 	const key = elevenSpeaks(family) ? await elevenKey(family) : null;
 	if (key && family.voiceElevenVoice) {
-		chain.push({ provider: 'elevenlabs', key, voice: family.voiceElevenVoice });
+		chain.push({
+			provider: 'elevenlabs',
+			key,
+			voice: family.voiceElevenVoice,
+			...(store ? { store, sentences: family.voiceCacheSentences ?? true } : {})
+		});
 	}
 	if (serverVoiceConfigured()) chain.push({ provider: 'server' });
 	return chain;

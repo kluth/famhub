@@ -9,9 +9,10 @@
  */
 import { createHash } from 'node:crypto';
 import { VOICE_STT_URL, VOICE_TTS_MODEL } from '$app/env/private';
-import { ElevenLabsError, elevenSpeech } from './elevenlabs.js';
+import { ELEVEN_TTS_MODEL, ElevenLabsError, elevenSpeech } from './elevenlabs.js';
 import { ensureModel, isMissingModel } from './stt.js';
-import { SPEECH_CHUNK } from '#lib/voice/say.js';
+import { SPEECH_CHUNK, speechSentences } from '#lib/voice/say.js';
+import { joinMp3 } from '#lib/voice/mp3.js';
 
 export const TTS_PROVIDERS = ['server', 'elevenlabs', 'tablet'] as const;
 export type TtsProvider = (typeof TTS_PROVIDERS)[number];
@@ -20,8 +21,27 @@ export function isTtsProvider(value: unknown): value is TtsProvider {
 	return TTS_PROVIDERS.includes(value as TtsProvider);
 }
 
+/**
+ * Dauerhafter Speicher für erzeugte Ansagen (ElevenLabs kostet je Zeichen). Lebt in der
+ * Datenbank (speech-store.ts); hier nur die Schnittstelle, damit die Sprachausgabe ohne
+ * Datenbank testbar bleibt.
+ */
+export type SpeechStore = {
+	get(hash: string): Promise<Speech | null>;
+	put(hash: string, entry: { voice: string; text: string }, speech: Speech): Promise<void>;
+};
+
 export type TtsConfig =
-	{ provider: 'server' } | { provider: 'elevenlabs'; key: string; voice: string };
+	| { provider: 'server' }
+	| {
+			provider: 'elevenlabs';
+			key: string;
+			voice: string;
+			/** Erzeugte Ansagen speichern und wiederverwenden */
+			store?: SpeechStore;
+			/** Satz für Satz speichern: wiederkehrende Sätze kosten dann nichts mehr */
+			sentences?: boolean;
+	  };
 
 export type Speech = { audio: ArrayBuffer; type: string };
 
@@ -105,6 +125,65 @@ async function fromElevenLabs(
 	}
 }
 
+/** Schlüssel einer gespeicherten Ansage: ohne API-Schlüssel, damit ein neuer Schlüssel sie behält */
+export function speechHash(voice: string, text: string, speed: number): string {
+	return createHash('sha256')
+		.update(`elevenlabs|${ELEVEN_TTS_MODEL}|${voice}|${speed}|${text}`)
+		.digest('base64url');
+}
+
+/** Ein Stück mit ElevenLabs – aus dem Speicher, wenn es dort schon liegt */
+async function elevenStored(
+	config: Extract<TtsConfig, { provider: 'elevenlabs' }>,
+	text: string,
+	speed: number
+): Promise<Speech> {
+	const { store } = config;
+	const hash = speechHash(config.voice, text, speed);
+	const saved = await store?.get(hash).catch((e: unknown) => {
+		console.warn('Sprachausgabe: Speicher nicht lesbar', e);
+		return null;
+	});
+	if (saved) return saved;
+	const speech = await fromElevenLabs(config.key, config.voice, text, speed);
+	await store?.put(hash, { voice: config.voice, text }, speech).catch((e: unknown) => {
+		console.warn('Sprachausgabe: nicht gespeichert', e);
+	});
+	return speech;
+}
+
+/** Höchstens so viele Sätze gleichzeitig bei ElevenLabs erzeugen */
+const PARALLEL = 3;
+
+async function fromElevenLabsStored(
+	config: Extract<TtsConfig, { provider: 'elevenlabs' }>,
+	text: string,
+	speed: number
+): Promise<Speech> {
+	const parts = config.store && config.sentences ? speechSentences(text) : [text];
+	if (parts.length <= 1) return elevenStored(config, text, speed);
+	const done: Speech[] = new Array<Speech>(parts.length);
+	let next = 0;
+	await Promise.all(
+		Array.from({ length: Math.min(PARALLEL, parts.length) }, async () => {
+			while (next < parts.length) {
+				const i = next++;
+				done[i] = await elevenStored(config, parts[i], speed);
+			}
+		})
+	);
+	// Nur MP3 lässt sich einfach aneinanderhängen; sonst den ganzen Text am Stück
+	if (done.some((d) => d.type !== 'audio/mpeg')) return elevenStored(config, text, speed);
+	const joined = joinMp3(done.map((d) => new Uint8Array(d.audio)));
+	return {
+		audio: joined.buffer.slice(
+			joined.byteOffset,
+			joined.byteOffset + joined.byteLength
+		) as ArrayBuffer,
+		type: 'audio/mpeg'
+	};
+}
+
 /** Zuletzt erzeugte Ansagen: „Ich habe nichts gehört.“ & Co. kosten so nur einmal. */
 const cache = new Map<string, Speech>();
 const CACHE_ENTRIES = 60;
@@ -122,6 +201,10 @@ function cacheKey(config: TtsConfig, text: string, speed: number) {
 export async function synthesize(config: TtsConfig, text: string, speed = 1): Promise<Speech> {
 	const input = text.replace(/\s+/g, ' ').trim().slice(0, MAX_SPEECH_TEXT);
 	if (!input) throw new TtsError('Kein Text zum Vorlesen.');
+	// Mit dauerhaftem Speicher ist der die Quelle (und zählt, wie oft eine Ansage wiederkommt)
+	if (config.provider === 'elevenlabs' && config.store) {
+		return fromElevenLabsStored(config, input, speed);
+	}
 	const key = cacheKey(config, input, speed);
 	const hit = cache.get(key);
 	if (hit) {
@@ -131,7 +214,7 @@ export async function synthesize(config: TtsConfig, text: string, speed = 1): Pr
 	}
 	const speech =
 		config.provider === 'elevenlabs'
-			? await fromElevenLabs(config.key, config.voice, input, speed)
+			? await fromElevenLabsStored(config, input, speed)
 			: await fromServer(input, speed);
 	cache.set(key, speech);
 	if (cache.size > CACHE_ENTRIES) cache.delete(cache.keys().next().value as string);

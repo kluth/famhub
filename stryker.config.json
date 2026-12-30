@@ -128,7 +128,8 @@
 		"src/lib/delivery-plan.ts",
 		"src/lib/voice/answers-more.ts",
 		"src/lib/routines.ts",
-		"src/lib/maps.ts"
+		"src/lib/maps.ts",
+		"src/lib/voice/mp3.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

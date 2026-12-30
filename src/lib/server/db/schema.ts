@@ -102,6 +102,8 @@ export const families = pgTable('families', {
 	/** ElevenLabs-API-Schlüssel (Erkennung und Ausgabe), mit dem Server-Schlüssel verschlüsselt */
 	voiceElevenKey: text('voice_eleven_key'),
 	voiceElevenVoice: text('voice_eleven_voice'),
+	/** ElevenLabs-Ansagen Satz für Satz speichern: wiederkehrende Sätze kosten dann nichts mehr */
+	voiceCacheSentences: boolean('voice_cache_sentences').notNull().default(true),
 	/** Nach einer Antwort kurz weiter zuhören, damit man nachfragen kann („und morgen?“) */
 	voiceFollowUp: boolean('voice_follow_up').notNull().default(true),
 	/** Anthropic-API-Schlüssel fürs Verstehen freier Sätze (Claude), verschlüsselt; leer = aus */
@@ -3943,4 +3945,32 @@ export const placeGeocodes = pgTable(
 		checkedAt: tstz('checked_at').notNull().defaultNow()
 	},
 	(t) => [primaryKey({ columns: [t.familyId, t.query] })]
+);
+
+/**
+ * Gespeicherte Ansagen (ElevenLabs): derselbe Text mit derselben Stimme wird nicht noch einmal
+ * erzeugt. Je Familie begrenzt; was am längsten nicht gebraucht wurde, fliegt zuerst raus.
+ */
+export const speechCache = pgTable(
+	'speech_cache',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** sha256 aus Dienst, Stimme, Modell, Tempo und Text */
+		hash: text('hash').notNull(),
+		voice: text('voice').notNull(),
+		text: text('text').notNull(),
+		type: text('type').notNull(),
+		audio: bytea('audio').notNull(),
+		bytes: integer('bytes').notNull(),
+		/** So oft wiederverwendet (ohne die erste Erzeugung) */
+		hits: integer('hits').notNull().default(0),
+		createdAt: tstz('created_at').notNull().defaultNow(),
+		usedAt: tstz('used_at').notNull().defaultNow()
+	},
+	(t) => [
+		primaryKey({ columns: [t.familyId, t.hash] }),
+		index('speech_cache_used_idx').on(t.familyId, t.usedAt)
+	]
 );
