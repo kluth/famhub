@@ -262,6 +262,62 @@
 		</ul>
 	</section>
 
+	<section
+		id="karten"
+		class="scroll-mt-6 space-y-3 card"
+		aria-labelledby="karten-titel"
+		data-testid="admin-maps"
+	>
+		<h2 id="karten-titel" class="text-lg font-bold">Karten</h2>
+		<p class="text-sm text-muted">
+			Für die Karte bei Terminen mit Ort. Leer lassen heißt OpenStreetMap: Ortssuche über Nominatim
+			(höchstens eine Anfrage pro Sekunde, Ergebnisse werden gespeichert) und Kartenbilder vom
+			OpenStreetMap-Server, die FamHub zwischenspeichert. Für viel Nutzung lieber einen eigenen oder
+			bezahlten Dienst eintragen. Jede Familie kann die Karte in ihren Kalender-Einstellungen
+			ausschalten.
+		</p>
+		{#if form && 'mapsError' in form}<p class="alert-error" role="alert">{form.mapsError}</p>{/if}
+		{#if form && 'mapsSaved' in form}<p class="alert-success" role="status">
+				{form.mapsSaved}
+			</p>{/if}
+		<form method="POST" action="?/saveMaps" class="space-y-3" {@attach enhanced()}>
+			<div>
+				<label class="label" for="maps-tiles">
+					Kartenbilder (Adresse mit {'{z}'}, {'{x}'}, {'{y}'})
+				</label>
+				<input
+					id="maps-tiles"
+					name="tiles"
+					class="input"
+					value={data.maps.tiles}
+					placeholder={data.maps.defaults.tiles}
+				/>
+			</div>
+			<div>
+				<label class="label" for="maps-geocoder">Ortssuche (Nominatim-kompatibel)</label>
+				<input
+					id="maps-geocoder"
+					name="geocoder"
+					class="input"
+					value={data.maps.geocoder}
+					placeholder={data.maps.defaults.geocoder}
+				/>
+			</div>
+			<div>
+				<label class="label" for="maps-attribution">Quellenangabe auf der Karte</label>
+				<input
+					id="maps-attribution"
+					name="attribution"
+					class="input"
+					maxlength="200"
+					value={data.maps.attribution}
+					placeholder={data.maps.defaults.attribution}
+				/>
+			</div>
+			<button class="btn-secondary">Speichern</button>
+		</form>
+	</section>
+
 	<section id="google" class="scroll-mt-6 space-y-5 card" aria-labelledby="google-titel">
 		<div class="flex flex-wrap items-center justify-between gap-3">
 			<h2 id="google-titel" class="text-lg font-bold">Google Kalender</h2>

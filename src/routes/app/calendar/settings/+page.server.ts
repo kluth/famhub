@@ -17,6 +17,10 @@ import { publicMember } from '#lib/server/public.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { COLORS, isValidColor } from '#lib/profile.js';
 import { liveKey } from '#lib/live-topics.js';
+import { db } from '#lib/server/db/index.js';
+import { families } from '#lib/server/db/schema.js';
+import { publish } from '#lib/server/events.js';
+import { eq } from 'drizzle-orm';
 import { OAUTH_COOKIE, callbackUrl } from '../google/oauth-cookie.js';
 
 export const load: PageServerLoad = async (event) => {
@@ -39,6 +43,7 @@ export const load: PageServerLoad = async (event) => {
 		googlePublished: google?.published ?? false,
 		syncMinutes: google?.syncMinutes ?? null,
 		isServerAdmin: user.isServerAdmin,
+		mapsEnabled: family.mapsEnabled,
 		// Abos haben ihre eigene Seite (/app/calendar/abos)
 		calendars: calendars.filter((c) => !c.isFeed),
 		accounts,
@@ -50,6 +55,15 @@ export const load: PageServerLoad = async (event) => {
 };
 
 export const actions: Actions = {
+	/** Orte von Terminen auf der Karte zeigen (Eltern) */
+	maps: async (event) => {
+		const { family } = requireParent(event);
+		const on = raw(await event.request.formData(), 'maps') === 'on';
+		await db.update(families).set({ mapsEnabled: on }).where(eq(families.id, family.id));
+		publish(family.id, 'calendar');
+		return { mapsSaved: on ? 'Karte ist an.' : 'Karte ist aus.' };
+	},
+
 	connect: async (event) => {
 		const { family } = requireParent(event);
 		const config = await getGoogleConfig();

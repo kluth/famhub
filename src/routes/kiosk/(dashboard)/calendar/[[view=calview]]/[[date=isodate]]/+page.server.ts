@@ -20,6 +20,7 @@ import { kioskViewer } from '#lib/server/secrets.js';
 import { pickupsBetween } from '#lib/server/waste.js';
 import { schoolHolidaysFor } from '#lib/server/holidays.js';
 import { daysOff } from '#lib/holidays.js';
+import { homeOf, mapConfig, placesFor, searching } from '#lib/server/maps.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -34,7 +35,12 @@ export const load: PageServerLoad = async (event) => {
 		pickupsBetween(family.id, days[0], days[days.length - 1]),
 		schoolHolidaysFor(family.state)
 	]);
+	const [places, config] = await Promise.all([placesFor(family, events), mapConfig()]);
 	return {
+		places,
+		home: homeOf(family),
+		mapAttribution: config.attribution,
+		placesSearching: searching(family.id),
 		view,
 		date,
 		today,

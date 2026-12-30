@@ -5,6 +5,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Cake from '@lucide/svelte/icons/cake';
+	import MapIcon from '@lucide/svelte/icons/map';
 	import EventRow from '#lib/components/EventRow.svelte';
 	import WasteChip from '#lib/components/WasteChip.svelte';
 	import DayOff from '#lib/components/DayOff.svelte';
@@ -43,6 +44,14 @@
 <div class="flex flex-wrap items-center justify-between gap-2">
 	<h1 class="text-2xl font-bold">Kalender</h1>
 	<div class="flex gap-2">
+		<a
+			href="/app/calendar/karte"
+			class="btn-secondary px-3"
+			aria-label="Termine auf der Karte"
+			title="Termine auf der Karte"
+		>
+			<MapIcon class="size-4" aria-hidden="true" />
+		</a>
 		<a
 			href="/app/countdowns"
 			class="btn-secondary px-3"

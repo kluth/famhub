@@ -29,6 +29,9 @@
 	import WasteChip from '#lib/components/WasteChip.svelte';
 	import DayOff from '#lib/components/DayOff.svelte';
 	import ScrollMore from '#lib/components/ScrollMore.svelte';
+	import MapView from '#lib/components/MapView.svelte';
+	import PlaceRecheck from '#lib/components/PlaceRecheck.svelte';
+	import { distanceLabel } from '#lib/maps.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -440,8 +443,31 @@
 			</p>
 			{#if openEvent.location}<p class="flex items-center gap-2 text-lg">
 					<MapPin class="size-5 text-muted" aria-hidden="true" /><span class="sr-only">Ort:</span>
-					{openEvent.location}
+					{openEvent.location}{#if data.places[openEvent.id]?.km != null}<span
+							class="text-muted"
+							data-testid="kiosk-place-distance"
+						>
+							· {distanceLabel(data.places[openEvent.id].km ?? 0)}
+						</span>{/if}
 				</p>{/if}
+			{#if data.places[openEvent.id]}
+				<MapView
+					points={[
+						{
+							id: openEvent.id,
+							title: openEvent.title,
+							lat: data.places[openEvent.id].lat,
+							lon: data.places[openEvent.id].lon,
+							color: color(openEvent)
+						}
+					]}
+					home={data.home}
+					attribution={data.mapAttribution}
+					label="Karte: {openEvent.title}"
+					class="h-56"
+					big
+				/>
+			{/if}
 			{#if openEvent.description}
 				<p class="text-lg whitespace-pre-line text-fg">{openEvent.description}</p>
 			{/if}
@@ -545,3 +571,5 @@
 		</form>
 	</div>
 {/if}
+
+<PlaceRecheck active={data.placesSearching} />

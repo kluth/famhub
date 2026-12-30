@@ -64,6 +64,8 @@ import { clearChecked, deleteItem, listItems, setChecked } from '../shopping.js'
 import { createCountdown, parseCountdownForm } from '../special-days.js';
 import { listRoutines } from '../routines.js';
 import { startBabysitter, stopBabysitter } from '../health.js';
+import { upcomingStops } from '../maps.js';
+import { distanceSpoken } from '#lib/maps.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 
 /* ---------- Einstellungen der Familie ---------- */
@@ -331,6 +333,39 @@ async function execute(
 				return reply(`„${hit.title}“ ist gelöscht. Sag „zurück“, wenn das falsch war.`, { undoId });
 			}
 			return moveEvent(ctx, hit.id, day!, str(p.time), tools);
+		}
+
+		case 'event.where': {
+			if (!family.mapsEnabled) {
+				const next = (await eventsForDays(family, today, 14, ctx.viewer)).find(
+					(e) => e.location && e.endAt.getTime() > Date.now()
+				);
+				if (!next) return reply('In den nächsten zwei Wochen hat kein Termin einen Ort.');
+				return reply(`„${next.title}“ ist hier: ${next.location}.`);
+			}
+			const stops = await upcomingStops(family, ctx.viewer, 14);
+			const spoken = tokenize(text ?? '');
+			const hit = text
+				? stops
+						.map((s) => ({ s, score: titleScore(s.title, spoken) }))
+						.filter((x) => x.score > 0)
+						.sort((a, b) => b.score - a.score)[0]?.s
+				: stops[0];
+			if (!hit) {
+				return reply(
+					text
+						? `Ich finde keinen Termin „${text}“ mit Ort in den nächsten zwei Wochen.`
+						: 'In den nächsten zwei Wochen hat kein Termin einen Ort.'
+				);
+			}
+			const far =
+				hit.place?.km != null ? ` – ${distanceSpoken(hit.place.km)} Luftlinie von zu Hause` : '';
+			return reply(
+				`„${hit.title}“ ${hit.when.replace(/ (\d{1,2}:\d{2})$/, ' um $1 Uhr')}: ${hit.location}${far}.`,
+				{
+					navigateTo: '/kiosk/karte'
+				}
+			);
 		}
 
 		case 'deadline.add': {

@@ -137,6 +137,38 @@
 	{/if}
 </section>
 
+{#if isParent}
+	<section
+		id="karte"
+		class="scroll-mt-6 space-y-3 card"
+		aria-labelledby="karte-titel"
+		data-testid="maps-setting"
+	>
+		<h2 id="karte-titel" class="text-lg font-bold">Karte</h2>
+		<p class="text-sm text-muted">
+			Termine mit Ort erscheinen auf einer Karte – mit Entfernung von zu Hause und Route. Dafür
+			schickt FamHub den Ort (nur den Text unter „Ort“, ohne Titel oder Personen) an die Ortssuche
+			von OpenStreetMap und merkt sich das Ergebnis. Welche Kartendienste genutzt werden, legt die
+			Person fest, die FamHub betreibt.
+		</p>
+		{#if form && 'mapsSaved' in form}<p class="alert-success" role="status">
+				{form.mapsSaved}
+			</p>{/if}
+		<form
+			method="POST"
+			action="?/maps"
+			class="flex flex-wrap items-center gap-3"
+			{@attach enhanced()}
+		>
+			<label class="flex min-h-11 items-center gap-2">
+				<input type="checkbox" name="maps" checked={data.mapsEnabled} />
+				Orte von Terminen auf der Karte zeigen
+			</label>
+			<button class="btn-secondary">Speichern</button>
+		</form>
+	</section>
+{/if}
+
 <section class="space-y-3 card">
 	<h2 class="text-lg font-bold">Kalender</h2>
 	<p class="text-sm text-muted">

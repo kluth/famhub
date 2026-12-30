@@ -1,6 +1,8 @@
 <script lang="ts">
 	import BackLink from '#lib/components/BackLink.svelte';
 	import EventForm from '#lib/components/EventForm.svelte';
+	import EventPlace from '#lib/components/EventPlace.svelte';
+	import PlaceRecheck from '#lib/components/PlaceRecheck.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import SecretPicker from '#lib/components/SecretPicker.svelte';
 	import type { SubmitFunction } from '$app/forms';
@@ -43,6 +45,18 @@
 	<p class="rounded-control bg-warn-soft p-3 text-sm text-warn">
 		Teil einer Terminserie: Änderungen gelten nur für diesen einen Termin.
 	</p>
+{/if}
+
+{#if data.map}
+	<EventPlace
+		title={data.event.title}
+		location={data.map.location}
+		place={data.map.place}
+		home={data.map.home}
+		attribution={data.map.attribution}
+		canFix={isParent}
+	/>
+	<PlaceRecheck active={data.map.searching} />
 {/if}
 
 {#if data.event.memberIds.length}

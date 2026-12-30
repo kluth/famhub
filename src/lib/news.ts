@@ -13,6 +13,12 @@ export type NewsEntry = {
 
 export const NEWS: NewsEntry[] = [
 	{
+		date: '2026-12-30',
+		title: 'Termine auf der Karte',
+		text: 'Termine mit Ort zeigen jetzt eine Karte mit Entfernung und Route. Alle Ziele der nächsten zwei Wochen siehst du unter Kalender → Karte, am Tablet fragst du „Wo ist der nächste Termin?“.',
+		href: '/app/calendar/karte'
+	},
+	{
 		date: '2026-12-29',
 		title: 'Babysitter, Pinnwand-Foto und Steuerbelege per Sprache',
 		text: '„Babysitter-Modus bis 23 Uhr“, „Mach ein Foto für die Pinnwand“ und „Beleg für die Steuer fotografieren“ – das Tablet öffnet gleich die Kamera. Steuerbelege landen direkt in der Steuer-Mappe (nur Eltern).',

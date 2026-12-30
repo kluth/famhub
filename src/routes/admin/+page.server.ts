@@ -17,6 +17,9 @@ import { callbackUrl } from '../app/calendar/google/oauth-cookie.js';
 import { adminCandidates, opsState, setServerAdmin } from '#lib/server/ops.js';
 import { currentVersion, lastUpdate, listBackups, newestDailyBackup } from '#lib/server/update.js';
 import { opsLevel } from '#lib/ops.js';
+import { getSetting } from '#lib/server/settings.js';
+import { saveMapConfig } from '#lib/server/maps.js';
+import { DEFAULT_ATTRIBUTION, DEFAULT_GEOCODER, DEFAULT_TILES } from '#lib/maps.js';
 
 export const load: PageServerLoad = async (event) => {
 	requireServerAdmin(event);
@@ -60,7 +63,17 @@ export const load: PageServerLoad = async (event) => {
 			backups: (await listBackups()).map((b) => ({ ...b, at: b.at.toISOString() })),
 			daily: daily && daily !== 'none' ? { name: daily.name, at: daily.at.toISOString() } : daily
 		},
-		admins: await adminCandidates()
+		admins: await adminCandidates(),
+		maps: {
+			tiles: (await getSetting('maps.tiles')) ?? '',
+			geocoder: (await getSetting('maps.geocoder')) ?? '',
+			attribution: (await getSetting('maps.attribution')) ?? '',
+			defaults: {
+				tiles: DEFAULT_TILES,
+				geocoder: DEFAULT_GEOCODER,
+				attribution: DEFAULT_ATTRIBUTION
+			}
+		}
 	};
 };
 
@@ -119,6 +132,17 @@ export const actions: Actions = {
 		} catch (e) {
 			return googleFail(e);
 		}
+	},
+
+	saveMaps: async (event) => {
+		requireServerAdmin(event);
+		try {
+			await saveMapConfig(await event.request.formData());
+		} catch (e) {
+			if (e instanceof FormError) return fail(400, { mapsError: e.message });
+			throw e;
+		}
+		return { mapsSaved: 'Kartendienste gespeichert.' };
 	},
 
 	removeGoogle: async (event) => {

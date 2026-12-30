@@ -73,6 +73,8 @@ export default defineConfig({
 				UNTIS_API_URL: `http://localhost:${MOCK_PORT}/untis`,
 				UNTIS_SCHOOLSEARCH_URL: `http://localhost:${MOCK_PORT}/untis-search`,
 				TRANSITOUS_API_URL: `http://localhost:${MOCK_PORT}/transitous`,
+				MAP_GEOCODER_URL: `http://localhost:${MOCK_PORT}/nominatim`,
+				MAP_TILE_URL: `http://localhost:${MOCK_PORT}/tiles/{z}/{x}/{y}.png`,
 				DHL_API_URL: `http://localhost:${MOCK_PORT}/dhl`,
 				DWD_POLLEN_URL: `http://localhost:${MOCK_PORT}/dwd/s31fg.json`,
 				BRIGHTSKY_API_URL: `http://localhost:${MOCK_PORT}/brightsky`

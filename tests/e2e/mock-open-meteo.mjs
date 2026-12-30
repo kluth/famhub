@@ -16,6 +16,7 @@ import { handleTransit } from './mock-transit.mjs';
 import { handleDwd } from './mock-dwd.mjs';
 import { handleBrightSky } from './mock-brightsky.mjs';
 import { handleFlaschenpost } from './mock-flaschenpost.mjs';
+import { handleMaps } from './mock-maps.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
 /** @type {Record<string, number>} */
@@ -109,6 +110,7 @@ async function handle(req, res) {
 	if (handleDwd(url, send)) return;
 	if (handleBrightSky(url, send)) return;
 	if (handleFlaschenpost(url, send)) return;
+	if (handleMaps(url, req, send, res)) return;
 	if (handleWaste(url, res)) return;
 	const readBody = async () => {
 		const chunks = [];

@@ -127,7 +127,8 @@
 		"src/lib/tax-folder.ts",
 		"src/lib/delivery-plan.ts",
 		"src/lib/voice/answers-more.ts",
-		"src/lib/routines.ts"
+		"src/lib/routines.ts",
+		"src/lib/maps.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

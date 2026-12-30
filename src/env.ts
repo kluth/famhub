@@ -17,6 +17,16 @@ export const variables = defineEnvVars({
 		description: 'Open-Meteo-Geocoding-Endpunkt',
 		schema: (value) => value || 'https://geocoding-api.open-meteo.com/v1/search'
 	},
+	MAP_TILE_URL: {
+		description:
+			'Kartenkacheln, Vorgabe für die Server-Administration (nur für Tests überschreiben)',
+		schema: (value) => value || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+	},
+	MAP_GEOCODER_URL: {
+		description:
+			'Ortssuche (Nominatim), Vorgabe für die Server-Administration (nur für Tests überschreiben)',
+		schema: (value) => value || 'https://nominatim.openstreetmap.org'
+	},
 	GOOGLE_CLIENT_ID: {
 		description:
 			'Veraltet: Google-Zugang wird in der Server-Administration eingetragen. Steht er noch hier, übernimmt FamHub ihn einmalig in die Datenbank.',

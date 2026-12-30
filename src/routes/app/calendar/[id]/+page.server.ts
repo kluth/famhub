@@ -16,15 +16,22 @@ import { eventToValues } from '#lib/calendar/form.js';
 import { memberViewer } from '#lib/calendar/filters.js';
 import { mayKeepPrivate, parseSecret } from '#lib/server/secrets.js';
 import { addPrepQuestion, finishPrep, getPrep, removePrepQuestion } from '#lib/server/prep.js';
+import { homeOf, mapConfig, placesFor, resetPlace, setPlace, searching } from '#lib/server/maps.js';
+import { liveKey } from '#lib/live-topics.js';
+import { placeKey as placeKeyOf } from '#lib/maps.js';
 
 export const load: PageServerLoad = async (event) => {
 	const { family, member } = requireFamilyMember(event);
+	event.depends(liveKey('calendar'));
 	const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
 	if (!found) error(404, 'Termin nicht gefunden.');
-	const [calendars, familyMembers, prep] = await Promise.all([
+	const location = found.event.location?.trim() ?? '';
+	const [calendars, familyMembers, prep, places, config] = await Promise.all([
 		listCalendars(family.id),
 		listFamilyMembers(family.id),
-		getPrep(family.id, found.event.id)
+		getPrep(family.id, found.event.id),
+		placesFor(family, [found.event]),
+		mapConfig()
 	]);
 	return {
 		event: {
@@ -36,6 +43,16 @@ export const load: PageServerLoad = async (event) => {
 			away: found.away,
 			skipped: found.skipped
 		},
+		map:
+			family.mapsEnabled && location && placeKeyOf(location)
+				? {
+						location,
+						place: places[found.event.id] ?? null,
+						home: homeOf(family),
+						attribution: config.attribution,
+						searching: searching(family.id)
+					}
+				: null,
 		calendars,
 		members: familyMembers.map(publicMember),
 		me: member.id,
@@ -149,6 +166,33 @@ export const actions: Actions = {
 			return formFail(e);
 		}
 		return { resultSaved: 'Festgehalten – die anderen Eltern bekommen Bescheid.' };
+	},
+
+	/** Ort auf der Karte von Hand festlegen (Eltern) */
+	place: async (event) => {
+		const { family, member } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
+			if (!found) error(404, 'Termin nicht gefunden.');
+			await setPlace(
+				family.id,
+				found.event.location ?? '',
+				Number(raw(form, 'lat')),
+				Number(raw(form, 'lon'))
+			);
+		} catch (e) {
+			return formFail(e);
+		}
+		return { saved: 'Stelle gespeichert – gilt für alle Termine an diesem Ort.' };
+	},
+
+	placeReset: async (event) => {
+		const { family, member } = requireParent(event);
+		const found = await getEvent(family.id, event.params.id, memberViewer(member.id));
+		if (!found) error(404, 'Termin nicht gefunden.');
+		await resetPlace(family, found.event.location ?? '');
+		return { saved: 'FamHub sucht den Ort neu.' };
 	},
 
 	delete: async (event) => {

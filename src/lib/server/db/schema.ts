@@ -83,6 +83,8 @@ export const families = pgTable('families', {
 	wasteSyncedAt: tstz('waste_synced_at'),
 	wasteError: text('waste_error'),
 	/** Sprachsteuerung am Tablet (Aktivierungswort + Whisper) */
+	/** Orte von Terminen auf der Karte zeigen (sucht sie bei OpenStreetMap) */
+	mapsEnabled: boolean('maps_enabled').notNull().default(true),
 	voiceEnabled: boolean('voice_enabled').notNull().default(false),
 	/** Aktivierungswort, eines aus VOICE_WAKE_WORDS */
 	voiceWakeWord: text('voice_wake_word').notNull().default('hallo tablet'),
@@ -3917,4 +3919,28 @@ export const routines = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('routines_family_idx').on(t.familyId)]
+);
+
+/**
+ * Gefundene Orte von Terminen (Text → Koordinaten). Nicht Gefundenes steht mit `found = false`
+ * hier, damit es nicht bei jedem Seitenaufruf neu gesucht wird.
+ */
+export const placeGeocodes = pgTable(
+	'place_geocodes',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		/** Normalisierter Ortstext (`placeKey`) */
+		query: text('query').notNull(),
+		found: boolean('found').notNull(),
+		latitude: doublePrecision('latitude'),
+		longitude: doublePrecision('longitude'),
+		/** Was die Suche daraus gemacht hat, z. B. „Hallenbad, Seedammweg, Bad Homburg“ */
+		label: text('label'),
+		/** Von Hand auf der Karte gesetzt: wird nie überschrieben */
+		manual: boolean('manual').notNull().default(false),
+		checkedAt: tstz('checked_at').notNull().defaultNow()
+	},
+	(t) => [primaryKey({ columns: [t.familyId, t.query] })]
 );

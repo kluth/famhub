@@ -128,7 +128,21 @@ describe('Erkennung mit Parametern', () => {
 	});
 
 	it('Hilfe je Bereich', () => {
-		expect(commandsFor('zum Kalender').map((c) => c.id)).toEqual(['event.delete', 'event.move']);
+		expect(commandsFor('zum Kalender').map((c) => c.id)).toEqual([
+			'event.delete',
+			'event.move',
+			'event.where'
+		]);
+	});
+
+	it('Karte und „Wo ist …?“', () => {
+		expect(match('zeig die Karte')?.id).toBe('go.map');
+		expect(match('Wo ist der nächste Termin?')).toMatchObject({ id: 'event.where', params: {} });
+		expect(match('Wo ist das Schwimmen?')).toMatchObject({
+			id: 'event.where',
+			params: { text: 'Schwimmen' }
+		});
+		expect(match('Wie weit ist es zum Zoo?')?.id).toBe('event.where');
 	});
 });
 

@@ -118,6 +118,12 @@ export const COMMANDS = [
 	nav('go.practice', 'die Übungsseite', ['uebungsseite', 'ueben zeigen'], '/kiosk/ueben'),
 	nav('go.reading', 'die Lese-Seite', ['leseseite', 'vorlesen zeigen'], '/kiosk/lesen'),
 	nav('go.letter', 'den Elternbrief', ['elternbrief seite', 'brief fotografieren'], '/kiosk/brief'),
+	nav(
+		'go.map',
+		'die Karte',
+		['karte zeigen', 'zeig die karte', 'termine auf der karte', 'wohin gehts', 'landkarte'],
+		'/kiosk/karte'
+	),
 
 	// --- Einkauf ------------------------------------------------------------------------
 	{
@@ -177,6 +183,24 @@ export const COMMANDS = [
 		phrases: ['termin verschieben', 'verschieb', 'verschiebe', 'verlege', 'termin verlegen'],
 		params: [TEXT('Welcher Termin?'), DAY('Auf welchen Tag?'), TIME],
 		parentOnly: true
+	},
+
+	{
+		id: 'event.where',
+		area: 'Kalender',
+		label: 'Wo ist ein Termin?',
+		example: 'Wo ist das Schwimmen? / Wie weit ist es zum nächsten Termin?',
+		phrases: [
+			'wo ist der termin',
+			'wo ist der naechste termin',
+			'wo findet',
+			'wo ist das',
+			'wohin muessen wir',
+			'wie weit ist es',
+			'wie weit ist der termin'
+		],
+		params: [TEXT('Welcher Termin?', true)],
+		strong: true
 	},
 
 	// --- Fristen & Countdowns ----------------------------------------------------------
