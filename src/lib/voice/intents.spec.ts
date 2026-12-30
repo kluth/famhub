@@ -119,6 +119,14 @@ describe('Aufgaben', () => {
 		expect(parse(text).intent.kind).toBe('chores.list');
 	});
 
+	it.each(['Was ist im Aufgaben-Pool?', 'Lies den Aufgabenpool vor', 'Ich übernehme die Wäsche'])(
+		'Pool geht an die Befehle, nicht an die Liste: %s',
+		(text) => {
+			expect(parse(text).intent.kind).not.toBe('chores.list');
+			expect(parse(text).intent.kind).not.toBe('chores.done');
+		}
+	);
+
 	it('Punkte', () => {
 		expect(parse('Wie viele Punkte habe ich?').intent.kind).toBe('points');
 		expect(parse('Wie viele Punkte habe ich?').firstPerson).toBe(true);

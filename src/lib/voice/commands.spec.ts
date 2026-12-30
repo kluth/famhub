@@ -137,6 +137,21 @@ describe('Erkennung mit Parametern', () => {
 		]);
 	});
 
+	it('Aufgaben-Pool: vorlesen, nehmen, abgeben', () => {
+		expect(match('Was ist im Aufgaben-Pool?')?.id).toBe('chore.pool');
+		expect(match('Was kann ich übernehmen?')?.id).toBe('chore.pool');
+		const claim = match('Ich übernehme die Wäsche');
+		expect(claim?.id).toBe('chore.claim');
+		expect(str(claim?.params.text)).toContain('Wäsche');
+		expect(match('Staubsaugen nehme ich')?.id).toBe('chore.claim');
+		expect(match('Tom übernimmt die Wäsche')?.id).toBe('chore.claim');
+		const release = match('Die Wäsche mache ich doch nicht');
+		expect(release?.id).toBe('chore.release');
+		expect(str(release?.params.text)).toContain('Wäsche');
+		// Erledigt-Meldungen bleiben, was sie sind
+		expect(match('Ich habe die Wäsche gemacht')?.id).not.toBe('chore.claim');
+	});
+
 	it('Karte und „Wo ist …?“', () => {
 		expect(match('zeig die Karte')?.id).toBe('go.map');
 		expect(match('Wo ist der nächste Termin?')).toMatchObject({ id: 'event.where', params: {} });

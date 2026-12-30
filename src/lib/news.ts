@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-30',
+		title: 'Aufgaben-Pool und Runden',
+		text: 'Aufgaben ohne feste Zuständigkeit landen im Pool – wer mag, tippt „Nehm ich“ oder sagt „Ich übernehme die Wäsche“. Außerdem können Aufgaben mehrmals anfallen: fest (3× am Tag) oder je nach Personenzahl im Haushalt.',
+		href: '/app/chores#pool'
+	},
+	{
+		date: '2026-12-30',
 		title: 'ElevenLabs-Ansagen werden gespeichert',
 		text: 'Was ElevenLabs einmal vorgelesen hat, liegt jetzt in FamHub und wird wiederverwendet – Satz für Satz. Das spart Kontingent; in den Einstellungen siehst du, wie viel.',
 		href: '/app/settings#sprachausgabe'

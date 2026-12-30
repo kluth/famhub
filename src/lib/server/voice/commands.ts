@@ -32,7 +32,16 @@ import { KIOSK_PAGES } from '#lib/voice/intents.js';
 import { titleScore, tokenize } from '#lib/voice/text.js';
 import { aiAccess, aiJson } from '../ai/access.js';
 import { eventsForDays, deleteEvent, getEvent, updateEvent } from '../calendar.js';
-import { adjustPoints, createChore, listRewards, parseChoreForm, redeemReward } from '../chores.js';
+import {
+	adjustPoints,
+	choreBoard,
+	claimChore,
+	createChore,
+	listRewards,
+	parseChoreForm,
+	redeemReward,
+	releaseChore
+} from '../chores.js';
 import { createDeadline } from '../deadlines.js';
 import { clearMeal, setMeal } from '../meals.js';
 import { listParcels } from '../parcels.js';
@@ -557,6 +566,57 @@ async function execute(
 					? `${member.displayName} bekommt ${delta} ${delta === 1 ? 'Punkt' : 'Punkte'}.`
 					: `${member.displayName} hat ${-delta} ${delta === -1 ? 'Punkt' : 'Punkte'} weniger.`
 			);
+		}
+		case 'chore.pool': {
+			const pool = (await choreBoard(family.id, today)).filter((c) => c.pool);
+			const free = pool.filter((c) => c.slots.some((sl) => !sl.done && !sl.claimed));
+			if (!pool.length) return reply('Im Aufgaben-Pool liegt gerade nichts.');
+			if (!free.length)
+				return reply('Der Pool ist leer – alles ist genommen oder erledigt. Danke!');
+			const names = free.slice(0, 6).map((c) => {
+				const open = c.slots.filter((sl) => !sl.done && !sl.claimed).length;
+				return open > 1 ? `${c.title} (noch ${open} Mal)` : c.title;
+			});
+			return reply(
+				`Im Pool: ${names.join(', ')}. Sag zum Beispiel „Ich übernehme ${free[0].title}“.`,
+				{ navigateTo: '/kiosk/chores' }
+			);
+		}
+		case 'chore.claim':
+		case 'chore.release': {
+			const who = member ?? speaker ?? ctx.activeMember;
+			if (!who) return reply('Wer bist du? Sag bitte deinen Namen dazu.');
+			// Kinder nehmen nur für sich selbst; ohne erkannten Sprecher gilt der genannte Name
+			if (speaker && speaker.role === 'child' && who.id !== speaker.id) {
+				return reply('Nehmen und abgeben kann jeder nur für sich selbst.');
+			}
+			const spoken = tokenize(text ?? '');
+			const chore = (await choreBoard(family.id, today))
+				.filter((c) => c.pool)
+				.map((c) => ({ c, score: titleScore(c.title, spoken) }))
+				.filter((x) => x.score > 0)
+				.sort((a, b) => b.score - a.score)[0]?.c;
+			if (!chore) return reply(`„${text}“ finde ich nicht im Aufgaben-Pool.`);
+			if (def.id === 'chore.claim') {
+				await claimChore({
+					familyId: family.id,
+					choreId: chore.id,
+					actor: actor ?? who,
+					forMemberId: who.id,
+					date: today
+				});
+				await record(who, 'chore.claim', `Genommen: ${chore.title}`, null);
+				return reply(`Super, ${who.displayName}! „${chore.title}“ ist für dich reserviert.`);
+			}
+			await releaseChore({
+				familyId: family.id,
+				choreId: chore.id,
+				actor: actor ?? who,
+				forMemberId: who.id,
+				date: today
+			});
+			await record(who, 'chore.release', `Zurück in den Pool: ${chore.title}`, null);
+			return reply(`Okay, „${chore.title}“ ist wieder für alle frei.`);
 		}
 		case 'reward.list': {
 			const who = member ?? speaker;

@@ -3,6 +3,7 @@
 	import Circle from '@lucide/svelte/icons/circle';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Gift from '@lucide/svelte/icons/gift';
+	import Hand from '@lucide/svelte/icons/hand';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { tick } from 'svelte';
@@ -12,7 +13,8 @@
 	import FormError from '#lib/components/FormError.svelte';
 	import PlantPot from '#lib/components/PlantPot.svelte';
 	import { STAGE_LABELS } from '#lib/motivation/garden.js';
-	import { describeAssignment, describeTiming } from '#lib/chores/schedule.js';
+	import { describeAssignment, describeRounds, describeTiming } from '#lib/chores/schedule.js';
+	import { roundProgress, shownSlots } from '#lib/chores/rounds.js';
 	import { goalProgress } from '#lib/motivation/fairness.js';
 	import {
 		PROPOSAL_DETAIL_MAX,
@@ -70,6 +72,12 @@
 		declined: 'diesmal nicht'
 	};
 
+	const today = $derived(data.board.filter((c) => !c.pool));
+	const pool = $derived(data.board.filter((c) => c.pool));
+	/** Pool: hat sich das angemeldete Mitglied schon eine Runde genommen? */
+	const mineClaimed = (chore: (typeof pool)[number]) =>
+		chore.slots.some((s) => s.claimed && s.memberId === data.member?.id);
+
 	function proofOf(choreId: string) {
 		return data.board.find((c) => c.id === choreId)?.proof ?? 'none';
 	}
@@ -114,8 +122,12 @@
 
 <section class="space-y-3 card">
 	<h2 class="eyebrow">Heute</h2>
-	{#if data.board.length === 0}
-		<p class="font-semibold">Heute steht nichts an.</p>
+	{#if today.length === 0}
+		<p class="font-semibold">
+			{pool.length
+				? 'Heute ist niemand fest eingeteilt – schau in den Pool.'
+				: 'Heute steht nichts an.'}
+		</p>
 		{#if data.chores.length === 0}
 			<p class="text-sm text-muted">
 				Zähne putzen, Tisch decken, Zimmer aufräumen: Aufgaben erscheinen am Tablet mit Bild, die
@@ -129,15 +141,22 @@
 		{/if}
 	{:else}
 		<ul class="divide-y divide-line">
-			{#each data.board as chore (chore.id)}
+			{#each today as chore (chore.id)}
 				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="today-{chore.title}">
 					<span class="text-3xl" aria-hidden="true">{chore.icon}</span>
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{chore.title}</p>
-						<p class="text-xs font-semibold text-star">⭐ {chore.points}</p>
+						<p class="text-xs font-semibold text-star">
+							⭐ {chore.points}{chore.rounds > 1 ? ` je Runde · ${chore.rounds}×` : ''}
+						</p>
 					</div>
 					<div class="flex flex-wrap gap-2">
-						{#each chore.slots as slot, i (i)}
+						{#each shownSlots(chore.slots) as slot, i (i)}
+							{#if slot.open > 1}
+								<span class="self-center text-sm text-muted" data-testid="rounds-left">
+									noch {slot.open}×
+								</span>
+							{/if}
 							{#if slot.done}
 								{@render doneBadge(slot.done)}
 							{:else if slot.memberId}
@@ -161,6 +180,69 @@
 		</ul>
 	{/if}
 </section>
+
+{#if pool.length}
+	<section class="space-y-3 card" id="pool" aria-labelledby="pool-heading" data-testid="chore-pool">
+		<div>
+			<h2 id="pool-heading" class="eyebrow">Aufgaben-Pool</h2>
+			<p class="text-sm text-muted">
+				Niemand ist eingeteilt: Such dir was aus und tippe „Nehm ich“ – dann sehen alle, wer es
+				macht.
+			</p>
+		</div>
+		<ul class="divide-y divide-line">
+			{#each pool as chore (chore.id)}
+				<li class="space-y-2 py-3" data-testid="pool-{chore.title}">
+					<div class="flex flex-wrap items-center gap-3">
+						<span class="text-3xl" aria-hidden="true">{chore.icon}</span>
+						<div class="min-w-0 grow">
+							<p class="font-semibold">{chore.title}</p>
+							<p class="text-xs font-semibold text-star">
+								⭐ {chore.points}{chore.rounds > 1
+									? ` je Runde · ${roundProgress(chore.slots).done} von ${chore.rounds} erledigt`
+									: ''}
+							</p>
+						</div>
+						{#if data.member && !mineClaimed(chore) && chore.slots.some((s) => !s.done && !s.claimed)}
+							<form method="POST" action="?/claim" {@attach enhanced()}>
+								<input type="hidden" name="choreId" value={chore.id} />
+								<button class="btn-secondary px-3" aria-label="Nehm ich: {chore.title}">
+									<Hand class="size-4" aria-hidden="true" />Nehm ich
+								</button>
+							</form>
+						{/if}
+					</div>
+					<div class="flex flex-wrap gap-2">
+						{#each shownSlots(chore.slots) as slot, i (i)}
+							{#if slot.done}
+								{@render doneBadge(slot.done)}
+							{:else if slot.claimed && slot.memberId}
+								<span
+									class="flex items-center gap-1.5 self-center text-sm"
+									data-testid="pool-claimed"
+								>
+									{@render claimer(memberOf(slot.memberId))}
+								</span>
+								{#if slot.memberId === data.member?.id || isParent}
+									{@render doButton(chore.id, memberOf(slot.memberId))}
+									<form method="POST" action="?/release" {@attach enhanced()}>
+										<input type="hidden" name="choreId" value={chore.id} />
+										<input type="hidden" name="forMemberId" value={slot.memberId} />
+										<button class="btn-ghost px-3 text-sm">Doch nicht</button>
+									</form>
+								{/if}
+							{:else}
+								<span class="self-center text-sm text-muted" data-testid="pool-free">
+									{slot.open === 1 ? 'noch frei' : `noch ${slot.open}× frei`}
+								</span>
+							{/if}
+						{/each}
+					</div>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 {#if isParent && data.review.length}
 	<section class="space-y-3 card" id="review" aria-labelledby="review-heading">
@@ -362,6 +444,11 @@
 			</button>
 		</form>
 	{/if}
+{/snippet}
+
+{#snippet claimer(m: ReturnType<typeof memberOf>)}
+	{#if m}<Avatar member={m} size="sm" />{/if}
+	{m?.displayName ?? 'Jemand'} macht das
 {/snippet}
 
 {#snippet doneBadge(done: { id: string; memberId: string; pending: boolean })}
@@ -709,9 +796,9 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{chore.title}</p>
 						<p class="text-xs text-muted">
-							{describeTiming(chore)} · {describeAssignment(chore.assignment)} · ⭐ {chore.points}{chore.habit
-								? ' · 🌱 Gewohnheit'
-								: ''}
+							{[describeTiming(chore), describeRounds(chore), describeAssignment(chore.assignment)]
+								.filter(Boolean)
+								.join(' · ')} · ⭐ {chore.points}{chore.habit ? ' · 🌱 Gewohnheit' : ''}
 						</p>
 						{#if chore.project || data.lastDone[chore.id]}
 							<p class="text-xs text-muted" data-testid="chore-meta">

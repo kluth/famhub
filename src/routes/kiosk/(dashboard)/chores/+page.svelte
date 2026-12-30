@@ -2,6 +2,7 @@
 	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
 	import Gift from '@lucide/svelte/icons/gift';
+	import Hand from '@lucide/svelte/icons/hand';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import Users from '@lucide/svelte/icons/users';
@@ -22,15 +23,27 @@
 	type Tile = {
 		chore: PageProps['data']['board'][number];
 		memberId: string | null;
+		/** Erledigt: alle Runden fertig (die zuletzt erledigte, zum Rückgängigmachen) */
 		done: Done | null;
 		bloom?: string;
 		standInFor?: string | null;
 		standInBonus?: number;
+		/** Runden dieser Person: erledigt / insgesamt */
+		doneCount: number;
+		total: number;
+		/** Pool: von `memberId` genommen */
+		claimed: boolean;
+		/** Pool: noch frei – antippen heißt „Nehm ich“ */
+		free: boolean;
 	};
 
 	let completeForm: HTMLFormElement | undefined = $state();
 	let pending = $state({ choreId: '', forMemberId: '' });
 	let undoTarget = $state<{ tile: Tile; done: Done } | null>(null);
+	/** Pool: genommene Aufgabe – erledigt oder doch nicht? */
+	let claimTarget = $state<Tile | null>(null);
+	let claimForm: HTMLFormElement | undefined = $state();
+	let claimChoreId = $state('');
 	/** Aufgabe mit Foto-Nachweis: erst das Foto, dann abhaken */
 	let photoFor = $state<Tile | null>(null);
 	let celebration = $state<{ icon: string; text: string } | null>(null);
@@ -39,23 +52,51 @@
 
 	const memberById = $derived(new Map(data.members.map((m) => [m.id, m])));
 
-	/** Spalten: eine pro Person mit Aufgaben heute, dazu „Für alle“. */
+	/** Eine Kachel je Aufgabe und Person – mehrere Runden zählen auf derselben Kachel hoch */
+	function tilesOf(chore: PageProps['data']['board'][number]): Tile[] {
+		const groups: Record<string, Tile> = {};
+		const order: Tile[] = [];
+		for (const slot of chore.slots) {
+			const claimed = !!slot.claimed;
+			const key = `${slot.memberId ?? ''}|${claimed ? 'c' : ''}`;
+			let tile = groups[key];
+			if (!tile) {
+				tile = groups[key] = {
+					chore,
+					memberId: slot.memberId,
+					done: null,
+					bloom: slot.bloom,
+					standInFor: slot.standInFor,
+					standInBonus: slot.standInBonus,
+					doneCount: 0,
+					total: 0,
+					claimed,
+					free: chore.pool && !slot.memberId && !claimed
+				};
+				order.push(tile);
+			}
+			tile.total++;
+			if (slot.done) {
+				tile.doneCount++;
+				tile.done = slot.done;
+			}
+		}
+		// Erledigt heißt: alle Runden der Kachel
+		for (const t of order) if (t.doneCount < t.total) t.done = null;
+		return order;
+	}
+
+	/** Spalten: eine pro Person mit Aufgaben heute, dazu „Wer mag?“ und der Aufgaben-Pool. */
 	const columns = $derived.by(() => {
 		const perMember: Record<string, Tile[]> = {};
 		const shared: Tile[] = [];
+		const pool: Tile[] = [];
 		for (const chore of data.board) {
-			for (const slot of chore.slots) {
-				const tile = {
-					chore,
-					memberId: slot.memberId,
-					done: slot.done,
-					bloom: slot.bloom,
-					standInFor: slot.standInFor,
-					standInBonus: slot.standInBonus
-				};
-				if (slot.memberId) {
-					(perMember[slot.memberId] ??= []).push(tile);
-				} else shared.push(tile);
+			for (const tile of tilesOf(chore)) {
+				if (tile.memberId) {
+					(perMember[tile.memberId] ??= []).push(tile);
+				} else if (tile.free) pool.push(tile);
+				else shared.push(tile);
 			}
 		}
 		const me = ctx.activeMember?.id;
@@ -69,7 +110,7 @@
 			}))
 			// Wer angemeldet ist, sieht die eigene Spalte zuerst
 			.sort((a, b) => Number(b.key === me) - Number(a.key === me));
-		return { cols, shared };
+		return { cols, shared, pool };
 	});
 
 	/** Was noch offen ist, steht oben – Erledigtes rutscht nach unten */
@@ -78,7 +119,7 @@
 	}
 
 	function keyOf(tile: Tile) {
-		return `${tile.chore.id}:${tile.memberId ?? ''}`;
+		return `${tile.chore.id}:${tile.memberId ?? ''}:${tile.claimed ? 'c' : ''}`;
 	}
 
 	/** Wie `kioskSubmit`, hebt danach aber die Markierung der angetippten Kachel auf */
@@ -109,6 +150,33 @@
 	}
 
 	function tap(tile: Tile) {
+		if (tile.free) {
+			ctx.withMember(
+				() => {
+					claimChoreId = tile.chore.id;
+					busy = keyOf(tile);
+					void tick().then(() => claimForm?.requestSubmit());
+				},
+				'Wer nimmt sich das? Tippe unten auf dein Bild 👇',
+				{ once: true }
+			);
+			return;
+		}
+		if (tile.claimed && !tile.done) {
+			ctx.withMember(
+				() => {
+					const me = ctx.activeMember;
+					if (me && tile.memberId !== me.id && me.role !== 'parent') {
+						ctx.notify(`Das hat sich ${nameOf(tile.memberId)} genommen.`);
+						return;
+					}
+					claimTarget = tile;
+				},
+				`${nameOf(tile.memberId)}, tippe unten auf dein Bild 👇`,
+				{ once: true }
+			);
+			return;
+		}
 		if (tile.done) {
 			const done = tile.done;
 			ctx.withMember(
@@ -221,7 +289,7 @@
 						{/if}
 					</header>
 					<ScrollMore class="flex flex-col gap-3">
-						{#each openFirst(col.tiles) as tile (tile.chore.id)}
+						{#each openFirst(col.tiles) as tile (keyOf(tile))}
 							{@render tileButton(tile)}
 						{/each}
 					</ScrollMore>
@@ -242,7 +310,32 @@
 						<p class="text-2xl font-bold">Wer mag?</p>
 					</header>
 					<ScrollMore class="flex flex-col gap-3">
-						{#each openFirst(columns.shared) as tile (tile.chore.id)}
+						{#each openFirst(columns.shared) as tile (keyOf(tile))}
+							{@render tileButton(tile)}
+						{/each}
+					</ScrollMore>
+				</section>
+			{/if}
+			{#if columns.pool.length > 0}
+				<section
+					class="flex max-w-md min-w-64 flex-1 flex-col gap-3 rounded-card border border-dashed border-star/50 bg-surface p-4"
+					aria-label="Aufgaben-Pool"
+					data-testid="kiosk-pool"
+				>
+					<header class="flex h-16 items-center gap-3">
+						<span
+							class="flex size-16 items-center justify-center rounded-full bg-warn-soft text-star"
+							aria-hidden="true"
+						>
+							<Hand class="size-8" />
+						</span>
+						<div>
+							<p class="text-2xl leading-tight font-bold">Aufgaben-Pool</p>
+							<p class="text-base text-muted">Antippen: „Nehm ich“</p>
+						</div>
+					</header>
+					<ScrollMore class="flex flex-col gap-3">
+						{#each columns.pool as tile (keyOf(tile))}
 							{@render tileButton(tile)}
 						{/each}
 					</ScrollMore>
@@ -260,7 +353,13 @@
 			: 'border-line bg-raised'} {busy === keyOf(tile) ? 'animate-pulse border-accent' : ''}"
 		onclick={() => tap(tile)}
 		aria-busy={busy === keyOf(tile) || undefined}
-		aria-label="{tile.chore.title}{tile.bloom
+		aria-label="{tile.chore.title}{tile.total > 1
+			? `, ${tile.doneCount} von ${tile.total} Runden`
+			: ''}{tile.free
+			? ', Nehm ich'
+			: tile.claimed && !tile.done
+				? `, genommen von ${nameOf(tile.memberId)}`
+				: ''}{tile.bloom
 			? ', Gewohnheit'
 			: tile.chore.points
 				? `, ${tile.chore.points} Punkte`
@@ -278,6 +377,21 @@
 			>
 				{tile.chore.title}
 			</span>
+			{#if tile.total > 1}
+				<span
+					class="block text-base font-semibold text-muted tabular-nums"
+					data-testid="tile-rounds"
+				>
+					{tile.doneCount} von {tile.total} Runden
+				</span>
+			{/if}
+			{#if tile.free}
+				<span class="block text-base font-semibold text-star">🙋 Nehm ich</span>
+			{:else if tile.claimed && !tile.done}
+				<span class="block text-base font-semibold text-accent">
+					🙋 genommen von {nameOf(tile.memberId)}
+				</span>
+			{/if}
 			{#if tile.bloom}
 				<span class="text-lg font-semibold text-accent">{tile.bloom} Gewohnheit</span>
 			{:else if tile.chore.points}
@@ -308,6 +422,79 @@
 		</span>
 	</button>
 {/snippet}
+
+<form
+	bind:this={claimForm}
+	method="POST"
+	action="?/claim"
+	class="hidden"
+	{@attach enhanced(
+		(() => {
+			const inner = kioskSubmit(ctx, (result) => {
+				if (typeof result?.claimed === 'string') ctx.notify(result.claimed);
+			});
+			return (input) => {
+				const after = inner(input);
+				return async (opts) => {
+					try {
+						if (typeof after === 'function') await after(opts);
+					} finally {
+						busy = null;
+					}
+				};
+			};
+		})()
+	)}
+>
+	<input type="hidden" name="choreId" value={claimChoreId} />
+</form>
+
+{#if claimTarget}
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Genommene Aufgabe">
+		<div class="w-[34rem] space-y-6 panel p-8 text-center" data-testid="claim-dialog">
+			<p class="text-6xl" aria-hidden="true">{claimTarget.chore.icon}</p>
+			<p class="text-2xl font-semibold">
+				„{claimTarget.chore.title}“ – {nameOf(claimTarget.memberId)} hat es sich genommen.
+			</p>
+			<div class="flex flex-wrap justify-center gap-3">
+				<button
+					type="button"
+					class="btn-ghost min-h-14 px-6 text-xl"
+					onclick={() => (claimTarget = null)}
+				>
+					Abbrechen
+				</button>
+				<form
+					method="POST"
+					action="?/release"
+					{@attach enhanced(kioskSubmit(ctx, () => (claimTarget = null)))}
+				>
+					<input type="hidden" name="choreId" value={claimTarget.chore.id} />
+					<input type="hidden" name="forMemberId" value={claimTarget.memberId ?? ''} />
+					<button class="btn-secondary min-h-14 px-6 text-xl">Doch nicht</button>
+				</form>
+				<button
+					type="button"
+					class="btn-primary min-h-14 px-7 text-xl"
+					onclick={() => {
+						const tile = claimTarget;
+						claimTarget = null;
+						if (!tile) return;
+						pending = { choreId: tile.chore.id, forMemberId: tile.memberId ?? '' };
+						if (tile.chore.proof === 'photo' && ctx.activeMember?.role !== 'parent') {
+							photoFor = tile;
+							return;
+						}
+						busy = keyOf(tile);
+						void tick().then(() => completeForm?.requestSubmit());
+					}}
+				>
+					<Check class="size-6" aria-hidden="true" />Erledigt
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
 
 <form
 	bind:this={completeForm}

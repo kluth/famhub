@@ -129,7 +129,8 @@
 		"src/lib/voice/answers-more.ts",
 		"src/lib/routines.ts",
 		"src/lib/maps.ts",
-		"src/lib/voice/mp3.ts"
+		"src/lib/voice/mp3.ts",
+		"src/lib/chores/rounds.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

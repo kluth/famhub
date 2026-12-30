@@ -1,7 +1,8 @@
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from './db/index.js';
 import {
 	mediaLog,
+	choreClaims,
 	choreCompletions,
 	families,
 	chores,
@@ -18,9 +19,13 @@ import { notify } from './notify.js';
 import { FormError, raw } from './validation.js';
 import {
 	MAX_EVERY_DAYS,
+	MAX_ROUNDS,
 	canDo,
+	nextRound,
 	occursOn,
 	periodKey,
+	roundSlot,
+	roundsFor,
 	slotFor,
 	weekStart,
 	type Assignment,
@@ -68,7 +73,7 @@ const RECURRENCES: Recurrence[] = [
 	'yearly'
 ];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const ASSIGNMENTS: Assignment[] = ['each', 'rotating', 'anyone'];
+const ASSIGNMENTS: Assignment[] = ['each', 'rotating', 'anyone', 'pool'];
 
 export type ChoreInput = {
 	title: string;
@@ -89,7 +94,29 @@ export type ChoreInput = {
 	/** Nachweis (P12) */
 	proof: Proof;
 	spotCheck: number;
+	/** Runden je Zeitraum (fest, Standard 1) */
+	rounds?: number;
+	/** Eine Runde je so vielen Personen (statt fest) */
+	roundsPer?: number | null;
 };
+
+/** Runden aus dem Formular: fest („3× am Tag“) oder nach Personenzahl („1× je 2 Personen“) */
+function parseRounds(form: FormData): { rounds: number; roundsPer: number | null } {
+	const mode = raw(form, 'roundsMode') || 'fixed';
+	if (mode === 'people') {
+		const per = Number(raw(form, 'roundsPer'));
+		if (!Number.isInteger(per) || per < 1 || per > 20) {
+			throw new FormError('Eine Runde je wie vielen Personen? (1 bis 20)', 'roundsPer');
+		}
+		return { rounds: 1, roundsPer: per };
+	}
+	const text = raw(form, 'rounds').trim();
+	const rounds = text === '' ? 1 : Number(text);
+	if (!Number.isInteger(rounds) || rounds < 1 || rounds > MAX_ROUNDS) {
+		throw new FormError(`Wie oft? 1 bis ${MAX_ROUNDS} Mal.`, 'rounds');
+	}
+	return { rounds, roundsPer: null };
+}
 
 export function parseChoreForm(form: FormData, familyMemberIds: string[]): ChoreInput {
 	const title = raw(form, 'title').trim();
@@ -113,7 +140,7 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 	const assigneeIds = [...new Set(form.getAll('assigneeIds').map(String))].filter((id) =>
 		familyMemberIds.includes(id)
 	);
-	if (assignment !== 'anyone' && assigneeIds.length === 0) {
+	if (assignment !== 'anyone' && assignment !== 'pool' && assigneeIds.length === 0) {
 		throw new FormError('Bitte mindestens eine Person auswählen.', 'assigneeIds');
 	}
 	// Rhythmus (P15): alle N Tage, monatlich, jährlich – mit Starttag
@@ -145,6 +172,10 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 			'habit'
 		);
 	}
+	const rounds = parseRounds(form);
+	if (habit && (rounds.rounds > 1 || rounds.roundsPer)) {
+		throw new FormError('Eine Gewohnheit zählt einmal je Zeitraum – ohne Runden.', 'habit');
+	}
 	return {
 		title,
 		icon: CHORE_ICONS.includes(icon) ? icon : '⭐',
@@ -152,7 +183,8 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		recurrence,
 		weekdays: recurrence === 'weekdays' ? weekdays : [],
 		assignment,
-		assigneeIds,
+		// Im Pool ist niemand eingeteilt
+		assigneeIds: assignment === 'pool' ? [] : assigneeIds,
 		habit,
 		everyDays,
 		anchor: anchorRaw || null,
@@ -160,7 +192,8 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		until,
 		skipRain: form.has('skipRain'),
 		project,
-		...parseProof(form)
+		...parseProof(form),
+		...rounds
 	};
 }
 
@@ -233,6 +266,10 @@ export type BoardSlot = {
 	/** Springt ein für … (die eingeteilte Person fehlt heute), mit Extrapunkten */
 	standInFor?: string | null;
 	standInBonus?: number;
+	/** Runde (1 …) bei Aufgaben, die mehrmals anfallen */
+	round?: number;
+	/** Pool: diese Runde hat sich `memberId` genommen („Nehm ich“) */
+	claimed?: boolean;
 };
 
 export type BoardChore = {
@@ -244,8 +281,28 @@ export type BoardChore = {
 	assignment: Assignment;
 	habit: boolean;
 	proof: Proof;
+	/** Runden heute (je Person bei „jeder für sich“) */
+	rounds: number;
+	/** Aus dem Aufgaben-Pool: man nimmt sie sich */
+	pool: boolean;
 	slots: BoardSlot[];
 };
+
+/** Wie viele leben gerade im Haushalt? (Mitglieder und aktuelle Gäste, ohne Abwesende) */
+async function householdSize(familyId: string, absent: ReadonlySet<string>): Promise<number> {
+	const rows = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(
+			and(
+				eq(members.familyId, familyId),
+				or(ne(members.role, 'guest'), gt(members.guestUntil, new Date()))
+			)
+		);
+	return rows.filter((r) => !absent.has(r.id)).length;
+}
+
+const roundRule = (chore: Chore) => ({ rounds: chore.rounds, roundsPer: chore.roundsPer });
 
 function rule(chore: Chore) {
 	return {
@@ -334,6 +391,14 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			: undefined;
 
 	const bonus = absent.size ? await standInBonus(familyId) : 0;
+	const people = active.some((c) => c.roundsPer) ? await householdSize(familyId, absent) : 1;
+	const poolIds = active.filter((c) => c.assignment === 'pool').map((c) => c.id);
+	const claims = poolIds.length
+		? await db
+				.select()
+				.from(choreClaims)
+				.where(and(inArray(choreClaims.choreId, poolIds), inArray(choreClaims.periodKey, keys)))
+		: [];
 	const board: BoardChore[] = [];
 	for (const chore of active) {
 		const r = rule(chore);
@@ -348,10 +413,9 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			continue;
 		}
 		const done = completions.filter((c) => c.choreId === chore.id && c.periodKey === key);
-		// Einmalige Aufgaben verschwinden am Tag nach der Erledigung
-		if (chore.recurrence === 'once' && done.length > 0 && done.every((d) => d.doneOn < date)) {
-			continue;
-		}
+		const rounds = roundsFor(roundRule(chore), people);
+		const each = <T>(make: (round: number) => T): T[] =>
+			Array.from({ length: rounds }, (_, i) => make(i + 1));
 		const find = (slot: string) => {
 			const c = done.find((d) => d.slot === slot);
 			return c
@@ -359,27 +423,52 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 				: null;
 		};
 		const who = assigneeOn(r, date, absent);
+		const round = (k: number) => (rounds > 1 ? { round: k } : {});
 		// Wer fehlt (krank, verreist), hat heute nichts zu tun – außer es ist schon erledigt
 		const slots: BoardSlot[] =
 			chore.assignment === 'each'
 				? chore.assigneeIds
 						.filter((id) => !absent.has(id) || find(id))
-						.map((id) => ({
-							memberId: id,
-							done: find(id),
-							bloom: chore.habit ? bloomFor(chore.id, id) : undefined
-						}))
-				: who
-					? [
-							{
+						.flatMap((id) =>
+							each((k) => ({
+								memberId: id,
+								done: find(roundSlot(id, k)),
+								bloom: chore.habit ? bloomFor(chore.id, id) : undefined,
+								...round(k)
+							}))
+						)
+				: chore.assignment === 'pool'
+					? each((k) => {
+							const slot = roundSlot('all', k);
+							const claim = claims.find(
+								(c) => c.choreId === chore.id && c.periodKey === key && c.slot === slot
+							);
+							const d = find(slot);
+							return {
+								memberId: d?.memberId ?? claim?.memberId ?? null,
+								done: d,
+								claimed: !!claim && !d,
+								...round(k)
+							};
+						})
+					: who
+						? each((k) => ({
 								memberId: who.memberId,
-								done: find('all'),
+								done: find(roundSlot('all', k)),
 								standInFor: who.standInFor,
-								standInBonus: who.standInFor ? bonus : undefined
-							}
-						]
-					: [{ memberId: null, done: find('all') }];
+								standInBonus: who.standInFor ? bonus : undefined,
+								...round(k)
+							}))
+						: each((k) => ({ memberId: null, done: find(roundSlot('all', k)), ...round(k) }));
 		if (slots.length === 0) continue;
+		// Einmalige Aufgaben verschwinden am Tag nach der letzten Runde
+		if (
+			chore.recurrence === 'once' &&
+			slots.every((sl) => sl.done) &&
+			done.every((d) => d.doneOn < date)
+		) {
+			continue;
+		}
 		board.push({
 			id: chore.id,
 			title: chore.title,
@@ -389,6 +478,8 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			assignment: chore.assignment,
 			habit: chore.habit,
 			proof: chore.proof,
+			rounds,
+			pool: chore.assignment === 'pool',
 			slots
 		});
 	}
@@ -452,6 +543,8 @@ export async function completeChore(opts: {
 	// Nachweis (P12): Eltern-Daumen oder Stichprobe → Punkte erst nach dem Nachsehen
 	const pending = points > 0 && needsReview(chore, byParent, opts.random);
 	const standInName = standIn ? await memberName(standIn) : null;
+	const key = periodKey(r, opts.date);
+	const slot = await freeRound(opts.familyId, chore, key, doerId, absent);
 
 	const done = await db.transaction(async (tx) => {
 		const [completion] = await tx
@@ -459,8 +552,8 @@ export async function completeChore(opts: {
 			.values({
 				familyId: opts.familyId,
 				choreId: chore.id,
-				periodKey: periodKey(r, opts.date),
-				slot: slotFor(r, doerId),
+				periodKey: key,
+				slot,
 				memberId: doerId,
 				doneOn: opts.date,
 				points,
@@ -474,6 +567,16 @@ export async function completeChore(opts: {
 			.onConflictDoNothing()
 			.returning({ id: choreCompletions.id });
 		if (!completion) return null;
+		// Pool: die genommene Runde ist jetzt erledigt
+		await tx
+			.delete(choreClaims)
+			.where(
+				and(
+					eq(choreClaims.choreId, chore.id),
+					eq(choreClaims.periodKey, key),
+					eq(choreClaims.slot, slot)
+				)
+			);
 		if (points !== 0 && !pending) {
 			await tx.insert(pointsLedger).values({
 				familyId: opts.familyId,
@@ -530,6 +633,139 @@ export async function completeChore(opts: {
 		pending,
 		badge
 	};
+}
+
+/**
+ * Welche Runde erledigt `doerId` jetzt? Die erste freie – im Pool zuerst die selbst genommene,
+ * nie eine, die sich jemand anderes genommen hat.
+ */
+async function freeRound(
+	familyId: string,
+	chore: Chore,
+	key: string,
+	doerId: string,
+	absent: ReadonlySet<string>
+): Promise<string> {
+	const base = slotFor(rule(chore), doerId);
+	const people = chore.roundsPer ? await householdSize(familyId, absent) : 1;
+	const total = roundsFor(roundRule(chore), people);
+	const taken = await db
+		.select({ slot: choreCompletions.slot })
+		.from(choreCompletions)
+		.where(and(eq(choreCompletions.choreId, chore.id), eq(choreCompletions.periodKey, key)));
+	const used = taken.map((t) => t.slot);
+	if (chore.assignment === 'pool') {
+		const claims = await db
+			.select({ slot: choreClaims.slot, memberId: choreClaims.memberId })
+			.from(choreClaims)
+			.where(and(eq(choreClaims.choreId, chore.id), eq(choreClaims.periodKey, key)));
+		const mine = claims.find((c) => c.memberId === doerId && !used.includes(c.slot));
+		if (mine) return mine.slot;
+		const k = nextRound(base, total, [
+			...used,
+			...claims.filter((c) => c.memberId !== doerId).map((c) => c.slot)
+		]);
+		if (k === null) {
+			throw new FormError(
+				claims.length
+					? 'Die restlichen Runden haben sich schon andere genommen.'
+					: 'Schon erledigt.'
+			);
+		}
+		return roundSlot(base, k);
+	}
+	const k = nextRound(base, total, used);
+	if (k === null) throw new FormError('Schon erledigt.');
+	return roundSlot(base, k);
+}
+
+/** Aufgaben-Pool: „Nehm ich“ – reserviert die nächste freie Runde für diese Person */
+export async function claimChore(opts: {
+	familyId: string;
+	choreId: string;
+	actor: Actor;
+	forMemberId?: string | null;
+	date: string;
+}) {
+	const chore = await getChore(opts.familyId, opts.choreId);
+	if (!chore || chore.assignment !== 'pool')
+		throw new FormError('Diese Aufgabe ist nicht im Pool.');
+	const memberId = opts.forMemberId || opts.actor.id;
+	if (memberId !== opts.actor.id && opts.actor.role !== 'parent') {
+		throw new FormError('Nehmen kann sich jeder nur selbst etwas.');
+	}
+	const [who] = await db
+		.select({ id: members.id })
+		.from(members)
+		.where(and(eq(members.id, memberId), eq(members.familyId, opts.familyId)));
+	if (!who) throw new FormError('Mitglied nicht gefunden.');
+	const r = rule(chore);
+	if (!occursOn(r, opts.date)) throw new FormError('Diese Aufgabe ist heute nicht dran.');
+	const key = periodKey(r, opts.date);
+	const absent = await absentOnDay(opts.familyId, opts.date);
+	const [claims, doneRows] = await Promise.all([
+		db
+			.select({ slot: choreClaims.slot, memberId: choreClaims.memberId })
+			.from(choreClaims)
+			.where(and(eq(choreClaims.choreId, chore.id), eq(choreClaims.periodKey, key))),
+		db
+			.select({ slot: choreCompletions.slot })
+			.from(choreCompletions)
+			.where(and(eq(choreCompletions.choreId, chore.id), eq(choreCompletions.periodKey, key)))
+	]);
+	if (claims.some((c) => c.memberId === memberId)) {
+		throw new FormError('Die hast du dir schon genommen – erst erledigen, dann die nächste.');
+	}
+	const people = chore.roundsPer ? await householdSize(opts.familyId, absent) : 1;
+	const k = nextRound('all', roundsFor(roundRule(chore), people), [
+		...claims.map((c) => c.slot),
+		...doneRows.map((d) => d.slot)
+	]);
+	if (k === null) throw new FormError('Die ist schon vergeben oder erledigt.');
+	const [row] = await db
+		.insert(choreClaims)
+		.values({
+			familyId: opts.familyId,
+			choreId: chore.id,
+			periodKey: key,
+			slot: roundSlot('all', k),
+			memberId
+		})
+		.onConflictDoNothing()
+		.returning({ slot: choreClaims.slot });
+	if (!row) throw new FormError('Da war jemand schneller – versuch es gleich noch mal.');
+	publish(opts.familyId, 'chores');
+	return { title: chore.title, icon: chore.icon, memberId };
+}
+
+/** Pool: „Doch nicht“ – die genommene Runde ist wieder für alle frei */
+export async function releaseChore(opts: {
+	familyId: string;
+	choreId: string;
+	actor: Actor;
+	forMemberId?: string | null;
+	date: string;
+}) {
+	const chore = await getChore(opts.familyId, opts.choreId);
+	if (!chore) throw new FormError('Aufgabe nicht gefunden.');
+	const memberId = opts.forMemberId || opts.actor.id;
+	if (memberId !== opts.actor.id && opts.actor.role !== 'parent') {
+		throw new FormError('Freigeben kann nur, wer sie genommen hat – oder Mama und Papa.');
+	}
+	const gone = await db
+		.delete(choreClaims)
+		.where(
+			and(
+				eq(choreClaims.familyId, opts.familyId),
+				eq(choreClaims.choreId, chore.id),
+				eq(choreClaims.periodKey, periodKey(rule(chore), opts.date)),
+				eq(choreClaims.memberId, memberId)
+			)
+		)
+		.returning({ slot: choreClaims.slot });
+	if (!gone.length) throw new FormError('Die war gar nicht genommen.');
+	publish(opts.familyId, 'chores');
+	return { title: chore.title };
 }
 
 async function readPhoto(file: FormDataEntryValue | null) {

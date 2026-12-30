@@ -459,6 +459,43 @@ export const COMMANDS = [
 		parentOnly: true
 	},
 	{
+		id: 'chore.pool',
+		area: 'Aufgaben',
+		label: 'Aufgaben-Pool vorlesen',
+		example: 'Was ist im Aufgaben-Pool?',
+		phrases: [
+			'aufgabenpool',
+			'aufgaben pool',
+			'im pool',
+			'was kann ich uebernehmen',
+			'was kann ich mir nehmen'
+		]
+	},
+	{
+		id: 'chore.claim',
+		area: 'Aufgaben',
+		label: 'Aufgabe aus dem Pool nehmen',
+		example: 'Ich übernehme die Wäsche',
+		phrases: [
+			'ich uebernehme',
+			'uebernehme ich',
+			'uebernimmt',
+			'nehm ich',
+			'nehme ich',
+			'ich nehme mir',
+			'nimmt sich'
+		],
+		params: [TEXT('Welche Aufgabe nimmst du?'), WHO()]
+	},
+	{
+		id: 'chore.release',
+		area: 'Aufgaben',
+		label: 'Genommene Aufgabe zurückgeben',
+		example: 'Die Wäsche mache ich doch nicht',
+		phrases: ['mache ich doch nicht', 'mach ich doch nicht', 'gebe ich ab', 'zurueck in den pool'],
+		params: [TEXT('Welche Aufgabe gibst du ab?'), WHO()]
+	},
+	{
 		id: 'points.give',
 		area: 'Aufgaben',
 		label: 'Punkte geben oder abziehen',

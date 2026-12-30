@@ -5,11 +5,13 @@ import { publicMember } from '#lib/server/public.js';
 import {
 	balances,
 	choreBoard,
+	claimChore,
 	completeChore,
 	createChore,
 	lastDone,
 	listChores,
 	parseChoreForm,
+	releaseChore,
 	reviewCompletion,
 	reviewList,
 	undoCompletion,
@@ -145,6 +147,40 @@ export const actions: Actions = {
 				note: raw(form, 'note')
 			});
 			return { reviewed: body };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	claim: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			const r = await claimChore({
+				familyId: family.id,
+				choreId: raw(form, 'choreId'),
+				actor: member,
+				forMemberId: raw(form, 'forMemberId') || null,
+				date: todayFor(family)
+			});
+			return { claimed: `${r.icon} ${r.title}` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	release: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		try {
+			await releaseChore({
+				familyId: family.id,
+				choreId: raw(form, 'choreId'),
+				actor: member,
+				forMemberId: raw(form, 'forMemberId') || null,
+				date: todayFor(family)
+			});
+			return { released: true };
 		} catch (e) {
 			return formFail(e);
 		}

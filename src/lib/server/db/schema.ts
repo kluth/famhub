@@ -42,7 +42,7 @@ export const choreRecurrence = pgEnum('chore_recurrence', [
 	'monthly',
 	'yearly'
 ]);
-export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone']);
+export const choreAssignment = pgEnum('chore_assignment', ['each', 'rotating', 'anyone', 'pool']);
 export const ledgerKind = pgEnum('ledger_kind', ['chore', 'undo', 'reward', 'adjust', 'bonus']);
 export const countdownKind = pgEnum('countdown_kind', ['once', 'yearly', 'birthday']);
 export const mealSlot = pgEnum('meal_slot', ['lunch', 'dinner']);
@@ -1106,10 +1106,35 @@ export const chores = pgTable(
 		proof: text('proof').$type<'none' | 'photo' | 'parent'>().notNull().default('none'),
 		/** Stichprobe in Prozent: so oft muss trotzdem ein Elternteil nachsehen */
 		spotCheck: integer('spot_check').notNull().default(0),
+		/** So oft fällt die Aufgabe im Zeitraum an (Wäsche: 3× am Tag) */
+		rounds: integer('rounds').notNull().default(1),
+		/** Steigt mit dem Haushalt: eine Runde je so vielen anwesenden Personen */
+		roundsPer: integer('rounds_per'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},
 	(t) => [index('chores_family_idx').on(t.familyId)]
+);
+
+/** Aufgaben-Pool: „Nehm ich“ – eine Runde ist für diese Person reserviert, bis sie erledigt ist */
+export const choreClaims = pgTable(
+	'chore_claims',
+	{
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		choreId: uuid('chore_id')
+			.notNull()
+			.references(() => chores.id, { onDelete: 'cascade' }),
+		periodKey: text('period_key').notNull(),
+		/** Runde („all“, „all#2“ …) */
+		slot: text('slot').notNull(),
+		memberId: uuid('member_id')
+			.notNull()
+			.references(() => members.id, { onDelete: 'cascade' }),
+		createdAt: createdAt()
+	},
+	(t) => [primaryKey({ columns: [t.choreId, t.periodKey, t.slot] })]
 );
 
 /** Erledigung einer Aufgabe in einem Zeitraum (Tag, Woche oder einmalig). */

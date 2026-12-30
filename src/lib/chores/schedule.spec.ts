@@ -3,12 +3,19 @@ import {
 	addDays,
 	assigneesFor,
 	canDo,
+	describeAssignment,
 	describeMonths,
+	describeRounds,
 	describeSchedule,
 	describeTiming,
 	isoWeekday,
+	MAX_ROUNDS,
+	nextRound,
 	occursOn,
 	periodKey,
+	roundOf,
+	roundSlot,
+	roundsFor,
 	slotFor,
 	weekStart,
 	type ChoreRule
@@ -166,5 +173,62 @@ describe('Rhythmus, Saison und Zeitraum (P15)', () => {
 			'Einmal pro Woche · nur Mär–Okt · bis 30.9. · nicht bei Regen'
 		);
 		expect(describeMonths([12, 1])).toBe('Jan, Dez');
+	});
+});
+
+describe('Aufgaben-Pool und Runden', () => {
+	it('Pool: niemand eingeteilt, jeder darf', () => {
+		const pool = rule({ assignment: 'pool', assigneeIds: ['a'] });
+		expect(assigneesFor(pool, '2026-12-30')).toEqual([]);
+		expect(canDo(pool, '2026-12-30', 'z')).toBe(true);
+		expect(slotFor(pool, 'z')).toBe('all');
+		expect(describeAssignment('pool')).toBe('Aufgaben-Pool');
+		// … aber nur, wenn die Aufgabe heute dran ist
+		expect(canDo({ ...pool, recurrence: 'weekdays', weekdays: [1] }, '2026-12-30', 'z')).toBe(
+			false
+		);
+	});
+
+	it('Runden: fest oder je Personen, immer 1 bis MAX', () => {
+		expect(roundsFor({ rounds: 3 }, 4)).toBe(3);
+		expect(roundsFor({ rounds: 0 }, 4)).toBe(1);
+		expect(roundsFor({ rounds: 99 }, 4)).toBe(MAX_ROUNDS);
+		expect(roundsFor({ rounds: 2.7 }, 4)).toBe(2);
+		expect(roundsFor({ rounds: 1, roundsPer: 2 }, 5)).toBe(3);
+		expect(roundsFor({ rounds: 1, roundsPer: 2 }, 4)).toBe(2);
+		expect(roundsFor({ rounds: 1, roundsPer: 3 }, 1)).toBe(1);
+		// Alle verreist: trotzdem eine Runde, nie null
+		expect(roundsFor({ rounds: 1, roundsPer: 2 }, 0)).toBe(1);
+		expect(roundsFor({ rounds: 1, roundsPer: 1 }, 40)).toBe(MAX_ROUNDS);
+		expect(roundsFor({ rounds: 5, roundsPer: null }, 9)).toBe(5);
+	});
+
+	it('Slots der Runden bleiben zu alten Erledigungen passend', () => {
+		expect(roundSlot('all', 1)).toBe('all');
+		expect(roundSlot('all', 0)).toBe('all');
+		expect(roundSlot('ben', 2)).toBe('ben#2');
+		expect(roundOf('ben#2')).toBe(2);
+		expect(roundOf('all#12')).toBe(12);
+		expect(roundOf('all')).toBe(1);
+		expect(nextRound('all', 3, [])).toBe(1);
+		expect(nextRound('all', 3, ['all', 'all#3'])).toBe(2);
+		expect(nextRound('all', 2, ['all', 'all#2'])).toBeNull();
+		expect(nextRound('ben', 2, ['all', 'all#2', 'ben'])).toBe(2);
+		expect(nextRound('all', 0, [])).toBeNull();
+	});
+
+	it('beschreibt die Runden', () => {
+		expect(describeRounds({ rounds: 1, recurrence: 'daily' })).toBe('');
+		expect(describeRounds({ rounds: 3, recurrence: 'daily' })).toBe('3× pro Tag');
+		expect(describeRounds({ rounds: 3, recurrence: 'weekdays' })).toBe('3× pro Tag');
+		expect(describeRounds({ rounds: 2, recurrence: 'weekly' })).toBe('2× pro Woche');
+		expect(describeRounds({ rounds: 2, recurrence: 'monthly' })).toBe('2× pro Monat');
+		expect(describeRounds({ rounds: 2, recurrence: 'yearly' })).toBe('2× im Jahr');
+		expect(describeRounds({ rounds: 2, recurrence: 'interval' })).toBe('2× je Mal');
+		expect(describeRounds({ rounds: 6, recurrence: 'once' })).toBe('6×');
+		expect(describeRounds({ rounds: 1, roundsPer: 2, recurrence: 'daily' })).toBe(
+			'1× je 2 Personen pro Tag'
+		);
+		expect(describeRounds({ rounds: 1, roundsPer: 1, recurrence: 'once' })).toBe('1× je Person');
 	});
 });

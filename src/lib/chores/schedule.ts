@@ -1,6 +1,6 @@
 export type Recurrence =
 	'once' | 'daily' | 'weekdays' | 'weekly' | 'interval' | 'monthly' | 'yearly';
-export type Assignment = 'each' | 'rotating' | 'anyone';
+export type Assignment = 'each' | 'rotating' | 'anyone' | 'pool';
 
 /** Wann eine Aufgabe überhaupt dran sein kann (P15: Rhythmus, Saison, Zeitraum) */
 export interface ChoreTiming {
@@ -156,6 +156,8 @@ export function occurrenceIndex(rule: ChoreTiming, date: string) {
  * - anyone: wer zuerst kommt (die Ausgewählten sind gemeint, abhaken darf jeder)
  */
 export function assigneesFor(rule: ChoreRule, date: string): string[] {
+	// Pool: niemand ist eingeteilt – wer mag, nimmt sich die Aufgabe
+	if (rule.assignment === 'pool') return [];
 	if (rule.assignment === 'anyone') return rule.assigneeIds;
 	if (rule.assignment === 'each' || rule.assigneeIds.length <= 1) return rule.assigneeIds;
 	const n = rule.assigneeIds.length;
@@ -171,7 +173,7 @@ export function slotFor(rule: Pick<ChoreRule, 'assignment'>, memberId: string): 
 export function canDo(rule: ChoreRule, date: string, memberId: string): boolean {
 	if (!occursOn(rule, date)) return false;
 	// „Wer zuerst kommt“ ist für alle frei: die Ausgewählten sind gemeint, abhaken darf jeder
-	if (rule.assignment === 'anyone') return true;
+	if (rule.assignment === 'anyone' || rule.assignment === 'pool') return true;
 	return assigneesFor(rule, date).includes(memberId);
 }
 
@@ -237,5 +239,69 @@ export function describeSchedule(rule: ChoreTiming): string {
 }
 
 export function describeAssignment(assignment: Assignment): string {
-	return { each: 'Jeder für sich', rotating: 'Reihum', anyone: 'Wer zuerst kommt' }[assignment];
+	return {
+		each: 'Jeder für sich',
+		rotating: 'Reihum',
+		anyone: 'Wer zuerst kommt',
+		pool: 'Aufgaben-Pool'
+	}[assignment];
+}
+
+// ---------------------------------------------------------------------------
+// Runden: Aufgaben, die mehrmals im Zeitraum anfallen (Wäsche, Spülmaschine, Müll raus)
+
+/** Höchstens so viele Runden je Zeitraum */
+export const MAX_ROUNDS = 12;
+
+export interface RoundRule {
+	/** Feste Anzahl je Zeitraum (mindestens 1) */
+	rounds: number;
+	/** Steigt mit dem Haushalt: eine Runde je so vielen Personen (null = feste Anzahl) */
+	roundsPer?: number | null;
+}
+
+/** Wie viele Runden heute anfallen – bei „je N Personen“ nach den Anwesenden */
+export function roundsFor(rule: RoundRule, people: number): number {
+	const n = rule.roundsPer
+		? Math.ceil(Math.max(1, people) / Math.max(1, rule.roundsPer))
+		: rule.rounds;
+	return Math.min(MAX_ROUNDS, Math.max(1, Math.floor(n) || 1));
+}
+
+/** Slot einer Runde: die erste behält den alten Namen („all“ bzw. Mitglied), dann „all#2“ … */
+export function roundSlot(base: string, round: number): string {
+	return round <= 1 ? base : `${base}#${round}`;
+}
+
+/** Runde aus dem Slot („all#3“ → 3, „all“ → 1) */
+export function roundOf(slot: string): number {
+	const m = /#(\d+)$/.exec(slot);
+	return m ? Number(m[1]) : 1;
+}
+
+/** Erste Runde, deren Slot noch frei ist (oder null, wenn alle vergeben sind) */
+export function nextRound(base: string, total: number, taken: Iterable<string>): number | null {
+	const used = new Set(taken);
+	for (let k = 1; k <= total; k++) if (!used.has(roundSlot(base, k))) return k;
+	return null;
+}
+
+/** „3× pro Tag“, „1× je 2 Personen pro Woche“ – leer bei einer festen Runde */
+export function describeRounds(rule: RoundRule & { recurrence: Recurrence }): string {
+	const per =
+		rule.recurrence === 'once'
+			? ''
+			: rule.recurrence === 'weekly'
+				? ' pro Woche'
+				: rule.recurrence === 'monthly'
+					? ' pro Monat'
+					: rule.recurrence === 'yearly'
+						? ' im Jahr'
+						: rule.recurrence === 'interval'
+							? ' je Mal'
+							: ' pro Tag';
+	if (rule.roundsPer) {
+		return `1× je ${rule.roundsPer === 1 ? 'Person' : `${rule.roundsPer} Personen`}${per}`;
+	}
+	return rule.rounds > 1 ? `${rule.rounds}×${per}` : '';
 }

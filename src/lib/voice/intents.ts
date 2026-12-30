@@ -1831,7 +1831,7 @@ export function parseUtterance(text: string, ctx: VoiceContext): ParsedUtterance
 			return result({ kind: 'chores.done', choreIds });
 	}
 	if (
-		has('aufgaben', 'aufgabe', 'aemtchen') ||
+		(has('aufgaben', 'aufgabe', 'aemtchen') && !has('pool', 'aufgabenpool')) ||
 		/was (muss|soll|darf) ich( heute| noch| jetzt)* (machen|tun|erledigen)/.test(s) ||
 		/(hab|habe) ich (noch )?(was|etwas) zu tun/.test(s)
 	)

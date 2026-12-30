@@ -771,6 +771,13 @@
       "when": 1798619926954,
       "tag": "0109_ansagen_speichern",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798626047919,
+      "tag": "0110_aufgaben_pool",
+      "breakpoints": true
     }
   ]
 }

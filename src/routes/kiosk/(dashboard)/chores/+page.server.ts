@@ -1,6 +1,13 @@
 import type { Actions, PageServerLoad } from './$types';
 import { requireDevice, setKioskMember } from '#lib/server/auth.js';
-import { balances, choreBoard, completeChore, undoCompletion } from '#lib/server/chores.js';
+import {
+	balances,
+	choreBoard,
+	claimChore,
+	completeChore,
+	releaseChore,
+	undoCompletion
+} from '#lib/server/chores.js';
 import { requireKioskMember } from '#lib/server/kiosk.js';
 import { todayFor } from '#lib/server/today.js';
 import { formFail, raw } from '#lib/server/validation.js';
@@ -38,6 +45,40 @@ export const actions: Actions = {
 				bloomed: result.bloomed,
 				jarFull: result.jarFull
 			};
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	claim: async (event) => {
+		const form = await event.request.formData();
+		try {
+			const { device, family, member } = await requireKioskMember(event);
+			const r = await claimChore({
+				familyId: family.id,
+				choreId: raw(form, 'choreId'),
+				actor: member,
+				date: todayFor(family)
+			});
+			await setKioskMember(device.id, member.id);
+			return { claimed: `${r.icon} ${member.displayName} macht „${r.title}“.` };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+
+	release: async (event) => {
+		const form = await event.request.formData();
+		try {
+			const { family, member } = await requireKioskMember(event);
+			await releaseChore({
+				familyId: family.id,
+				choreId: raw(form, 'choreId'),
+				actor: member,
+				forMemberId: raw(form, 'forMemberId') || null,
+				date: todayFor(family)
+			});
+			return { released: true };
 		} catch (e) {
 			return formFail(e);
 		}

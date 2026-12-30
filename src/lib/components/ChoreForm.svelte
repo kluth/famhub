@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { CHORE_ICONS, CHORE_TEMPLATES, POINT_PRESETS } from '#lib/chores/icons.js';
-	import { WEEKDAYS, type Assignment, type Recurrence } from '#lib/chores/schedule.js';
+	import { MAX_ROUNDS, WEEKDAYS, type Assignment, type Recurrence } from '#lib/chores/schedule.js';
 	import Avatar from './Avatar.svelte';
 	import { MAX_SPOT_CHECK, PROOFS } from '#lib/motivation/fairness.js';
 
@@ -22,6 +22,8 @@
 		project?: string | null;
 		proof?: 'none' | 'photo' | 'parent';
 		spotCheck?: number;
+		rounds?: number;
+		roundsPer?: number | null;
 	};
 
 	let {
@@ -55,8 +57,23 @@
 	let assignment = $state<Assignment>(start.assignment);
 	let habit = $state(start.habit ?? false);
 	let proof = $state(start.proof ?? 'none');
+	let roundsMode = $state<'fixed' | 'people'>(start.roundsPer ? 'people' : 'fixed');
+	let rounds = $state(start.rounds ?? 1);
+	let roundsPer = $state(start.roundsPer ?? 2);
+	const single = $derived(roundsMode === 'fixed' && rounds <= 1);
 	const habitPossible = $derived(
-		['daily', 'weekdays', 'weekly'].includes(recurrence) && assignment === 'each'
+		['daily', 'weekdays', 'weekly'].includes(recurrence) && assignment === 'each' && single
+	);
+	const perLabel = $derived(
+		{
+			once: 'insgesamt',
+			daily: 'am Tag',
+			weekdays: 'am Tag',
+			weekly: 'in der Woche',
+			interval: 'je Mal',
+			monthly: 'im Monat',
+			yearly: 'im Jahr'
+		}[recurrence]
 	);
 	const needsAnchor = $derived(['interval', 'monthly', 'yearly'].includes(recurrence));
 	const MONTHS = [
@@ -96,7 +113,8 @@
 	const assignments: { value: Assignment; label: string; hint: string }[] = [
 		{ value: 'each', label: 'Jeder für sich', hint: 'Alle Ausgewählten erledigen es selbst' },
 		{ value: 'rotating', label: 'Reihum', hint: 'Abwechselnd, immer einer ist dran' },
-		{ value: 'anyone', label: 'Wer zuerst kommt', hint: 'Einer erledigt es für alle' }
+		{ value: 'anyone', label: 'Wer zuerst kommt', hint: 'Einer erledigt es für alle' },
+		{ value: 'pool', label: 'Aufgaben-Pool', hint: 'Wer mag, nimmt sie sich – „Nehm ich“' }
 	];
 
 	const chip = 'chip min-h-10 px-3';
@@ -250,6 +268,63 @@
 	{/if}
 </fieldset>
 
+<fieldset class="space-y-2" data-testid="chore-rounds">
+	<legend class="label">Wie viele Runden {perLabel}?</legend>
+	<div class="flex flex-wrap gap-2">
+		<label class={chip}>
+			<input type="radio" name="roundsMode" value="fixed" bind:group={roundsMode} class="sr-only" />
+			Feste Anzahl
+		</label>
+		<label class={chip}>
+			<input
+				type="radio"
+				name="roundsMode"
+				value="people"
+				bind:group={roundsMode}
+				class="sr-only"
+			/>
+			Je nach Personenzahl
+		</label>
+	</div>
+	{#if roundsMode === 'fixed'}
+		<label class="flex items-center gap-2">
+			<input
+				class="input w-24"
+				type="number"
+				inputmode="numeric"
+				name="rounds"
+				min="1"
+				max={MAX_ROUNDS}
+				bind:value={rounds}
+			/>
+			<span>× {perLabel}</span>
+		</label>
+		<p class="text-sm text-muted">
+			Zum Beispiel Spülmaschine 2× am Tag oder „Wäsche nach dem Urlaub“ mit 6 Runden auf einmal –
+			jede Runde wird für sich abgehakt und gibt Punkte.
+		</p>
+	{:else}
+		<label class="flex flex-wrap items-center gap-2">
+			<span>1 Runde je</span>
+			<input
+				class="input w-20"
+				type="number"
+				inputmode="numeric"
+				name="roundsPer"
+				min="1"
+				max="20"
+				bind:value={roundsPer}
+				aria-label="Personen je Runde"
+			/>
+			<span>Personen {perLabel}</span>
+		</label>
+		<p class="text-sm text-muted">
+			Gezählt werden alle Mitglieder und Gäste, ohne wer an dem Tag als abwesend eingetragen ist:
+			bei 5 Personen und „je 2“ sind es 3 Runden.
+		</p>
+	{/if}
+</fieldset>
+
 <fieldset class="space-y-2">
 	<legend class="label">Nachweis</legend>
 	<div class="flex flex-wrap gap-2">
@@ -347,7 +422,7 @@
 			</label>
 		{/each}
 	</div>
-	<div class="mt-3 grid gap-2 sm:grid-cols-3">
+	<div class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 		{#each assignments as a (a.value)}
 			<label
 				class="cursor-pointer rounded-control border border-line p-3 focus-within-ring has-checked:border-accent has-checked:bg-accent-soft"
@@ -367,6 +442,11 @@
 	{#if assignment === 'anyone'}
 		<p class="mt-2 text-xs text-muted">
 			Gemeint sind die Ausgewählten (niemand ausgewählt = alle) – abhaken darf aber jeder.
+		</p>
+	{:else if assignment === 'pool'}
+		<p class="mt-2 text-xs text-muted">
+			Im Pool ist niemand eingeteilt: Wer Zeit hat, tippt „Nehm ich“ – dann wissen alle, wer es
+			macht. Die Auswahl oben zählt hier nicht.
 		</p>
 	{/if}
 </fieldset>
