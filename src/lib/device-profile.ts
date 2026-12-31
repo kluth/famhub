@@ -3,6 +3,7 @@
  * Kamera/Mikro. Leere Listen heißen „alle“ – ein neues Tablet verhält sich wie bisher.
  */
 import { inQuietHours, isHhmm } from './notify-budget.js';
+import { isDeviceKind, type DeviceKind } from './tv.js';
 
 /** Kacheln der Startseite, die ein Profil ausblenden kann (die Fokus-Karte bleibt immer) */
 export const DEVICE_AREAS = [
@@ -23,6 +24,8 @@ export const DEVICE_AREAS = [
 export type DeviceArea = (typeof DEVICE_AREAS)[number]['key'];
 
 export type DeviceProfile = {
+	/** Tablet (Touch, Kamera, Mikro) oder Fernseher (Fernbedienung, Handy) */
+	kind: DeviceKind;
 	room: string;
 	/** Gezeigte Bereiche; leer = alle */
 	areas: DeviceArea[];
@@ -36,6 +39,7 @@ export type DeviceProfile = {
 };
 
 export const DEFAULT_PROFILE: DeviceProfile = {
+	kind: 'tablet',
 	room: '',
 	areas: [],
 	members: [],
@@ -58,6 +62,7 @@ export function normalizeProfile(raw: unknown): DeviceProfile {
 	const r = raw as Record<string, unknown>;
 	const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
 	return {
+		kind: isDeviceKind(r.kind) ? r.kind : 'tablet',
 		room: typeof r.room === 'string' ? r.room.trim().slice(0, MAX_ROOM) : '',
 		areas: [...new Set(list(r.areas).filter(isArea))],
 		members: [...new Set(list(r.members).filter((x): x is string => typeof x === 'string'))],
@@ -78,6 +83,7 @@ export function profileFromForm(form: FormData, memberIds: string[]): DeviceProf
 	const to = text('nightTo');
 	const known = new Set(memberIds);
 	return normalizeProfile({
+		kind: text('kind'),
 		room: text('room'),
 		areas: form.getAll('areas'),
 		members: form.getAll('members').filter((id) => typeof id === 'string' && known.has(id)),
@@ -86,6 +92,13 @@ export function profileFromForm(form: FormData, memberIds: string[]): DeviceProf
 		camera: form.get('camera') === 'on',
 		mic: form.get('mic') === 'on'
 	});
+}
+
+/** Ein Fernseher hat meist weder Kamera noch Mikro: beides startet aus */
+export function profileForKind(kind: DeviceKind): DeviceProfile {
+	return kind === 'tv'
+		? { ...DEFAULT_PROFILE, kind: 'tv', camera: false, mic: false }
+		: { ...DEFAULT_PROFILE };
 }
 
 /** Was gerade gilt (Uhrzeit HH:MM in der Zeitzone der Familie) */

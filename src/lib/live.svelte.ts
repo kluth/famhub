@@ -12,6 +12,8 @@ export class LiveConnection {
 	private hadError = false;
 	private retryTimer: ReturnType<typeof setTimeout> | null = null;
 	private stopped = false;
+	/** Thema selbst behandeln statt neu zu laden (true = erledigt), z. B. Fernbedienung */
+	onTopic: ((topic: LiveTopic) => boolean) | null = null;
 
 	start() {
 		this.stopped = false;
@@ -42,6 +44,7 @@ export class LiveConnection {
 		source.addEventListener('change', (e: MessageEvent<string>) => {
 			try {
 				const { topic } = JSON.parse(e.data) as { topic: LiveTopic };
+				if (this.onTopic?.(topic)) return;
 				if ((LIVE_TOPICS as readonly string[]).includes(topic)) void invalidate(liveKey(topic));
 			} catch {
 				// ungültige Nachricht ignorieren

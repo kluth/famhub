@@ -1,5 +1,5 @@
 import type { Actions, PageServerLoad } from './$types';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { requireFamilyMember } from '#lib/server/auth.js';
 import { db } from '#lib/server/db/index.js';
 import { devices } from '#lib/server/db/schema.js';
@@ -16,7 +16,7 @@ export const load: PageServerLoad = async (event) => {
 	const tablets = await db
 		.select({ id: devices.id, name: devices.name })
 		.from(devices)
-		.where(eq(devices.familyId, family.id));
+		.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt)));
 	return {
 		tablets,
 		presets: ANNOUNCE_PRESETS,

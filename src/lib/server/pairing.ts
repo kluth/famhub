@@ -1,10 +1,12 @@
-import { and, eq, gt, isNull, lt } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, lt } from 'drizzle-orm';
 import type { RequestEvent } from '@sveltejs/kit';
 import { db } from './db';
 import { devicePairings, devices } from './db/schema';
 import { generatePairingCode, generateToken, hashToken, normalizePairingCode } from './crypto';
 import { PAIRING_COOKIE, findPendingPairing, secureCookies, setDeviceCookie } from './auth';
 import { publish } from './events';
+import { isDeviceKind, type DeviceKind } from '#lib/tv.js';
+import { profileForKind } from '#lib/device-profile.js';
 
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 
@@ -48,11 +50,14 @@ export async function getOrAdvancePairing(
 						)
 						.returning({ profile: devices.profile })
 				: [];
+			const kind = isDeviceKind(pairing.deviceKind) ? pairing.deviceKind : 'tablet';
 			await tx.insert(devices).values({
 				familyId: pairing.familyId!,
-				name: pairing.deviceName || 'Tablet',
+				name: pairing.deviceName || (kind === 'tv' ? 'Fernseher' : 'Tablet'),
 				tokenHash: hashToken(token),
-				profile: old?.profile ?? null
+				profile: old?.profile ?? (kind === 'tv' ? profileForKind('tv') : null),
+				lastDay: pairing.deviceLastDay,
+				expiresAt: pairing.deviceExpiresAt
 			});
 			return true;
 		});
@@ -100,6 +105,10 @@ export async function approvePairing(opts: {
 	deviceName: string;
 	/** Gerät derselben Familie, das ersetzt wird */
 	replacesDeviceId?: string | null;
+	kind?: DeviceKind;
+	/** Kopplung auf Zeit: letzter Tag und Ablauf */
+	lastDay?: string | null;
+	expiresAt?: Date | null;
 }): Promise<boolean> {
 	const updated = await db
 		.update(devicePairings)
@@ -107,7 +116,10 @@ export async function approvePairing(opts: {
 			familyId: opts.familyId,
 			approvedByUserId: opts.userId,
 			deviceName: opts.deviceName,
-			replacesDeviceId: opts.replacesDeviceId ?? null
+			replacesDeviceId: opts.replacesDeviceId ?? null,
+			deviceKind: opts.kind ?? 'tablet',
+			deviceLastDay: opts.lastDay ?? null,
+			deviceExpiresAt: opts.expiresAt ?? null
 		})
 		.where(
 			and(
@@ -118,4 +130,17 @@ export async function approvePairing(opts: {
 		)
 		.returning({ id: devicePairings.id });
 	return updated.length === 1;
+}
+
+/**
+ * Kopplungen auf Zeit (Urlaubsgerät): nach dem letzten Tag wird das Gerät gelöscht. Der
+ * Schlüssel gilt schon ab Ablauf nicht mehr (validateDeviceToken), das hier räumt auf.
+ */
+export async function deleteExpiredDevices(now = new Date()) {
+	const gone = await db
+		.delete(devices)
+		.where(and(isNotNull(devices.expiresAt), lt(devices.expiresAt, now)))
+		.returning({ familyId: devices.familyId });
+	for (const familyId of new Set(gone.map((d) => d.familyId))) publish(familyId, 'devices');
+	return gone.length;
 }

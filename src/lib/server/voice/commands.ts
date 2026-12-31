@@ -5,7 +5,8 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { voiceCommandSettings, type Family, type Member } from '../db/schema.js';
+import { devices, voiceCommandSettings, type Family, type Member } from '../db/schema.js';
+import { untilLabel } from '#lib/tv.js';
 import { setCandles } from '../candles.js';
 import { FormError } from '../validation.js';
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
@@ -177,6 +178,8 @@ export type CommandCtx = {
 	lists: { id: string; name: string }[];
 	viewer: Viewer;
 	activeMember: Member | null;
+	/** Das Gerät, an dem gesprochen wird */
+	deviceId?: string;
 };
 
 export type CommandTools = {
@@ -467,6 +470,24 @@ async function execute(
 			return reply(`Ich sage ${name} leise Bescheid. 🌙`, { quiet: true });
 		}
 
+		case 'device.stay': {
+			const [d] = ctx.deviceId
+				? await db
+						.select({ lastDay: devices.lastDay, name: devices.name })
+						.from(devices)
+						.where(eq(devices.id, ctx.deviceId))
+				: [];
+			if (!d?.lastDay)
+				return reply(`${d?.name ?? 'Dieses Gerät'} ist dauerhaft gekoppelt – ohne Ablaufdatum.`);
+			return reply(
+				`${d.name} ist auf Zeit gekoppelt, letzter Tag: ${untilLabel(d.lastDay, ctx.today)}. Danach löscht FamHub die Kopplung von selbst.`
+			);
+		}
+		case 'device.help': {
+			return reply(
+				'Mit den Pfeiltasten der Fernbedienung wählen, OK öffnet, Zurück geht zurück. Die Farbtasten öffnen Start, Termine, Aufgaben und Einkauf. Oder mit dem Handy: in der App unter Mehr die Fernbedienung öffnen.'
+			);
+		}
 		case 'candles.on': {
 			await setCandles(family.id, true);
 			return reply(

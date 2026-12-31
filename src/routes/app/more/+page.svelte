@@ -6,6 +6,7 @@
 	import Zap from '@lucide/svelte/icons/zap';
 	import Ticket from '@lucide/svelte/icons/ticket';
 	import Megaphone from '@lucide/svelte/icons/megaphone';
+	import Tv from '@lucide/svelte/icons/tv';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import BedDouble from '@lucide/svelte/icons/bed-double';
 	import Scale from '@lucide/svelte/icons/scale';
@@ -383,6 +384,13 @@
 					keys: 'durchsage ansage gong rufen essen fertig kerzen advent waechter'
 				},
 				{
+					href: '/app/fernbedienung',
+					label: 'Fernbedienung',
+					icon: Tv,
+					hint: 'Fernseher oder Tablet vom Handy steuern: Pfeile, Bereiche, sprechen',
+					keys: 'fernbedienung fernseher tv urlaub ferienwohnung steuern handy pfeile'
+				},
+				{
 					href: '/app/feste',
 					label: 'Feste',
 					icon: PartyPopper,
@@ -485,10 +493,10 @@
 				},
 				{
 					href: '/app/devices',
-					label: 'Tablets',
+					label: 'Tablets & Fernseher',
 					icon: Tablet,
-					hint: 'Kiosk-Tablets koppeln',
-					keys: 'gerät kiosk'
+					hint: 'Kiosk-Tablets koppeln, Fernseher im Urlaub auf Zeit',
+					keys: 'gerät kiosk fernseher tv urlaub ferienwohnung koppeln'
 				},
 				{
 					href: '/app/notifications',

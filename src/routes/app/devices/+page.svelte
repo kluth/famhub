@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { CHECK_LABELS, DEVICE_CHECKS } from '#lib/device-health.js';
 	import { DEVICE_AREAS } from '#lib/device-profile.js';
+	import { DEVICE_KINDS, MAX_STAY_DAYS, untilLabel } from '#lib/tv.js';
+	import { addDays } from '#lib/chores/schedule.js';
 	import Tablet from '@lucide/svelte/icons/tablet';
+	import Tv from '@lucide/svelte/icons/tv';
 	import { enhanced } from '#lib/forms.js';
 	import { page } from '$app/state';
 	import FormError from '#lib/components/FormError.svelte';
@@ -13,17 +16,23 @@
 	/** Das Tablet meldet sich laufend; wer sich seit 10 Minuten nicht meldet, ist wohl aus */
 	const ONLINE_MS = 10 * 60_000;
 	const online = (seen: Date | null) => !!seen && Date.now() - new Date(seen).getTime() < ONLINE_MS;
+	const maxDay = $derived(addDays(data.today, MAX_STAY_DAYS));
+	/** Nur auf Zeit koppeln (Urlaub)? Mit Rückreisedatum aus dem Verreist-Modus vorbelegt */
+	let onlyUntil = $state(false);
 </script>
 
-<svelte:head><title>Tablets · FamHub</title></svelte:head>
+<svelte:head><title>Tablets & Fernseher · FamHub</title></svelte:head>
 
-<h1 class="text-2xl font-bold">Tablets</h1>
+<h1 class="text-2xl font-bold">Tablets & Fernseher</h1>
 
 <FormError {form} />
 {#if form && 'paired' in form}
 	<p class="alert-success" role="status">
 		„{form.paired}“ wurde gekoppelt. Das Tablet wechselt in wenigen Sekunden zum Dashboard.
 	</p>
+{/if}
+{#if form && 'staySaved' in form}
+	<p class="alert-success" role="status">{form.staySaved}</p>
 {/if}
 {#if form && 'profileSaved' in form}
 	<p class="alert-success" role="status">
@@ -33,16 +42,17 @@
 
 {#if isParent}
 	<section class="space-y-4 card">
-		<h2 class="text-lg font-bold">Tablet koppeln</h2>
+		<h2 class="text-lg font-bold">Tablet oder Fernseher koppeln</h2>
 		<ol class="list-inside list-decimal space-y-1 text-sm text-muted">
 			<li>
-				Am Tablet <strong>{page.url.origin}/kiosk</strong> öffnen (im Kiosk-Browser als Startseite eintragen).
+				Am Tablet oder im Browser des Fernsehers <strong>{page.url.origin}/kiosk</strong> öffnen (im Kiosk-Browser
+				als Startseite eintragen).
 			</li>
 			<li>Den angezeigten 6-stelligen Code hier eingeben.</li>
 		</ol>
 		<form method="POST" action="?/pair" {@attach enhanced()} class="flex flex-wrap items-end gap-3">
 			<div>
-				<label class="label" for="code">Code vom Tablet</label>
+				<label class="label" for="code">Code vom Tablet oder Fernseher</label>
 				<input
 					class="input w-44 font-mono text-xl tracking-widest uppercase"
 					id="code"
@@ -70,6 +80,36 @@
 					enterkeyhint="go"
 				/>
 			</div>
+			<div>
+				<label class="label" for="kind">Gerät</label>
+				<select class="input" id="kind" name="kind">
+					{#each DEVICE_KINDS as k (k.key)}
+						<option value={k.key}>{k.label}</option>
+					{/each}
+				</select>
+			</div>
+			<fieldset class="flex flex-wrap items-end gap-3" data-testid="pair-stay">
+				<legend class="sr-only">Wie lange gekoppelt</legend>
+				<label class="flex h-11 items-center gap-2">
+					<input type="checkbox" bind:checked={onlyUntil} />
+					Nur auf Zeit (Urlaub)
+				</label>
+				{#if onlyUntil}
+					<div>
+						<label class="label" for="until">Letzter Tag</label>
+						<input
+							class="input"
+							type="date"
+							id="until"
+							name="until"
+							required
+							min={data.today}
+							max={maxDay}
+							value={form?.values?.until || data.tripLastDay || ''}
+						/>
+					</div>
+				{/if}
+			</fieldset>
 			{#if data.devices.length}
 				<div class="min-w-48">
 					<label class="label" for="replaces">Ersetzt</label>
@@ -83,6 +123,13 @@
 			{/if}
 			<button class="btn-primary">Koppeln</button>
 		</form>
+		<p class="text-sm text-muted">
+			<strong>Im Urlaub:</strong> Den Fernseher in der Ferienwohnung „nur auf Zeit“ koppeln – nach
+			dem letzten Tag wird die Kopplung automatisch gelöscht, der Fernseher sieht dann nichts mehr
+			von euch. Ein Fernseher startet ohne Kamera und Mikro; bedient wird er mit den Pfeiltasten der
+			Fernbedienung oder mit dem Handy als
+			<a class="text-accent underline" href="/app/fernbedienung">Fernbedienung</a>.
+		</p>
 		{#if data.devices.length}
 			<p class="text-sm text-muted">
 				„Ersetzt“ übernimmt Name und Profil des alten Tablets und meldet das alte ab – praktisch bei
@@ -155,7 +202,11 @@
 				<li class="flex items-center justify-between gap-4 py-3">
 					<div>
 						<p class="flex items-center gap-2 font-semibold">
-							<Tablet class="size-4 text-muted" aria-hidden="true" />{device.name}
+							{#if device.profile.kind === 'tv'}
+								<Tv class="size-4 text-muted" aria-hidden="true" />
+							{:else}
+								<Tablet class="size-4 text-muted" aria-hidden="true" />
+							{/if}{device.name}
 							{#if device.profile.room}
 								<span class="text-sm font-normal text-muted">· {device.profile.room}</span>
 							{/if}
@@ -188,6 +239,50 @@
 								{/each}
 							</p>
 						{/if}
+						{#if device.lastDay}
+							<p class="mt-1 text-sm font-semibold text-warn" data-testid="device-stay">
+								Auf Zeit gekoppelt bis {untilLabel(device.lastDay, data.today)} – danach wird die Kopplung
+								automatisch gelöscht.
+							</p>
+						{/if}
+						<p class="mt-1 text-sm">
+							<a class="text-accent underline" href="/app/fernbedienung?d={device.id}">
+								{device.name} mit dem Handy steuern
+							</a>
+						</p>
+						{#if isParent}
+							<details class="mt-2" data-testid="device-stay-edit">
+								<summary class="cursor-pointer font-semibold">
+									Wie lange gekoppelt: {device.lastDay ? 'auf Zeit' : 'dauerhaft'}
+								</summary>
+								<form
+									method="POST"
+									action="?/stay"
+									class="mt-3 flex flex-wrap items-end gap-3"
+									{@attach enhanced()}
+								>
+									<input type="hidden" name="id" value={device.id} />
+									<div>
+										<label class="label" for="until-{device.id}">Letzter Tag</label>
+										<input
+											class="input"
+											type="date"
+											id="until-{device.id}"
+											name="until"
+											min={data.today}
+											max={maxDay}
+											value={device.lastDay ?? data.tripLastDay ?? ''}
+										/>
+									</div>
+									<button class="btn-secondary">Bis dahin koppeln</button>
+									{#if device.lastDay}
+										<button class="btn-secondary" name="forever" value="1">
+											Dauerhaft koppeln
+										</button>
+									{/if}
+								</form>
+							</details>
+						{/if}
 						{#each device.warnings as w (w.key)}
 							<p
 								class="mt-2 rounded-control border p-2 text-sm {w.level === 'bad'
@@ -214,6 +309,16 @@
 									)}
 								>
 									<input type="hidden" name="id" value={device.id} />
+									<div>
+										<label class="label" for="kind-{device.id}">Gerät</label>
+										<select class="input" id="kind-{device.id}" name="kind">
+											{#each DEVICE_KINDS as k (k.key)}
+												<option value={k.key} selected={device.profile.kind === k.key}>
+													{k.label}
+												</option>
+											{/each}
+										</select>
+									</div>
 									<div>
 										<label class="label" for="room-{device.id}">Raum</label>
 										<input

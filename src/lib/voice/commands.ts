@@ -379,6 +379,30 @@ export const COMMANDS = [
 		phrases: ['kerzen ausgemacht', 'kerzen ausgepustet', 'kerzenwaechter abschalten']
 	},
 	{
+		id: 'device.stay',
+		area: 'Zuhause',
+		label: 'Bis wann dieses Gerät gekoppelt ist',
+		example: 'Bis wann ist der Fernseher gekoppelt?',
+		phrases: [
+			'bis wann gekoppelt',
+			'wie lange gekoppelt',
+			'wann endet die kopplung',
+			'wann wird die kopplung geloescht'
+		]
+	},
+	{
+		id: 'device.help',
+		area: 'Zuhause',
+		label: 'Bedienung ohne Touch erklären',
+		example: 'Wie bediene ich den Fernseher?',
+		phrases: [
+			'wie bediene ich den fernseher',
+			'fernseher bedienen',
+			'handy als fernbedienung',
+			'wie geht die fernbedienung'
+		]
+	},
+	{
 		id: 'board.post',
 		area: 'Pinnwand',
 		label: 'Nachricht an die Pinnwand',

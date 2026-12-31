@@ -1,5 +1,5 @@
 import { fail } from '@sveltejs/kit';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.js';
 import { devices, families } from '#lib/server/db/schema.js';
@@ -14,6 +14,20 @@ import { liveKey } from '#lib/live-topics.js';
 import { deviceOverview } from '#lib/server/device-health.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { normalizeProfile, profileFromForm } from '#lib/device-profile.js';
+import { checkUntil, isDeviceKind } from '#lib/tv.js';
+import { zonedToUtc } from '#lib/time.js';
+import { todayFor } from '#lib/server/today.js';
+import { currentTrip } from '#lib/server/trip.js';
+
+/** Kopplung auf Zeit aus dem Formular: letzter Tag und Ablauf (Tagesende in der Zeitzone) */
+function stayFrom(form: FormData, family: { timezone: string }, today: string) {
+	const checked = checkUntil(raw(form, 'until'), today);
+	if (!checked.ok) throw new FormError(checked.error, 'until');
+	return {
+		lastDay: checked.day,
+		expiresAt: checked.day ? zonedToUtc(checked.day, '23:59', family.timezone) : null
+	};
+}
 
 export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
@@ -24,14 +38,27 @@ export const load: PageServerLoad = async (event) => {
 			name: devices.name,
 			createdAt: devices.createdAt,
 			lastSeenAt: devices.lastSeenAt,
-			profile: devices.profile
+			profile: devices.profile,
+			lastDay: devices.lastDay
 		})
 		.from(devices)
-		.where(and(eq(devices.familyId, family.id), isNull(devices.revokedAt)))
+		.where(
+			and(
+				eq(devices.familyId, family.id),
+				isNull(devices.revokedAt),
+				// Abgelaufene Urlaubsgeräte sind schon weg, auch bevor sie gelöscht sind
+				or(isNull(devices.expiresAt), gt(devices.expiresAt, new Date()))
+			)
+		)
 		.orderBy(desc(devices.createdAt));
 	const health = await deviceOverview(family.id, family.timezone);
 	const people = await listFamilyMembers(family.id);
+	const today = todayFor(family);
+	// Verreist-Modus: das Rückreisedatum ist der naheliegende letzte Tag fürs Urlaubsgerät
+	const trip = await currentTrip(family.id, today);
 	return {
+		today,
+		tripLastDay: trip?.toDay ?? null,
 		localUrl: family.localUrl ?? '',
 		members: people.map((m) => ({ id: m.id, name: m.displayName })),
 		devices: rows.map((d) => {
@@ -71,23 +98,67 @@ export const actions: Actions = {
 						)
 				: [];
 			if (replaces && !old) throw new FormError('Das zu ersetzende Tablet gibt es nicht mehr.');
+			const kind = isDeviceKind(raw(form, 'kind'))
+				? (raw(form, 'kind') as 'tablet' | 'tv')
+				: 'tablet';
 			const deviceName =
 				str(form, 'name', { label: 'Gerätename', max: 40, optional: true }) ||
 				old?.name ||
-				'Tablet';
+				(kind === 'tv' ? 'Fernseher' : 'Tablet');
+			const stay = stayFrom(form, family, todayFor(family));
 			const ok = await approvePairing({
 				code,
 				familyId: family.id,
 				userId: user.id,
 				deviceName,
-				replacesDeviceId: old?.id ?? null
+				replacesDeviceId: old?.id ?? null,
+				kind,
+				...stay
 			});
 			if (!ok)
 				throw new FormError('Code unbekannt oder abgelaufen. Bitte den Code am Tablet prüfen.');
 			publish(family.id, 'devices');
 			return { paired: deviceName };
 		} catch (e) {
-			return formFail(e, { code: raw(form, 'code'), name: raw(form, 'name') });
+			return formFail(e, {
+				code: raw(form, 'code'),
+				name: raw(form, 'name'),
+				until: raw(form, 'until')
+			});
+		}
+	},
+
+	/** Kopplung auf Zeit ändern: neuer letzter Tag oder dauerhaft */
+	stay: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			const stay =
+				raw(form, 'forever') === '1'
+					? { lastDay: null, expiresAt: null }
+					: stayFrom(form, family, todayFor(family));
+			if (raw(form, 'forever') !== '1' && !stay.lastDay)
+				throw new FormError('Bitte den letzten Tag wählen.', 'until');
+			const updated = await db
+				.update(devices)
+				.set(stay)
+				.where(
+					and(
+						eq(devices.id, raw(form, 'id')),
+						eq(devices.familyId, family.id),
+						isNull(devices.revokedAt)
+					)
+				)
+				.returning({ name: devices.name });
+			if (!updated.length) throw new FormError('Gerät nicht gefunden.');
+			publish(family.id, 'devices');
+			return {
+				staySaved: stay.lastDay
+					? `„${updated[0].name}“ bleibt bis zum ${stay.lastDay.split('-').reverse().join('.')} gekoppelt.`
+					: `„${updated[0].name}“ bleibt dauerhaft gekoppelt.`
+			};
+		} catch (e) {
+			return formFail(e, {});
 		}
 	},
 

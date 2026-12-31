@@ -4,6 +4,7 @@ import { listRoutines } from '#lib/server/routines.js';
 import { tabletRoutines } from '#lib/server/voice/routine-run.js';
 import type { LayoutServerLoad } from './$types';
 import { kioskTrip } from '#lib/server/trip.js';
+import { renderSVG } from 'uqr';
 import { extendKioskMember, getKioskMember, requireDevice } from '#lib/server/auth.js';
 import { listFamilyMembers } from '#lib/server/families.js';
 import { publicFamily, publicMember } from '#lib/server/public.js';
@@ -95,15 +96,19 @@ export const load: LayoutServerLoad = async (event) => {
 	const now = new Date();
 	const company = companyMode(family, now);
 	const viewer = kioskViewer(device, family, now);
-	const trip = await kioskTrip(family);
+	// Ein Urlaubsgerät (auf Zeit gekoppelt) ist dort, wo die Familie gerade ist: kein
+	// „Wir sind verreist“-Bildschirm
+	const trip = device.lastDay ? { away: null, welcome: null } : await kioskTrip(family);
 	// Geräteprofil (P14): Bereiche, Personen, Nachtruhe, Kamera/Mikro dieses Tablets
 	const profile = normalizeProfile(device.profile);
 	const live = effectiveProfile(profile, localTime(now, family.timezone));
 	const here = (id: string) => allowsMember(profile, id);
 	const faceHere = live.camera ? faceMembers.filter(here) : [];
 	return {
-		device: { id: device.id, name: device.name },
+		device: { id: device.id, name: device.name, lastDay: device.lastDay },
+		today,
 		deviceProfile: {
+			kind: profile.kind,
 			room: profile.room,
 			areas: profile.areas as string[],
 			members: profile.members,
@@ -131,6 +136,11 @@ export const load: LayoutServerLoad = async (event) => {
 		connections,
 		/** Lokale Ausweichadresse (P14) */
 		localUrl: family.localUrl,
+		/** Fernseher: QR-Code zur Handy-Fernbedienung */
+		remoteQr:
+			profile.kind === 'tv'
+				? renderSVG(`${event.url.origin}/app/fernbedienung?d=${device.id}`, { border: 1 })
+				: null,
 		announcements: announcementsFor(family.id, device.id).map((a) => ({
 			id: a.id,
 			text: a.text,

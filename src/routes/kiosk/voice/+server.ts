@@ -125,9 +125,20 @@ export const POST: RequestHandler = async (event) => {
 	const { device, family } = requireDevice(event);
 	if (!family.voiceEnabled) error(403, 'Die Sprachsteuerung ist ausgeschaltet.');
 	// Geräteprofil (P14): Mikro aus oder Nachtruhe an diesem Tablet
-	if (
-		!effectiveProfile(normalizeProfile(device.profile), localTime(new Date(), family.timezone)).mic
-	)
+	const live = effectiveProfile(
+		normalizeProfile(device.profile),
+		localTime(new Date(), family.timezone)
+	);
+	// Befehl vom Handy (Fernbedienung, getippt) braucht kein Mikro – nur nicht in der Nachtruhe
+	const fromPhone =
+		(event.request.headers.get('content-type') ?? '').startsWith('application/json') &&
+		(
+			(await event.request
+				.clone()
+				.json()
+				.catch(() => ({}))) as { via?: unknown }
+		).via === 'remote';
+	if (!live.mic && !(fromPhone && !live.night))
 		error(403, 'Das Mikro ist an diesem Tablet gerade aus.');
 	/** Antwort ans Tablet; den Text darf es danach vorlesen lassen (/kiosk/voice/speech) */
 	// Nachts nur auf dem Bildschirm antworten (Kinder schlafen)

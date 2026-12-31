@@ -406,6 +406,13 @@ export const devices = pgTable(
 		altTokenHash: text('alt_token_hash').unique(),
 		handoffHash: text('handoff_hash').unique(),
 		handoffExpiresAt: tstz('handoff_expires_at'),
+		/**
+		 * Kopplung auf Zeit (Urlaubsgerät, Fernseher in der Ferienwohnung): letzter Tag in der
+		 * Zeitzone der Familie und der Zeitpunkt danach. Danach gilt der Schlüssel nicht mehr und
+		 * das Gerät wird gelöscht.
+		 */
+		lastDay: text('last_day'),
+		expiresAt: tstz('expires_at'),
 		revokedAt: tstz('revoked_at'),
 		createdAt: createdAt()
 	},
@@ -421,6 +428,11 @@ export const devicePairings = pgTable('device_pairings', {
 	deviceName: text('device_name'),
 	/** „Ersetzt Tablet X“: Profil und Name übernehmen, das alte Gerät abmelden */
 	replacesDeviceId: uuid('replaces_device_id'),
+	/** Tablet oder Fernseher; Fernseher starten ohne Kamera und Mikro */
+	deviceKind: text('device_kind'),
+	/** Kopplung auf Zeit: letzter Tag und Ablauf (siehe devices) */
+	deviceLastDay: text('device_last_day'),
+	deviceExpiresAt: tstz('device_expires_at'),
 	approvedByUserId: uuid('approved_by_user_id').references(() => users.id, {
 		onDelete: 'cascade'
 	}),

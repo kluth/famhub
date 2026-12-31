@@ -34,7 +34,9 @@ export const LIVE_TOPICS = [
 	/** Lern-Übungen am Tablet */
 	'learn',
 	/** Durchsage vom Handy aufs Tablet */
-	'announce'
+	'announce',
+	/** Handy als Fernbedienung: Befehle liegen bereit (/kiosk/remote) */
+	'remote'
 ] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 

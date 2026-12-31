@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	DEFAULT_PROFILE,
+	profileForKind,
 	allowsMember,
 	effectiveProfile,
 	normalizeProfile,
@@ -32,6 +33,7 @@ describe('Geräteprofil', () => {
 		f.set('nightTo', '07:00');
 		f.set('camera', 'on');
 		expect(profileFromForm(f, ['a', 'b'])).toEqual({
+			kind: 'tablet',
 			room: 'Kinderzimmer',
 			areas: ['chores', 'garden'],
 			members: ['a'],
@@ -57,5 +59,22 @@ describe('Geräteprofil', () => {
 		expect(allowsMember({ members: [] }, 'x')).toBe(true);
 		expect(allowsMember({ members: ['y'] }, 'x')).toBe(false);
 		expect(allowsMember({ members: ['x'] }, 'x')).toBe(true);
+	});
+});
+
+describe('Fernseher', () => {
+	it('startet ohne Kamera und Mikro', () => {
+		expect(profileForKind('tv')).toEqual({
+			...DEFAULT_PROFILE,
+			kind: 'tv',
+			camera: false,
+			mic: false
+		});
+		expect(profileForKind('tablet')).toEqual(DEFAULT_PROFILE);
+	});
+
+	it('Geräteart bleibt erhalten, Unbekanntes wird Tablet', () => {
+		expect(normalizeProfile({ kind: 'tv' }).kind).toBe('tv');
+		expect(normalizeProfile({ kind: 'radio' }).kind).toBe('tablet');
 	});
 });

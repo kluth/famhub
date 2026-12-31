@@ -130,7 +130,8 @@
 		"src/lib/routines.ts",
 		"src/lib/maps.ts",
 		"src/lib/voice/mp3.ts",
-		"src/lib/chores/rounds.ts"
+		"src/lib/chores/rounds.ts",
+		"src/lib/tv.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

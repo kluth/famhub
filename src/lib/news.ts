@@ -13,6 +13,12 @@ export type NewsEntry = {
 
 export const NEWS: NewsEntry[] = [
 	{
+		date: '2026-12-31',
+		title: 'FamHub im Urlaub – auch auf dem Fernseher',
+		text: 'Koppelt den Fernseher in der Ferienwohnung „nur auf Zeit“ – nach dem letzten Tag wird die Kopplung von selbst gelöscht. Bedient wird er mit den Pfeiltasten der Fernbedienung oder mit eurem Handy als Fernbedienung, inklusive „Sag es dem Fernseher“ statt Mikro.',
+		href: '/app/devices'
+	},
+	{
 		date: '2026-12-30',
 		title: 'Richtige Entfernungen auf der Karte',
 		text: 'Tragt in den Einstellungen die Adresse eures Haushalts ein – dann stimmen die Entfernungen zu Terminen. Am Handy zeigt „Entfernung von mir“ die Strecke von dort, wo du gerade bist. Orte, die weit weg gefunden werden, markiert FamHub zum Prüfen.',

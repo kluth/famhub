@@ -26,6 +26,7 @@ import { pruneTrash } from './calendar.js';
 import { releaseHeldNotices } from './notify-budget.js';
 import { candleTick } from './candles.js';
 import { sendToUsers } from './push/index.js';
+import { deleteExpiredDevices } from './pairing.js';
 
 const HOUR = 60 * 60 * 1000;
 /** Abgelaufene Pinnwand-Nachrichten werden noch so lange aufbewahrt, bevor sie gelöscht werden. */
@@ -84,6 +85,8 @@ export function startMaintenance() {
 	// Tablets: still oder Akku leer – öfter als stündlich, damit es morgens auffällt
 	deviceTimer = setInterval(() => {
 		checkDevices().catch((e) => console.error('Tablet-Prüfung fehlgeschlagen', e));
+		// Urlaubsgeräte: Kopplung nach dem letzten Tag löschen
+		deleteExpiredDevices().catch((e) => console.error('Urlaubsgeräte aufräumen fehlgeschlagen', e));
 	}, 10 * 60_000);
 	deviceTimer.unref();
 	// Timer, die ein ausgefallenes Tablet nicht klingeln lassen kann

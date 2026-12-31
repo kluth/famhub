@@ -181,6 +181,8 @@ export async function validateDeviceToken(
 				// Auch der Schlüssel für die lokale Ausweichadresse (P14)
 				or(eq(devices.tokenHash, hashToken(token)), eq(devices.altTokenHash, hashToken(token))),
 				isNull(devices.revokedAt),
+				// Kopplung auf Zeit (Urlaubsgerät) abgelaufen: gilt nicht mehr
+				or(isNull(devices.expiresAt), gt(devices.expiresAt, new Date())),
 				isNull(families.disabledAt)
 			)
 		);

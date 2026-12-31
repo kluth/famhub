@@ -44,6 +44,9 @@
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import CameraOff from '@lucide/svelte/icons/camera-off';
 	import VoiceControl from '#lib/components/VoiceControl.svelte';
+	import Tv from '@lucide/svelte/icons/tv';
+	import { areaPath, keyAction, untilLabel, type RemoteCommand, type RemoteKey } from '#lib/tv.js';
+	import { closeDialog, dialogOpen, moveFocus, openTile, pressOk, typing } from '#lib/tv-nav.js';
 	import { sameTimer } from '#lib/timers.js';
 	import TimerDisc from '#lib/components/TimerDisc.svelte';
 	import QuickFab from '#lib/components/QuickFab.svelte';
@@ -433,7 +436,133 @@
 		}
 	});
 
+	// Handy als Fernbedienung: Befehle liegen bereit → abholen statt alles neu zu laden
+	$effect(() => {
+		live.onTopic = (topic) => {
+			if (topic !== 'remote') return false;
+			void pullRemote();
+			return true;
+		};
+		void pullRemote();
+		return () => (live.onTopic = null);
+	});
+
 	$effect(() => live.start());
+
+	// ---- Fernseher: Fernbedienung und Handy -------------------------------------------
+	/** Fernseher: kein Touch, keine Kamera, kein Mikro – Pfeiltasten, OK, Zurück, Farbtasten */
+	const tv = $derived(data.deviceProfile.kind === 'tv');
+	/** Hilfe mit Tasten und QR-Code zur Handy-Fernbedienung */
+	let tvHelp = $state(false);
+	/** Antwort auf einen Befehl vom Handy, wenn hier kein Mikro (und keine Sprachsteuerung) läuft */
+	let remoteReply = $state<{ said: string; text: string; from: string } | null>(null);
+	let remoteReplyTimer: ReturnType<typeof setTimeout> | undefined;
+	let pulling = false;
+
+	$effect(() => {
+		if (!tv) return;
+		// Beim ersten Start einmal zeigen, wie man den Fernseher bedient
+		if (sessionStorage.getItem('famhub.tvhelp')) return;
+		sessionStorage.setItem('famhub.tvhelp', '1');
+		tvHelp = true;
+	});
+
+	function goBack() {
+		if (tvHelp) {
+			tvHelp = false;
+			return;
+		}
+		if (remoteReply) {
+			remoteReply = null;
+			return;
+		}
+		if (dialogOpen()) {
+			closeDialog();
+			return;
+		}
+		if (page.url.pathname !== '/kiosk') history.back();
+	}
+
+	function runKey(key: RemoteKey) {
+		wake();
+		if (key === 'ok') pressOk();
+		else if (key === 'back') goBack();
+		else if (key === 'home') void goto('/kiosk');
+		else moveFocus(key);
+	}
+
+	function onKey(e: KeyboardEvent) {
+		wake();
+		if (!tv || (typing(e.target) && e.key !== 'Escape')) return;
+		const action = keyAction(e.key, e.keyCode);
+		if (!action) return;
+		e.preventDefault();
+		if ('key' in action) runKey(action.key);
+		else if ('area' in action) void goto(areaPath(action.area) ?? '/kiosk');
+		else if (page.url.pathname === '/kiosk') openTile(action.digit);
+	}
+
+	async function pullRemote() {
+		if (pulling) return;
+		pulling = true;
+		try {
+			const res = await fetch('/kiosk/remote', { method: 'POST' });
+			if (!res.ok) return;
+			const { commands } = (await res.json()) as {
+				commands: { cmd: RemoteCommand; from: string }[];
+			};
+			for (const c of commands) await runRemote(c.cmd, c.from);
+		} catch {
+			// Netz weg: der nächste Befehl holt alles nach
+		} finally {
+			pulling = false;
+		}
+	}
+
+	async function runRemote(cmd: RemoteCommand, from: string) {
+		wake();
+		if (cmd.kind === 'key') runKey(cmd.key);
+		else if (cmd.kind === 'go') await goto(areaPath(cmd.area) ?? '/kiosk');
+		else await askFromPhone(cmd.text, from);
+	}
+
+	type PhoneReply = {
+		say?: string;
+		show?: string;
+		message?: string;
+		navigate?: string;
+		navigateTo?: string;
+		timer?: { seconds: number; label: string; id?: string; endsAt?: number };
+	};
+
+	/** Befehl vom Handy wie gesprochen ausführen; ohne Mikro hier: Antwort groß zeigen */
+	async function askFromPhone(text: string, from: string) {
+		if (voiceControl) return voiceControl.ask(text);
+		clearTimeout(remoteReplyTimer);
+		remoteReply = { said: text, text: 'Moment …', from };
+		let reply: PhoneReply | null;
+		try {
+			const res = await fetch('/kiosk/voice', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ text, via: 'remote' })
+			});
+			reply = (await res.json()) as PhoneReply;
+		} catch {
+			reply = null;
+		}
+		remoteReply = {
+			said: text,
+			text: reply?.show ?? reply?.say ?? reply?.message ?? 'Das hat gerade nicht geklappt.',
+			from
+		};
+		const target = reply?.navigateTo ?? reply?.navigate;
+		if (target?.startsWith('/kiosk')) void goto(target);
+		const t = reply?.timer;
+		if (t) startTimer(t.seconds, t.label, t.id ?? null, t.endsAt ?? Date.now() + t.seconds * 1000);
+		void invalidateAll();
+		remoteReplyTimer = setTimeout(() => (remoteReply = null), 20_000);
+	}
 
 	$effect(() => {
 		const update = () => (deviceOffline = !navigator.onLine);
@@ -1103,10 +1232,10 @@
 	/>
 </svelte:head>
 
-<svelte:window onpointerdown={onActivity} onkeydown={wake} />
+<svelte:window onpointerdown={onActivity} onkeydown={onKey} />
 
 <!-- Farbpalette je Tageszeit für alles darunter (auch Dialoge und Bildschirmschoner) -->
-<div class="kiosk contents" data-phase={palette} data-late={daypart.late}>
+<div class="kiosk contents" data-phase={palette} data-late={daypart.late} data-tv={tv}>
 	<div
 		class="frame flex h-screen overflow-hidden bg-canvas text-fg select-none"
 		style="touch-action: manipulation;"
@@ -1400,6 +1529,16 @@
 						<LogOut class="size-5" aria-hidden="true" />Abmelden
 					</button>
 				{/if}
+				{#if tv}
+					<button
+						type="button"
+						class="flex h-16 shrink-0 items-center gap-2 rounded-full bg-raised px-5 text-lg font-extrabold active:scale-95"
+						onclick={() => (tvHelp = true)}
+						data-testid="tv-help"
+					>
+						<Tv class="size-6" aria-hidden="true" />Bedienung
+					</button>
+				{/if}
 				{#if data.voice.enabled && !cameraOff && !data.trip.away}
 					<VoiceControl
 						bind:this={voiceControl}
@@ -1466,6 +1605,66 @@
 			<button type="button" class="mt-4 btn-secondary" onclick={() => (announcement = null)}>
 				OK
 			</button>
+		</div>
+	{/if}
+
+	{#if remoteReply}
+		<div
+			class="fixed inset-x-0 top-24 z-50 mx-auto w-fit max-w-3xl rounded-card border-2 border-accent bg-raised px-10 py-6 text-center shadow-2xl shadow-black/50"
+			role="status"
+			data-testid="remote-reply"
+		>
+			<p class="text-lg text-muted">📱 {remoteReply.from}: „{remoteReply.said}“</p>
+			<p class="mt-2 text-4xl font-bold">{remoteReply.text}</p>
+			<button type="button" class="mt-4 btn-secondary" onclick={() => (remoteReply = null)}>
+				OK
+			</button>
+		</div>
+	{/if}
+
+	{#if tvHelp}
+		<div
+			class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-8"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="tv-help-title"
+			data-testid="tv-help-dialog"
+		>
+			<div class="flex max-w-4xl gap-10 rounded-card bg-raised p-10 shadow-2xl">
+				<div class="space-y-3 text-xl">
+					<h2 id="tv-help-title" class="text-3xl font-black">So bedient ihr den Fernseher</h2>
+					<ul class="space-y-2">
+						<li><strong>Pfeiltasten</strong> wählen, <strong>OK</strong> öffnet</li>
+						<li><strong>Zurück</strong> schließt oder geht eine Seite zurück</li>
+						<li><strong>1–9</strong> öffnet die Kacheln der Startseite</li>
+						<li>
+							<span class="font-bold text-danger">Rot</span> Start ·
+							<span class="font-bold text-success">Grün</span> Termine ·
+							<span class="font-bold text-warn">Gelb</span> Aufgaben ·
+							<span class="font-bold text-accent">Blau</span> Einkauf
+						</li>
+						<li>
+							<strong>Mit dem Handy:</strong> Code scannen – Fernbedienung, Bereiche und „Sag es dem Fernseher“
+							statt Mikro.
+						</li>
+					</ul>
+					{#if data.device.lastDay}
+						<p class="text-lg text-muted" data-testid="tv-stay">
+							Auf Zeit gekoppelt bis {untilLabel(data.device.lastDay, data.today)} – danach löscht FamHub
+							die Kopplung von selbst.
+						</p>
+					{/if}
+					<button type="button" class="btn-primary text-xl" onclick={() => (tvHelp = false)}>
+						Schließen
+					</button>
+				</div>
+				{#if data.remoteQr}
+					<div class="w-56 shrink-0 self-center rounded-control bg-white p-3">
+						<!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG vom Server, nur aus der URL erzeugt -->
+						{@html data.remoteQr}
+					</div>
+				{/if}
+			</div>
 		</div>
 	{/if}
 
@@ -1712,6 +1911,12 @@
 {/snippet}
 
 <style>
+	/* Fernseher: deutlich sichtbarer Fokus, auch wenn das Handy die Pfeile drückt */
+	.kiosk[data-tv='true'] :global(:focus) {
+		outline: 5px solid var(--color-accent);
+		outline-offset: 4px;
+	}
+
 	/*
 	 * Kacheln (vom Familienrat gewählt): tiefes Violett, kräftige Pastell-Kacheln, runde Schrift.
 	 * Kontraste geprüft: Text ≥ 4,5:1 auf allen Flächen, Ränder und Bedienelemente ≥ 3:1.
