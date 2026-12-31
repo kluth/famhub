@@ -11,7 +11,8 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	// AudioWorklet-Skript läuft in eigenem Kontext ohne Bundler
-	{ ignores: ['static/voice/'] },
+	// legacy.js: bewusst altes JavaScript für alte Fernseher-Browser (geprüft in E2E 116)
+	{ ignores: ['static/voice/', 'static/legacy.js'] },
 	js.configs.recommended,
 	ts.configs.recommendedTypeChecked,
 	svelte.configs.recommended,

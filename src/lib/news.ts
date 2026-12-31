@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-31',
+		title: 'Läuft jetzt auch auf älteren Fernsehern',
+		text: 'FamHub funktioniert jetzt auch im Browser älterer Smart-TVs (etwa ab Baujahr 2021). Ist ein Browser noch älter, erklärt FamHub, wie es trotzdem geht – zum Beispiel per Bildschirm spiegeln oder mit dem Handy als Fernbedienung.',
+		href: '/app/fernbedienung'
+	},
+	{
+		date: '2026-12-31',
 		title: 'FamHub im Urlaub – auch auf dem Fernseher',
 		text: 'Koppelt den Fernseher in der Ferienwohnung „nur auf Zeit“ – nach dem letzten Tag wird die Kopplung von selbst gelöscht. Bedient wird er mit den Pfeiltasten der Fernbedienung oder mit eurem Handy als Fernbedienung, inklusive „Sag es dem Fernseher“ statt Mikro.',
 		href: '/app/devices'

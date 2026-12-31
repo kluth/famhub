@@ -1,11 +1,44 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
+import type { Plugin } from 'vite';
+import { legacyCss } from './scripts/legacy-css.ts';
+
+/**
+ * Alte Browser (Fernseher ab etwa 2021): zu jedem Stylesheet eine .legacy.css-Fassung ohne
+ * Kaskadenebenen, oklch & Co. – static/legacy.js lädt sie statt der Originale.
+ */
+function legacyStyles(): Plugin {
+	return {
+		name: 'famhub-legacy-css',
+		apply: 'build',
+		writeBundle(options, bundle) {
+			if (!options.dir || this.environment.config.consumer !== 'client') return;
+			for (const [file, chunk] of Object.entries(bundle)) {
+				if (chunk.type !== 'asset' || !file.endsWith('.css')) continue;
+				const source =
+					typeof chunk.source === 'string' ? chunk.source : Buffer.from(chunk.source).toString();
+				writeFileSync(
+					join(options.dir, file.replace(/\.css$/, '.legacy.css')),
+					legacyCss(source, file)
+				);
+			}
+		}
+	};
+}
+
+/** Programmcode auch für ältere Fernseher-Browser übersetzen (Samsung 2021: Chromium 76) */
+const LEGACY_JS = ['chrome76', 'edge79', 'firefox78', 'safari13.1'];
+/** Stylesheets bleiben modern – alte Browser bekommen die .legacy.css-Fassungen */
+const MODERN_CSS = ['chrome111', 'edge111', 'firefox128', 'safari16.4'];
 
 export default defineConfig({
+	build: { target: LEGACY_JS, cssTarget: MODERN_CSS },
 	resolve: {
 		// Gesichtserkennung läuft nur im Browser – nie die Node-Variante (bräuchte tfjs-node)
 		alias: [
@@ -19,6 +52,7 @@ export default defineConfig({
 	},
 	plugins: [
 		tailwindcss(),
+		legacyStyles(),
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

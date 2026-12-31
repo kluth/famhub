@@ -71,6 +71,8 @@ export async function earlyEnd(
 			escortId: null,
 			time,
 			note: 'Früher Schluss',
+			// Ausdrücklich für diesen Tag gesagt: gilt auch an Ferien- und Feiertagen (Betreuung)
+			holiday: true,
 			changedBy: actor?.id ?? null
 		})
 		.onConflictDoUpdate({
@@ -81,6 +83,7 @@ export async function earlyEnd(
 				driver: null,
 				time,
 				note: 'Früher Schluss',
+				holiday: true,
 				changedBy: actor?.id ?? null,
 				updatedAt: new Date()
 			}
