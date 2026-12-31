@@ -290,6 +290,12 @@
 	/** Abendroutine früher starten: nur Erwachsene (oder im Babysitter-Modus) */
 	/** „Morgenroutine starten“: los in so vielen Minuten (Vorgabe: Vorlauf aus den Einstellungen) */
 	let startIn = $state<number | null>(null);
+	/** Zur Wahl: 15–60 Minuten und der Vorlauf aus den Einstellungen, aufsteigend */
+	const startChoices = $derived(
+		[15, 30, 45, 60, data.family.morningLeadMinutes]
+			.filter((m, i, all) => all.indexOf(m) === i)
+			.sort((a, b) => a - b)
+	);
 	function startMorningNow(ids: string[]) {
 		const me = ctx.activeMember;
 		if (data.babysitter || (me && (me.role === 'parent' || me.role === 'guest'))) {
@@ -534,17 +540,18 @@
 			morgens. Starten können Mama oder Papa.
 		</p>
 		<div class="flex flex-wrap justify-center gap-3" role="radiogroup" aria-label="Los in">
-			{#each [null, 15, 30, 45, 60] as m (m)}
+			{#each startChoices as m (m)}
 				<button
 					type="button"
 					role="radio"
-					aria-checked={startIn === m}
-					class="min-h-14 rounded-full px-6 text-xl {startIn === m
+					aria-checked={(startIn ?? data.family.morningLeadMinutes) === m}
+					class="min-h-14 rounded-full px-6 text-xl {(startIn ?? data.family.morningLeadMinutes) ===
+					m
 						? 'btn-primary'
 						: 'btn-secondary'}"
 					onclick={() => (startIn = m)}
 				>
-					{m === null ? `Los in ${data.family.morningLeadMinutes} Min.` : `Los in ${m} Min.`}
+					Los in {m} Min.
 				</button>
 			{/each}
 		</div>

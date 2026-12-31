@@ -159,7 +159,7 @@ export function quickItems(input: QuickInput): QuickItem[] {
 			key: 'morningStart',
 			icon: '🚀',
 			title: 'Morgenroutine starten',
-			detail: `${names(kids)}: Fahrplan und Mitbringliste jetzt`,
+			detail: `${names(kids)} – auch jetzt`,
 			href: '/kiosk?show=morning-start',
 			recent: false
 		});

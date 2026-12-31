@@ -29,7 +29,7 @@ describe('quickItems', () => {
 		const morningKids = ['Lina', 'Ben'];
 		expect(quickItems({ ...base, now: '15:00', morningKids })[0]).toMatchObject({
 			key: 'morningStart',
-			detail: 'Lina und Ben: Fahrplan und Mitbringliste jetzt',
+			detail: 'Lina und Ben – auch jetzt',
 			href: '/kiosk?show=morning-start'
 		});
 		expect(keys({ now: '04:59', morningKids })).toEqual([]);
