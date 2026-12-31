@@ -227,6 +227,41 @@ export const COMMANDS = [
 		params: [TEXT('Wofür ist der Countdown?'), DAY('An welchem Tag?')]
 	},
 
+	// --- Morgenroutine (jederzeit) --------------------------------------------------------
+	{
+		id: 'morning.start',
+		area: 'Morgenroutine',
+		label: 'Morgenroutine jetzt starten (auch Wochenende, nachmittags)',
+		example: 'Morgenroutine für Lina starten, los um 15 Uhr',
+		phrases: [
+			'morgenroutine starten',
+			'morgenroutine jetzt',
+			'morgenroutine anfangen',
+			'morgenroutine los',
+			'starte die morgenroutine',
+			'starte morgenroutine',
+			'fahrplan starten',
+			'morgen fahrplan starten',
+			'losgeh routine'
+		],
+		params: [TIME, WHO()],
+		parentOnly: true
+	},
+	{
+		id: 'morning.stop',
+		area: 'Morgenroutine',
+		label: 'Von Hand gestartete Morgenroutine beenden',
+		example: 'Morgenroutine beenden',
+		phrases: [
+			'morgenroutine beenden',
+			'morgenroutine stoppen',
+			'morgenroutine abbrechen',
+			'morgenroutine +aus',
+			'fahrplan beenden'
+		],
+		parentOnly: true
+	},
+
 	// --- Abendroutine ---------------------------------------------------------------------
 	{
 		id: 'evening.start',

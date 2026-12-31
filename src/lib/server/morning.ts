@@ -1,5 +1,5 @@
 /** Morgen am Tablet: Pläne der Kinder, Mitbring-Regeln, Abgehaktes und die Ansage. */
-import { and, asc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { DAILY_NOTICE_HOUR } from '$app/env/private';
 import { db } from './db/index.js';
 import {
@@ -44,6 +44,7 @@ import {
 	isTime,
 	joinList,
 	leavePlan,
+	manualLeave,
 	morningWindow,
 	newStepId,
 	packList,
@@ -331,6 +332,58 @@ export async function toggleProgress(
 	return true;
 }
 
+/**
+ * Morgenroutine jetzt starten – auch am Wochenende, in den Ferien oder nachmittags. Ohne
+ * `memberIds` für alle Kinder mit Morgenplan. Die Häkchen von vorhin werden zurückgesetzt,
+ * damit es wirklich eine neue Runde ist. Losgehen um `leaveAt`, sonst jetzt plus Vorlauf.
+ */
+export async function startMorning(
+	family: Pick<Family, 'id' | 'timezone' | 'morningLeadMinutes'>,
+	memberIds: string[] | null,
+	leaveAt: string | null = null,
+	now = new Date()
+) {
+	const day = todayFor(family, now);
+	const at = manualLeave(localTime(now, family.timezone), family.morningLeadMinutes, leaveAt);
+	const plans = (await listPlans(family.id)).filter(
+		(p) => !memberIds || memberIds.includes(p.memberId)
+	);
+	for (const plan of plans) {
+		await db
+			.insert(morningProgress)
+			.values({ memberId: plan.memberId, familyId: family.id, day, morningStart: at })
+			.onConflictDoUpdate({
+				target: [morningProgress.memberId, morningProgress.day],
+				set: { morningStart: at, steps: [], packed: [] }
+			});
+	}
+	if (plans.length) publish(family.id, 'morning');
+	return { started: plans.map((p) => p.memberId), leaveAt: at };
+}
+
+/** Von Hand gestartete Morgenroutine beenden (ohne `memberIds`: für alle) */
+export async function stopMorning(
+	family: Pick<Family, 'id' | 'timezone'>,
+	memberIds: string[] | null,
+	now = new Date()
+) {
+	const day = todayFor(family, now);
+	const stopped = await db
+		.update(morningProgress)
+		.set({ morningStart: null })
+		.where(
+			and(
+				eq(morningProgress.familyId, family.id),
+				eq(morningProgress.day, day),
+				sql`${morningProgress.morningStart} is not null`,
+				memberIds ? inArray(morningProgress.memberId, memberIds) : undefined
+			)
+		)
+		.returning({ memberId: morningProgress.memberId });
+	if (stopped.length) publish(family.id, 'morning');
+	return stopped.map((s) => s.memberId);
+}
+
 /** Termine einer Person am Tag – eigene und ganztägige der ganzen Familie (für „Ferien“) */
 function eventsFor(
 	memberId: string,
@@ -405,7 +458,8 @@ export async function morningFor(
 		const camp = escortChanges.find(
 			(c) => c.holiday && c.memberId === plan.memberId && c.kind === 'bring' && c.time
 		);
-		const leave =
+		const done = progress.find((p) => p.memberId === plan.memberId);
+		const fallback =
 			planned.free && camp && !absent.has(plan.memberId)
 				? {
 						leaveAt: campLeave(camp.time ?? '', plan.travelMinutes, buffer),
@@ -415,7 +469,16 @@ export async function morningFor(
 						buffer: buffer || undefined
 					}
 				: planned;
-		const done = progress.find((p) => p.memberId === plan.memberId);
+		// Von Hand gestartet (Wochenende, Nachmittag): gilt für heute statt Plan oder „frei“
+		const leave = done?.morningStart
+			? {
+					leaveAt: done.morningStart,
+					source: 'plan' as const,
+					eventTitle: null,
+					free: null,
+					buffer: undefined
+				}
+			: fallback;
 		const subjects = mine
 			.filter((l) => l.status !== 'cancelled')
 			.map((l) => [l.subject, l.subjectLong].filter(Boolean).join(' '));
@@ -443,6 +506,7 @@ export async function morningFor(
 			leaveAtIso: leave.leaveAt
 				? zonedToUtc(day, leave.leaveAt, family.timezone).toISOString()
 				: null,
+			manual: !!done?.morningStart,
 			eventTitle: leave.source === 'plan' ? null : leave.eventTitle,
 			buffer: leave.buffer ?? 0,
 			free: leave.free,
@@ -459,6 +523,9 @@ export async function morningFor(
 		children.map((c) => c.leaveAt),
 		family.morningLeadMinutes
 	);
+	// Von Hand gestartet: ab sofort (der Eintrag gilt nur heute und entsteht beim Start), auch
+	// wenn „los um“ weiter weg liegt als der Vorlauf
+	if (window && children.some((c) => c.manual)) window.from = '00:00';
 	return {
 		day,
 		window,

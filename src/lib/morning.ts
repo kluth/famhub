@@ -383,6 +383,15 @@ export function morningWindow(
 	};
 }
 
+/**
+ * Losgehzeit, wenn die Morgenroutine von Hand gestartet wird (Wochenende, Nachmittag, Ausflug):
+ * die gewünschte Zeit, wenn sie noch kommt, sonst jetzt plus Vorlauf (mindestens 5 Minuten).
+ */
+export function manualLeave(now: string, leadMinutes: number, wanted?: string | null): string {
+	if (wanted && isTime(wanted) && wanted > now) return wanted;
+	return timeOf(minutesOf(now) + Math.max(5, leadMinutes));
+}
+
 /** Ist es gerade Morgen (lokale Uhrzeit HH:MM)? */
 export function inWindow(window: { from: string; until: string } | null, now: string): boolean {
 	return !!window && now >= window.from && now <= window.until;
@@ -472,6 +481,8 @@ export type MorningChildView = {
 	leaveAt: string | null;
 	/** Losgehzeit als Zeitpunkt (ISO), damit das Tablet die Minuten selbst zählen kann */
 	leaveAtIso: string | null;
+	/** Von Hand gestartet (sonst nach Plan, Stundenplan oder Termin) */
+	manual?: boolean;
 	/** Grund einer anderen Zeit: früher Termin oder „Erst um 09:45“ laut Stundenplan */
 	eventTitle: string | null;
 	free: string | null;

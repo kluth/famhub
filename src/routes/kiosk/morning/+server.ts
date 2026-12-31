@@ -1,6 +1,9 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { requireDevice } from '#lib/server/auth.js';
+import { getKioskMember, requireDevice } from '#lib/server/auth.js';
+import { babysitterActive } from '#lib/health.js';
+import { minutesOf, timeOf } from '#lib/morning.js';
+import { localTime } from '#lib/time.js';
 import { eventsForDays } from '#lib/server/calendar.js';
 import { db } from '#lib/server/db/index.js';
 import { members } from '#lib/server/db/schema.js';
@@ -8,6 +11,8 @@ import {
 	claimAnnouncement,
 	morningAnnouncement,
 	morningFor,
+	startMorning,
+	stopMorning,
 	toggleProgress
 } from '#lib/server/morning.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
@@ -24,6 +29,9 @@ const limiter = new RateLimiter(120, 5 * 60 * 1000);
  * Morgen am Tablet.
  * - `{ toggle: 'steps' | 'packed', memberId, key }`: Schritt oder Sache abhaken
  * - `{ announce: true }`: Ansage bei der ersten Bewegung (einmal am Tag je Tablet)
+ * - `{ start: ids | null, minutes? }`: Morgenroutine jetzt starten (auch Wochenende, nachmittags),
+ *   los in `minutes` Minuten (sonst Vorlauf aus den Einstellungen); `{ stop: true }` beendet sie.
+ *   Nur Erwachsene oder im Babysitter-Modus.
  */
 export const POST: RequestHandler = async (event) => {
 	const { device, family } = requireDevice(event);
@@ -31,6 +39,27 @@ export const POST: RequestHandler = async (event) => {
 	const body = (await event.request.json().catch(() => null)) as Record<string, unknown> | null;
 	if (!body) error(400, 'Ungültige Anfrage.');
 	const day = todayFor(family);
+
+	if ('start' in body || body.stop === true) {
+		const adult = await getKioskMember(device);
+		if (
+			!babysitterActive(family.babysitterUntil) &&
+			!(adult && (adult.role === 'parent' || adult.role === 'guest'))
+		) {
+			error(403, 'Starten können Mama oder Papa.');
+		}
+		if (body.stop === true) return json({ ok: true, stopped: await stopMorning(family, null) });
+		const ids = Array.isArray(body.start)
+			? body.start.filter((x): x is string => typeof x === 'string').slice(0, 12)
+			: null;
+		const minutes =
+			typeof body.minutes === 'number' && Number.isFinite(body.minutes)
+				? Math.min(180, Math.max(5, Math.round(body.minutes)))
+				: null;
+		const leaveAt =
+			minutes === null ? null : timeOf(minutesOf(localTime(new Date(), family.timezone)) + minutes);
+		return json({ ok: true, ...(await startMorning(family, ids, leaveAt)) });
+	}
 
 	if (body.toggle === 'steps' || body.toggle === 'packed') {
 		if (typeof body.memberId !== 'string' || typeof body.key !== 'string') {

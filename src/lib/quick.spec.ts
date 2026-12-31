@@ -25,6 +25,21 @@ describe('quickItems', () => {
 		expect(keys({ now: '08:45', morning })).toEqual([]);
 	});
 
+	it('Morgenroutine starten: tagsüber, solange kein Morgen läuft', () => {
+		const morningKids = ['Lina', 'Ben'];
+		expect(quickItems({ ...base, now: '15:00', morningKids })[0]).toMatchObject({
+			key: 'morningStart',
+			detail: 'Lina und Ben: Fahrplan und Mitbringliste jetzt',
+			href: '/kiosk?show=morning-start'
+		});
+		expect(keys({ now: '04:59', morningKids })).toEqual([]);
+		expect(keys({ now: '21:00', morningKids })).toEqual([]);
+		expect(keys({ now: '15:00', morningKids: [] })).toEqual([]);
+		// Läuft der Morgen (auch von Hand gestartet), gibt es nur den Fahrplan
+		const morning = { from: '14:30', until: '15:25', leaveAt: '15:15' };
+		expect(keys({ now: '15:00', morning, morningKids })).toEqual(['morning']);
+	});
+
 	it('Abendroutine: Stand je Kind, fertige mit Haken', () => {
 		const evening = [
 			{ name: 'Lina', from: '18:45', until: '20:00', total: 3, done: 1 },

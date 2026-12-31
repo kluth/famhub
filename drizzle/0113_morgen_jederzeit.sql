@@ -1,0 +1,1 @@
+ALTER TABLE "morning_progress" ADD COLUMN "morning_start" text;

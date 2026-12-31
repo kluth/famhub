@@ -155,6 +155,7 @@
 				? { until: localTime(new Date(data.babysitterUntil), data.family.timezone) }
 				: null,
 			morning: fresh ? data.quick.morning : null,
+			morningKids: data.quick.morningKids.map(name).filter(Boolean),
 			evening: fresh
 				? data.quick.evening.map((c) => ({ ...c, name: name(c.memberId) })).filter((c) => c.name)
 				: [],

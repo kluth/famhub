@@ -12,6 +12,7 @@ import {
 	leavePlan,
 	matchesKeyword,
 	minutesOf,
+	manualLeave,
 	morningWindow,
 	packList,
 	remainingLabel,
@@ -245,6 +246,22 @@ describe('Mitbringliste', () => {
 		const list = packList(WED, 'lina', rules, [], null, dated);
 		expect(list.map((i) => i.item)).toEqual(['5 € Ausflug', 'Laterne', 'turnbeutel']);
 		expect(list[0]).toMatchObject({ key: 'item:x', why: 'Für heute notiert', icon: '💶' });
+	});
+});
+
+describe('Morgenroutine von Hand starten', () => {
+	it('los um die gewünschte Zeit, sonst jetzt plus Vorlauf', () => {
+		expect(manualLeave('15:00', 45)).toBe('15:45');
+		expect(manualLeave('15:00', 45, '16:10')).toBe('16:10');
+		// Vorbei oder Unsinn: Vorlauf
+		expect(manualLeave('15:00', 45, '14:00')).toBe('15:45');
+		expect(manualLeave('15:00', 45, '15:00')).toBe('15:45');
+		expect(manualLeave('15:00', 45, '25:00')).toBe('15:45');
+		expect(manualLeave('15:00', 0)).toBe('15:05');
+		// Nicht über Mitternacht
+		expect(manualLeave('23:50', 45)).toBe('23:59');
+		// Das Fenster beginnt jetzt
+		expect(inWindow(morningWindow([manualLeave('15:00', 45)], 45), '15:00')).toBe(true);
 	});
 });
 

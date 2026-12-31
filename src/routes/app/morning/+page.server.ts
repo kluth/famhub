@@ -16,11 +16,14 @@ import {
 	parsePackRuleForm,
 	parsePlanForm,
 	saveMorningSettings,
-	savePlan
+	savePlan,
+	startMorning,
+	stopMorning
 } from '#lib/server/morning.js';
+import { isTime } from '#lib/morning.js';
 import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
-import { formFail, raw } from '#lib/server/validation.js';
+import { FormError, formFail, raw } from '#lib/server/validation.js';
 import { getWeather } from '#lib/server/weather.js';
 import { KIOSK_VIEWER } from '#lib/calendar/filters.js';
 import { liveKey } from '#lib/live-topics.js';
@@ -108,6 +111,24 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		await deletePackItem(family.id, raw(form, 'id'));
 		return { saved: 'Gelöscht.' };
+	},
+	/** Morgenroutine jetzt starten – auch am Wochenende, in den Ferien oder nachmittags */
+	start: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		const id = raw(form, 'memberId');
+		const leaveAt = raw(form, 'leaveAt');
+		if (leaveAt && !isTime(leaveAt)) {
+			return formFail(new FormError('Bitte eine Uhrzeit wie 15:30 angeben.'));
+		}
+		const { started, leaveAt: at } = await startMorning(family, id ? [id] : null, leaveAt || null);
+		if (!started.length) return formFail(new FormError('Dafür ist noch kein Morgen-Fahrplan da.'));
+		return { saved: `Die Morgenroutine läuft: los um ${at}.` };
+	},
+	stop: async (event) => {
+		const { family } = requireParent(event);
+		await stopMorning(family, null);
+		return { saved: 'Morgenroutine beendet.' };
 	},
 	settings: async (event) => {
 		const { family } = requireParent(event);

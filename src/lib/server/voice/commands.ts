@@ -77,6 +77,7 @@ import { startBabysitter, stopBabysitter } from '../health.js';
 import { upcomingStops } from '../maps.js';
 import { distanceSpoken } from '#lib/maps.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
+import { startMorning, stopMorning } from '../morning.js';
 
 /* ---------- Einstellungen der Familie ---------- */
 
@@ -408,6 +409,35 @@ async function execute(
 			return reply(`Countdown „${text}“ läuft – ${dayLabel(day!, today)}.`);
 		}
 
+		case 'morning.start': {
+			const kids = member ? [member.id] : null;
+			const { started, leaveAt } = await startMorning(family, kids, str(p.time) ?? null);
+			if (!started.length) {
+				return reply(
+					member
+						? `${member.displayName} hat keine Morgenroutine. Die richtest du in der App unter Morgen ein.`
+						: 'Es ist noch keine Morgenroutine eingestellt. Das geht in der App unter Morgen.'
+				);
+			}
+			const who = joinNames(
+				started.map((id) => ctx.members.find((m) => m.id === id)?.displayName ?? '')
+			);
+			await record(
+				actor,
+				'morning.start',
+				`Morgenroutine gestartet: ${who}, los um ${leaveAt}`,
+				null
+			);
+			return reply(`Okay, Morgenroutine für ${who}: los um ${leaveAt}. 🎒`, {
+				navigate: '/kiosk?show=morning'
+			});
+		}
+		case 'morning.stop': {
+			const stopped = await stopMorning(family, member ? [member.id] : null);
+			if (!stopped.length) return reply('Es läuft gerade keine von Hand gestartete Morgenroutine.');
+			await record(actor, 'morning.stop', 'Morgenroutine beendet', null);
+			return reply('Okay, die Morgenroutine ist beendet.', { navigate: '/kiosk' });
+		}
 		case 'evening.start': {
 			const kids = member ? [member.id] : null;
 			const { started, running, planned } = await startEveningEarly(family, kids);

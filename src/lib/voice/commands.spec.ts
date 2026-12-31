@@ -206,6 +206,30 @@ describe('KI-Alternativwörter', () => {
 		});
 	});
 
+	it('Morgenroutine jederzeit starten und beenden', () => {
+		const opts = {
+			today: '2027-01-02',
+			members: [
+				{ id: 'm', name: 'Mama', alias: null },
+				{ id: 'l', name: 'Lina', alias: null }
+			]
+		};
+		expect(
+			matchCommand(tokenize('Morgenroutine für Lina starten, los um 15 Uhr'), opts)
+		).toMatchObject({
+			id: 'morning.start',
+			params: { member: 'l', time: '15:00' },
+			missing: []
+		});
+		expect(matchCommand(tokenize('Starte die Morgenroutine'), opts)).toMatchObject({
+			id: 'morning.start',
+			missing: []
+		});
+		expect(matchCommand(tokenize('Morgenroutine beenden'), opts)).toMatchObject({
+			id: 'morning.stop'
+		});
+	});
+
 	it('Leise-Modus und leise rufen', () => {
 		const opts = {
 			today: '2026-12-29',

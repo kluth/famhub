@@ -244,20 +244,28 @@
 	const earlyKids = $derived(
 		data.quick.evening.filter((c) => localTime(now, data.family.timezone) < c.from)
 	);
-	const board = $derived<'babysitter' | 'morning' | 'evening' | 'eveningEarly' | null>(
-		data.babysitter && chosen !== 'evening-early'
+	/** Kinder mit Morgenplan (für „Morgenroutine starten“ zu jeder Zeit) */
+	const startKids = $derived(
+		data.quick.morningKids.filter((id) => data.members.some((m) => m.id === id))
+	);
+	const board = $derived<
+		'babysitter' | 'morning' | 'morningStart' | 'evening' | 'eveningEarly' | null
+	>(
+		data.babysitter && chosen !== 'evening-early' && chosen !== 'morning-start'
 			? 'babysitter'
 			: chosen === 'evening-early' && earlyKids.length
 				? 'eveningEarly'
-				: chosen === 'morning' && morningReady
-					? 'morning'
-					: chosen === 'evening' && eveningReady
-						? 'evening'
-						: morningAuto
-							? 'morning'
-							: eveningAuto
-								? 'evening'
-								: null
+				: chosen === 'morning-start' && startKids.length
+					? 'morningStart'
+					: chosen === 'morning' && morningReady
+						? 'morning'
+						: chosen === 'evening' && eveningReady
+							? 'evening'
+							: morningAuto
+								? 'morning'
+								: eveningAuto
+									? 'evening'
+									: null
 	);
 	$effect(() => {
 		ctx.showing(board);
@@ -280,6 +288,40 @@
 	}
 
 	/** Abendroutine früher starten: nur Erwachsene (oder im Babysitter-Modus) */
+	/** „Morgenroutine starten“: los in so vielen Minuten (Vorgabe: Vorlauf aus den Einstellungen) */
+	let startIn = $state<number | null>(null);
+	function startMorningNow(ids: string[]) {
+		const me = ctx.activeMember;
+		if (data.babysitter || (me && (me.role === 'parent' || me.role === 'guest'))) {
+			void sendMorningStart(ids);
+			return;
+		}
+		ctx.withMember(
+			() => void sendMorningStart(ids),
+			'Mama oder Papa, tippe unten auf dein Bild 👇'
+		);
+	}
+
+	async function sendMorningStart(ids: string[]) {
+		try {
+			const res = await fetch('/kiosk/morning', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ start: ids, ...(startIn ? { minutes: startIn } : {}) })
+			});
+			if (!res.ok) {
+				ctx.notify(
+					res.status === 403 ? 'Starten können Mama oder Papa.' : 'Das hat nicht geklappt.'
+				);
+				return;
+			}
+			morningClosed = null;
+			await goto('/kiosk?show=morning', { replaceState: true, invalidateAll: true });
+		} catch {
+			ctx.notify('Das hat nicht geklappt.');
+		}
+	}
+
 	function startEarly(ids: string[]) {
 		const me = ctx.activeMember;
 		if (data.babysitter || (me && (me.role === 'parent' || me.role === 'guest'))) {
@@ -480,6 +522,61 @@
 		ontoggle={toggleMorning}
 		onclose={() => closeBoard('morning')}
 	/>
+{:else if board === 'morningStart'}
+	<section
+		class="flex min-h-0 grow flex-col items-center justify-center gap-6 text-center"
+		data-testid="morning-start"
+		aria-labelledby="morning-start-heading"
+	>
+		<h2 id="morning-start-heading" class="text-4xl font-bold">🚀 Morgenroutine jetzt</h2>
+		<p class="max-w-2xl text-2xl text-muted">
+			Für Wochenende, Ausflug oder Sport am Nachmittag: Fahrplan, Schritte und Mitbringliste wie
+			morgens. Starten können Mama oder Papa.
+		</p>
+		<div class="flex flex-wrap justify-center gap-3" role="radiogroup" aria-label="Los in">
+			{#each [null, 15, 30, 45, 60] as m (m)}
+				<button
+					type="button"
+					role="radio"
+					aria-checked={startIn === m}
+					class="min-h-14 rounded-full px-6 text-xl {startIn === m
+						? 'btn-primary'
+						: 'btn-secondary'}"
+					onclick={() => (startIn = m)}
+				>
+					{m === null ? `Los in ${data.family.morningLeadMinutes} Min.` : `Los in ${m} Min.`}
+				</button>
+			{/each}
+		</div>
+		<div class="flex flex-wrap justify-center gap-4">
+			{#each startKids as id (id)}
+				<button
+					type="button"
+					class="btn-primary min-h-16 px-8 text-2xl"
+					data-testid="morning-start-{id}"
+					onclick={() => startMorningNow([id])}
+				>
+					{data.members.find((m) => m.id === id)?.displayName ?? 'Kind'} jetzt
+				</button>
+			{/each}
+			{#if startKids.length > 1}
+				<button
+					type="button"
+					class="btn-secondary min-h-16 px-8 text-2xl"
+					onclick={() => startMorningNow(startKids)}
+				>
+					Alle jetzt
+				</button>
+			{/if}
+		</div>
+		<button
+			type="button"
+			class="btn-ghost min-h-14 px-6 text-xl"
+			onclick={() => void goto('/kiosk', { replaceState: true })}
+		>
+			Doch nicht
+		</button>
+	</section>
 {:else if board === 'eveningEarly'}
 	<section
 		class="flex min-h-0 grow flex-col items-center justify-center gap-6 text-center"

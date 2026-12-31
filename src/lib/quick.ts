@@ -10,7 +10,14 @@
 export const RECENT_MINUTES = 60;
 
 export type QuickKey =
-	'timer' | 'doses' | 'babysitter' | 'morning' | 'evening' | 'eveningEarly' | 'ampel';
+	| 'timer'
+	| 'doses'
+	| 'babysitter'
+	| 'morning'
+	| 'morningStart'
+	| 'evening'
+	| 'eveningEarly'
+	| 'ampel';
 
 export type QuickItem = {
 	key: QuickKey;
@@ -41,6 +48,8 @@ export type QuickInput = {
 	babysitter: { until: string } | null;
 	/** Morgen-Fahrplan: Fenster und frühestes Losgehen (nur wenn heute jemand losgeht) */
 	morning: { from: string; until: string; leaveAt: string } | null;
+	/** Kinder mit Morgenplan: die Morgenroutine lässt sich jederzeit von Hand starten */
+	morningKids?: string[];
 	/** Abendroutine je Kind: Fenster (bis Schlafenszeit + 30 Min.) und Stand */
 	evening: {
 		name: string;
@@ -140,6 +149,20 @@ export function quickItems(input: QuickInput): QuickItem[] {
 				recent
 			});
 		}
+	}
+
+	// Morgenroutine jederzeit (Wochenende, Ausflug, Sport am Nachmittag) – tagsüber, wenn gerade
+	// kein Morgen läuft
+	const kids = input.morningKids ?? [];
+	if (kids.length && !out.some((i) => i.key === 'morning') && now >= '05:00' && now < '21:00') {
+		out.push({
+			key: 'morningStart',
+			icon: '🚀',
+			title: 'Morgenroutine starten',
+			detail: `${names(kids)}: Fahrplan und Mitbringliste jetzt`,
+			href: '/kiosk?show=morning-start',
+			recent: false
+		});
 	}
 
 	const evening = input.evening.flatMap((c) => {

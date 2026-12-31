@@ -23,7 +23,7 @@ import { kioskDoses, healthFlags } from '#lib/server/health.js';
 import { babysitterActive } from '#lib/health.js';
 import { eveningPlansFor, togetherFlags } from '#lib/server/together.js';
 import { nightEndToday } from '#lib/server/time-profile.js';
-import { morningFor } from '#lib/server/morning.js';
+import { listPlans, morningFor } from '#lib/server/morning.js';
 import { eventsForDays } from '#lib/server/calendar.js';
 import { kioskViewer } from '#lib/server/secrets.js';
 import { companyMode } from '#lib/server/company.js';
@@ -78,13 +78,14 @@ export const load: LayoutServerLoad = async (event) => {
 		togetherFlags(family)
 	]);
 	// Schnellzugriff: Fenster für Morgen und Abend (welche gerade dran sind, rechnet das Tablet)
-	const [morning, evening, meds, nightEnd] = await Promise.all([
+	const [morning, evening, meds, nightEnd, morningPlans] = await Promise.all([
 		eventsForDays(family, today, 1, kioskViewer(device, family)).then((events) =>
 			morningFor(family, today, events, null)
 		),
 		eveningPlansFor(family),
 		health.medications ? kioskDoses(family, device) : Promise.resolve(null),
-		nightEndToday(family)
+		nightEndToday(family),
+		listPlans(family.id)
 	]);
 	const leaving = morning.children.flatMap((c) => (c.leaveAt ? [c.leaveAt] : [])).sort();
 	const enroll = pendingEnroll(device.id);
@@ -228,6 +229,8 @@ export const load: LayoutServerLoad = async (event) => {
 				morning.window && leaving.length
 					? { from: morning.window.from, until: morning.window.until, leaveAt: leaving[0] }
 					: null,
+			/** Kinder mit Morgenplan: „Morgenroutine starten“ geht jederzeit */
+			morningKids: morningPlans.map((p) => p.memberId),
 			evening: evening.children.map((c) => ({
 				memberId: c.memberId,
 				from: c.from,

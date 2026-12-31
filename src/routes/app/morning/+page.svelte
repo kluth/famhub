@@ -99,6 +99,9 @@
 		});
 	}
 
+	/** Heute von Hand gestartete Morgenroutinen */
+	const manual = $derived(data.preview.children.filter((c) => c.manual && c.leaveAt));
+
 	function describeRule(rule: (typeof data.rules)[number]) {
 		const days = rule.weekdays.map((d) => WEEKDAYS[d - 1].short).join(', ');
 		const base = rule.keyword
@@ -135,6 +138,48 @@
 </details>
 
 {#if at === null}{@render feedback()}{/if}
+
+{#if isParent && data.plans.length}
+	<section class="card" aria-labelledby="morning-now" data-testid="morning-now">
+		<h2 id="morning-now" class="text-lg font-bold">Jetzt starten</h2>
+		<p class="mb-3 text-sm text-muted">
+			Auch am Wochenende, in den Ferien oder nachmittags vor Sport und Ausflug: das Tablet zeigt
+			Fahrplan, Mitbringliste und die verbleibende Zeit wie morgens. Die Häkchen fangen neu an.
+		</p>
+		{#if manual.length}
+			<p class="mb-3 alert-success" role="status">
+				Läuft: {manual.map((c) => `${nameOf(c.memberId)} los um ${c.leaveAt}`).join(' · ')}
+			</p>
+		{/if}
+		<form
+			method="POST"
+			action="?/start"
+			class="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+			{@attach enhanced(from('start'))}
+		>
+			<div>
+				<label class="label" for="start-who">Für</label>
+				<select class="input" id="start-who" name="memberId">
+					<option value="">alle Kinder mit Fahrplan</option>
+					{#each data.plans as plan (plan.memberId)}
+						<option value={plan.memberId}>{nameOf(plan.memberId)}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label class="label" for="start-at">Los um (leer: in {data.settings.lead} Min.)</label>
+				<input class="input" id="start-at" name="leaveAt" type="time" />
+			</div>
+			<button class="btn-primary">Morgenroutine starten</button>
+		</form>
+		{#if manual.length}
+			<form method="POST" action="?/stop" class="mt-2" {@attach enhanced(from('stop'))}>
+				<button class="btn-secondary">Morgenroutine beenden</button>
+			</form>
+		{/if}
+		{#if at === 'start' || at === 'stop'}{@render feedback()}{/if}
+	</section>
+{/if}
 
 {#if !children.length}
 	<div class="space-y-3 card">

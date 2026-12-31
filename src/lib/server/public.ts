@@ -49,7 +49,9 @@ export function publicFamily(family: Family) {
 		state: family.state,
 		schoolStartList: family.schoolStartList,
 		weatherWarnings: family.weatherWarnings,
-		clearingDuty: family.clearingDuty
+		clearingDuty: family.clearingDuty,
+		/** Vorlauf der Morgenansicht (Minuten) – „Morgenroutine starten“ schlägt ihn vor */
+		morningLeadMinutes: family.morningLeadMinutes
 	};
 }
 

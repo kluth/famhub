@@ -1797,7 +1797,9 @@ export const morningProgress = pgTable(
 		/** Abgehakte Schritte der Abendroutine */
 		evening: text('evening').array().notNull().default([]),
 		/** Abendroutine heute früher gestartet um (HH:MM) – die Kinder sind schon müde */
-		eveningEarly: text('evening_early')
+		eveningEarly: text('evening_early'),
+		/** Morgenroutine von Hand gestartet (Wochenende, Nachmittag): los um (HH:MM) */
+		morningStart: text('morning_start')
 	},
 	(t) => [primaryKey({ columns: [t.memberId, t.day] })]
 );

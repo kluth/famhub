@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2026-12-31',
+		title: 'Morgenroutine jederzeit starten',
+		text: 'Wochenende, Ferien oder Sport am Nachmittag: Startet die Morgenroutine mit Fahrplan, Mitbringliste und Zeit-Scheibe, wann ihr wollt – am Tablet über den runden Knopf unten rechts, in der App unter Morgen oder per Sprache: „Morgenroutine starten, los um 15 Uhr“.',
+		href: '/app/morning'
+	},
+	{
+		date: '2026-12-31',
 		title: 'Läuft jetzt auch auf älteren Fernsehern',
 		text: 'FamHub funktioniert jetzt auch im Browser älterer Smart-TVs (etwa ab Baujahr 2021). Ist ein Browser noch älter, erklärt FamHub, wie es trotzdem geht – zum Beispiel per Bildschirm spiegeln oder mit dem Handy als Fernbedienung.',
 		href: '/app/fernbedienung'
