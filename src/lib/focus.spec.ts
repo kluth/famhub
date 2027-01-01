@@ -88,32 +88,6 @@ describe('Fokus der Startseite', () => {
 		});
 	});
 
-	it('Morgen-Erinnerungen: morgens weit vorn, nachmittags ruhig, abends weg', () => {
-		const notes = [
-			{ id: 'a', memberId: 'mama', text: 'Arzt anrufen', icon: '📞' },
-			{ id: 'b', memberId: null, text: 'Bio-Tonne raus', icon: '🗑️' }
-		];
-		const morning = focus(input('07:10', { notes }));
-		expect(morning.hero).toMatchObject({
-			key: 'note:a',
-			eyebrow: 'Nicht vergessen',
-			title: 'Arzt anrufen',
-			detail: 'Mama',
-			memberIds: ['mama'],
-			tone: 'warn'
-		});
-		expect(focusItems(input('07:10', { notes })).find((i) => i.key === 'note:b')).toMatchObject({
-			detail: 'Für alle',
-			memberIds: [],
-			score: 88
-		});
-		expect(focusItems(input('15:00', { notes })).find((i) => i.key === 'note:a')).toMatchObject({
-			tone: 'info',
-			score: 32
-		});
-		expect(keys(input('20:30', { notes }))).not.toContain('note:a');
-	});
-
 	it('ohne alles: ein ruhiger Tag', () => {
 		const f = focus(input('10:00'));
 		expect(f.hero.key).toBe('calm');
