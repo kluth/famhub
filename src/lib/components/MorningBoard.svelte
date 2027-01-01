@@ -130,19 +130,19 @@
 
 	{#if notes.length}
 		<section
-			class="shrink-0 rounded-card border-2 border-warn/70 bg-warn-soft p-3"
+			class="shrink-0 rounded-card border-2 border-warn/70 bg-warn-soft px-3 py-2"
 			aria-labelledby="notes-heading"
 			data-testid="morning-notes"
 		>
-			<h3 id="notes-heading" class="mb-2 text-2xl font-black">
+			<h3 id="notes-heading" class="mb-1.5 text-xl font-black">
 				<span aria-hidden="true">📌</span> Nicht vergessen
 			</h3>
-			<ul class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2.5">
+			<ul class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2">
 				{#each notes as note (note.id)}
 					<li>
 						<button
 							type="button"
-							class="flex min-h-16 w-full items-center gap-3 rounded-control border-2 bg-surface px-3 py-2 text-left active:scale-[0.98] {noteDone(
+							class="flex h-full min-h-14 w-full items-center gap-2.5 rounded-control border-2 bg-surface px-2.5 py-1.5 text-left active:scale-[0.98] {noteDone(
 								note.id,
 								note.done
 							)
@@ -152,10 +152,10 @@
 							onclick={() => void toggleNote(note.id, note.done)}
 							data-testid="morning-note"
 						>
-							<span class="text-4xl" aria-hidden="true">{note.icon}</span>
+							<span class="text-3xl" aria-hidden="true">{note.icon}</span>
 							<span class="min-w-0 grow">
 								<span
-									class="block text-2xl font-bold break-words hyphens-auto {noteDone(
+									class="block text-xl leading-tight font-bold break-words hyphens-auto {noteDone(
 										note.id,
 										note.done
 									)
@@ -164,7 +164,7 @@
 								>
 									{note.text}
 								</span>
-								<span class="block text-base text-muted">
+								<span class="block text-sm text-muted">
 									{note.memberId
 										? (members.find((m) => m.id === note.memberId)?.displayName ?? '')
 										: 'Für alle'}
