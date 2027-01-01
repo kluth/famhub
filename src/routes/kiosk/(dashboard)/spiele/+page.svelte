@@ -422,11 +422,13 @@
 					Los!
 				</button>
 			</section>
-			<div class="relative flex items-end justify-center gap-6">
-				<div class="absolute bottom-0 left-0">
+			<div class="flex items-end gap-4">
+				<div class="max-w-[36rem] shrink-0">
 					<Host {talking} size={170} text={view.say?.text ?? null} />
 				</div>
-				<Buzzers players={pulte} phase="intro" />
+				<div class="min-w-0 grow">
+					<Buzzers players={pulte} phase="intro" />
+				</div>
 			</div>
 		{:else if view.question}
 			<div class="flex min-h-0 grow flex-col gap-3">
