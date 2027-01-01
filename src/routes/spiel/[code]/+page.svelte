@@ -5,6 +5,8 @@
 	import TimerRing from '#lib/components/party/TimerRing.svelte';
 	import CountUp from '#lib/components/party/CountUp.svelte';
 	import DrawPad from '#lib/components/party/DrawPad.svelte';
+	import Figure from '#lib/components/party/Figure.svelte';
+	import { figureById } from '#lib/party-figures.js';
 	import {
 		ANSWER_MARKS,
 		GAMES,
@@ -236,17 +238,38 @@
 				/>
 			</div>
 			<fieldset>
-				<legend class="mb-1 font-semibold">Dein Tier</legend>
-				<div class="grid grid-cols-6 gap-2">
+				<legend class="mb-1 font-semibold">Deine Figur</legend>
+				<div class="mb-2 flex items-end justify-center gap-3">
+					{#key avatar}
+						<span class="zoom"><Figure figure={avatar} mood="wave" size={150} /></span>
+					{/key}
+					<p class="mb-6 text-xl font-black">{figureById(avatar).name}</p>
+				</div>
+				<div class="grid grid-cols-4 gap-2">
 					{#each data.avatars as a (a)}
 						<label
-							class="flex aspect-square cursor-pointer items-center justify-center rounded-2xl text-3xl transition-transform {avatar ===
+							class="flex cursor-pointer flex-col items-center rounded-2xl p-1 transition-transform {avatar ===
 							a
-								? 'scale-110 bg-white ring-4 ring-[#ffe17a]'
-								: 'bg-white/15'}"
+								? 'scale-105 bg-white text-[#1d1a2b] ring-4 ring-[#ffe17a]'
+								: data.taken.includes(a)
+									? 'bg-white/5 opacity-40'
+									: 'bg-white/15'}"
 						>
-							<input class="sr-only" type="radio" name="avatar" value={a} bind:group={avatar} />
-							<span aria-label="Tier {a}">{a}</span>
+							<input
+								class="sr-only"
+								type="radio"
+								name="avatar"
+								value={a}
+								disabled={data.taken.includes(a)}
+								bind:group={avatar}
+							/>
+							<Figure figure={a} crop="head" size={56} />
+							<span class="w-full truncate text-center text-[0.7rem] leading-tight font-bold">
+								{figureById(a).name.split(' ')[0]}
+							</span>
+							<span class="sr-only">
+								{figureById(a).name}{data.taken.includes(a) ? ' (schon vergeben)' : ''}
+							</span>
 						</label>
 					{/each}
 				</div>
@@ -261,7 +284,7 @@
 		<p class="text-white/85" role="status">Verbinde …</p>
 	{:else}
 		<section class="glass flex items-center gap-3 rounded-3xl p-3" aria-label="Du">
-			<span class="text-5xl" aria-hidden="true">{me.avatar}</span>
+			<Figure figure={me.avatar} crop="head" size={60} />
 			<div class="flex-1">
 				<p class="text-lg font-black" data-testid="party-me">{me.name}</p>
 				<p class="text-sm text-white/85">
@@ -327,7 +350,9 @@
 				</section>
 			{:else}
 				<section class="glass space-y-2 rounded-3xl p-6 text-center" role="status">
-					<p class="bob text-6xl" aria-hidden="true">{me.avatar}</p>
+					<div class="flex justify-center">
+						<Figure figure={me.avatar} mood="wave" size={160} />
+					</div>
 					<p class="text-xl font-black">Du bist dabei!</p>
 					<p class="text-white/85">
 						{leaderName ? `${leaderName} sucht das Spiel aus.` : 'Gleich geht’s los.'}
@@ -345,7 +370,9 @@
 					<p class="text-4xl font-black" data-testid="party-word">{me.word}</p>
 					<p class="text-sm text-white/85">Psst – nicht verraten, nicht schreiben. Nur malen!</p>
 				{:else if view.drawer}
-					<p class="text-6xl" aria-hidden="true">{view.drawer.avatar}</p>
+					<div class="flex justify-center">
+						<Figure figure={view.drawer.avatar} mood="happy" size={130} />
+					</div>
 					<p class="text-xl font-black">{view.drawer.name} malt gleich.</p>
 					<p class="text-white/85">Schau auf den Fernseher und tippe deine Tipps ein!</p>
 				{:else}
@@ -417,7 +444,10 @@
 					role="status"
 					data-testid="party-answered"
 				>
-					<p class="locked text-6xl" aria-hidden="true">🔒</p>
+					<div class="flex items-end justify-center gap-2">
+						<Figure figure={me.avatar} mood="locked" size={120} />
+						<span class="locked mb-4 text-5xl" aria-hidden="true">🔒</span>
+					</div>
 					<p class="text-xl font-black">Eingeloggt{sent ? `: ${sent}` : ''}</p>
 					<p class="text-white/85">Schau auf den Fernseher – gleich kommt die Auflösung.</p>
 				</section>
@@ -479,7 +509,7 @@
 							disabled={busy}
 							onclick={() => answer(p.id, p.name)}
 						>
-							<span class="text-4xl" aria-hidden="true">{p.avatar}</span>
+							<Figure figure={p.avatar} crop="head" size={54} />
 							{p.name}
 						</button>
 					{/each}
@@ -496,15 +526,19 @@
 				data-testid="party-result"
 			>
 				{#if me.gained > 0}
-					<p class="text-6xl" aria-hidden="true">{me.drawer ? '🎨' : '🎉'}</p>
+					<div class="flex justify-center">
+						<Figure figure={me.avatar} mood="cheer" size={150} />
+					</div>
 					<p class="text-3xl font-black">{me.drawer ? 'Erkannt!' : 'Richtig!'}</p>
 					<p class="text-4xl font-black">+<CountUp value={me.gained} /></p>
 					{#if me.streak >= 2}<p class="text-lg font-bold">🔥 {me.streak} in Folge!</p>{/if}
 				{:else if me.answer === null && !me.drawer}
-					<p class="text-6xl" aria-hidden="true">😴</p>
+					<div class="flex justify-center">
+						<Figure figure={me.avatar} mood="think" size={130} />
+					</div>
 					<p class="text-xl font-black">Diesmal nicht geantwortet</p>
 				{:else}
-					<p class="text-6xl" aria-hidden="true">🙈</p>
+					<div class="flex justify-center"><Figure figure={me.avatar} mood="sad" size={130} /></div>
 					<p class="text-xl font-black">Diesmal leider nichts</p>
 				{/if}
 				<p class="text-lg">
@@ -521,9 +555,12 @@
 				role="status"
 				data-testid="party-podium"
 			>
-				<p class="medal text-8xl" aria-hidden="true">
-					{myPlace === 1 ? '🏆' : myPlace === 2 ? '🥈' : myPlace === 3 ? '🥉' : '🎈'}
-				</p>
+				<div class="flex items-end justify-center gap-1">
+					<Figure figure={me.avatar} mood={myPlace === 1 ? 'cheer' : 'happy'} size={150} />
+					<p class="medal mb-6 text-6xl" aria-hidden="true">
+						{myPlace === 1 ? '🏆' : myPlace === 2 ? '🥈' : myPlace === 3 ? '🥉' : '🎈'}
+					</p>
+				</div>
 				<p class="text-3xl font-black">Platz {myPlace}</p>
 				<p class="text-white/85"><CountUp value={me.score} /> Punkte – super gespielt!</p>
 				{#each myAwards as a (a.title)}

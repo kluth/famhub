@@ -4,6 +4,8 @@
  * Alle Spiele und Fragen sind eigene, familientauglich und auf Deutsch.
  */
 
+import { FIGURE_IDS } from './party-figures';
+
 export type GameKind = 'quiz' | 'schaetzen' | 'wer' | 'kritzeln';
 export type Level = 'kinder' | 'alle';
 
@@ -43,7 +45,8 @@ export const ANSWER_MARKS = [
 	{ shape: '■', color: 'bg-tile-green', label: 'Quadrat' }
 ] as const;
 
-export const AVATARS = ['🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐢', '🐝', '🐧', '🐨', '🦖', '🐳'];
+/** Wählbare Figuren (siehe party-figures.ts) */
+export const AVATARS = FIGURE_IDS;
 
 export const MAX_PLAYERS = 12;
 export const NAME_MAX = 16;

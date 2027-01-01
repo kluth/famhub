@@ -7,6 +7,7 @@ import {
 	leaderOf,
 	leaveRoom,
 	openRoom,
+	pickFigure,
 	playerByToken,
 	react,
 	resetRooms,
@@ -19,7 +20,7 @@ import {
 	subscribeRoom,
 	ROOM_IDLE_MS
 } from './spieleabend';
-import { MAX_PLAYERS } from '#lib/spieleabend.js';
+import { AVATARS, MAX_PLAYERS } from '#lib/spieleabend.js';
 
 afterEach(() => {
 	resetRooms();
@@ -27,7 +28,7 @@ afterEach(() => {
 });
 
 function join(room: ReturnType<typeof openRoom>, name: string) {
-	const p = joinRoom(room, { name, avatar: '🦊' });
+	const p = joinRoom(room, { name, avatar: 'robo' });
 	if (typeof p === 'string') throw new Error(p);
 	return p;
 }
@@ -64,8 +65,9 @@ describe('Spieleabend-Räume', () => {
 		expect(leaderOf(room)).toBe(b);
 		for (let i = room.players.length; i < MAX_PLAYERS; i++) join(room, `P${i}`);
 		expect(typeof joinRoom(room, { name: 'Zu viel', avatar: 'x' })).toBe('string');
-		// Unbekanntes Tier: eins aus der Liste
-		expect(room.players.at(-1)?.avatar).toBe('🦊');
+		// Jede Figur gibt es nur einmal
+		const figures = room.players.map((p) => p.avatar);
+		expect(new Set(figures).size).toBe(figures.length);
 	});
 
 	it('meldet Änderungen an Zuhörer', () => {
@@ -305,5 +307,12 @@ describe('Spieleabend-Räume', () => {
 		expect(react(room, a, '👏')).toBeNull();
 		expect(room.reactions.map((r) => r.emoji)).toEqual(['👏']);
 		expect(a.stats.reactions).toBe(3);
+	});
+
+	it('gibt jede Figur nur einmal aus', () => {
+		expect(pickFigure('dj', [])).toBe('dj');
+		expect(pickFigure('dj', ['dj'])).toBe('kapitaenin');
+		expect(pickFigure('gibtsnicht', ['kapitaenin'])).toBe('professor');
+		expect(pickFigure('dj', AVATARS)).toBe(AVATARS[0]);
 	});
 });

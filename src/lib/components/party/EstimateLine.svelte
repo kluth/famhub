@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Figure from './Figure.svelte';
 	import CountUp from './CountUp.svelte';
 
 	/** Schätzungen als Zahlenstrahl: Tipps fallen als Stecknadeln, dann knallt die Lösung hinein */
@@ -46,7 +47,7 @@
 				<span class="rounded-full bg-white px-2 text-base font-bold text-[#1d1a2b]">
 					{g.name}{g.points ? ` +${g.points}` : ''}
 				</span>
-				<span class="text-4xl" aria-hidden="true">{g.avatar}</span>
+				<Figure figure={g.avatar} crop="head" size={44} />
 				<span class="text-sm text-white/85 tabular-nums">{fmt.format(g.value)}</span>
 				<span class="h-6 w-1 bg-white/70"></span>
 			</div>

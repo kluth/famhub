@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Figure from './Figure.svelte';
 	/** Emojis von den Handys steigen am Fernseher auf – jede Reaktion genau einmal */
 	let {
 		reactions,
@@ -37,7 +38,7 @@
 	{#each flyers as f (f.id)}
 		<span class="flyer" data-testid="party-flyer" style="left: {f.left}%; --drift: {f.drift}px">
 			<span class="text-7xl drop-shadow-lg">{f.emoji}</span>
-			<span class="badge">{f.avatar}</span>
+			<span class="badge"><Figure figure={f.avatar} crop="head" size={26} /></span>
 		</span>
 	{/each}
 </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import CountUp from './CountUp.svelte';
+	import Figure from './Figure.svelte';
 
 	/**
 	 * Siegerehrung als kleine Show: erst Platz 3, dann 2, dann Trommelwirbel und der Sieg –
@@ -39,7 +40,7 @@
 		[1, 0, 2].map((i) => ({ p: board[i], rank: i })).filter((s) => s.p !== undefined)
 	);
 	const shown = (rank: number) => (rank === 2 ? step >= 1 : rank === 1 ? step >= 2 : step >= 3);
-	const HEIGHTS = ['h-56', 'h-40', 'h-28'];
+	const HEIGHTS = ['h-32', 'h-24', 'h-16'];
 	const COLORS = [
 		'from-[#ffe17a] to-[#f2a413]',
 		'from-[#dfe6f0] to-[#9aa7b8]',
@@ -47,8 +48,8 @@
 	];
 </script>
 
-<div class="flex grow flex-col items-center gap-4" data-testid="party-podium">
-	<h2 id="podium-heading" class="title text-6xl font-black text-white drop-shadow-xl">
+<div class="flex grow flex-col items-center gap-3" data-testid="party-podium">
+	<h2 id="podium-heading" class="title text-5xl font-black text-white drop-shadow-xl">
 		🏆 Siegerehrung
 	</h2>
 	<ol class="flex items-end justify-center gap-6">
@@ -56,16 +57,21 @@
 			<li class="flex w-56 flex-col items-center gap-1">
 				<div class="pop flex flex-col items-center {shown(s.rank) ? 'in' : 'out'}">
 					{#if s.rank === 0}
-						<span class="crown text-6xl" aria-hidden="true">👑</span>
+						<span class="crown -mb-3 text-4xl" aria-hidden="true">👑</span>
 					{/if}
-					<span class="text-7xl drop-shadow-xl" aria-hidden="true">{s.p.avatar}</span>
-					<span class="text-3xl font-black text-white">{s.p.name}</span>
+					<Figure
+						figure={s.p.avatar}
+						mood={s.rank === 0 ? (step >= 4 ? 'cheer' : 'happy') : step >= 4 ? 'happy' : 'idle'}
+						size={s.rank === 0 ? 140 : 112}
+						seed={s.rank}
+					/>
+					<span class="text-2xl font-black text-white">{s.p.name}</span>
 					<span class="text-xl text-white/85">
 						{#if shown(s.rank)}<CountUp value={s.p.score} duration={1500} />{/if} Punkte
 					</span>
 				</div>
 				<span
-					class="pillar flex w-full items-start justify-center rounded-t-3xl bg-linear-to-b pt-3 text-6xl font-black text-[#1d1a2b] shadow-2xl {COLORS[
+					class="pillar flex w-full items-start justify-center rounded-t-3xl bg-linear-to-b pt-2 text-5xl font-black text-[#1d1a2b] shadow-2xl {COLORS[
 						s.rank
 					]} {shown(s.rank) ? HEIGHTS[s.rank] : 'h-4'}"
 				>

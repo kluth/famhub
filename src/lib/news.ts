@@ -14,6 +14,11 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-01',
+		title: 'Spieleabend: Figuren, Moderator und Buzzer-Pulte',
+		text: 'Statt Tier-Emojis wählt jetzt jede Person am Handy eine eigene Cartoon-Figur – von Kapitänin Flosse bis Robo Bit. Die Figuren stehen am Fernseher hinter leuchtenden Buzzer-Pulten, grübeln, drücken, jubeln oder lassen die Schultern hängen. Moderator Rico Rampenlicht begrüßt alle und kommentiert die Auflösung in einer Sprechblase.'
+	},
+	{
+		date: '2027-01-01',
 		title: 'Spieleabend wird zur Show',
 		text: 'Mit Musik, Moderator, Konfetti und Siegerehrung samt Ehrenpreisen. Neu ist das Kritzel-Duell: Eine Person malt am Handy, alle anderen raten, und der Fernseher zeigt jeden Strich. Vom Handy fliegen Emoji-Reaktionen über den Bildschirm. Musik und Moderator lassen sich oben am Tablet abschalten.'
 	},

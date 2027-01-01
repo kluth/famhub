@@ -22,7 +22,9 @@
 	import TimerRing from '#lib/components/party/TimerRing.svelte';
 	import Confetti from '#lib/components/party/Confetti.svelte';
 	import Reactions from '#lib/components/party/Reactions.svelte';
-	import Leaderboard from '#lib/components/party/Leaderboard.svelte';
+	import Buzzers from '#lib/components/party/Buzzers.svelte';
+	import Host from '#lib/components/party/Host.svelte';
+	import Figure from '#lib/components/party/Figure.svelte';
 	import Podium from '#lib/components/party/Podium.svelte';
 	import EstimateLine from '#lib/components/party/EstimateLine.svelte';
 	import Sketch from '#lib/components/party/Sketch.svelte';
@@ -41,6 +43,7 @@
 	let voiceOn = $state(true);
 	let confetti = $state(0);
 	let confettiPower = $state(1);
+	let talking = $state(false);
 	const sound = new PartySound();
 	const burst = (power: number) =>
 		untrack(() => {
@@ -79,6 +82,19 @@
 	const left = $derived(secondsLeft(view?.deadline ?? null, offset, now));
 	const share = $derived(timeLeftShare(view?.deadline ?? null, view?.duration ?? 0, offset, now));
 	const board = $derived(ranking(view?.players ?? []));
+	// Pulte bleiben in Beitrittsreihenfolge stehen, der Platz steht dabei
+	const pulte = $derived(
+		(view?.players ?? []).map((p) => ({ ...p, place: board.find((b) => b.id === p.id)?.place }))
+	);
+	const welcome = $derived.by(() => {
+		const list = view?.players ?? [];
+		if (!list.length)
+			return 'Hallo, ich bin Rico! Scannt den QR-Code mit dem Handy – dann seid ihr dabei.';
+		const last = list[list.length - 1];
+		return list.length === 1
+			? `Hallo ${last.name}! Wer spielt noch mit?`
+			: `Willkommen, ${last.name}! ${list.length} Leute sind dabei.`;
+	});
 	const quizReveal = $derived(view?.reveal?.kind === 'quiz' ? view.reveal : null);
 	const waiting = $derived(view?.players.filter((p) => !p.drawer) ?? []);
 	const answered = $derived(waiting.filter((p) => p.answered).length);
@@ -142,8 +158,14 @@
 			lastSay = say.id;
 			if (voiceOn) {
 				void announce(say.text, {
-					start: () => sound.duck(true),
-					end: () => sound.duck(false)
+					start: () => {
+						talking = true;
+						sound.duck(true);
+					},
+					end: () => {
+						talking = false;
+						sound.duck(false);
+					}
 				});
 			}
 		}
@@ -259,8 +281,9 @@
 					class="glass flex flex-col items-center justify-center gap-3 rounded-[2rem] p-5"
 					aria-labelledby="join-heading"
 				>
-					<h2 id="join-heading" class="text-2xl font-bold">📱 Mit dem Handy mitspielen</h2>
-					<div class="qr w-60 rounded-3xl bg-white p-3" aria-hidden="true">
+					<Host text={welcome} mood="wave" {talking} size={150} />
+					<h2 id="join-heading" class="text-xl font-bold">📱 Mit dem Handy mitspielen</h2>
+					<div class="qr w-52 rounded-3xl bg-white p-3" aria-hidden="true">
 						<!-- eslint-disable-next-line svelte/no-at-html-tags -- QR-Code als SVG vom eigenen Server -->
 						{@html data.qr}
 					</div>
@@ -271,7 +294,7 @@
 					<p class="flex gap-2" aria-hidden="true">
 						{#each data.code.split('') as letter, i (i)}
 							<span
-								class="letter flex h-20 w-16 items-center justify-center rounded-2xl bg-white font-mono text-5xl font-black text-[#1d1a2b] shadow-xl"
+								class="letter flex h-16 w-14 items-center justify-center rounded-2xl bg-white font-mono text-4xl font-black text-[#1d1a2b] shadow-xl"
 								style="animation-delay: {i * 120}ms"
 							>
 								{letter}
@@ -287,30 +310,15 @@
 						Dabei ({view?.players.length ?? 0})
 					</h2>
 					{#if view?.players.length}
-						<ul class="flex flex-wrap gap-3" data-testid="party-players">
-							{#each view.players as p, i (p.id)}
-								<li
-									class="joined flex items-center gap-2 rounded-full bg-white/95 py-1 pr-2 pl-2 text-xl font-bold text-[#1d1a2b]"
-								>
-									<span
-										class="bob text-3xl"
-										style="animation-delay: {i * 230}ms"
-										aria-hidden="true"
-									>
-										{p.avatar}
-									</span>
-									{p.name}
-									{#if p.leader}<span class="text-sm font-normal">(Spielleitung)</span>{/if}
-									<button
-										class="ml-1 rounded-full px-2 text-[#39344f]"
-										aria-label="{p.name} entfernen"
-										onclick={() => move({ type: 'kick', playerId: p.id })}
-									>
-										✕
-									</button>
-								</li>
-							{/each}
-						</ul>
+						<div class="pt-4">
+							<Buzzers
+								players={pulte}
+								phase="lobby"
+								testid="party-players"
+								size={96}
+								onkick={(id) => move({ type: 'kick', playerId: id })}
+							/>
+						</div>
 					{:else}
 						<p class="wait text-xl text-white/85">
 							Noch niemand – QR-Code mit der Handykamera scannen.
@@ -374,14 +382,16 @@
 			</section>
 		{:else if phase === 'intro' && view.question}
 			<section
-				class="intro flex grow flex-col items-center justify-center gap-6 text-center"
+				class="intro flex min-h-0 grow flex-col items-center justify-center gap-4 text-center"
 				aria-labelledby="question-heading"
 			>
 				<p class="badge rounded-full bg-white px-6 py-2 text-2xl font-black text-[#1d1a2b]">
 					{view.round === view.rounds ? 'Letzte Runde!' : `Runde ${view.round} von ${view.rounds}`}
 				</p>
 				{#if view.drawer}
-					<span class="spin text-9xl" aria-hidden="true">{view.drawer.avatar}</span>
+					<span class="spin" aria-hidden="true">
+						<Figure figure={view.drawer.avatar} mood="cheer" size={200} />
+					</span>
 					<h2
 						id="question-heading"
 						class="zoom text-6xl font-black drop-shadow-xl"
@@ -412,10 +422,16 @@
 					Los!
 				</button>
 			</section>
+			<div class="relative flex items-end justify-center gap-6">
+				<div class="absolute bottom-0 left-0">
+					<Host {talking} size={170} text={view.say?.text ?? null} />
+				</div>
+				<Buzzers players={pulte} phase="intro" />
+			</div>
 		{:else if view.question}
-			<div class="grid min-h-0 grow grid-cols-[minmax(0,1fr)_19rem] gap-5">
-				<section class="flex min-h-0 flex-col gap-4" aria-labelledby="question-heading">
-					<div class="glass flex items-center gap-4 rounded-[2rem] p-4">
+			<div class="flex min-h-0 grow flex-col gap-3">
+				<section class="flex min-h-0 grow flex-col gap-3" aria-labelledby="question-heading">
+					<div class="glass flex min-h-24 items-center gap-4 rounded-[2rem] px-5 py-3">
 						<h2
 							id="question-heading"
 							class="grow text-3xl leading-tight font-black"
@@ -424,7 +440,7 @@
 							{view.question.text}
 						</h2>
 						{#if phase === 'question'}
-							<TimerRing {left} fraction={share} />
+							<TimerRing {left} fraction={share} size={84} />
 						{/if}
 					</div>
 
@@ -495,10 +511,15 @@
 											{#if view.reveal.top.includes(v.name)}
 												<span class="crown text-5xl" aria-hidden="true">👑</span>
 											{/if}
-											<span class="text-6xl" aria-hidden="true">{v.avatar}</span>
+											<Figure
+												figure={v.avatar}
+												mood={view.reveal.top.includes(v.name) ? 'cheer' : 'idle'}
+												size={110}
+												seed={i}
+											/>
 											<span
 												class="bar w-20 rounded-t-2xl bg-linear-to-t from-[#8e5be8] to-[#ff9db5]"
-												style="height: {Math.max(0.5, v.votes * 3.5)}rem; animation-delay: {i *
+												style="height: {Math.max(0.5, v.votes * 2)}rem; animation-delay: {i *
 													120}ms"
 												aria-hidden="true"
 											></span>
@@ -512,21 +533,8 @@
 							<div
 								class="glass flex grow flex-col items-center justify-center gap-6 rounded-[2rem]"
 							>
-								<p class="text-4xl font-black">👉 Stimmt am Handy ab!</p>
-								<ul class="flex flex-wrap justify-center gap-6">
-									{#each view.players as p, i (p.id)}
-										<li class="flex flex-col items-center">
-											<span
-												class="bob text-7xl"
-												style="animation-delay: {i * 200}ms"
-												aria-hidden="true"
-											>
-												{p.avatar}
-											</span>
-											<span class="text-xl font-bold">{p.name}</span>
-										</li>
-									{/each}
-								</ul>
+								<span class="pulse text-8xl" aria-hidden="true">👉</span>
+								<p class="text-4xl font-black">Stimmt am Handy ab!</p>
 							</div>
 						{/if}
 					{:else}
@@ -546,8 +554,11 @@
 									<ol class="space-y-1 text-xl">
 										{#each view.reveal.guessed as g, i (i)}
 											<li>
-												{i + 1}. <span aria-hidden="true">{g.avatar}</span>
-												{g.name} +{g.points}
+												<span class="inline-flex items-center gap-2">
+													{i + 1}.
+													<Figure figure={g.avatar} crop="head" size={30} />
+													{g.name} +{g.points}
+												</span>
 											</li>
 										{:else}
 											<li class="text-white/85">Niemand hat es erraten 🙈</li>
@@ -567,8 +578,10 @@
 											<li
 												class="bubble self-start rounded-2xl bg-white px-3 py-1 text-xl font-bold text-[#1d1a2b]"
 											>
-												<span aria-hidden="true">{f.avatar}</span>
-												{f.text === null ? `${f.name} ist ganz nah dran! 🔥` : `„${f.text}“`}
+												<span class="inline-flex items-center gap-2">
+													<Figure figure={f.avatar} crop="head" size={28} />
+													{f.text === null ? `${f.name} ist ganz nah dran! 🔥` : `„${f.text}“`}
+												</span>
 											</li>
 										{/each}
 									</ul>
@@ -576,42 +589,35 @@
 							</div>
 						</div>
 					{/if}
-
-					<div class="flex items-center gap-3 text-xl">
+				</section>
+				<div class="flex items-end gap-4">
+					<div class="flex min-w-0 shrink-0 items-end">
+						<Host
+							{talking}
+							size={150}
+							mood={phase === 'reveal' ? 'happy' : 'idle'}
+							text={phase === 'reveal' && pulte.length <= 6 ? (view.say?.text ?? null) : null}
+						/>
+					</div>
+					<div class="min-w-0 grow">
+						<Buzzers players={pulte} {phase} />
+					</div>
+					<div class="flex shrink-0 flex-col items-end gap-2 pb-2 text-lg">
 						{#if phase === 'question'}
 							<span class="rounded-full bg-[#07050f]/70 px-4 py-1">
 								{answered} von {waiting.length}
 								{view.question.kind === 'kritzeln' ? 'haben es erraten' : 'haben geantwortet'}
 							</span>
-							<span class="flex gap-1" aria-hidden="true">
-								{#each waiting.filter((p) => p.answered) as p (p.id)}
-									<span class="locked text-3xl">{p.avatar}</span>
-								{/each}
-							</span>
-						{:else if view.say}
-							<p
-								class="ticker grow rounded-full bg-[#07050f]/75 px-5 py-2 text-xl"
-								aria-live="polite"
-							>
-								🎙️ {view.say.text}
-							</p>
 						{/if}
-						<span class="grow"></span>
 						<button
-							class="go min-h-14 rounded-full bg-linear-to-r from-[#ffe17a] to-[#ff9db5] px-8 text-xl font-black text-[#1d1a2b]"
+							class="go min-h-14 rounded-full bg-linear-to-r from-[#ffe17a] to-[#ff9db5] px-8 text-xl font-black whitespace-nowrap text-[#1d1a2b]"
 							onclick={next}
 						>
 							{nextLabel}
 						</button>
 					</div>
-				</section>
-				<aside
-					class="glass flex min-h-0 flex-col gap-2 overflow-y-auto rounded-[2rem] p-3"
-					aria-labelledby="score-heading"
-				>
-					<h2 id="score-heading" class="px-1 text-xl font-bold">🏅 Punkte</h2>
-					<Leaderboard players={board} {phase} />
-				</aside>
+				</div>
+				<p class="sr-only" aria-live="polite">{phase === 'reveal' ? (view.say?.text ?? '') : ''}</p>
 			</div>
 		{/if}
 	</div>

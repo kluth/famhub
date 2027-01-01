@@ -237,6 +237,12 @@ export function playerByToken(room: Room, token: string | undefined): Player | n
 	return room.players.find((p) => p.token === token) ?? null;
 }
 
+/** Gewünschte Figur, wenn sie frei ist – sonst die erste freie */
+export function pickFigure(wish: string, taken: string[]): string {
+	if (AVATARS.includes(wish) && !taken.includes(wish)) return wish;
+	return AVATARS.find((a) => !taken.includes(a)) ?? AVATARS[taken.length % AVATARS.length];
+}
+
 export function joinRoom(
 	room: Room,
 	input: { name: string; avatar: string; memberId?: string | null }
@@ -250,9 +256,10 @@ export function joinRoom(
 			input.name,
 			room.players.map((p) => p.name)
 		),
-		avatar: AVATARS.includes(input.avatar)
-			? input.avatar
-			: AVATARS[room.players.length % AVATARS.length],
+		avatar: pickFigure(
+			input.avatar,
+			room.players.map((p) => p.avatar)
+		),
 		score: 0,
 		joinedAt: Date.now(),
 		memberId: input.memberId ?? null,
