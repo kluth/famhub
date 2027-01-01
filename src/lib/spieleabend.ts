@@ -4,7 +4,7 @@
  * Alle Spiele und Fragen sind eigene, familientauglich und auf Deutsch.
  */
 
-export type GameKind = 'quiz' | 'schaetzen' | 'wer';
+export type GameKind = 'quiz' | 'schaetzen' | 'wer' | 'kritzeln';
 export type Level = 'kinder' | 'alle';
 
 export const GAMES: Record<GameKind, { icon: string; title: string; hint: string }> = {
@@ -22,9 +22,18 @@ export const GAMES: Record<GameKind, { icon: string; title: string; hint: string
 		icon: '👉',
 		title: 'Wer von uns?',
 		hint: 'Alle stimmen ab, wer am ehesten … – Punkte gibt es für die Mehrheit.'
+	},
+	kritzeln: {
+		icon: '✏️',
+		title: 'Kritzel-Duell',
+		hint: 'Eine Person malt am Handy, alle anderen raten – der Fernseher zeigt jeden Strich.'
 	}
 };
 export const GAME_KINDS = Object.keys(GAMES) as GameKind[];
+
+export function isGameKind(value: unknown): value is GameKind {
+	return typeof value === 'string' && (GAME_KINDS as string[]).includes(value);
+}
 
 /** Farben und Formen der vier Antworten (auch ohne Farbsehen unterscheidbar) */
 export const ANSWER_MARKS = [
@@ -40,7 +49,25 @@ export const MAX_PLAYERS = 12;
 export const NAME_MAX = 16;
 export const ROUND_CHOICES = [3, 5, 8] as const;
 /** Sekunden zum Antworten */
-export const ANSWER_SECONDS: Record<GameKind, number> = { quiz: 20, schaetzen: 30, wer: 25 };
+export const ANSWER_SECONDS: Record<GameKind, number> = {
+	quiz: 20,
+	schaetzen: 30,
+	wer: 25,
+	kritzeln: 75
+};
+/** Vorspann jeder Runde: Frage vorlesen, Spannung aufbauen – erst danach zählt die Uhr */
+export const INTRO_SECONDS: Record<GameKind, number> = {
+	quiz: 4,
+	schaetzen: 4,
+	wer: 4,
+	kritzeln: 5
+};
+/** Reaktionen, die Mitspieler vom Handy auf den Fernseher schicken können */
+export const REACTIONS = ['😂', '🔥', '👏', '😱', '🤯', '🥳', '😴', '💩'] as const;
+/** Farben fürs Kritzeln (Index kommt vom Handy) */
+export const INK = ['#1d1a2b', '#e8455a', '#2f7de1', '#2aa35a', '#f2a413', '#8e5be8', '#ffffff'];
+/** So viele Punkte darf eine Zeichnung haben (Koordinaten 0–1000) */
+export const MAX_INK_POINTS = 6000;
 /** So lange steht die Auflösung, bevor es von selbst weitergeht */
 export const REVEAL_SECONDS = 12;
 
@@ -499,4 +526,430 @@ export function partyStandings(players: { name: string; score: number }[]): stri
 	return rest.length
 		? `${head} Dahinter ${rest.map((p) => `${p.name} mit ${fmt.format(p.score)}`).join(', ')}.`
 		: head;
+}
+
+export type WordCard = { q: string; alt: string[]; kids: boolean };
+
+/** Begriffe fürs Kritzel-Duell: gut malbar, mit Nebenwörtern, die auch zählen */
+export const WORDS: WordCard[] = [
+	{ q: 'Haus', alt: ['häuschen'], kids: true },
+	{ q: 'Sonne', alt: [], kids: true },
+	{ q: 'Katze', alt: ['kater', 'mieze'], kids: true },
+	{ q: 'Hund', alt: ['hündchen', 'welpe'], kids: true },
+	{ q: 'Baum', alt: [], kids: true },
+	{ q: 'Auto', alt: ['wagen'], kids: true },
+	{ q: 'Fahrrad', alt: ['rad'], kids: true },
+	{ q: 'Fisch', alt: [], kids: true },
+	{ q: 'Blume', alt: ['rose', 'tulpe'], kids: true },
+	{ q: 'Schneemann', alt: [], kids: true },
+	{ q: 'Rakete', alt: [], kids: true },
+	{ q: 'Pizza', alt: [], kids: true },
+	{ q: 'Eis', alt: ['eiscreme', 'eistüte', 'eiswaffel'], kids: true },
+	{ q: 'Brille', alt: [], kids: true },
+	{ q: 'Regenschirm', alt: ['schirm'], kids: true },
+	{ q: 'Schmetterling', alt: [], kids: true },
+	{ q: 'Schnecke', alt: [], kids: true },
+	{ q: 'Giraffe', alt: [], kids: true },
+	{ q: 'Elefant', alt: [], kids: true },
+	{ q: 'Krone', alt: [], kids: true },
+	{ q: 'Burg', alt: ['schloss', 'ritterburg'], kids: true },
+	{ q: 'Schiff', alt: ['boot', 'dampfer'], kids: true },
+	{ q: 'Flugzeug', alt: ['flieger'], kids: true },
+	{ q: 'Banane', alt: [], kids: true },
+	{ q: 'Apfel', alt: [], kids: true },
+	{ q: 'Kuchen', alt: ['torte', 'geburtstagskuchen'], kids: true },
+	{ q: 'Drache', alt: ['drachen'], kids: true },
+	{ q: 'Gespenst', alt: ['geist'], kids: true },
+	{ q: 'Roboter', alt: [], kids: true },
+	{ q: 'Zahnbürste', alt: [], kids: true },
+	{ q: 'Schere', alt: [], kids: true },
+	{ q: 'Gitarre', alt: [], kids: true },
+	{ q: 'Luftballon', alt: ['ballon'], kids: true },
+	{ q: 'Regenbogen', alt: [], kids: true },
+	{ q: 'Mond', alt: [], kids: true },
+	{ q: 'Stern', alt: [], kids: true },
+	{ q: 'Wolke', alt: [], kids: true },
+	{ q: 'Vulkan', alt: [], kids: true },
+	{ q: 'Kaktus', alt: [], kids: true },
+	{ q: 'Pilz', alt: ['fliegenpilz'], kids: true },
+	{ q: 'Spinne', alt: [], kids: true },
+	{ q: 'Krake', alt: ['oktopus', 'tintenfisch'], kids: true },
+	{ q: 'Dinosaurier', alt: ['dino'], kids: true },
+	{ q: 'Einhorn', alt: [], kids: true },
+	{ q: 'Pirat', alt: ['seeräuber'], kids: true },
+	{ q: 'Zauberer', alt: ['magier', 'hexer'], kids: true },
+	{ q: 'Schlüssel', alt: [], kids: true },
+	{ q: 'Uhr', alt: ['wecker'], kids: true },
+	{ q: 'Bett', alt: [], kids: true },
+	{ q: 'Fußball', alt: ['ball'], kids: true },
+	{ q: 'Zelt', alt: [], kids: true },
+	{ q: 'Lagerfeuer', alt: ['feuer'], kids: true },
+	{ q: 'Leuchtturm', alt: [], kids: true },
+	{ q: 'Pinguin', alt: [], kids: true },
+	{ q: 'Igel', alt: [], kids: true },
+	{ q: 'Eule', alt: [], kids: true },
+	{ q: 'Maus', alt: [], kids: true },
+	{ q: 'Brezel', alt: ['breze'], kids: true },
+	{ q: 'Zug', alt: ['eisenbahn', 'lok', 'lokomotive'], kids: true },
+	{ q: 'Hubschrauber', alt: ['helikopter'], kids: true },
+	{ q: 'Traktor', alt: ['trecker'], kids: true },
+	{ q: 'Bagger', alt: [], kids: true },
+	{ q: 'Ampel', alt: [], kids: true },
+	{ q: 'Schildkröte', alt: [], kids: true },
+	{ q: 'Handy', alt: ['smartphone', 'telefon'], kids: true },
+	{ q: 'Fernseher', alt: ['tv', 'fernsehen', 'bildschirm'], kids: true },
+	{ q: 'Staubsauger', alt: [], kids: false },
+	{ q: 'Achterbahn', alt: [], kids: false },
+	{ q: 'Eiffelturm', alt: [], kids: false },
+	{ q: 'Gartenzwerg', alt: ['zwerg'], kids: false },
+	{ q: 'Sonnenbrand', alt: [], kids: false },
+	{ q: 'Muskelkater', alt: [], kids: false },
+	{ q: 'Schneeballschlacht', alt: [], kids: false },
+	{ q: 'Winterschlaf', alt: [], kids: false },
+	{ q: 'Zahnfee', alt: [], kids: false },
+	{ q: 'Wackelpudding', alt: ['götterspeise', 'wackelpeter'], kids: false },
+	{ q: 'Fernbedienung', alt: [], kids: false },
+	{ q: 'Stau', alt: ['verkehrsstau'], kids: false },
+	{ q: 'Hängematte', alt: [], kids: false },
+	{ q: 'Kopfsprung', alt: [], kids: false }
+];
+
+/** Für den Vergleich: klein, Umlaute ausgeschrieben, nur Buchstaben und Leerzeichen */
+export function normalizeGuess(raw: string): string {
+	return raw
+		.toLowerCase()
+		.replace(/ä/g, 'ae')
+		.replace(/ö/g, 'oe')
+		.replace(/ü/g, 'ue')
+		.replace(/ß/g, 'ss')
+		.replace(/[^a-z ]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+function editDistance(a: string, b: string): number {
+	if (Math.abs(a.length - b.length) > 2) return 3;
+	let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+	for (let i = 1; i <= a.length; i++) {
+		const row = [i];
+		for (let j = 1; j <= b.length; j++) {
+			row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+		}
+		prev = row;
+	}
+	return prev[b.length];
+}
+
+export type GuessResult = 'richtig' | 'knapp' | 'falsch';
+
+/**
+ * Rateversuch prüfen: das Wort (oder ein Nebenwort) allein oder im Satz („ein Haus!“),
+ * auch in der Mehrzahl. Ein Buchstabe daneben ist „knapp“.
+ */
+export function checkGuess(raw: string, card: Pick<WordCard, 'q' | 'alt'>): GuessResult {
+	const guess = normalizeGuess(raw);
+	if (!guess) return 'falsch';
+	const targets = [card.q, ...card.alt].map(normalizeGuess);
+	const candidates = [guess, guess.replace(/ /g, ''), ...guess.split(' ')];
+	const plural = (c: string, t: string) =>
+		c === t || (c.startsWith(t) && ['e', 'n', 'en', 'er', 's', 'es'].includes(c.slice(t.length)));
+	if (candidates.some((c) => targets.some((t) => plural(c, t)))) return 'richtig';
+	const near = candidates.some((c) =>
+		targets.some((t) => t.length >= 4 && editDistance(c, t) === 1)
+	);
+	return near ? 'knapp' : 'falsch';
+}
+
+/** Lückentext als Tipp: „_ _ U _“; level 1 und 2 verraten je einen Buchstaben mehr */
+export function wordHint(word: string, level: number): string {
+	const letters = [...word.toUpperCase()];
+	const order = letters
+		.map((_, i) => i)
+		.filter((i) => letters[i] !== ' ' && letters[i] !== '-')
+		.sort((a, b) => ((a * 7 + 3) % letters.length) - ((b * 7 + 3) % letters.length));
+	const reveal = new Set(order.slice(0, Math.min(level, Math.max(0, letters.length - 2))));
+	return letters
+		.map((ch, i) => (ch === ' ' || ch === '-' ? ch : reveal.has(i) ? ch : '_'))
+		.join(' ');
+}
+
+/** Kritzeln: wer errät, bekommt 300 plus bis zu 700 fürs Tempo */
+export function guessPoints(msLeft: number, msTotal: number): number {
+	if (msTotal <= 0) return 0;
+	return 300 + Math.round(700 * Math.max(0, Math.min(1, msLeft / msTotal)));
+}
+
+/** Kritzeln: wer malt, bekommt 250 je Person, die es errät – höchstens 1.000 */
+export function drawerPoints(correct: number): number {
+	return Math.min(1000, 250 * Math.max(0, correct));
+}
+
+/** Serie im Quiz: ab der zweiten richtigen Antwort in Folge 100 extra je Stufe, bis 300 */
+export function streakBonus(streak: number): number {
+	return streak < 2 ? 0 : Math.min(300, 100 * (streak - 1));
+}
+
+function pick<T>(list: readonly T[], random: () => number): T {
+	return list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+}
+
+const INTRO_LINES = [
+	'Frage {n}!',
+	'Achtung, Frage {n}!',
+	'Und weiter mit Frage {n}.',
+	'Aufgepasst, jetzt kommt Frage {n}.',
+	'Finger auf die Handys – Frage {n}!'
+];
+
+/** Was der Moderator zum Start einer Runde sagt */
+export function introLine(
+	kind: GameKind,
+	round: number,
+	total: number,
+	text: string,
+	random: () => number,
+	drawer = ''
+): string {
+	if (kind === 'kritzeln') {
+		return round === total
+			? `Letzte Runde! ${drawer} malt – alle anderen raten.`
+			: `${drawer} greift zum Stift! Alle anderen raten.`;
+	}
+	const head =
+		round === total
+			? 'Letzte Frage – jetzt geht es um alles!'
+			: round === 1
+				? 'Los geht es mit der ersten Frage.'
+				: pick(INTRO_LINES, random).replace('{n}', String(round));
+	return `${head} ${text}`;
+}
+
+export type RevealSummary = {
+	kind: GameKind;
+	players: number;
+	answered: number;
+	correct: string[];
+	fastest?: string | null;
+	exact?: string[];
+	closest?: string[];
+	top?: string[];
+	word?: string;
+	drawer?: string;
+	streak?: { name: string; count: number } | null;
+};
+
+/** Was der Moderator zur Auflösung sagt – mal anerkennend, mal frech, nie gemein */
+export function revealLine(s: RevealSummary, random: () => number): string {
+	const names = (list: string[]) =>
+		list.length <= 1 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} und ${list.at(-1)}`;
+	if (s.answered === 0) {
+		return pick(
+			[
+				'Hallo? Ist da jemand? Keiner hat geantwortet!',
+				'Stille im Studio – niemand hat sich getraut.',
+				'Die Handys schlafen wohl schon.'
+			],
+			random
+		);
+	}
+	if (s.kind === 'quiz') {
+		if (s.correct.length === 0) {
+			return pick(
+				[
+					'Autsch! Das wusste niemand.',
+					'Null richtige Antworten – die Frage war wohl gemein.',
+					'Alle daneben! Das bleibt unter uns.'
+				],
+				random
+			);
+		}
+		if (s.correct.length === s.players && s.players > 1) {
+			return pick(
+				[
+					'Alle richtig – seid ihr etwa Genies?',
+					'Volltreffer für alle! Zu leicht?',
+					'Alle haben es gewusst. Respekt!'
+				],
+				random
+			);
+		}
+		const streak = s.streak && s.streak.count >= 3 ? ` ${s.streak.name} ist on fire!` : '';
+		return s.fastest
+			? `${pick(['Richtig!', 'Stimmt!', 'Genau!'], random)} Am schnellsten war ${s.fastest}.${streak}`
+			: `Richtig ${s.correct.length === 1 ? 'lag' : 'lagen'} ${names(s.correct)}.${streak}`;
+	}
+	if (s.kind === 'schaetzen') {
+		if (s.exact?.length) return `Unglaublich! ${names(s.exact)} hat es ganz genau gewusst!`;
+		return s.closest?.length
+			? pick(
+					[
+						`Am nächsten dran: ${names(s.closest)}.`,
+						`Gut geschätzt, ${names(s.closest)}!`,
+						`${names(s.closest)} hat das beste Bauchgefühl.`
+					],
+					random
+				)
+			: 'Niemand war auch nur in der Nähe.';
+	}
+	if (s.kind === 'wer') {
+		return s.top?.length
+			? pick(
+					[
+						`Die Familie hat gesprochen: ${names(s.top)}!`,
+						`Eindeutig ${names(s.top)}. Das überrascht niemanden.`,
+						`Und der Titel geht an … ${names(s.top)}!`
+					],
+					random
+				)
+			: 'Keine Mehrheit – ihr seid euch wohl uneinig.';
+	}
+	if (!s.correct.length) {
+		return `Es war: ${s.word}. Tja, ${s.drawer} – vielleicht lieber Fotos machen?`;
+	}
+	if (s.correct.length === s.players - 1 && s.players > 2) {
+		return `Alle haben es erkannt! ${s.drawer}, du bist ein echtes Maltalent.`;
+	}
+	return `${s.word}! Als Erstes erkannt hat es ${s.correct[0]}.`;
+}
+
+/** Siegerehrung: Trommelwirbel in Worten */
+export function podiumLine(winners: string[]): string {
+	if (!winners.length) return 'Das war der Spieleabend!';
+	if (winners.length > 1) {
+		return `Unentschieden! Der Sieg geht gemeinsam an ${winners.join(' und ')}. Applaus!`;
+	}
+	return `Und der Sieg geht an … ${winners[0]}! Herzlichen Glückwunsch!`;
+}
+
+export type PlayerStats = {
+	answers: number;
+	answerMs: number;
+	fastestMs: number | null;
+	bestStreak: number;
+	exact: number;
+	closest: number;
+	votes: number;
+	drawn: number;
+	guessed: number;
+	reactions: number;
+};
+
+export function emptyStats(): PlayerStats {
+	return {
+		answers: 0,
+		answerMs: 0,
+		fastestMs: null,
+		bestStreak: 0,
+		exact: 0,
+		closest: 0,
+		votes: 0,
+		drawn: 0,
+		guessed: 0,
+		reactions: 0
+	};
+}
+
+export type Award = { icon: string; title: string; name: string; detail: string };
+
+/** Ehrenpreise für die Siegerehrung – jeder Preis nur, wenn er verdient ist */
+export function awards(players: { name: string; stats: PlayerStats }[]): Award[] {
+	const out: Award[] = [];
+	const best = (
+		score: (s: PlayerStats) => number | null,
+		min = 1
+	): { name: string; value: number } | null => {
+		let top: { name: string; value: number } | null = null;
+		for (const p of players) {
+			const v = score(p.stats);
+			if (v === null || v < min) continue;
+			if (!top || v > top.value) top = { name: p.name, value: v };
+		}
+		return top;
+	};
+	const fastest = players
+		.filter((p) => p.stats.fastestMs !== null)
+		.sort((a, b) => (a.stats.fastestMs ?? 0) - (b.stats.fastestMs ?? 0))[0];
+	if (fastest) {
+		const sec = ((fastest.stats.fastestMs ?? 0) / 1000).toFixed(1).replace('.', ',');
+		out.push({
+			icon: '🚀',
+			title: 'Blitzmerker',
+			name: fastest.name,
+			detail: `richtig nach ${sec} s`
+		});
+	}
+	const streak = best((s) => s.bestStreak, 3);
+	if (streak) {
+		out.push({
+			icon: '🔥',
+			title: 'Feuer-Serie',
+			name: streak.name,
+			detail: `${streak.value} richtig in Folge`
+		});
+	}
+	const exact = best((s) => s.exact);
+	const closest = best((s) => s.closest, 2);
+	if (exact) {
+		out.push({
+			icon: '🎯',
+			title: 'Adlerauge',
+			name: exact.name,
+			detail: `${exact.value}× genau getroffen`
+		});
+	} else if (closest) {
+		out.push({
+			icon: '🎯',
+			title: 'Bauchgefühl',
+			name: closest.name,
+			detail: `${closest.value}× am nächsten dran`
+		});
+	}
+	const drawn = best((s) => s.drawn, 2);
+	if (drawn) {
+		out.push({
+			icon: '🎨',
+			title: 'Picasso',
+			name: drawn.name,
+			detail: `${drawn.value}× erraten worden`
+		});
+	}
+	const guessed = best((s) => s.guessed, 2);
+	if (guessed) {
+		out.push({
+			icon: '🕵️',
+			title: 'Meisterdetektiv',
+			name: guessed.name,
+			detail: `${guessed.value} Bilder erraten`
+		});
+	}
+	const votes = best((s) => s.votes, 2);
+	if (votes) {
+		out.push({
+			icon: '👑',
+			title: 'Liebling der Familie',
+			name: votes.name,
+			detail: `${votes.value} Stimmen bekommen`
+		});
+	}
+	const fun = best((s) => s.reactions, 5);
+	if (fun) {
+		out.push({
+			icon: '🥳',
+			title: 'Stimmungskanone',
+			name: fun.name,
+			detail: `${fun.value} Reaktionen geschickt`
+		});
+	}
+	if (players.length > 1) {
+		const slow = best((s) => (s.answers >= 2 ? s.answerMs / s.answers : null), 0);
+		if (slow && !out.some((a) => a.name === slow.name && a.icon === '🚀')) {
+			out.push({
+				icon: '🐢',
+				title: 'Die Ruhe selbst',
+				name: slow.name,
+				detail: `im Schnitt ${(slow.value / 1000).toFixed(1).replace('.', ',')} s Bedenkzeit`
+			});
+		}
+	}
+	return out.slice(0, 6);
 }

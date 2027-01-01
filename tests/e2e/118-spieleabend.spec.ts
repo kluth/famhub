@@ -41,12 +41,18 @@ async function joinAs(page: Page, name: string) {
 	await expect(page.getByTestId('party-me')).toHaveText(name);
 }
 
+/** Für axe: ohne Animationen (Einblenden verfälscht sonst die Kontrastmessung) */
+async function calm(...pages: Page[]) {
+	for (const p of pages) await p.emulateMedia({ reducedMotion: 'reduce' });
+}
+
 test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browser }) => {
 	test.setTimeout(150_000);
 	const mama = await createFamily(browser, MAMA);
 	await sql`update families set voice_enabled = true, whisper_at_night = false
 		where name = ${MAMA.family}`;
 	const tablet = await newPage(browser, TABLET);
+	await calm(tablet);
 	await pairTablet(mama, tablet);
 
 	// Einstieg über die Familienseite
@@ -65,6 +71,7 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 
 	// Lina: Code von Hand eintippen
 	const lina = await newPage(browser, PHONE);
+	await calm(lina);
 	await gotoReady(lina, '/spiel?code=zz');
 	await expect(lina.getByRole('alert')).toContainText('vier Buchstaben');
 	await axe(lina);
@@ -78,6 +85,7 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 
 	// Ben: wie per QR-Code, klein geschrieben
 	const ben = await newPage(browser, PHONE);
+	await calm(ben);
 	await gotoReady(ben, `/spiel/${code.toLowerCase()}`);
 	await expect(ben).toHaveURL(new RegExp(`/spiel/${code}$`));
 	await joinAs(ben, 'Ben');
@@ -108,12 +116,16 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 	await lina.getByText('Blitz-Quiz').click();
 	await lina.getByText('3', { exact: true }).click();
 	await lina.getByRole('button', { name: 'Spiel starten' }).click();
+	// Vorspann: Frage groß, noch ohne Uhr
 	await expect(tablet.getByTestId('party-question')).toBeVisible();
 	await expect(tablet.getByText('Frage 1 von 3')).toBeVisible();
-	await expect(tablet.getByRole('timer')).toBeVisible();
+	await expect(tablet.getByText('Runde 1 von 3')).toBeVisible();
+	await axe(tablet);
+	await expect(tablet.getByRole('timer')).toBeVisible({ timeout: 10_000 });
 	await axe(tablet);
 
 	// Beide antworten: sofort die Auflösung
+	await expect(lina.getByTestId('party-option').first()).toBeVisible();
 	await axe(lina);
 	await lina.getByTestId('party-option').first().click();
 	await expect(lina.getByTestId('party-answered')).toBeVisible();
@@ -128,6 +140,8 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 	// Weiter: Lina am Handy, dann das Tablet (für Fernseher ohne Handy der Spielleitung)
 	await lina.getByRole('button', { name: 'Nächste Frage' }).click();
 	await expect(tablet.getByText('Frage 2 von 3')).toBeVisible();
+	// Vorspann überspringen
+	await tablet.getByRole('button', { name: 'Los!' }).click();
 	await tablet.getByRole('button', { name: 'Auflösen' }).click();
 	await expect(ben.getByText('Diesmal nicht geantwortet')).toBeVisible();
 
@@ -138,7 +152,14 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 	res = await tablet.request.post('/kiosk/voice', { data: { text: 'Wer führt?' } });
 	expect(await say(res)).toMatch(/führt mit|Gleichstand/);
 
+	await tablet.getByRole('button', { name: 'Los!' }).click();
 	await tablet.getByRole('button', { name: 'Auflösen' }).click();
+	// Emoji-Reaktionen fliegen über den Fernseher
+	await calm(tablet);
+	await tablet.emulateMedia({ reducedMotion: 'no-preference' });
+	await ben.getByRole('button', { name: 'Reaktion 😂' }).click();
+	await expect(tablet.getByTestId('party-flyer')).toHaveCount(1);
+	await calm(tablet);
 	await tablet.getByRole('button', { name: 'Zur Siegerehrung' }).click();
 	await expect(tablet.getByTestId('party-podium')).toBeVisible();
 	await expect(lina.getByTestId('party-podium')).toBeVisible();
@@ -149,6 +170,7 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 	await tablet.getByRole('button', { name: 'Nochmal spielen' }).click();
 	await tablet.getByRole('radio', { name: /Schätzmeister/ }).click();
 	await tablet.getByRole('button', { name: 'Spiel starten' }).click();
+	await tablet.getByRole('button', { name: 'Los!' }).click();
 	await expect(tablet.getByText('Schätzt am Handy!')).toBeVisible();
 	await lina.getByLabel(/Wie|Was|Bei/).fill('1.000');
 	await lina.getByRole('button', { name: 'Schätzung abgeben' }).click();
@@ -158,6 +180,48 @@ test('Spieleabend mit Tablet und zwei Handys, auch per Sprache', async ({ browse
 	await ben.getByLabel(/Wie|Was|Bei/).fill('5');
 	await ben.getByRole('button', { name: 'Schätzung abgeben' }).click();
 	await expect(tablet.getByTestId('party-reveal')).toContainText('Richtig');
+
+	// Kritzel-Duell: wer malt, sieht das Wort; wer rät, tippt – falsche Tipps landen am Fernseher
+	await tablet.getByRole('button', { name: 'Nächste Frage' }).click();
+	await tablet.getByRole('button', { name: 'Los!' }).click();
+	await tablet.getByRole('button', { name: 'Auflösen' }).click();
+	await tablet.getByRole('button', { name: 'Los!' }).click();
+	await tablet.getByRole('button', { name: 'Auflösen' }).click();
+	await tablet.getByRole('button', { name: 'Zur Siegerehrung' }).click();
+	await tablet.getByRole('button', { name: 'Nochmal spielen' }).click();
+	await expect(tablet.getByRole('button', { name: 'Spiel starten' })).toBeVisible();
+	// Spiel per Sprache wählen und starten
+	const kritzel = await tablet.request.post('/kiosk/voice', {
+		data: { text: 'Kritzel-Duell spielen' }
+	});
+	expect(await say(kritzel)).toContain('Kritzel-Duell');
+	await expect(tablet.getByText(/malt!$/)).toBeVisible();
+	const linaDraws = await lina.getByTestId('party-word').isVisible();
+	const [painter, guesser] = linaDraws ? [lina, ben] : [ben, lina];
+	const word = (await painter.getByTestId('party-word').textContent())!.trim();
+	await axe(painter);
+	await tablet.getByRole('button', { name: 'Los!' }).click();
+	const pad = painter.getByTestId('party-drawpad');
+	await expect(pad).toBeVisible();
+	const box = (await pad.boundingBox())!;
+	await painter.mouse.move(box.x + 40, box.y + 40);
+	await painter.mouse.down();
+	await painter.mouse.move(box.x + 200, box.y + 80, { steps: 8 });
+	await painter.mouse.move(box.x + 120, box.y + 250, { steps: 8 });
+	await painter.mouse.up();
+	await expect(tablet.getByTestId('party-sketch').locator('path')).toHaveCount(1);
+	await expect(guesser.getByTestId('party-hint')).toHaveText(/^[_ ]+$/);
+	await axe(guesser);
+	await guesser.getByLabel('Dein Tipp').fill('Zitronenfalter-Quatsch');
+	await guesser.getByRole('button', { name: 'Raten' }).click();
+	await expect(guesser.getByText('ist es nicht')).toBeVisible();
+	await expect(tablet.getByText('„Zitronenfalter-Quatsch“')).toBeVisible();
+	await axe(tablet);
+	await guesser.getByLabel('Dein Tipp').fill(word.toLowerCase());
+	await guesser.getByRole('button', { name: 'Raten' }).click();
+	await expect(tablet.getByTestId('party-reveal')).toHaveText(word);
+	await expect(guesser.getByTestId('party-result')).toContainText('Richtig');
+	await expect(painter.getByTestId('party-result')).toContainText('Erkannt');
 
 	// Ben steigt aus, dann beendet die Sprache den Abend
 	await ben.getByRole('button', { name: 'Aussteigen' }).click();

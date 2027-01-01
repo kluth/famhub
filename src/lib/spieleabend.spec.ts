@@ -14,7 +14,20 @@ import {
 	quizPoints,
 	ranking,
 	roomCode,
-	whoPoints
+	whoPoints,
+	awards,
+	isGameKind,
+	checkGuess,
+	drawerPoints,
+	emptyStats,
+	guessPoints,
+	introLine,
+	normalizeGuess,
+	podiumLine,
+	revealLine,
+	streakBonus,
+	wordHint,
+	WORDS
 } from './spieleabend';
 
 /** Vorhersagbarer Zufall für Tests */
@@ -178,5 +191,123 @@ describe('Punkte', () => {
 				{ name: 'B', score: 7 }
 			])
 		).toBe('Gleichstand: A und B mit je 7 Punkten.');
+	});
+});
+
+describe('isGameKind', () => {
+	it('kennt nur die vier Spiele', () => {
+		expect(isGameKind('kritzeln')).toBe(true);
+		expect(isGameKind('quiz')).toBe(true);
+		expect(isGameKind('poker')).toBe(false);
+		expect(isGameKind(3)).toBe(false);
+	});
+});
+
+describe('Kritzel-Duell', () => {
+	it('erkennt Tipps großzügig, knapp daneben ist knapp', () => {
+		const haus = { q: 'Haus', alt: ['häuschen'] };
+		expect(normalizeGuess(' Fußball!! ')).toBe('fussball');
+		expect(checkGuess('Haus', haus)).toBe('richtig');
+		expect(checkGuess('ein HAUS', haus)).toBe('richtig');
+		expect(checkGuess('Häuser', haus)).toBe('falsch');
+		expect(checkGuess('Hause', haus)).toBe('richtig');
+		expect(checkGuess('Häuschen', haus)).toBe('richtig');
+		expect(checkGuess('Haut', haus)).toBe('knapp');
+		expect(checkGuess('Baum', haus)).toBe('falsch');
+		expect(checkGuess('', haus)).toBe('falsch');
+		expect(checkGuess('Regen schirm', { q: 'Regenschirm', alt: [] })).toBe('richtig');
+		expect(checkGuess('Dino', { q: 'Dinosaurier', alt: ['dino'] })).toBe('richtig');
+		// kurze Wörter: kein „knapp“, sonst wäre alles knapp
+		expect(checkGuess('Eis', { q: 'Uhr', alt: [] })).toBe('falsch');
+	});
+
+	it('Tipps verraten nach und nach Buchstaben, nie alle', () => {
+		expect(wordHint('Haus', 0)).toBe('_ _ _ _');
+		expect(wordHint('Haus', 1).replace(/[ _]/g, '')).toHaveLength(1);
+		expect(wordHint('Haus', 2).replace(/[ _]/g, '')).toHaveLength(2);
+		expect(wordHint('Uhr', 5).replace(/[ _]/g, '')).toHaveLength(1);
+	});
+
+	it('Punkte und Begriffe', () => {
+		expect(guessPoints(75_000, 75_000)).toBe(1000);
+		expect(guessPoints(0, 75_000)).toBe(300);
+		expect(guessPoints(1, 0)).toBe(0);
+		expect(drawerPoints(0)).toBe(0);
+		expect(drawerPoints(2)).toBe(500);
+		expect(drawerPoints(9)).toBe(1000);
+		expect(streakBonus(1)).toBe(0);
+		expect(streakBonus(2)).toBe(100);
+		expect(streakBonus(9)).toBe(300);
+		expect(new Set(WORDS.map((w) => w.q)).size).toBe(WORDS.length);
+		expect(WORDS.filter((w) => w.kids).length).toBeGreaterThan(50);
+	});
+});
+
+describe('Moderator', () => {
+	const r = () => 0;
+	it('kündigt an und kommentiert', () => {
+		expect(introLine('quiz', 1, 5, 'Frage?', r)).toBe('Los geht es mit der ersten Frage. Frage?');
+		expect(introLine('quiz', 5, 5, 'F?', r)).toMatch(/^Letzte Frage/);
+		expect(introLine('quiz', 3, 5, 'F?', r)).toBe('Frage 3! F?');
+		expect(introLine('kritzeln', 1, 3, 'Haus', r, 'Ben')).toContain('Ben');
+		expect(introLine('kritzeln', 3, 3, 'Haus', r, 'Ben')).toMatch(/^Letzte Runde/);
+		const base = { players: 3, answered: 3, correct: [] as string[] };
+		expect(revealLine({ ...base, kind: 'quiz', answered: 0 }, r)).toMatch(/Hallo/);
+		expect(revealLine({ ...base, kind: 'quiz' }, r)).toMatch(/niemand/);
+		expect(revealLine({ ...base, kind: 'quiz', correct: ['A', 'B', 'C'] }, r)).toMatch(/Alle/);
+		expect(
+			revealLine(
+				{
+					...base,
+					kind: 'quiz',
+					correct: ['A', 'B'],
+					fastest: 'A',
+					streak: { name: 'A', count: 3 }
+				},
+				r
+			)
+		).toBe('Richtig! Am schnellsten war A. A ist on fire!');
+		expect(revealLine({ ...base, kind: 'quiz', correct: ['A'] }, r)).toBe('Richtig lag A.');
+		expect(revealLine({ ...base, kind: 'quiz', correct: ['A', 'B'] }, r)).toBe(
+			'Richtig lagen A und B.'
+		);
+		expect(revealLine({ ...base, kind: 'schaetzen', exact: ['B'] }, r)).toMatch(/ganz genau/);
+		expect(revealLine({ ...base, kind: 'schaetzen', closest: ['A', 'B'] }, r)).toBe(
+			'Am nächsten dran: A und B.'
+		);
+		expect(revealLine({ ...base, kind: 'schaetzen' }, r)).toMatch(/Niemand/);
+		expect(revealLine({ ...base, kind: 'wer', top: ['C'] }, r)).toContain('C');
+		expect(revealLine({ ...base, kind: 'wer' }, r)).toMatch(/Keine Mehrheit/);
+		const k = { ...base, kind: 'kritzeln' as const, word: 'Haus', drawer: 'Ben' };
+		expect(revealLine(k, r)).toMatch(/Fotos/);
+		expect(revealLine({ ...k, correct: ['A', 'C'] }, r)).toMatch(/Maltalent/);
+		expect(revealLine({ ...k, correct: ['A'] }, r)).toBe('Haus! Als Erstes erkannt hat es A.');
+		expect(podiumLine(['Lina'])).toMatch(/Lina/);
+		expect(podiumLine(['A', 'B'])).toMatch(/Unentschieden/);
+		expect(podiumLine([])).toMatch(/Spieleabend/);
+	});
+
+	it('vergibt Ehrenpreise nur, wenn sie verdient sind', () => {
+		const s = (over: Partial<ReturnType<typeof emptyStats>>) => ({ ...emptyStats(), ...over });
+		expect(awards([{ name: 'A', stats: emptyStats() }])).toEqual([]);
+		const list = awards([
+			{ name: 'A', stats: s({ fastestMs: 1234, bestStreak: 3, answers: 2, answerMs: 2000 }) },
+			{ name: 'B', stats: s({ fastestMs: 5000, exact: 1, drawn: 2, answers: 2, answerMs: 20000 }) },
+			{ name: 'C', stats: s({ guessed: 3, votes: 4, reactions: 9, closest: 3 }) }
+		]);
+		expect(list.map((a) => `${a.icon} ${a.name}`)).toEqual([
+			'🚀 A',
+			'🔥 A',
+			'🎯 B',
+			'🎨 B',
+			'🕵️ C',
+			'👑 C'
+		]);
+		expect(list[0].detail).toBe('richtig nach 1,2 s');
+		const calm = awards([
+			{ name: 'A', stats: s({ answers: 2, answerMs: 2000 }) },
+			{ name: 'B', stats: s({ answers: 2, answerMs: 9000, closest: 2 }) }
+		]);
+		expect(calm.map((a) => a.title)).toEqual(['Bauchgefühl', 'Die Ruhe selbst']);
 	});
 });

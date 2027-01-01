@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { onShutdown } from '#lib/server/events.js';
 import { roomByCode, roomView, subscribeRoom } from '#lib/server/spieleabend.js';
 import { viewerOf } from '#lib/server/spieleabend-http.js';
+import { rememberSpoken } from '#lib/server/voice/speech.js';
 
 const KEEPALIVE_MS = 25_000;
 
@@ -21,7 +22,10 @@ export const GET: RequestHandler = (event) => {
 		if (!r) return null;
 		const player = playerId ? (r.players.find((p) => p.id === playerId) ?? null) : null;
 		if (playerId && !player) return null;
-		return roomView(r, { host: viewer.host, player });
+		const view = roomView(r, { host: viewer.host, player });
+		// Der Moderator spricht mit der Stimme des Tablets – dafür muss der Server den Satz kennen
+		if (view.say && event.locals.device) rememberSpoken(event.locals.device.id, view.say.text);
+		return view;
 	};
 	if (event.url.searchParams.has('once')) {
 		const view = current();

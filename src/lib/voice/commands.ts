@@ -263,6 +263,44 @@ export const COMMANDS = [
 		strong: true
 	},
 	{
+		id: 'party.play.quiz',
+		area: 'Spieleabend',
+		label: 'Blitz-Quiz beim Spieleabend starten',
+		example: 'Blitz-Quiz spielen',
+		phrases: ['blitz quiz', 'blitzquiz', 'blitz quiz spielen', 'blitzquiz starten'],
+		strong: true
+	},
+	{
+		id: 'party.play.schaetzen',
+		area: 'Spieleabend',
+		label: 'Schätzmeister beim Spieleabend starten',
+		example: 'Schätzmeister spielen',
+		phrases: ['schaetzmeister', 'schaetzmeister spielen', 'schaetzspiel', 'schaetzen spielen'],
+		strong: true
+	},
+	{
+		id: 'party.play.wer',
+		area: 'Spieleabend',
+		label: '„Wer von uns?“ beim Spieleabend starten',
+		example: 'Wer von uns spielen',
+		phrases: ['wer von uns', 'wer von uns spielen', 'wer von uns starten'],
+		strong: true
+	},
+	{
+		id: 'party.play.kritzeln',
+		area: 'Spieleabend',
+		label: 'Kritzel-Duell beim Spieleabend starten',
+		example: 'Kritzel-Duell spielen',
+		phrases: [
+			'kritzel duell',
+			'kritzelduell',
+			'kritzel duell spielen',
+			'malen und raten',
+			'montagsmaler spielen'
+		],
+		strong: true
+	},
+	{
 		id: 'party.next',
 		area: 'Spieleabend',
 		label: 'Beim Spieleabend auflösen bzw. zur nächsten Frage',

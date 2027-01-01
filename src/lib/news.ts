@@ -14,6 +14,11 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-01',
+		title: 'Spieleabend wird zur Show',
+		text: 'Mit Musik, Moderator, Konfetti und Siegerehrung samt Ehrenpreisen. Neu ist das Kritzel-Duell: Eine Person malt am Handy, alle anderen raten, und der Fernseher zeigt jeden Strich. Vom Handy fliegen Emoji-Reaktionen über den Bildschirm. Musik und Moderator lassen sich oben am Tablet abschalten.'
+	},
+	{
+		date: '2027-01-01',
 		title: 'Spieleabend: Partyspiele mit dem Handy',
 		text: 'Tablet oder Fernseher wird zur Spielshow: Auf der Familienseite „Spieleabend“ antippen oder sagen „Spieleabend starten“. Alle scannen den QR-Code mit dem Handy – ganz ohne Konto – und spielen Blitz-Quiz, Schätzmeister oder „Wer von uns?“. Das Handy ist der Controller, der Fernseher zeigt Fragen, Auflösung und Siegerehrung.'
 	},

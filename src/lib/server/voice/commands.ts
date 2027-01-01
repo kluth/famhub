@@ -78,8 +78,13 @@ import { upcomingStops } from '../maps.js';
 import { distanceSpoken } from '#lib/maps.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 import { startMorning, stopMorning } from '../morning.js';
-import { advance as advancePartyRoom, closeRoom, roomOfDevice } from '../spieleabend.js';
-import { partyStandings } from '#lib/spieleabend.js';
+import {
+	advance as advancePartyRoom,
+	closeRoom,
+	roomOfDevice,
+	startGame as startPartyGame
+} from '../spieleabend.js';
+import { GAMES, isGameKind, partyStandings } from '#lib/spieleabend.js';
 
 /* ---------- Einstellungen der Familie ---------- */
 
@@ -302,6 +307,21 @@ async function execute(
 	const member = memberId ? (ctx.members.find((m) => m.id === memberId) ?? null) : null;
 	const actor = parent ?? speaker;
 
+	if (def.id.startsWith('party.play.')) {
+		const kind = def.id.slice('party.play.'.length);
+		const room = ctx.deviceId ? roomOfDevice(ctx.deviceId) : null;
+		if (!isGameKind(kind)) return reply('Das Spiel kenne ich nicht.');
+		if (!room) {
+			return reply('Erst den Spieleabend öffnen – sag „Spieleabend starten“.', {
+				navigate: '/kiosk/spiele'
+			});
+		}
+		if (room.phase !== 'lobby') {
+			return reply('Es läuft schon ein Spiel. Sag „Spieleabend beenden“ oder spielt erst fertig.');
+		}
+		const problem = startPartyGame(room, kind, 5, 'alle');
+		return reply(problem ?? `${GAMES[kind].title} – los geht’s!`, { navigate: '/kiosk/spiele' });
+	}
 	switch (def.id) {
 		case 'shopping.check':
 		case 'shopping.remove': {

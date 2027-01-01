@@ -3,21 +3,26 @@ import type { RequestHandler } from './$types';
 import {
 	advance,
 	closeRoom,
+	draw,
 	kickPlayer,
 	leaderOf,
 	leaveRoom,
+	react,
 	roomByCode,
 	startGame,
-	submitAnswer
+	submitAnswer,
+	submitGuess
 } from '#lib/server/spieleabend.js';
 import { clearPlayerCookie, viewerOf } from '#lib/server/spieleabend-http.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
-import { GAME_KINDS, type GameKind, type Level } from '#lib/spieleabend.js';
+import { isGameKind, type Level } from '#lib/spieleabend.js';
 
 const limiter = new RateLimiter(240, 60_000);
+/** Malen schickt laufend kleine Stücke */
+const inkLimiter = new RateLimiter(1500, 60_000);
 
 /**
- * Spielzüge: `answer` (Mitspieler), `start` / `next` (Tablet oder Spielleitung am Handy),
+ * Spielzüge: `answer`, `guess`, `draw`, `react` (Mitspieler), `start` / `next` (Tablet oder Spielleitung am Handy),
  * `end` und `kick` (nur das Tablet bzw. die Spielleitung), `leave` (man selbst).
  */
 export const POST: RequestHandler = async (event) => {
@@ -25,9 +30,10 @@ export const POST: RequestHandler = async (event) => {
 	if (!room) error(404, 'Diesen Spieleabend gibt es nicht (mehr).');
 	const { host, player } = viewerOf(event, room);
 	if (!host && !player) error(403, 'Bitte zuerst beitreten.');
-	if (!limiter.consume(player?.id ?? `host:${room.code}`)) error(429, 'Nicht so schnell!');
 	const body = (await event.request.json().catch(() => null)) as Record<string, unknown> | null;
 	if (!body || typeof body.type !== 'string') error(400, 'Ungültige Anfrage.');
+	const bucket = body.type === 'draw' ? inkLimiter : limiter;
+	if (!bucket.consume(player?.id ?? `host:${room.code}`)) error(429, 'Nicht so schnell!');
 	const leads = host || (!!player && leaderOf(room)?.id === player.id);
 
 	switch (body.type) {
@@ -37,12 +43,30 @@ export const POST: RequestHandler = async (event) => {
 			if (problem) return json({ ok: false, error: problem }, { status: 409 });
 			return json({ ok: true });
 		}
+		case 'guess': {
+			if (!player) error(403, 'Raten können nur Mitspieler.');
+			const out = submitGuess(room, player, body.text);
+			if ('error' in out) return json({ ok: false, error: out.error }, { status: 409 });
+			return json({ ok: true, result: out.result });
+		}
+		case 'draw': {
+			if (!player) error(403, 'Malen können nur Mitspieler.');
+			const problem = draw(room, player, body);
+			if (problem) return json({ ok: false, error: problem }, { status: 409 });
+			return json({ ok: true });
+		}
+		case 'react': {
+			if (!player) error(403, 'Reagieren können nur Mitspieler.');
+			const problem = react(room, player, body.emoji);
+			if (problem) return json({ ok: false, error: problem }, { status: 429 });
+			return json({ ok: true });
+		}
 		case 'start': {
 			if (!leads) error(403, 'Das Spiel startet die Spielleitung.');
 			if (room.phase !== 'lobby' && room.phase !== 'podium') {
 				return json({ ok: false, error: 'Es läuft schon ein Spiel.' }, { status: 409 });
 			}
-			const kind = GAME_KINDS.includes(body.game as GameKind) ? (body.game as GameKind) : null;
+			const kind = isGameKind(body.game) ? body.game : null;
 			if (!kind) error(400, 'Unbekanntes Spiel.');
 			const level: Level = body.level === 'kinder' ? 'kinder' : 'alle';
 			const problem = startGame(room, kind, Number(body.rounds), level);

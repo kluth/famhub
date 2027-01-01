@@ -211,6 +211,10 @@ describe('KI-Alternativwörter', () => {
 		const id = (t: string) => matchCommand(tokenize(t), opts)?.id;
 		expect(id('Spieleabend starten')).toBe('party.start');
 		expect(id('Lass uns spielen')).toBe('party.start');
+		expect(id('Kritzel-Duell spielen')).toBe('party.play.kritzeln');
+		expect(id('Blitz-Quiz starten')).toBe('party.play.quiz');
+		expect(id('Wer von uns spielen')).toBe('party.play.wer');
+		expect(id('Schätzmeister')).toBe('party.play.schaetzen');
 		expect(id('Nächste Frage')).toBe('party.next');
 		expect(id('Wer führt?')).toBe('party.score');
 		expect(id('Spieleabend beenden')).toBe('party.end');

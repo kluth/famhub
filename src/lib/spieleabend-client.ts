@@ -49,15 +49,19 @@ export function connectRoom(
 export async function sendMove(
 	code: string,
 	body: Record<string, unknown>
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; error?: string; result?: string }> {
 	try {
 		const res = await fetch(`/spiel/${code}/aktion`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json', accept: 'application/json' },
 			body: JSON.stringify(body)
 		});
-		const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
-		if (res.ok) return { ok: true };
+		const data = (await res.json().catch(() => ({}))) as {
+			error?: string;
+			message?: string;
+			result?: string;
+		};
+		if (res.ok) return { ok: true, result: data.result };
 		return { ok: false, error: data.error ?? data.message ?? 'Das hat nicht geklappt.' };
 	} catch {
 		return { ok: false, error: 'Keine Verbindung – nochmal versuchen.' };
@@ -68,4 +72,15 @@ export async function sendMove(
 export function secondsLeft(deadline: number | null, offsetMs: number, now: number): number {
 	if (deadline === null) return 0;
 	return Math.max(0, Math.ceil((deadline - (now + offsetMs)) / 1000));
+}
+
+/** Anteil der verbleibenden Zeit (1 = gerade angefangen, 0 = abgelaufen) */
+export function timeLeftShare(
+	deadline: number | null,
+	durationMs: number,
+	offsetMs: number,
+	now: number
+): number {
+	if (deadline === null || durationMs <= 0) return 0;
+	return Math.max(0, Math.min(1, (deadline - (now + offsetMs)) / durationMs));
 }
