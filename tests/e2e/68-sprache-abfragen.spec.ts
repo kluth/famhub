@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, newPage, pairTablet, setOwnPin } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	setOwnPin,
+	isNationalHoliday
+} from './helpers';
 
 /**
  * Abfragen per Sprache (P2): Wer holt ab, „Ich kann nicht abholen“, Fristen, Medizin zuletzt,
@@ -61,6 +69,10 @@ test.afterAll(async () => {
 });
 
 test('Wer holt ab, Fristen, Medizin, Stundenplan', async () => {
+	test.skip(
+		isNationalHoliday(),
+		'heute ist bundesweit Feiertag – kein Bringen, Abholen oder Schule'
+	);
 	expect(await say('Wer holt Lina heute ab?')).toBe('Heute holt Mama Frage Lina um 15 Uhr ab.');
 	expect(await say('Welche Fristen sind offen?')).toContain('Anmeldung Schwimmkurs bis morgen');
 	expect(await say('Wann hatte Lina zuletzt Ibuprofen?')).toMatch(
@@ -72,6 +84,10 @@ test('Wer holt ab, Fristen, Medizin, Stundenplan', async () => {
 });
 
 test('„Ich kann heute nicht abholen“ macht den Dienst offen', async () => {
+	test.skip(
+		isNationalHoliday(),
+		'heute ist bundesweit Feiertag – kein Bringen, Abholen oder Schule'
+	);
 	const res = await tablet.request.post('/kiosk/session', {
 		data: { memberId: ids['Mama Frage'], pin: '4711' }
 	});

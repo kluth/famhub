@@ -191,3 +191,24 @@ export async function openArea(tablet: Page, name: RegExp) {
 	const tile = tablet.getByTestId('tiles').getByRole('link', { name }).first();
 	await (await showTile(tablet, tile)).click();
 }
+
+/** Heute in Berlin (JJJJ-MM-TT) */
+export function berlinToday(): string {
+	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+}
+
+/** Bundesweiter Feiertag (Neujahr, Ostern …)? Dann gibt es kein Bringen, Abholen oder Schule */
+export function isNationalHoliday(day = berlinToday()): boolean {
+	const year = Number(day.slice(0, 4));
+	const a = year % 19;
+	const b = Math.floor(year / 100);
+	const c = year % 100;
+	const h = (19 * a + b - Math.floor(b / 4) - Math.floor((8 * b + 13) / 25) + 15) % 30;
+	const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+	const m = Math.floor((a + 11 * h + 22 * l) / 451);
+	const month = Math.floor((h + l - 7 * m + 114) / 31);
+	const easter = Date.UTC(year, month - 1, ((h + l - 7 * m + 114) % 31) + 1);
+	const shift = (days: number) => new Date(easter + days * 86_400_000).toISOString().slice(0, 10);
+	const fixed = ['01-01', '05-01', '10-03', '12-25', '12-26'].map((d) => `${year}-${d}`);
+	return [...fixed, ...[-2, 1, 39, 50].map(shift)].includes(day);
+}

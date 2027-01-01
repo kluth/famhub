@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, gotoReady, newPage, pairTablet, TABLET } from './helpers';
+import {
+	addChild,
+	createFamily,
+	gotoReady,
+	isNationalHoliday,
+	newPage,
+	pairTablet,
+	TABLET
+} from './helpers';
 
 /**
  * P21c (Teil 2): Verkehrsmittel je Tag (Helm auf der Liste), Kurse mit Block-Ende,
@@ -95,8 +103,11 @@ test('Mit dem Rad: Helm auf der Liste, Kurs bringt Badesachen mit', async () => 
 	await ben.getByLabel(`${todayName} unterwegs mit`).selectOption('bike');
 	await ben.getByRole('button', { name: 'Speichern' }).click();
 	await expect(mama.getByText('Morgen gespeichert.')).toBeVisible();
-	await expect(ben.getByTestId('plan-today')).toContainText('Helm');
-	await expect(ben.getByTestId('plan-today')).toContainText('Badesachen, Handtuch');
+	// An Feiertagen ist heute frei – dann gibt es keine Mitbringliste
+	if (!isNationalHoliday()) {
+		await expect(ben.getByTestId('plan-today')).toContainText('Helm');
+		await expect(ben.getByTestId('plan-today')).toContainText('Badesachen, Handtuch');
+	}
 	await expect(ben.getByLabel(`${todayName} unterwegs mit`)).toHaveValue('bike');
 
 	// Am Tablet
@@ -132,8 +143,11 @@ test('Mensa: Tage, Guthaben, Hinweis im Essensplan', async () => {
 	await expect(mensa.getByTestId('mensa-balance')).toHaveClass(/alert-warn/);
 	await axe(mama);
 
-	// Im Essensplan steht an einem Werktag der Mensa-Hinweis
-	await gotoReady(mama, '/app/meals');
+	// Im Essensplan steht an einem Werktag der Mensa-Hinweis – vergangene Tage sind zugeklappt,
+	// also ohne Werktag im Rest der Woche (Freitag als Feiertag, Wochenende) die nächste Woche
+	const rest = Array.from({ length: 8 - weekdayOf(today) }, (_, i) => berlinDay(i));
+	const workday = rest.some((d) => weekdayOf(d) <= 5 && !isNationalHoliday(d));
+	await gotoReady(mama, workday ? '/app/meals' : `/app/meals/${berlinDay(8 - weekdayOf(today))}`);
 	await expect(mama.getByTestId('meal-mensa').first()).toContainText(
 		'Ben isst mittags in der Mensa'
 	);

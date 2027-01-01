@@ -8,7 +8,8 @@ import {
 	focusItem,
 	gotoReady,
 	newPage,
-	pairTablet
+	pairTablet,
+	isNationalHoliday
 } from './helpers';
 
 /**
@@ -131,6 +132,10 @@ test('„Wo ist Mama?“ kindgerecht', async () => {
 });
 
 test('Löschen nimmt die Lücken zurück; mit Vertretung übernimmt Papa', async () => {
+	test.skip(
+		isNationalHoliday(),
+		'heute ist bundesweit Feiertag – kein Bringen, Abholen oder Schule'
+	);
 	await gotoReady(mama, '/app/escort');
 	const box = mama.getByTestId('escort-absences');
 	await box.getByRole('button', { name: `${MAMA.name}: Ausfall löschen` }).click();
