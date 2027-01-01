@@ -147,6 +147,8 @@ export type FocusInput = {
 	quiet?: { name: string | null; until: string } | null;
 	/** P13: Zettel zum Unterschreiben, fällig heute oder morgen (aus dem Fristenwächter) */
 	signatures?: { id: string; title: string; memberId: string | null; due: string }[];
+	/** Offene Morgen-Erinnerungen von heute („Nicht vergessen“) */
+	notes?: { id: string; memberId: string | null; text: string; icon: string }[];
 	/** Heute vor einem Jahr: Termin und/oder Fotos von damals */
 	memory?: { years: number; title: string | null; photoId: string | null; photos: number } | null;
 };
@@ -510,7 +512,8 @@ export function focusItems(input: FocusInput): FocusItem[] {
 		...selfcareItems(input, nowMin),
 		...sleepItems(input),
 		...quietItems(input),
-		...signatureItems(input, nowMin)
+		...signatureItems(input, nowMin),
+		...noteItems(input, nowMin, name)
 	);
 
 	return items
@@ -933,6 +936,30 @@ function signatureItems(input: FocusInput, nowMin: number): FocusItem[] {
 		}
 		return [];
 	});
+}
+
+/**
+ * Morgen-Erinnerungen: bis 12 Uhr weit vorn (auch für alle ohne Morgen-Fahrplan),
+ * danach ruhig bis zum Abend – abgehakte erscheinen nicht.
+ */
+function noteItems(
+	input: FocusInput,
+	nowMin: number,
+	name: (id: string | null) => string
+): FocusItem[] {
+	if (nowMin >= 20 * 60) return [];
+	const morning = nowMin < 12 * 60;
+	return (input.notes ?? []).map((n, i) => ({
+		key: `note:${n.id}`,
+		score: (morning ? 89 : 32) - i,
+		tone: morning ? 'warn' : 'info',
+		icon: n.icon,
+		eyebrow: 'Nicht vergessen',
+		title: n.text,
+		detail: n.memberId ? name(n.memberId) : 'Für alle',
+		memberIds: n.memberId ? [n.memberId] : [],
+		href: null
+	}));
 }
 
 /** Wer ist unterwegs und wann wieder da? Kinder zählen die Nächte. */

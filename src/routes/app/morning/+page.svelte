@@ -10,7 +10,7 @@
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import { enhanced } from '#lib/forms.js';
-	import { WEEKDAYS } from '#lib/chores/schedule.js';
+	import { addDays, WEEKDAYS } from '#lib/chores/schedule.js';
 	import {
 		DEFAULT_STEPS,
 		KEYWORD_MAX,
@@ -21,6 +21,7 @@
 		newStepId,
 		type MorningStep
 	} from '#lib/morning.js';
+	import { NOTE_ICONS, NOTE_TEXT_MAX } from '#lib/morning-notes.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -41,6 +42,20 @@
 	});
 
 	let ruleMode = $state<'weekday' | 'keyword' | 'day'>('weekday');
+	let noteMode = $state<'once' | 'weekly'>('once');
+	const canNote = $derived(data.member?.role === 'parent' || data.member?.role === 'child');
+
+	function noteWhen(note: (typeof data.notes)[number]) {
+		if (note.day) return note.day === data.today ? 'Heute' : dateLabel(note.day);
+		return note.weekdays.map((d) => WEEKDAYS[d - 1].short).join(', ');
+	}
+
+	function mayRemove(note: (typeof data.notes)[number]) {
+		return (
+			isParent ||
+			(!!data.member && (note.createdBy === data.member.id || note.memberId === data.member.id))
+		);
+	}
 
 	/** Rückmeldung erscheint am Formular, das abgeschickt wurde (lange Seite) */
 	let at = $state<string | null>(null);
@@ -180,6 +195,132 @@
 		{#if at === 'start' || at === 'stop'}{@render feedback()}{/if}
 	</section>
 {/if}
+
+<section class="card" aria-labelledby="notes-heading" data-testid="morning-notes-card">
+	<h2 id="notes-heading" class="text-lg font-bold">Erinnerungen am Morgen</h2>
+	<p class="mb-3 text-sm text-muted">
+		Erscheinen morgens groß am Tablet unter „Nicht vergessen“ und in der Morgen-Ansage – für eine
+		Person oder alle, auch ohne eigenen Fahrplan. Am Tablet antippen hakt sie für heute ab.
+	</p>
+	{#if data.notes.length}
+		<ul class="mb-4 divide-y divide-line">
+			{#each data.notes as note (note.id)}
+				<li class="flex items-center gap-3 py-2" data-testid="morning-note-row">
+					<span class="text-2xl" aria-hidden="true">{note.icon}</span>
+					<span class="min-w-0 grow">
+						<span class="block font-semibold break-words">{note.text}</span>
+						<span class="block text-sm text-muted">
+							{nameOf(note.memberId)} · {noteWhen(note)}{note.doneDay === data.today
+								? ' · heute erledigt ✓'
+								: ''}
+						</span>
+					</span>
+					{#if mayRemove(note)}
+						<form method="POST" action="?/removeNote" {@attach enhanced(from('note'))}>
+							<input type="hidden" name="id" value={note.id} />
+							<button class="btn-secondary" aria-label="{note.text} löschen">
+								<X class="size-4" aria-hidden="true" />
+							</button>
+						</form>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="mb-3 text-sm text-muted" data-testid="notes-empty">
+			Noch keine. Zum Beispiel: „Arzt anrufen“ für Mama morgen, „Bio-Tonne raus“ jeden Dienstag.
+			Oder am Tablet sagen: „Erinnere mich morgen früh an den Zahnarzttermin“.
+		</p>
+	{/if}
+
+	{#if canNote}
+		<form
+			method="POST"
+			action="?/addNote"
+			class="space-y-3 border-t border-line pt-3"
+			{@attach enhanced(from('note'))}
+		>
+			<div class="grid grid-cols-[auto_1fr] gap-2">
+				<div>
+					<label class="label" for="note-icon">Bild</label>
+					<select class="input text-xl" id="note-icon" name="icon">
+						{#each NOTE_ICONS as icon (icon)}<option value={icon}>{icon}</option>{/each}
+					</select>
+				</div>
+				<div>
+					<label class="label" for="note-text">Woran erinnern?</label>
+					<input
+						class="input"
+						id="note-text"
+						name="text"
+						maxlength={NOTE_TEXT_MAX}
+						placeholder="Arzt anrufen"
+						enterkeyhint="done"
+						required
+					/>
+				</div>
+			</div>
+			{#if isParent}
+				<div>
+					<label class="label" for="note-member">Erinnerung für</label>
+					<select class="input" id="note-member" name="memberId">
+						<option value="">Alle</option>
+						{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+					</select>
+				</div>
+			{/if}
+			<div>
+				<p class="label" id="note-when">Wann?</p>
+				<div class="flex flex-wrap gap-2" role="group" aria-labelledby="note-when">
+					<button
+						type="button"
+						class="chip px-3"
+						aria-pressed={noteMode === 'once'}
+						onclick={() => (noteMode = 'once')}
+					>
+						An einem Tag
+					</button>
+					<button
+						type="button"
+						class="chip px-3"
+						aria-pressed={noteMode === 'weekly'}
+						onclick={() => (noteMode = 'weekly')}
+					>
+						Jede Woche
+					</button>
+				</div>
+			</div>
+			<input type="hidden" name="mode" value={noteMode} />
+			{#if noteMode === 'once'}
+				<div>
+					<label class="label" for="note-day">Am Morgen vom</label>
+					<input
+						class="input w-48"
+						id="note-day"
+						name="day"
+						type="date"
+						min={data.today}
+						value={addDays(data.today, 1)}
+						required
+					/>
+				</div>
+			{:else}
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage der Erinnerung">
+					{#each WEEKDAYS as d (d.value)}
+						<label class="chip px-3" title={d.long}>
+							<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
+							{d.short}
+						</label>
+					{/each}
+				</div>
+			{/if}
+			{#if at === 'note'}{@render feedback()}{/if}
+			<button class="btn-primary">
+				<Plus class="size-4" aria-hidden="true" />Erinnerung speichern
+			</button>
+		</form>
+	{/if}
+</section>
 
 {#if !children.length}
 	<div class="space-y-3 card">

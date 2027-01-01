@@ -14,7 +14,7 @@ import type { ChangeUndo } from '#lib/changes.js';
 import type { Viewer } from '#lib/calendar/filters.js';
 import { DEADLINE_ICONS } from '#lib/deadlines.js';
 import { COUNTDOWN_ICONS } from '#lib/special-days.js';
-import { localTime, startOfLocalDay, zonedToUtc } from '#lib/time.js';
+import { hourIn, localTime, startOfLocalDay, zonedToUtc } from '#lib/time.js';
 import {
 	ALT_SCHEMA,
 	ALT_SYSTEM,
@@ -78,6 +78,8 @@ import { upcomingStops } from '../maps.js';
 import { distanceSpoken } from '#lib/maps.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 import { startMorning, stopMorning } from '../morning.js';
+import { addNote, notesOfDay, setNoteDone } from '../morning-notes.js';
+import { cleanNoteText, notesSpoken } from '#lib/morning-notes.js';
 import {
 	advance as advancePartyRoom,
 	closeRoom,
@@ -453,6 +455,47 @@ async function execute(
 			return reply(`Okay, Morgenroutine für ${who}: los um ${leaveAt}. 🎒`, {
 				navigate: '/kiosk?show=morning'
 			});
+		}
+		case 'morning.note.add': {
+			const note = cleanNoteText(text ?? '');
+			if (!note || /^(mich|uns|alle)$/i.test(note)) return reply('Woran soll ich erinnern?');
+			// „mich“: wer gerade spricht; „uns“/„alle“ oder niemand erkannt: für alle
+			const self = /\bmich\b/i.test(text ?? '') ? (speaker?.id ?? null) : null;
+			const who = member?.id ?? self;
+			const morning = day ?? (hourIn(new Date(), family.timezone) < 10 ? today : addDays(today, 1));
+			await addNote(
+				family.id,
+				{ memberId: who, text: note, icon: '📌', day: morning, weekdays: [] },
+				actor?.id ?? null
+			);
+			const name = who ? (ctx.members.find((m) => m.id === who)?.displayName ?? '') : '';
+			await record(actor, 'morning.note', `Morgen-Erinnerung: ${note}`, null);
+			const when = morning === today ? 'heute' : `${dayLabel(morning, today)} früh`;
+			return reply(`Okay – ${when} steht am Tablet groß: „${note}“${name ? ` für ${name}` : ''}.`);
+		}
+		case 'morning.note.list': {
+			const notes = await notesOfDay(family.id, today);
+			const names = new Map(ctx.members.map((m) => [m.id, m.displayName]));
+			return reply(notesSpoken(notes, names) ?? 'Für heute ist keine Erinnerung offen.');
+		}
+		case 'morning.note.done': {
+			const open = (await notesOfDay(family.id, today)).filter((n) => !n.done);
+			if (!open.length) return reply('Für heute ist keine Erinnerung offen.');
+			const spoken = tokenize(text ?? '');
+			const hit = text
+				? open
+						.map((n) => ({ n, score: titleScore(n.text, spoken) }))
+						.filter((x) => x.score > 0)
+						.sort((a, b) => b.score - a.score)[0]?.n
+				: open.length === 1
+					? open[0]
+					: null;
+			if (!hit) {
+				return reply(`Welche? Offen sind: ${open.map((n) => n.text).join(', ')}.`);
+			}
+			await setNoteDone(family.id, hit.id, today, true);
+			await record(actor, 'morning.note.done', `Erinnerung erledigt: ${hit.text}`, null);
+			return reply(`Abgehakt: ${hit.text}.`);
 		}
 		case 'party.start': {
 			const room = ctx.deviceId ? roomOfDevice(ctx.deviceId) : null;

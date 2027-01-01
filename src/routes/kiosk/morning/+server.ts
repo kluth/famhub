@@ -15,6 +15,7 @@ import {
 	stopMorning,
 	toggleProgress
 } from '#lib/server/morning.js';
+import { setNoteDone } from '#lib/server/morning-notes.js';
 import { RateLimiter } from '#lib/server/rate-limit.js';
 import { quietState } from '#lib/server/quiet.js';
 import { todayFor } from '#lib/server/today.js';
@@ -28,6 +29,7 @@ const limiter = new RateLimiter(120, 5 * 60 * 1000);
 /**
  * Morgen am Tablet.
  * - `{ toggle: 'steps' | 'packed', memberId, key }`: Schritt oder Sache abhaken
+ * - `{ note: id, done }`: Morgen-Erinnerung für heute abhaken oder wieder öffnen
  * - `{ announce: true }`: Ansage bei der ersten Bewegung (einmal am Tag je Tablet)
  * - `{ start: ids | null, minutes? }`: Morgenroutine jetzt starten (auch Wochenende, nachmittags),
  *   los in `minutes` Minuten (sonst Vorlauf aus den Einstellungen); `{ stop: true }` beendet sie.
@@ -59,6 +61,11 @@ export const POST: RequestHandler = async (event) => {
 		const leaveAt =
 			minutes === null ? null : timeOf(minutesOf(localTime(new Date(), family.timezone)) + minutes);
 		return json({ ok: true, ...(await startMorning(family, ids, leaveAt)) });
+	}
+
+	if (typeof body.note === 'string') {
+		const ok = await setNoteDone(family.id, body.note, day, body.done === true);
+		return json({ ok });
 	}
 
 	if (body.toggle === 'steps' || body.toggle === 'packed') {

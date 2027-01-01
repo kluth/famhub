@@ -248,6 +248,47 @@ export const COMMANDS = [
 		parentOnly: true
 	},
 	{
+		id: 'morning.note.add',
+		area: 'Morgenroutine',
+		label: 'Morgen-Erinnerung anlegen („Nicht vergessen“ groß am Tablet)',
+		example: 'Erinnere mich morgen früh an den Zahnarzttermin',
+		phrases: [
+			'erinnere frueh',
+			'erinner frueh',
+			'erinnere morgens',
+			'erinnerung frueh',
+			'morgenerinnerung',
+			'morgen erinnerung',
+			'erinnerung morgenroutine',
+			'nicht vergessen morgens'
+		],
+		params: [TEXT('Woran soll ich erinnern?'), DAY('Für welchen Morgen?', true), WHO()],
+		strong: true
+	},
+	{
+		id: 'morning.note.list',
+		area: 'Morgenroutine',
+		label: 'Morgen-Erinnerungen von heute vorlesen',
+		example: 'Was soll ich heute nicht vergessen?',
+		phrases: [
+			'was nicht vergessen',
+			'woran denken heute',
+			'erinnerungen +heute',
+			'welche erinnerungen',
+			'morgen erinnerungen vorlesen'
+		],
+		strong: true
+	},
+	{
+		id: 'morning.note.done',
+		area: 'Morgenroutine',
+		label: 'Morgen-Erinnerung für heute abhaken',
+		example: 'Erinnerung Arzt anrufen erledigt',
+		phrases: ['erinnerung +erledigt', 'erinnerung abhaken', 'erinnerung +fertig', 'dran gedacht'],
+		params: [TEXT('Welche Erinnerung?', true)],
+		strong: true
+	},
+	{
 		id: 'party.start',
 		area: 'Spieleabend',
 		label: 'Spieleabend öffnen – Handys treten per QR-Code bei',

@@ -419,6 +419,7 @@
 			label: data.waste.pickups.map(pickupLabel).join(', ')
 		},
 		pickups: data.pickupsToday,
+		notes: (data.morning.notes ?? []).filter((n) => !n.done),
 		meal: data.meal,
 		special: data.special.map((d) => ({
 			key: d.key,
@@ -476,6 +477,18 @@
 		}
 	}
 
+	async function toggleNote(id: string, done: boolean) {
+		try {
+			await fetch('/kiosk/morning', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ note: id, done })
+			});
+		} finally {
+			await invalidate(liveKey('morning'));
+		}
+	}
+
 	// Bei automatischer Abmeldung offene Dialoge schließen
 	$effect(() => {
 		if (!activeMember) composing = false;
@@ -526,6 +539,7 @@
 		{now}
 		only={onlyChild}
 		ontoggle={toggleMorning}
+		ontogglenote={toggleNote}
 		onclose={() => closeBoard('morning')}
 	/>
 {:else if board === 'morningStart'}

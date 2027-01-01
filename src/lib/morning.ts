@@ -5,6 +5,7 @@
 import { isoWeekday } from '#lib/chores/schedule.js';
 import { holidayName, schoolHolidayOn, type SchoolHoliday } from '#lib/holidays.js';
 import { fold, tokenize } from '#lib/voice/text.js';
+import type { MorningNoteView } from './morning-notes.js';
 
 export type MorningStep = { id: string; icon: string; label: string };
 
@@ -507,6 +508,8 @@ export type MorningView = {
 	window: { from: string; until: string } | null;
 	active: boolean;
 	children: MorningChildView[];
+	/** Morgen-Erinnerungen des Tages („Nicht vergessen“) */
+	notes?: MorningNoteView[];
 };
 
 export function newStepId(): string {

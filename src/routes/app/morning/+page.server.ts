@@ -21,6 +21,8 @@ import {
 	stopMorning
 } from '#lib/server/morning.js';
 import { isTime } from '#lib/morning.js';
+import { nextOn } from '#lib/morning-notes.js';
+import { addNote, deleteNote, listNotes, parseNoteForm } from '#lib/server/morning-notes.js';
 import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
@@ -32,13 +34,14 @@ export const load: PageServerLoad = async (event) => {
 	const { family } = requireFamilyMember(event);
 	event.depends(liveKey('morning'), liveKey('members'), liveKey('family'));
 	const today = todayFor(family);
-	const [people, plans, rules, items, events, weather] = await Promise.all([
+	const [people, plans, rules, items, events, weather, notes] = await Promise.all([
 		listFamilyMembers(family.id),
 		listPlans(family.id),
 		listPackRules(family.id),
 		listPackItems(family.id, today),
 		eventsForDays(family, today, 1, KIOSK_VIEWER),
-		getWeather(family.latitude, family.longitude, family.timezone)
+		getWeather(family.latitude, family.longitude, family.timezone),
+		listNotes(family.id, today)
 	]);
 	const preview = await morningFor(family, today, events, weather);
 	return {
@@ -64,6 +67,9 @@ export const load: PageServerLoad = async (event) => {
 			icon,
 			prep
 		})),
+		notes: notes
+			.map((n) => ({ ...n, next: nextOn(n, today) }))
+			.sort((a, b) => (a.next ?? '9').localeCompare(b.next ?? '9')),
 		today,
 		preview,
 		settings: {
@@ -105,6 +111,33 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		await deletePackRule(family.id, raw(form, 'id'));
 		return { saved: 'Regel gelöscht.' };
+	},
+	/** Morgen-Erinnerung: Eltern für alle, Kinder für sich selbst */
+	addNote: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		if (member.role === 'guest') return formFail(new FormError('Nur für die Familie.'));
+		const form = await event.request.formData();
+		try {
+			const input = parseNoteForm(form, todayFor(family));
+			if (member.role !== 'parent') input.memberId = member.id;
+			await addNote(family.id, input, member.id);
+			return { saved: 'Erinnerung gespeichert – sie erscheint morgens groß am Tablet.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	removeNote: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		const form = await event.request.formData();
+		const id = raw(form, 'id');
+		if (member.role !== 'parent') {
+			const mine = (await listNotes(family.id, todayFor(family))).find((n) => n.id === id);
+			if (!mine || (mine.createdBy !== member.id && mine.memberId !== member.id)) {
+				return formFail(new FormError('Das dürfen nur Mama oder Papa löschen.'));
+			}
+		}
+		await deleteNote(family.id, id);
+		return { saved: 'Erinnerung gelöscht.' };
 	},
 	removeItem: async (event) => {
 		const { family } = requireParent(event);

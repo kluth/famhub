@@ -1804,6 +1804,32 @@ export const morningProgress = pgTable(
 	(t) => [primaryKey({ columns: [t.memberId, t.day] })]
 );
 
+/**
+ * Morgen-Erinnerungen: erscheinen groß in der Morgenroutine am Tablet und in der Ansage.
+ * Einmalig (`day`) oder an Wochentagen (`weekdays`, 1 = Montag). memberId leer = alle.
+ */
+export const morningNotes = pgTable(
+	'morning_notes',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		memberId: uuid('member_id').references(() => members.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		icon: text('icon').notNull(),
+		day: text('day'),
+		weekdays: integer('weekdays').array().notNull().default([]),
+		/** Zuletzt abgehakt (JJJJ-MM-TT) – gilt nur für diesen Tag */
+		doneDay: text('done_day'),
+		createdBy: uuid('created_by').references(() => members.id, { onDelete: 'set null' }),
+		createdAt: createdAt()
+	},
+	(t) => [index('morning_notes_family_idx').on(t.familyId)]
+);
+
+export type MorningNote = typeof morningNotes.$inferSelect;
+
 export type MorningPlan = typeof morningPlans.$inferSelect;
 export type PackRule = typeof packRules.$inferSelect;
 

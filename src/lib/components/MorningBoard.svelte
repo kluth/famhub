@@ -13,6 +13,7 @@
 		now,
 		only = null,
 		ontoggle,
+		ontogglenote,
 		onclose
 	}: {
 		morning: MorningView;
@@ -21,6 +22,7 @@
 		/** Angemeldetes Kind: nur die eigene Karte (groß), die anderen nur als Zeile */
 		only?: string | null;
 		ontoggle: (memberId: string, kind: 'steps' | 'packed', key: string) => Promise<void>;
+		ontogglenote?: (id: string, done: boolean) => Promise<void>;
 		onclose: () => void;
 	} = $props();
 
@@ -47,6 +49,24 @@
 			? goingAll.filter((c) => c.memberId === only)
 			: goingAll
 	);
+	/** Erinnerungen: angemeldetes Kind sieht seine und die für alle */
+	const notes = $derived(
+		(morning.notes ?? []).filter((n) => !only || !n.memberId || n.memberId === only)
+	);
+	let notePending = $state<Record<string, boolean>>({});
+	function noteDone(id: string, done: boolean) {
+		return notePending[id] ?? done;
+	}
+	async function toggleNote(id: string, done: boolean) {
+		const next = !noteDone(id, done);
+		notePending[id] = next;
+		try {
+			await ontogglenote?.(id, next);
+		} finally {
+			delete notePending[id];
+		}
+	}
+
 	const free = $derived(children.filter((c) => !c.leaveAt && (!only || c.memberId === only)));
 
 	/** „noch“ klein, die Zeit groß – aus 2 m lesbar */
@@ -107,6 +127,59 @@
 			<LayoutGrid class="size-5" aria-hidden="true" />Übersicht
 		</button>
 	</div>
+
+	{#if notes.length}
+		<section
+			class="shrink-0 rounded-card border-2 border-warn/70 bg-warn-soft p-3"
+			aria-labelledby="notes-heading"
+			data-testid="morning-notes"
+		>
+			<h3 id="notes-heading" class="mb-2 text-2xl font-black">
+				<span aria-hidden="true">📌</span> Nicht vergessen
+			</h3>
+			<ul class="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-2.5">
+				{#each notes as note (note.id)}
+					<li>
+						<button
+							type="button"
+							class="flex min-h-16 w-full items-center gap-3 rounded-control border-2 bg-surface px-3 py-2 text-left active:scale-[0.98] {noteDone(
+								note.id,
+								note.done
+							)
+								? 'border-success/40 text-muted'
+								: 'border-warn/60'}"
+							aria-pressed={noteDone(note.id, note.done)}
+							onclick={() => void toggleNote(note.id, note.done)}
+							data-testid="morning-note"
+						>
+							<span class="text-4xl" aria-hidden="true">{note.icon}</span>
+							<span class="min-w-0 grow">
+								<span
+									class="block text-2xl font-bold break-words hyphens-auto {noteDone(
+										note.id,
+										note.done
+									)
+										? 'line-through'
+										: ''}"
+								>
+									{note.text}
+								</span>
+								<span class="block text-base text-muted">
+									{note.memberId
+										? (members.find((m) => m.id === note.memberId)?.displayName ?? '')
+										: 'Für alle'}
+								</span>
+							</span>
+							{#if noteDone(note.id, note.done)}<Check
+									class="size-7 shrink-0 text-success"
+									aria-hidden="true"
+								/>{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	<div
 		class="grid min-h-0 grow gap-5"

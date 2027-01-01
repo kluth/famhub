@@ -29,6 +29,8 @@ import * as shopping from './shopping.js';
 import { packPrep, prepNotice } from '#lib/pack-prep.js';
 import { coursesOn, listCourses } from './courses.js';
 import { courseItems } from '#lib/courses.js';
+import { notesOfDay } from './morning-notes.js';
+import { notesSpoken } from '#lib/morning-notes.js';
 import { isTransportMode, modeHint, modeItems, modeOn, TRANSPORT_MODES } from '#lib/transport.js';
 import {
 	KEYWORD_MAX,
@@ -423,22 +425,34 @@ export async function morningFor(
 	weather: Weather | null,
 	now = new Date()
 ): Promise<MorningView> {
-	const [plans, rules, progress, school, dated, escortPlan, escortChanges, away, lessons, kurse] =
-		await Promise.all([
-			listPlans(family.id),
-			listPackRules(family.id),
-			db
-				.select()
-				.from(morningProgress)
-				.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, day))),
-			schoolHolidaysFor(family.state),
-			listPackItems(family.id, day),
-			listEscortPlan(family.id),
-			listEscortChanges(family.id, day, day),
-			listAbsences(family.id, day, day),
-			lessonsBetween(family.id, day, day),
-			listCourses(family.id)
-		]);
+	const [
+		plans,
+		rules,
+		progress,
+		school,
+		dated,
+		escortPlan,
+		escortChanges,
+		away,
+		lessons,
+		kurse,
+		notes
+	] = await Promise.all([
+		listPlans(family.id),
+		listPackRules(family.id),
+		db
+			.select()
+			.from(morningProgress)
+			.where(and(eq(morningProgress.familyId, family.id), eq(morningProgress.day, day))),
+		schoolHolidaysFor(family.state),
+		listPackItems(family.id, day),
+		listEscortPlan(family.id),
+		listEscortChanges(family.id, day, day),
+		listAbsences(family.id, day, day),
+		lessonsBetween(family.id, day, day),
+		listCourses(family.id),
+		notesOfDay(family.id, day)
+	]);
 	const absent = absentOn(away, day);
 	const today = weather?.days.find((d) => d.date === day) ?? null;
 	const buffer = badWeather(today) ? family.morningWeatherBuffer : 0;
@@ -530,7 +544,8 @@ export async function morningFor(
 		day,
 		window,
 		active: inWindow(window, localTime(now, family.timezone)),
-		children: children.filter((c) => c.leaveAt || c.free)
+		children: children.filter((c) => c.leaveAt || c.free),
+		notes
 	};
 }
 
@@ -564,11 +579,13 @@ export function morningAnnouncement(
 		}))
 		.filter((c) => c.name);
 	if (!children.some((c) => c.leaveAt)) return null;
-	return announcement(
+	const text = announcement(
 		view.day,
 		children,
 		weather ? { temperature: weather.current.temperature, label: weather.current.label } : null
 	);
+	const notes = notesSpoken(view.notes ?? [], names);
+	return notes ? `${text} ${notes}` : text;
 }
 
 /** Text der Abend-Mitteilung „Für morgen packen“ */

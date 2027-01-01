@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-01',
+		title: 'Morgen-Erinnerungen für alle',
+		text: 'Unter Morgen in der App gibt es jetzt „Erinnerungen am Morgen“: für eine Person oder alle, an einem Tag oder jede Woche – auch für Erwachsene ohne eigenen Fahrplan. Morgens stehen sie groß am Tablet unter „Nicht vergessen“, oben auf der Startseite und in der Morgen-Ansage. Antippen hakt sie für heute ab. Per Sprache: „Erinnere mich morgen früh an den Zahnarzttermin“ oder „Was soll ich heute nicht vergessen?“.',
+		href: '/app/morning'
+	},
+	{
+		date: '2027-01-01',
 		title: 'Spieleabend: Figuren, Moderator und Buzzer-Pulte',
 		text: 'Statt Tier-Emojis wählt jetzt jede Person am Handy eine eigene Cartoon-Figur – von Kapitänin Flosse bis Robo Bit. Die Figuren stehen am Fernseher hinter leuchtenden Buzzer-Pulten, grübeln, drücken, jubeln oder lassen die Schultern hängen. Moderator Rico Rampenlicht begrüßt alle und kommentiert die Auflösung in einer Sprechblase.'
 	},
