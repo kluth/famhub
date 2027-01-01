@@ -150,20 +150,29 @@
 <svelte:head><title>Familie · FamHub</title></svelte:head>
 
 <div class="flex min-h-0 grow flex-col gap-4">
-	<div class="flex gap-2" role="tablist" aria-label="Familie">
-		{#each TABS as t (t.id)}
-			<button
-				type="button"
-				role="tab"
-				aria-selected={tab === t.id}
-				class="min-h-14 rounded-full border px-5 text-xl font-bold {tab === t.id
-					? 'border-accent bg-accent-soft text-accent'
-					: 'border-line text-muted'}"
-				onclick={() => (tab = t.id)}
-			>
-				{t.label}
-			</button>
-		{/each}
+	<div class="flex gap-2">
+		<div class="flex gap-2" role="tablist" aria-label="Familie">
+			{#each TABS as t (t.id)}
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === t.id}
+					class="min-h-14 rounded-full border px-5 text-xl font-bold {tab === t.id
+						? 'border-accent bg-accent-soft text-accent'
+						: 'border-line text-muted'}"
+					onclick={() => (tab = t.id)}
+				>
+					{t.label}
+				</button>
+			{/each}
+		</div>
+		<a
+			href="/kiosk/spiele"
+			class="ml-auto flex min-h-14 items-center gap-2 rounded-full bg-tile-purple px-5 text-xl font-bold text-on-tile"
+			data-testid="party-open"
+		>
+			<span aria-hidden="true">🎲</span> Spieleabend
+		</a>
 	</div>
 
 	<section

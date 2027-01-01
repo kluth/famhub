@@ -67,7 +67,8 @@ export const KIOSK_PAGES = {
 	'/kiosk/unterwegs': 'die Abfahrten und Wege',
 	'/kiosk/ampel': 'die Aufsteh-Ampel',
 	'/kiosk/steuer': 'Steuerbeleg fotografieren',
-	'/kiosk/karte': 'die Karte (Wohin geht’s?)'
+	'/kiosk/karte': 'die Karte (Wohin geht’s?)',
+	'/kiosk/spiele': 'den Spieleabend'
 } as const;
 export type KioskPage = keyof typeof KIOSK_PAGES;
 

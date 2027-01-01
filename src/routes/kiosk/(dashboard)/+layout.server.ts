@@ -1,4 +1,5 @@
 import { connectionIssues } from '#lib/server/connections.js';
+import { roomOfDevice } from '#lib/server/spieleabend.js';
 import { statusText } from '#lib/connections.js';
 import { listRoutines } from '#lib/server/routines.js';
 import { tabletRoutines } from '#lib/server/voice/routine-run.js';
@@ -229,6 +230,8 @@ export const load: LayoutServerLoad = async (event) => {
 				morning.window && leaving.length
 					? { from: morning.window.from, until: morning.window.until, leaveAt: leaving[0] }
 					: null,
+			/** Laufender Spieleabend an diesem Gerät */
+			party: partyOf(device.id),
 			/** Kinder mit Morgenplan: „Morgenroutine starten“ geht jederzeit */
 			morningKids: morningPlans.map((p) => p.memberId),
 			evening: evening.children.map((c) => ({
@@ -255,3 +258,9 @@ export const load: LayoutServerLoad = async (event) => {
 		}
 	};
 };
+
+/** Spieleabend fürs Schnellzugriff-Menü: nur Code und Anzahl, nichts über die Mitspieler */
+function partyOf(deviceId: string) {
+	const room = roomOfDevice(deviceId);
+	return room ? { code: room.code, players: room.players.length } : null;
+}

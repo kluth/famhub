@@ -248,6 +248,45 @@ export const COMMANDS = [
 		parentOnly: true
 	},
 	{
+		id: 'party.start',
+		area: 'Spieleabend',
+		label: 'Spieleabend öffnen – Handys treten per QR-Code bei',
+		example: 'Spieleabend starten',
+		phrases: [
+			'spieleabend',
+			'spieleabend starten',
+			'lass uns spielen',
+			'partyspiele',
+			'quiz spielen',
+			'familienquiz'
+		],
+		strong: true
+	},
+	{
+		id: 'party.next',
+		area: 'Spieleabend',
+		label: 'Beim Spieleabend auflösen bzw. zur nächsten Frage',
+		example: 'Nächste Frage',
+		phrases: ['naechste frage', 'naechste runde', 'frage aufloesen', 'aufloesen bitte'],
+		strong: true
+	},
+	{
+		id: 'party.score',
+		area: 'Spieleabend',
+		label: 'Spielstand beim Spieleabend vorlesen',
+		example: 'Wer führt?',
+		phrases: ['wer fuehrt', 'wer liegt vorne', 'spielstand', 'wer gewinnt gerade'],
+		strong: true
+	},
+	{
+		id: 'party.end',
+		area: 'Spieleabend',
+		label: 'Spieleabend beenden',
+		example: 'Spieleabend beenden',
+		phrases: ['spieleabend beenden', 'spieleabend stoppen', 'spiel beenden', 'genug gespielt'],
+		strong: true
+	},
+	{
 		id: 'morning.stop',
 		area: 'Morgenroutine',
 		label: 'Von Hand gestartete Morgenroutine beenden',

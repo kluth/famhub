@@ -206,6 +206,16 @@ describe('KI-Alternativwörter', () => {
 		});
 	});
 
+	it('Spieleabend per Sprache', () => {
+		const opts = { today: '2027-01-02', members: [{ id: 'l', name: 'Lina', alias: null }] };
+		const id = (t: string) => matchCommand(tokenize(t), opts)?.id;
+		expect(id('Spieleabend starten')).toBe('party.start');
+		expect(id('Lass uns spielen')).toBe('party.start');
+		expect(id('Nächste Frage')).toBe('party.next');
+		expect(id('Wer führt?')).toBe('party.score');
+		expect(id('Spieleabend beenden')).toBe('party.end');
+	});
+
 	it('Morgenroutine jederzeit starten und beenden', () => {
 		const opts = {
 			today: '2027-01-02',

@@ -13,6 +13,11 @@ export type NewsEntry = {
 
 export const NEWS: NewsEntry[] = [
 	{
+		date: '2027-01-01',
+		title: 'Spieleabend: Partyspiele mit dem Handy',
+		text: 'Tablet oder Fernseher wird zur Spielshow: Auf der Familienseite „Spieleabend“ antippen oder sagen „Spieleabend starten“. Alle scannen den QR-Code mit dem Handy – ganz ohne Konto – und spielen Blitz-Quiz, Schätzmeister oder „Wer von uns?“. Das Handy ist der Controller, der Fernseher zeigt Fragen, Auflösung und Siegerehrung.'
+	},
+	{
 		date: '2026-12-31',
 		title: 'Morgenroutine jederzeit starten',
 		text: 'Wochenende, Ferien oder Sport am Nachmittag: Startet die Morgenroutine mit Fahrplan, Mitbringliste und Zeit-Scheibe, wann ihr wollt – am Tablet über den runden Knopf unten rechts, in der App unter Morgen oder per Sprache: „Morgenroutine starten, los um 15 Uhr“.',

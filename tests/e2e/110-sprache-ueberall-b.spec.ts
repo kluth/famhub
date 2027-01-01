@@ -78,9 +78,15 @@ test('Verwaltung, Familie und Feste per Sprache', async ({ browser }) => {
 	expect(await say('Was fehlt noch für die Steuer?')).toContain(
 		'Es fehlt noch: Lohnsteuerbescheinigung'
 	);
-	expect(await say('Wie viele Babysitter-Stunden hatten wir?')).toMatch(
-		/Jule 2 Std\. für 24 Euro, offen 24 Euro/
-	);
+	// Die Schicht lag vor 1–3 Stunden: in den ersten Stunden eines Monats zählt sie zum Vormonat
+	const monthStart = await sql<{ fresh: boolean }[]>`
+		select (now() at time zone 'Europe/Berlin') - interval '3 hours'
+			< date_trunc('month', now() at time zone 'Europe/Berlin') as fresh`;
+	if (!monthStart[0].fresh) {
+		expect(await say('Wie viele Babysitter-Stunden hatten wir?')).toMatch(
+			/Jule 2 Std\. für 24 Euro, offen 24 Euro/
+		);
+	}
 	expect(await say('Wer hat diese Woche mehr zu tun?')).toContain('Die nächsten 7 Tage: Papa');
 
 	// Aktionen: Vertrag gekündigt, Meilenstein eingetragen

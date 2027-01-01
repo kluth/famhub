@@ -131,7 +131,8 @@
 		"src/lib/maps.ts",
 		"src/lib/voice/mp3.ts",
 		"src/lib/chores/rounds.ts",
-		"src/lib/tv.ts"
+		"src/lib/tv.ts",
+		"src/lib/spieleabend.ts"
 	],
 	"ignoreStatic": true,
 	"incremental": true,

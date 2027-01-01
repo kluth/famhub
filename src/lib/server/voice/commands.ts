@@ -78,6 +78,8 @@ import { upcomingStops } from '../maps.js';
 import { distanceSpoken } from '#lib/maps.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 import { startMorning, stopMorning } from '../morning.js';
+import { advance as advancePartyRoom, closeRoom, roomOfDevice } from '../spieleabend.js';
+import { partyStandings } from '#lib/spieleabend.js';
 
 /* ---------- Einstellungen der Familie ---------- */
 
@@ -430,6 +432,45 @@ async function execute(
 			);
 			return reply(`Okay, Morgenroutine für ${who}: los um ${leaveAt}. 🎒`, {
 				navigate: '/kiosk?show=morning'
+			});
+		}
+		case 'party.start': {
+			const room = ctx.deviceId ? roomOfDevice(ctx.deviceId) : null;
+			return reply(
+				room
+					? `Der Spieleabend läuft schon – Code ${room.code.split('').join(' ')}.`
+					: 'Spieleabend! Scannt den QR-Code mit dem Handy, dann seid ihr dabei.',
+				{ navigate: '/kiosk/spiele' }
+			);
+		}
+		case 'party.next': {
+			const room = ctx.deviceId ? roomOfDevice(ctx.deviceId) : null;
+			if (!room || room.phase === 'lobby') {
+				return reply('Gerade läuft kein Spiel. Sag „Spieleabend starten“.');
+			}
+			const before = room.phase;
+			advancePartyRoom(room);
+			return reply(
+				before === 'question'
+					? 'Auflösung!'
+					: room.phase === 'podium'
+						? 'Siegerehrung!'
+						: 'Weiter geht’s!',
+				{ navigate: '/kiosk/spiele' }
+			);
+		}
+		case 'party.score': {
+			const room = ctx.deviceId ? roomOfDevice(ctx.deviceId) : null;
+			if (!room || !room.players.length) return reply('Gerade spielt niemand mit.');
+			return reply(partyStandings(room.players));
+		}
+		case 'party.end': {
+			const room = ctx.deviceId ? roomOfDevice(ctx.deviceId) : null;
+			if (!room) return reply('Es läuft gerade kein Spieleabend.');
+			const standings = room.players.length ? ` ${partyStandings(room.players)}` : '';
+			closeRoom(room.code);
+			return reply(`Der Spieleabend ist beendet.${standings} Danke fürs Mitspielen!`, {
+				navigate: '/kiosk'
 			});
 		}
 		case 'morning.stop': {

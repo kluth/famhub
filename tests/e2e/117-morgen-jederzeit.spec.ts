@@ -141,7 +141,8 @@ test('Morgenroutine ohne Schultag starten: Tablet, App und Sprache', async ({ br
 	);
 
 	const hour = Math.floor(minutesToday() / 60) + 2;
-	if (hour <= 23) {
+	// „los um 4 Uhr“ liest die Sprache als 16 Uhr – nur tagsüber eindeutig
+	if (hour >= 8 && hour <= 23) {
 		expect(await say(`Morgenroutine für Ben starten, los um ${hour} Uhr`)).toBe(
 			`Okay, Morgenroutine für Ben: los um ${String(hour).padStart(2, '0')}:00.`
 		);

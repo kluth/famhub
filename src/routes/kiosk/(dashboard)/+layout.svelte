@@ -72,6 +72,8 @@
 	const IDLE_LOGOUT_MS = 60_000;
 	/** …und das Tablet kehrt zur Startseite zurück. */
 	const IDLE_HOME_MS = 120_000;
+	/** Spieleabend läuft: kein Bildschirmschoner, kein Rücksprung zur Startseite */
+	const partyOpen = $derived(page.url.pathname.startsWith('/kiosk/spiele'));
 	const PING_EVERY_MS = 45_000;
 	/** Nachts wird nach so viel Ruhe abgedunkelt */
 	const NIGHT_DIM_AFTER_MS = 30_000;
@@ -159,7 +161,8 @@
 			evening: fresh
 				? data.quick.evening.map((c) => ({ ...c, name: name(c.memberId) })).filter((c) => c.name)
 				: [],
-			ampel: ampel.map((a) => ({ name: a.member.displayName, state: a.state, wake: a.wake }))
+			ampel: ampel.map((a) => ({ name: a.member.displayName, state: a.state, wake: a.wake })),
+			party: partyOpen ? null : data.quick.party
 		});
 		return page.url.pathname === '/kiosk' ? items.filter((i) => i.key !== showing) : items;
 	});
@@ -700,6 +703,7 @@
 				!pinFor &&
 				!data.trip.away &&
 				!morningShown &&
+				!partyOpen &&
 				saverDue({
 					idleMs: idle,
 					minutes: data.screensaver.minutes,
@@ -732,11 +736,12 @@
 				}, 8000);
 			}
 			// Neue Version auf dem Server: neu laden, sobald niemand am Tablet ist
-			if (updated.current && idle > IDLE_LOGOUT_MS && !activeMember) {
+			if (updated.current && idle > IDLE_LOGOUT_MS && !activeMember && !partyOpen) {
 				location.reload();
 				return;
 			}
-			if (idle > IDLE_HOME_MS && page.url.pathname !== '/kiosk') {
+			// Beim Spieleabend schaut man nur zu und tippt am Handy – nicht heimlich zurückspringen
+			if (idle > IDLE_HOME_MS && page.url.pathname !== '/kiosk' && !partyOpen) {
 				lastActivity = t;
 				void goto('/kiosk');
 			}

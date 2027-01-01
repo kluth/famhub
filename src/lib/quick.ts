@@ -17,7 +17,8 @@ export type QuickKey =
 	| 'morningStart'
 	| 'evening'
 	| 'eveningEarly'
-	| 'ampel';
+	| 'ampel'
+	| 'party';
 
 export type QuickItem = {
 	key: QuickKey;
@@ -62,6 +63,8 @@ export type QuickInput = {
 	}[];
 	/** Aufsteh-Ampel je Kind (Zustand aus ampelState) */
 	ampel: { name: string; state: 'red' | 'yellow' | 'green'; wake: string }[];
+	/** Spieleabend an diesem Gerät: Code und wie viele mitspielen */
+	party?: { code: string; players: number } | null;
 };
 
 /** So lange vor dem geplanten Beginn lässt sich die Abendroutine früher starten */
@@ -206,6 +209,18 @@ export function quickItems(input: QuickInput): QuickItem[] {
 			title: 'Aufsteh-Ampel',
 			detail: `${names(green.map((a) => a.name))}: aufstehen!`,
 			href: '/kiosk/ampel',
+			recent: false
+		});
+	}
+
+	if (input.party) {
+		const n = input.party.players;
+		out.push({
+			key: 'party',
+			icon: '🎲',
+			title: 'Spieleabend',
+			detail: `Code ${input.party.code} · ${n === 1 ? '1 spielt mit' : `${n} spielen mit`}`,
+			href: '/kiosk/spiele',
 			recent: false
 		});
 	}
