@@ -82,7 +82,7 @@
 			</p>
 		</div>
 		<ul class="hidden gap-4 text-center text-sm sm:flex">
-			{#each weather.days as day (day.date)}
+			{#each weather.days.slice(0, 3) as day (day.date)}
 				<li>
 					<p class="text-muted">{weekday(day.date)}</p>
 					<p class="text-2xl">{day.icon}</p>

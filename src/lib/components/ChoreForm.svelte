@@ -22,6 +22,7 @@
 		assigneeIds: string[];
 		habit?: boolean;
 		everyDays?: number | null;
+		everyWeeks?: number | null;
 		anchor?: string | null;
 		months?: number[];
 		until?: string | null;
@@ -92,12 +93,13 @@
 			daily: 'am Tag',
 			weekdays: 'am Tag',
 			weekly: 'in der Woche',
+			weeks: 'je Mal',
 			interval: 'je Mal',
 			monthly: 'im Monat',
 			yearly: 'im Jahr'
 		}[recurrence]
 	);
-	const needsAnchor = $derived(['interval', 'monthly', 'yearly'].includes(recurrence));
+	const needsAnchor = $derived(['interval', 'weeks', 'monthly', 'yearly'].includes(recurrence));
 	const MONTHS = [
 		'Jan',
 		'Feb',
@@ -127,6 +129,7 @@
 		{ value: 'daily', label: 'Täglich' },
 		{ value: 'weekdays', label: 'An Wochentagen' },
 		{ value: 'weekly', label: 'Einmal pro Woche' },
+		{ value: 'weeks', label: 'Alle N Wochen' },
 		{ value: 'interval', label: 'Alle N Tage' },
 		{ value: 'monthly', label: 'Monatlich' },
 		{ value: 'yearly', label: 'Jährlich' },
@@ -356,6 +359,21 @@
 	</div>
 	{#if recurrence === 'interval' || needsAnchor}
 		<div class="mt-3 flex flex-wrap items-end gap-3">
+			{#if recurrence === 'weeks'}
+				<label class="block">
+					<span class="label">Alle … Wochen</span>
+					<input
+						class="input w-28"
+						type="number"
+						inputmode="numeric"
+						name="everyWeeks"
+						min="2"
+						max="52"
+						value={start.everyWeeks ?? 2}
+						required
+					/>
+				</label>
+			{/if}
 			{#if recurrence === 'interval'}
 				<label class="block">
 					<span class="label">Alle … Tage</span>
@@ -377,18 +395,27 @@
 						? 'Ab (Tag im Monat)'
 						: recurrence === 'yearly'
 							? 'Jedes Jahr ab'
-							: 'Erstes Mal am'}
+							: recurrence === 'weeks'
+								? 'Erste Woche (ein Tag darin)'
+								: 'Erstes Mal am'}
 				</span>
 				<input class="input" type="date" name="anchor" value={start.anchor ?? today} required />
 			</label>
 		</div>
-		<p class="mt-1 text-xs text-muted">
-			Die Aufgabe bleibt stehen, bis sie erledigt ist{recurrence === 'yearly'
-				? ' (höchstens 30 Tage)'
-				: recurrence === 'monthly'
-					? ' – längstens bis Monatsende'
-					: ''}.
-		</p>
+		{#if recurrence === 'weeks'}
+			<p class="mt-1 text-xs text-muted" data-testid="weeks-hint">
+				Irgendwann in der Woche – welcher Tag, ist egal (z. B. Kaninchenstall, wenn das Wetter
+				passt). Klappt es nicht, bleibt sie danach als „überfällig“ stehen, bis sie erledigt ist.
+			</p>
+		{:else}
+			<p class="mt-1 text-xs text-muted">
+				Die Aufgabe bleibt stehen, bis sie erledigt ist{recurrence === 'yearly'
+					? ' (höchstens 30 Tage)'
+					: recurrence === 'monthly'
+						? ' – längstens bis Monatsende'
+						: ''}.
+			</p>
+		{/if}
 	{/if}
 	{#if recurrence === 'weekdays'}
 		<div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Wochentage">
@@ -556,9 +583,11 @@
 				checked={start.skipRain ?? false}
 			/>
 			<span>
-				<span class="block font-semibold">🌧️ Bei Regen aussetzen</span>
+				<span class="block font-semibold">🌧️ Nicht bei Regen oder Sturm</span>
 				<span class="block text-sm text-muted">
-					Regnet es laut Vorhersage, steht die Aufgabe an dem Tag nicht an (z. B. Blumen gießen).
+					Tägliche Aufgaben fallen an Regen- oder Sturmtagen aus (z. B. Blumen gießen). Mit
+					Spielraum („diese Woche“, „alle N Wochen“) zeigt FamHub stattdessen, an welchem Tag das
+					Wetter besser wird.
 				</span>
 			</span>
 		</label>

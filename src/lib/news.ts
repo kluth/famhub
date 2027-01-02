@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-02',
+		title: 'Alle 2 Wochen – irgendwann in der Woche',
+		text: 'Neuer Rhythmus „Alle N Wochen“: Die Aufgabe ist die ganze Woche über dran, welcher Tag, ist egal. Klappt es nicht, bleibt sie als „überfällig“ oben stehen, bis sie erledigt ist. Aufgaben mit Spielraum zeigen „diese Woche · noch 3 Tage“. Mit „Nicht bei Regen oder Sturm“ nennt FamHub bei schlechtem Wetter den besseren Tag, etwa „Heute Sturm – besser am Donnerstag“. Per Sprache: „Neue Aufgabe für Ben: Kaninchenstall ausmisten alle zwei Wochen“.',
+		href: '/app/chores'
+	},
+	{
+		date: '2027-01-02',
 		title: 'Aufgaben beliebig oft abhaken',
 		text: 'Beim Anlegen einer Aufgabe gibt es „Auch öfter abhaken“ – für die fünfte Waschmaschine am Tag. Auf Wunsch gibt es Punkte nur für die ersten Male. Fertige Aufgaben wandern in der App nach „Erledigt heute“ und am Tablet in „Erledigt“ unter jeder Person; ein Balken zeigt, wie viel vom Tag geschafft ist. Dort lässt sich jederzeit „noch einmal“ abhaken. Per Sprache: „Ich habe die Waschmaschine angemacht“ oder „Wie oft wurde heute die Waschmaschine angemacht?“.',
 		href: '/app/chores'

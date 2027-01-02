@@ -100,7 +100,7 @@ test('Monatlich ab morgen ist heute noch nicht dran; Startdatum ist Pflicht', as
 test('Bei Regen aussetzen: heute regnet es, also nicht dran', async () => {
 	await newChore('Blumen gießen', async (form) => {
 		await form.getByText('Saison, Zeitraum, Wetter, Projekt').click();
-		await form.getByText('Bei Regen aussetzen').click();
+		await form.getByText('Nicht bei Regen oder Sturm').click();
 	});
 	await expect(row('Blumen gießen')).toContainText('Täglich · nicht bei Regen');
 	await expect(mama.getByTestId('today-Blumen gießen')).toHaveCount(0);

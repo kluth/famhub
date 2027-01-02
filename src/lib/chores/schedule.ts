@@ -1,5 +1,5 @@
 export type Recurrence =
-	'once' | 'daily' | 'weekdays' | 'weekly' | 'interval' | 'monthly' | 'yearly';
+	'once' | 'daily' | 'weekdays' | 'weekly' | 'weeks' | 'interval' | 'monthly' | 'yearly';
 export type Assignment = 'each' | 'rotating' | 'anyone' | 'pool';
 
 /** Wann eine Aufgabe überhaupt dran sein kann (P15: Rhythmus, Saison, Zeitraum) */
@@ -9,6 +9,8 @@ export interface ChoreTiming {
 	weekdays: number[];
 	/** Alle N Tage (nur bei `interval`) */
 	everyDays?: number | null;
+	/** Alle N Wochen, irgendwann in der Woche (nur bei `weeks`) */
+	everyWeeks?: number | null;
 	/** Ab diesem Tag (YYYY-MM-DD); gibt bei `interval`, `monthly`, `yearly` den Takt vor */
 	anchor?: string | null;
 	/** Nur in diesen Monaten (1–12); leer = immer */
@@ -25,6 +27,7 @@ export interface ChoreRule extends ChoreTiming {
 /** So viele Tage bleibt eine jährliche Aufgabe stehen, bis sie erledigt ist */
 export const YEARLY_WINDOW_DAYS = 30;
 export const MAX_EVERY_DAYS = 365;
+export const MAX_EVERY_WEEKS = 52;
 
 export const WEEKDAYS = [
 	{ value: 1, short: 'Mo', long: 'Montag' },
@@ -66,9 +69,21 @@ const daysInMonth = (year: number, month: number) =>
 	new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 /** Beginn des Fensters „alle N Tage“, in dem `date` liegt */
-function intervalStart(rule: ChoreTiming, date: string): string {
+export function intervalStart(rule: ChoreTiming, date: string): string {
 	const n = Math.max(1, rule.everyDays ?? 1);
 	const anchor = dayNumber(rule.anchor ?? '2026-01-05');
+	const offset = dayNumber(date) - anchor;
+	return fromDayNumber(anchor + Math.floor(offset / n) * n);
+}
+
+/**
+ * „Alle N Wochen“: Montag der Woche, mit der der laufende Zeitraum beginnt. Fällig ist die
+ * Aufgabe irgendwann in dieser ersten Woche; danach bleibt sie bis zum Ende des Zeitraums
+ * als überfällig stehen, bis sie erledigt ist.
+ */
+export function weeksStart(rule: ChoreTiming, date: string): string {
+	const n = Math.max(1, rule.everyWeeks ?? 1) * 7;
+	const anchor = dayNumber(weekStart(rule.anchor ?? '2026-01-05'));
 	const offset = dayNumber(date) - anchor;
 	return fromDayNumber(anchor + Math.floor(offset / n) * n);
 }
@@ -89,7 +104,8 @@ function yearlyStart(rule: ChoreTiming, date: string): string | null {
 export function occursOn(rule: ChoreTiming, date: string): boolean {
 	if (rule.until && date > rule.until) return false;
 	if (rule.months?.length && !rule.months.includes(Number(date.slice(5, 7)))) return false;
-	if (rule.anchor && date < rule.anchor) return false;
+	if (rule.anchor && date < (rule.recurrence === 'weeks' ? weekStart(rule.anchor) : rule.anchor))
+		return false;
 	switch (rule.recurrence) {
 		case 'weekdays':
 			return rule.weekdays.includes(isoWeekday(date));
@@ -114,6 +130,8 @@ export function periodKey(rule: ChoreTiming, date: string): string {
 			return `W${weekStart(date)}`;
 		case 'interval':
 			return `I${intervalStart(rule, date)}`;
+		case 'weeks':
+			return `V${weeksStart(rule, date)}`;
 		case 'monthly':
 			return `M${date.slice(0, 7)}`;
 		case 'yearly':
@@ -133,6 +151,10 @@ export function occurrenceIndex(rule: ChoreTiming, date: string) {
 			return day;
 		case 'interval':
 			return Math.floor(dayNumber(intervalStart(rule, date)) / Math.max(1, rule.everyDays ?? 1));
+		case 'weeks':
+			return Math.floor(
+				dayNumber(weeksStart(rule, date)) / (Math.max(1, rule.everyWeeks ?? 1) * 7)
+			);
 		case 'monthly':
 			return Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
 		case 'yearly':
@@ -227,6 +249,10 @@ export function describeSchedule(rule: ChoreTiming): string {
 			return 'Täglich';
 		case 'weekly':
 			return 'Einmal pro Woche';
+		case 'weeks':
+			return (rule.everyWeeks ?? 1) <= 1
+				? 'Einmal pro Woche'
+				: `Alle ${rule.everyWeeks} Wochen, irgendwann in der Woche`;
 		case 'weekdays': {
 			const days = [...new Set(rule.weekdays)].sort((a, b) => a - b);
 			if (days.join() === '1,2,3,4,5') return 'Mo–Fr';

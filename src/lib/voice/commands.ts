@@ -9,8 +9,9 @@
 import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { numberWord, STOPWORDS, tokenize, wordMatch, type Token } from './text.js';
 import { mentionedDay, spokenClock, type KioskPage } from './intents.js';
+import { spokenRhythm } from './rhythm.js';
 
-export type ParamType = 'text' | 'day' | 'time' | 'member' | 'number';
+export type ParamType = 'text' | 'day' | 'time' | 'member' | 'number' | 'rhythm';
 
 export type CommandParam = {
 	name: string;
@@ -630,6 +631,7 @@ export const COMMANDS = [
 		params: [
 			TEXT('Welche Aufgabe?'),
 			WHO(),
+			{ name: 'rhythm', type: 'rhythm', ask: 'Wie oft?', optional: true },
 			{ name: 'number', type: 'number', ask: 'Wie viele Punkte?', optional: true },
 			DAY('Für welchen Tag?', true)
 		],
@@ -1364,6 +1366,14 @@ export function readParams(
 			m.used.forEach((i) => used.add(i));
 		}
 	}
+	// „alle 2 Wochen“ vor den Zahlen lesen – die 2 sind keine Punkte
+	if (kinds.has('rhythm')) {
+		const r = spokenRhythm(w, used);
+		if (r) {
+			params.rhythm = r.value;
+			r.used.forEach((i) => used.add(i));
+		}
+	}
 	if (kinds.has('number')) {
 		const i = w.findIndex(
 			(x, k) => !used.has(k) && numberWord(x) !== null && !['ein', 'eine', 'einen'].includes(x)
@@ -1429,7 +1439,10 @@ export function paramsFromAi(
 		const value = args.find((a) => a.name === p.name)?.value?.trim();
 		if (!value) continue;
 		if (p.type === 'text') params[p.name] = value.slice(0, 120);
-		else if (p.type === 'day') {
+		else if (p.type === 'rhythm') {
+			const r = spokenRhythm(tokenize(value).map((t) => t.norm));
+			if (r) params[p.name] = r.value;
+		} else if (p.type === 'day') {
 			if (/^\d{4}-\d{2}-\d{2}$/.test(value)) params[p.name] = value;
 			else {
 				const d = spokenDate(tokenize(value), opts.today);

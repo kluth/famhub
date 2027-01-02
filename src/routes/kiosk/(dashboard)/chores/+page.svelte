@@ -15,6 +15,7 @@
 	import { kiosk, kioskSubmit } from '#lib/kiosk.js';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
+	import { urgency } from '#lib/chores/urgency.js';
 
 	let { data }: PageProps = $props();
 	const ctx = kiosk();
@@ -129,7 +130,12 @@
 	});
 
 	/** Offenes oben, Erledigtes in der eigenen Liste darunter */
-	const openOf = (tiles: Tile[]) => tiles.filter((t) => !t.done);
+	const openOf = (tiles: Tile[]) =>
+		tiles
+			.filter((t) => !t.done)
+			.map((t, i) => ({ t, i }))
+			.sort((a, b) => urgency(a.t.chore.window) - urgency(b.t.chore.window) || a.i - b.i)
+			.map((x) => x.t);
 	const doneOf = (tiles: Tile[]) => tiles.filter((t) => t.done);
 
 	/** Vorgelesener Name der Kachel – in der Reihenfolge des sichtbaren Texts */
@@ -137,6 +143,8 @@
 		const times = tile.doneCount + tile.extraCount;
 		return [
 			tile.chore.title,
+			tile.chore.window && !tile.done ? tile.chore.window.label : '',
+			tile.chore.window && !tile.done ? (tile.chore.window.tip ?? '') : '',
 			tile.total > 1 ? `${tile.doneCount} von ${tile.total} Runden` : '',
 			tile.chore.repeatable && times > 1 ? `heute ${times}×` : '',
 			tile.done && tile.chore.repeatable ? 'Antippen: noch einmal' : '',
@@ -433,6 +441,24 @@
 			>
 				{tile.chore.title}
 			</span>
+			{#if tile.chore.window && !tile.done}
+				<span
+					class="block text-base font-semibold {tile.chore.window.overdue
+						? 'text-warn'
+						: 'text-muted'}"
+					data-testid="tile-window"
+				>
+					{tile.chore.window.label}
+				</span>
+				{#if tile.chore.window.tip}
+					<span
+						class="block text-base {tile.chore.window.later ? 'text-warn' : 'text-muted'}"
+						data-testid="tile-weather"
+					>
+						{tile.chore.window.tip}
+					</span>
+				{/if}
+			{/if}
 			{#if tile.total > 1}
 				<span
 					class="block text-base font-semibold text-muted tabular-nums"

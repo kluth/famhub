@@ -23,6 +23,7 @@
 		PROPOSAL_TITLE_MAX
 	} from '#lib/motivation/progress.js';
 	import type { PageProps } from './$types';
+	import { byUrgency } from '#lib/chores/urgency.js';
 
 	let { data, form }: PageProps = $props();
 
@@ -74,8 +75,8 @@
 	};
 
 	/** Offen steht oben, Fertiges wandert in „Erledigt heute“ – so sieht man den Fortschritt */
-	const today = $derived(data.board.filter((c) => !c.pool && !isFinished(c.slots)));
-	const pool = $derived(data.board.filter((c) => c.pool && !isFinished(c.slots)));
+	const today = $derived(byUrgency(data.board.filter((c) => !c.pool && !isFinished(c.slots))));
+	const pool = $derived(byUrgency(data.board.filter((c) => c.pool && !isFinished(c.slots))));
 	const finished = $derived(data.board.filter((c) => isFinished(c.slots)));
 	const progress = $derived(dayProgress(data.board));
 
@@ -183,6 +184,7 @@
 								? ` je Runde · ${chore.rounds}×`
 								: ''}{chore.repeatable ? ' · auch öfter' : ''}
 						</p>
+						{@render windowLine(chore.window)}
 					</div>
 					<div class="flex flex-wrap gap-2">
 						{#each shownSlots(chore.slots) as slot, i (i)}
@@ -236,6 +238,7 @@
 									? ` je Runde · ${roundProgress(chore.slots).done} von ${chore.rounds} erledigt`
 									: ''}
 							</p>
+							{@render windowLine(chore.window)}
 						</div>
 						{#if data.member && !mineClaimed(chore) && chore.slots.some((s) => !s.done && !s.claimed)}
 							<form method="POST" action="?/claim" {@attach enhanced()}>
@@ -525,6 +528,23 @@
 {#snippet claimer(m: ReturnType<typeof memberOf>)}
 	{#if m}<Avatar member={m} size="sm" />{/if}
 	{m?.displayName ?? 'Jemand'} macht das
+{/snippet}
+
+{#snippet windowLine(w: PageProps['data']['board'][number]['window'])}
+	{#if w}
+		<p
+			class="text-xs font-semibold {w.overdue ? 'text-warn' : 'text-muted'}"
+			data-testid="chore-window"
+		>
+			{w.label}
+		</p>
+		{#if w.tip}
+			<p class="text-xs {w.later ? 'text-warn' : 'text-muted'}" data-testid="chore-weather">
+				<span aria-hidden="true">{w.later ? '🌧️' : '🌤️'}</span>
+				{w.tip}
+			</p>
+		{/if}
+	{/if}
 {/snippet}
 
 {#snippet doneBadge(done: { id: string; memberId: string; pending: boolean })}

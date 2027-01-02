@@ -186,6 +186,31 @@ async function handle(req, res) {
 				}
 			});
 		}
+		// Stallhausen (122-freier-rhythmus): eine Woche ab heute – heute Sturm und Regen, morgen
+		// Regen, übermorgen trocken und ruhig
+		if (url.searchParams.get('latitude') === '51.200') {
+			const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
+				new Date()
+			);
+			const days = Array.from({ length: 7 }, (_, n) => {
+				const d = new Date(`${today}T12:00:00Z`);
+				d.setUTCDate(d.getUTCDate() + n);
+				return d.toISOString().slice(0, 10);
+			});
+			return send(200, {
+				current: forecast.current,
+				daily: {
+					time: days,
+					weather_code: [63, 61, 1, 3, 3, 3, 3],
+					temperature_2m_max: [8, 7, 9, 8, 8, 8, 8],
+					temperature_2m_min: [3, 2, 1, 2, 2, 2, 2],
+					precipitation_probability_max: [90, 80, 5, 30, 30, 30, 30],
+					uv_index_max: [1, 1, 2, 1, 1, 1, 1],
+					wind_gusts_10m_max: [85, 40, 20, 30, 30, 30, 30]
+				},
+				hourly: hourly(false)
+			});
+		}
 		// Gewitterdorf (Unwetter in 109-wetter-fotokalender-steuer): Regen jetzt, Gewitter in drei Stunden
 		if (url.searchParams.get('latitude') === '50.500') {
 			return send(200, { ...forecast, hourly: hourly(true) });

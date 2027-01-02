@@ -19,7 +19,9 @@ import { notify } from './notify.js';
 import { FormError, raw } from './validation.js';
 import {
 	MAX_EVERY_DAYS,
+	MAX_EVERY_WEEKS,
 	MAX_ROUNDS,
+	addDays,
 	canDo,
 	nextRound,
 	roundOf,
@@ -36,7 +38,14 @@ import { MAX_EXPAND } from '#lib/chores/templates.js';
 import { MAX_REPEATS, extraRound, pointsWithCap } from '#lib/chores/repeat.js';
 import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
 import { getWeather } from './weather.js';
-import { isRainy } from '#lib/morning.js';
+import {
+	badOutdoor,
+	choreWindow,
+	describeWindow,
+	weatherTip,
+	type ChoreWindow,
+	type OutdoorDay
+} from '#lib/chores/window.js';
 import { canBeHabit, flowerFor } from '#lib/motivation/garden.js';
 import { checkBloom, hasBloomed, undoBloom } from './garden.js';
 import { checkJar } from './jar.js';
@@ -71,6 +80,7 @@ const RECURRENCES: Recurrence[] = [
 	'daily',
 	'weekdays',
 	'weekly',
+	'weeks',
 	'interval',
 	'monthly',
 	'yearly'
@@ -89,6 +99,7 @@ export type ChoreInput = {
 	/** Gewohnheit im Garten (nur wiederkehrend und für jeden einzeln) */
 	habit: boolean;
 	everyDays: number | null;
+	everyWeeks?: number | null;
 	anchor: string | null;
 	months: number[];
 	until: string | null;
@@ -170,10 +181,18 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 			throw new FormError(`Alle wie viele Tage? (2 bis ${MAX_EVERY_DAYS})`, 'everyDays');
 		}
 	}
+	// Alle N Wochen – irgendwann in der Woche, der Tag ist egal
+	let everyWeeks: number | null = null;
+	if (recurrence === 'weeks') {
+		everyWeeks = Number(raw(form, 'everyWeeks'));
+		if (!Number.isInteger(everyWeeks) || everyWeeks < 2 || everyWeeks > MAX_EVERY_WEEKS) {
+			throw new FormError(`Alle wie viele Wochen? (2 bis ${MAX_EVERY_WEEKS})`, 'everyWeeks');
+		}
+	}
 	const anchorRaw = raw(form, 'anchor');
 	if (anchorRaw && !DATE.test(anchorRaw))
 		throw new FormError('Bitte ein gültiges Startdatum.', 'anchor');
-	if (['interval', 'monthly', 'yearly'].includes(recurrence) && !anchorRaw) {
+	if (['interval', 'weeks', 'monthly', 'yearly'].includes(recurrence) && !anchorRaw) {
 		throw new FormError('Ab wann? Bitte einen Starttag wählen.', 'anchor');
 	}
 	const until = raw(form, 'until') || null;
@@ -210,7 +229,9 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		assigneeIds: assignment === 'pool' ? [] : assigneeIds,
 		habit,
 		everyDays,
-		anchor: anchorRaw || null,
+		everyWeeks,
+		// Bei „alle N Wochen“ zählt die ganze Woche: Start ist deren Montag
+		anchor: (recurrence === 'weeks' && anchorRaw ? weekStart(anchorRaw) : anchorRaw) || null,
 		months: months.length === 12 ? [] : months,
 		until,
 		skipRain: form.has('skipRain'),
@@ -333,6 +354,16 @@ export type BoardChore = {
 	pool: boolean;
 	/** Darf über das Ziel hinaus weiter abgehakt werden */
 	repeatable: boolean;
+	/** Spielraum: irgendwann bis … („diese Woche · noch 3 Tage“, „überfällig“), sonst null */
+	window:
+		| (ChoreWindow & {
+				label: string;
+				/** Wetter-Tipp bei „nicht bei Regen oder Sturm“ */
+				tip: string | null;
+				/** Heute schlechtes Wetter – lieber an einem anderen Tag */
+				later: boolean;
+		  })
+		| null;
 	slots: BoardSlot[];
 };
 
@@ -357,6 +388,7 @@ function rule(chore: Chore) {
 		recurrence: chore.recurrence,
 		weekdays: chore.weekdays,
 		everyDays: chore.everyDays,
+		everyWeeks: chore.everyWeeks,
 		anchor: chore.anchor,
 		months: chore.months,
 		until: chore.until,
@@ -365,16 +397,18 @@ function rule(chore: Chore) {
 	};
 }
 
-/** Regnet es heute laut Vorhersage? (für „nicht bei Regen“) */
-async function rainyToday(familyId: string): Promise<boolean> {
+/**
+ * Vorhersage für draußen ab heute (Tag 0 = heute) – für „nicht bei Regen oder Sturm“ und
+ * den besten Tag im Zeitfenster. Leer ohne Standort oder Wetterdaten.
+ */
+async function outdoorForecast(familyId: string, date: string): Promise<OutdoorDay[]> {
 	const [family] = await db
 		.select({ lat: families.latitude, lon: families.longitude, tz: families.timezone })
 		.from(families)
 		.where(eq(families.id, familyId));
-	if (!family || family.lat === null || family.lon === null) return false;
+	if (!family || family.lat === null || family.lon === null) return [];
 	const weather = await getWeather(family.lat, family.lon, family.tz);
-	const day = weather?.days[0];
-	return !!day && isRainy(day);
+	return (weather?.days ?? []).map((d, i) => ({ ...d, date: addDays(date, i) }));
 }
 
 /** Wann wurde jede Aufgabe zuletzt erledigt? (Haus-Jahreskalender) */
@@ -403,7 +437,8 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			...active.map((c) => periodKey(rule(c), date))
 		])
 	];
-	const rainy = active.some((c) => c.skipRain) ? await rainyToday(familyId) : false;
+	const outdoor = active.some((c) => c.skipRain) ? await outdoorForecast(familyId, date) : [];
+	const rainy = !!outdoor[0] && badOutdoor(outdoor[0]);
 	const completions = await db
 		.select({
 			id: choreCompletions.id,
@@ -452,8 +487,11 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 		const r = rule(chore);
 		if (!occursOn(r, date)) continue;
 		const key = periodKey(r, date);
+		// Mit Spielraum („irgendwann diese Woche“) wird nichts ausgesetzt, sondern verschoben
+		const window = choreWindow(r, date);
 		// Bei Regen ausgesetzt – außer es ist schon erledigt
 		if (
+			!window &&
 			chore.skipRain &&
 			rainy &&
 			!completions.some((c) => c.choreId === chore.id && c.periodKey === key)
@@ -528,14 +566,16 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 				});
 			}
 		}
-		// Einmalige Aufgaben verschwinden am Tag nach der letzten Runde
+		// Einmalige Aufgaben und solche mit Spielraum („diese Woche“) verschwinden am Tag nach
+		// der letzten Runde – „Erledigt heute“ zeigt nur, was heute geschafft wurde
 		if (
-			chore.recurrence === 'once' &&
+			(chore.recurrence === 'once' || (window && !chore.repeatable)) &&
 			slots.every((sl) => sl.done) &&
 			done.every((d) => d.doneOn < date)
 		) {
 			continue;
 		}
+		const tip = window && chore.skipRain ? weatherTip(outdoor, window, date) : null;
 		board.push({
 			id: chore.id,
 			title: chore.title,
@@ -548,6 +588,14 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			rounds,
 			pool: chore.assignment === 'pool',
 			repeatable: chore.repeatable,
+			window: window
+				? {
+						...window,
+						label: describeWindow(window, date),
+						tip: tip?.text ?? null,
+						later: !!tip?.later
+					}
+				: null,
 			slots
 		});
 	}

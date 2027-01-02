@@ -38,6 +38,7 @@ export const choreRecurrence = pgEnum('chore_recurrence', [
 	'daily',
 	'weekdays',
 	'weekly',
+	'weeks',
 	'interval',
 	'monthly',
 	'yearly'
@@ -1110,6 +1111,8 @@ export const chores = pgTable(
 		habitSince: text('habit_since'),
 		/** Alle N Tage (Rhythmus `interval`) */
 		everyDays: integer('every_days'),
+		/** Alle N Wochen, irgendwann in der Woche (Rhythmus `weeks`) */
+		everyWeeks: integer('every_weeks'),
 		/** Ab diesem Tag; Takt für „alle N Tage“, „monatlich“, „jährlich“ */
 		anchor: text('anchor'),
 		/** Nur in diesen Monaten (1–12), leer = immer */

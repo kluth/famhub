@@ -81,6 +81,7 @@ import { startMorning, stopMorning } from '../morning.js';
 import { addNote, notesOfDay, setNoteDone } from '../morning-notes.js';
 import { addItems, loadTemplates } from '../chore-templates.js';
 import { listFor, matchTemplate, placeholders } from '#lib/chores/templates.js';
+import { rhythmFields, rhythmWords } from '#lib/voice/rhythm.js';
 import { cleanNoteText, notesSpoken } from '#lib/morning-notes.js';
 import {
 	advance as advancePartyRoom,
@@ -698,14 +699,15 @@ async function execute(
 			const hit = matchTemplate(text!, templates, lists);
 			const titles = hit ? hit.titles : [text!.slice(0, 60)];
 			const points = num(p.number) ?? hit?.template.points ?? 1;
+			const rhythm = typeof p.rhythm === 'string' ? p.rhythm : null;
 			for (const title of titles) {
 				const input = parseChoreForm(
 					form({
 						title,
 						icon: hit?.template.icon ?? '⭐',
 						points: String(Math.max(0, Math.min(1000, points))),
-						recurrence: 'once',
-						anchor: day,
+						...(rhythm ? rhythmFields(rhythm) : { recurrence: 'once' }),
+						anchor: day ?? today,
 						assignment: member ? 'each' : 'anyone',
 						assigneeIds: member ? [member.id] : undefined
 					}),
@@ -716,7 +718,7 @@ async function execute(
 			const named = titles.join(', ');
 			await record(parent, 'chore.add', `Aufgabe: ${named}`, null);
 			return reply(
-				`${titles.length > 1 ? `${titles.length} neue Aufgaben` : 'Neue Aufgabe'}: ${named}${member ? ` für ${member.displayName}` : ' für alle'}${day ? `, ${dayLabel(day, today)}` : ''}.`
+				`${titles.length > 1 ? `${titles.length} neue Aufgaben` : 'Neue Aufgabe'}: ${named}${member ? ` für ${member.displayName}` : ' für alle'}${rhythm ? `, ${rhythmWords(rhythm)}` : day ? `, ${dayLabel(day, today)}` : ''}.`
 			);
 		}
 		case 'chore.count': {

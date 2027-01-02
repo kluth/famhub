@@ -38,14 +38,15 @@ async function fetchForecast(lat: number, lon: number, timezone: string): Promis
 	);
 	url.searchParams.set(
 		'daily',
-		'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max'
+		'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,wind_gusts_10m_max'
 	);
 	url.searchParams.set(
 		'hourly',
 		'temperature_2m,precipitation_probability,precipitation,weather_code,wind_gusts_10m'
 	);
 	url.searchParams.set('timezone', timezone);
-	url.searchParams.set('forecast_days', '3');
+	// Eine Woche: für Aufgaben mit Spielraum („irgendwann diese Woche“) den besten Tag finden
+	url.searchParams.set('forecast_days', '7');
 
 	const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
 	if (!res.ok) throw new Error(`Wetter-API antwortet mit ${res.status}`);
