@@ -242,7 +242,7 @@
 		>
 			<div class="grid grid-cols-[auto_1fr] gap-2">
 				<div>
-					<label class="label" for="note-icon">Bild</label>
+					<label class="label" for="note-icon">Symbol</label>
 					<select class="input text-xl" id="note-icon" name="icon">
 						{#each NOTE_ICONS as icon (icon)}<option value={icon}>{icon}</option>{/each}
 					</select>
