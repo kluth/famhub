@@ -34,6 +34,7 @@
 		roundsPer?: number | null;
 		repeatable?: boolean;
 		pointsCap?: number | null;
+		urgent?: boolean;
 	};
 
 	let {
@@ -490,6 +491,21 @@
 			bei 5 Personen und „je 2“ sind es 3 Runden.
 		</p>
 	{/if}
+	<label class="flex items-start gap-2">
+		<input
+			type="checkbox"
+			name="urgent"
+			checked={start.urgent ?? false}
+			class="mt-1 size-5 accent-accent"
+		/>
+		<span>
+			<span class="font-semibold">❗ Dringend</span>
+			<span class="block text-sm text-muted">
+				Steht ganz oben und hervorgehoben. Morgens kommt sie als Erinnerung aufs Handy, und
+				nachmittags nochmal, falls sie dann noch offen ist (Uhrzeiten unter Morgen).
+			</span>
+		</span>
+	</label>
 	<label class="flex items-start gap-2">
 		<input
 			type="checkbox"

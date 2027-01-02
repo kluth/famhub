@@ -132,7 +132,7 @@ test('Erinnerungen: App, Tablet-Morgen, Abhaken und Sprache', async ({ browser }
 		'Für heute ist keine Erinnerung offen.'
 	);
 	expect(await say('Erinnere Lina morgen früh an die Turnschuhe')).toMatch(
-		/^Okay – morgen früh steht am Tablet groß: „Turnschuhe“ für Lina\.$/
+		/^Okay – morgen früh steht am Tablet groß: „Turnschuhe“ für Lina\. Um 6:30 Uhr kommt sie aufs Handy\.$/
 	);
 	const [added] = await sql<{ member_id: string; day: string }[]>`
 		select member_id, day from morning_notes where text = 'Turnschuhe'`;

@@ -5,11 +5,13 @@ export function urgency(w: { overdue: boolean; later: boolean } | null): number 
 	return w.later ? 2 : 1;
 }
 
-export function byUrgency<T extends { window: { overdue: boolean; later: boolean } | null }>(
-	list: T[]
-): T[] {
+/** Dringende ganz nach oben, dann Überfälliges, zuletzt was wegen Wetter besser später passt */
+export function byUrgency<
+	T extends { window: { overdue: boolean; later: boolean } | null; urgent?: boolean }
+>(list: T[]): T[] {
+	const rank = (x: T) => (x.urgent ? -1 : urgency(x.window));
 	return list
 		.map((item, i) => ({ item, i }))
-		.sort((a, b) => urgency(a.item.window) - urgency(b.item.window) || a.i - b.i)
+		.sort((a, b) => rank(a.item) - rank(b.item) || a.i - b.i)
 		.map((x) => x.item);
 }

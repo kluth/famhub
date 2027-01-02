@@ -175,9 +175,17 @@
 	{:else}
 		<ul class="divide-y divide-line">
 			{#each today as chore (chore.id)}
-				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="today-{chore.title}">
+				<li
+					class="flex flex-wrap items-center gap-3 py-3 {chore.urgent
+						? '-mx-2 rounded-control border-l-4 border-warn bg-warn-soft px-2'
+						: ''}"
+					data-testid="today-{chore.title}"
+				>
 					<span class="text-3xl" aria-hidden="true">{chore.icon}</span>
 					<div class="min-w-0 grow">
+						{#if chore.urgent}
+							<p class="text-xs font-bold text-warn" data-testid="chore-urgent">❗ Dringend</p>
+						{/if}
 						<p class="font-semibold">{chore.title}</p>
 						<p class="text-xs font-semibold text-star">
 							⭐ {chore.points}{chore.rounds > 1
@@ -910,6 +918,7 @@
 								describeTiming(chore),
 								describeRounds(chore),
 								chore.repeatable ? 'auch öfter' : '',
+								chore.urgent ? '❗ dringend' : '',
 								describeAssignment(chore.assignment)
 							]
 								.filter(Boolean)

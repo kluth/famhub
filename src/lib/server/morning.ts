@@ -31,6 +31,7 @@ import { coursesOn, listCourses } from './courses.js';
 import { courseItems } from '#lib/courses.js';
 import { notesOfDay } from './morning-notes.js';
 import { notesSpoken } from '#lib/morning-notes.js';
+import { parsePushTime } from '#lib/reminder-push.js';
 import { isTransportMode, modeHint, modeItems, modeOn, TRANSPORT_MODES } from '#lib/transport.js';
 import {
 	KEYWORD_MAX,
@@ -287,11 +288,24 @@ export function parseMorningSettings(form: FormData) {
 	if (!Number.isInteger(lead) || lead < 15 || lead > 240) {
 		throw new FormError('Die Morgenansicht muss 15 bis 240 Minuten vorher beginnen.', 'lead');
 	}
+	const notePushAt = parsePushTime(raw(form, 'notePushAt'));
+	if (notePushAt === undefined) {
+		throw new FormError('Bitte eine Uhrzeit wie 06:30 angeben – oder leer lassen.', 'notePushAt');
+	}
+	const urgentAgainAt = parsePushTime(raw(form, 'urgentAgainAt'));
+	if (urgentAgainAt === undefined) {
+		throw new FormError(
+			'Bitte eine Uhrzeit wie 16:00 angeben – oder leer lassen.',
+			'urgentAgainAt'
+		);
+	}
 	return {
 		morningLeadMinutes: lead,
 		morningWeather: raw(form, 'weather') === 'on',
 		morningWeatherBuffer: weatherBuffer(raw(form, 'buffer')),
-		morningAnnounce: raw(form, 'announce') === 'on'
+		morningAnnounce: raw(form, 'announce') === 'on',
+		notePushAt,
+		urgentAgainAt
 	};
 }
 

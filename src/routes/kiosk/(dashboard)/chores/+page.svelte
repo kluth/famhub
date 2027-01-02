@@ -130,11 +130,13 @@
 	});
 
 	/** Offenes oben, Erledigtes in der eigenen Liste darunter */
+	// Dringendes ganz oben, dann Überfälliges, wegen Wetter Verschobenes zuletzt
+	const rank = (c: Tile['chore']) => (c.urgent ? -1 : urgency(c.window));
 	const openOf = (tiles: Tile[]) =>
 		tiles
 			.filter((t) => !t.done)
 			.map((t, i) => ({ t, i }))
-			.sort((a, b) => urgency(a.t.chore.window) - urgency(b.t.chore.window) || a.i - b.i)
+			.sort((a, b) => rank(a.t.chore) - rank(b.t.chore) || a.i - b.i)
 			.map((x) => x.t);
 	const doneOf = (tiles: Tile[]) => tiles.filter((t) => t.done);
 
@@ -142,6 +144,7 @@
 	function labelOf(tile: Tile): string {
 		const times = tile.doneCount + tile.extraCount;
 		return [
+			tile.chore.urgent && !tile.done ? 'Dringend' : '',
 			tile.chore.title,
 			tile.chore.window && !tile.done ? tile.chore.window.label : '',
 			tile.chore.window && !tile.done ? (tile.chore.window.tip ?? '') : '',
@@ -422,7 +425,9 @@
 		type="button"
 		class="relative flex shrink-0 items-center gap-4 rounded-control border-2 px-4 text-left transition active:scale-95 {tile.done
 			? 'min-h-20 border-accent/60 bg-accent-soft py-2'
-			: 'min-h-28 border-line bg-raised py-3'} {busy === keyOf(tile)
+			: tile.chore.urgent
+				? 'min-h-28 border-warn bg-raised py-3'
+				: 'min-h-28 border-line bg-raised py-3'} {busy === keyOf(tile)
 			? 'animate-pulse border-accent'
 			: ''}"
 		onclick={() => tap(tile)}
@@ -434,6 +439,11 @@
 			{tile.chore.icon}
 		</span>
 		<span class="min-w-0 grow">
+			{#if tile.chore.urgent && !tile.done}
+				<span class="block text-base font-bold text-warn" data-testid="tile-urgent">
+					<span aria-hidden="true">❗</span> Dringend
+				</span>
+			{/if}
 			<span
 				class="block text-xl leading-tight font-semibold break-words hyphens-auto {tile.done
 					? 'text-muted line-through decoration-2'

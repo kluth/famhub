@@ -10,8 +10,12 @@ import { addDays, isoWeekday } from '#lib/chores/schedule.js';
 import { numberWord, STOPWORDS, tokenize, wordMatch, type Token } from './text.js';
 import { mentionedDay, spokenClock, type KioskPage } from './intents.js';
 import { spokenRhythm } from './rhythm.js';
+import { spokenWeekdays } from './weekdays.js';
 
-export type ParamType = 'text' | 'day' | 'time' | 'member' | 'number' | 'rhythm';
+const URGENT = new Set(['dringend', 'dringende', 'dringenden', 'dringendes', 'eilig', 'eilige']);
+
+export type ParamType =
+	'text' | 'day' | 'time' | 'member' | 'number' | 'rhythm' | 'weekdays' | 'urgent';
 
 export type CommandParam = {
 	name: string;
@@ -263,7 +267,12 @@ export const COMMANDS = [
 			'erinnerung morgenroutine',
 			'nicht vergessen morgens'
 		],
-		params: [TEXT('Woran soll ich erinnern?'), DAY('Für welchen Morgen?', true), WHO()],
+		params: [
+			TEXT('Woran soll ich erinnern?'),
+			{ name: 'weekdays', type: 'weekdays', ask: 'An welchen Tagen?', optional: true },
+			DAY('Für welchen Morgen?', true),
+			WHO()
+		],
 		strong: true
 	},
 	{
@@ -627,10 +636,17 @@ export const COMMANDS = [
 		area: 'Aufgaben',
 		label: 'Aufgabe anlegen',
 		example: 'Neue Aufgabe für Ben: Bad und Flur aufräumen',
-		phrases: ['neue aufgabe', 'aufgabe anlegen', 'aufgabe eintragen', 'aufgabe erstellen'],
+		phrases: [
+			'neue aufgabe',
+			'aufgabe anlegen',
+			'aufgabe eintragen',
+			'aufgabe erstellen',
+			'dringende aufgabe'
+		],
 		params: [
 			TEXT('Welche Aufgabe?'),
 			WHO(),
+			{ name: 'urgent', type: 'urgent', ask: 'Ist sie dringend?', optional: true },
 			{ name: 'rhythm', type: 'rhythm', ask: 'Wie oft?', optional: true },
 			{ name: 'number', type: 'number', ask: 'Wie viele Punkte?', optional: true },
 			DAY('Für welchen Tag?', true)
@@ -1352,6 +1368,21 @@ export function readParams(
 			t.used.forEach((i) => used.add(i));
 		}
 	}
+	// „jeden Montag“ vor dem einzelnen Tag lesen – sonst wird daraus der nächste Montag
+	if (kinds.has('weekdays')) {
+		const r = spokenWeekdays(w, used);
+		if (r) {
+			params.weekdays = r.days.join(',');
+			r.used.forEach((i) => used.add(i));
+		}
+	}
+	if (kinds.has('urgent')) {
+		const i = w.findIndex((x, k) => !used.has(k) && URGENT.has(x));
+		if (i >= 0) {
+			params.urgent = 1;
+			used.add(i);
+		}
+	}
 	if (kinds.has('day')) {
 		const d = spokenDate(spoken, opts.today, used);
 		if (d) {
@@ -1439,7 +1470,12 @@ export function paramsFromAi(
 		const value = args.find((a) => a.name === p.name)?.value?.trim();
 		if (!value) continue;
 		if (p.type === 'text') params[p.name] = value.slice(0, 120);
-		else if (p.type === 'rhythm') {
+		else if (p.type === 'weekdays') {
+			const r = spokenWeekdays(tokenize(value).map((t) => t.norm));
+			if (r) params[p.name] = r.days.join(',');
+		} else if (p.type === 'urgent') {
+			if (/^(ja|true|1|dringend)$/i.test(value)) params[p.name] = 1;
+		} else if (p.type === 'rhythm') {
 			const r = spokenRhythm(tokenize(value).map((t) => t.norm));
 			if (r) params[p.name] = r.value;
 		} else if (p.type === 'day') {

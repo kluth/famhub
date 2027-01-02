@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-02',
+		title: 'Nichts mehr vergessen: Erinnerungen aufs Handy und dringende Aufgaben',
+		text: 'Morgen-Erinnerungen („Nicht vergessen“) kommen jetzt zur eingestellten Uhrzeit (Standard 6:30) als Mitteilung aufs Handy, bei Kindern auch an die Eltern. Neue Aufgaben lassen sich als „❗ Dringend“ markieren: Sie stehen ganz oben und hervorgehoben, kommen morgens aufs Handy und nachmittags (Standard 16:00) nochmal, falls sie noch offen sind. Beide Uhrzeiten stehen unter Morgen. Per Sprache: „Erinnere Ben jeden Montag früh an die Schwimmsachen“ oder „Neue dringende Aufgabe: Anmeldung unterschreiben“.',
+		href: '/app/morning'
+	},
+	{
+		date: '2027-01-02',
 		title: 'Alle 2 Wochen – irgendwann in der Woche',
 		text: 'Neuer Rhythmus „Alle N Wochen“: Die Aufgabe ist die ganze Woche über dran, welcher Tag, ist egal. Klappt es nicht, bleibt sie als „überfällig“ oben stehen, bis sie erledigt ist. Aufgaben mit Spielraum zeigen „diese Woche · noch 3 Tage“. Mit „Nicht bei Regen oder Sturm“ nennt FamHub bei schlechtem Wetter den besseren Tag, etwa „Heute Sturm – besser am Donnerstag“. Per Sprache: „Neue Aufgabe für Ben: Kaninchenstall ausmisten alle zwei Wochen“.',
 		href: '/app/chores'

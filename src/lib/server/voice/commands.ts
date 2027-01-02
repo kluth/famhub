@@ -82,6 +82,7 @@ import { addNote, notesOfDay, setNoteDone } from '../morning-notes.js';
 import { addItems, loadTemplates } from '../chore-templates.js';
 import { listFor, matchTemplate, placeholders } from '#lib/chores/templates.js';
 import { rhythmFields, rhythmWords } from '#lib/voice/rhythm.js';
+import { weekdaysWords } from '#lib/voice/weekdays.js';
 import { cleanNoteText, notesSpoken } from '#lib/morning-notes.js';
 import {
 	advance as advancePartyRoom,
@@ -465,16 +466,30 @@ async function execute(
 			// „mich“: wer gerade spricht; „uns“/„alle“ oder niemand erkannt: für alle
 			const self = /\bmich\b/i.test(text ?? '') ? (speaker?.id ?? null) : null;
 			const who = member?.id ?? self;
-			const morning = day ?? (hourIn(new Date(), family.timezone) < 10 ? today : addDays(today, 1));
+			// „jeden Montag“, „werktags“: wiederkehrend statt einmal
+			const weekdays =
+				typeof p.weekdays === 'string' ? p.weekdays.split(',').map(Number).filter(Boolean) : [];
+			const morning = weekdays.length
+				? null
+				: (day ?? (hourIn(new Date(), family.timezone) < 10 ? today : addDays(today, 1)));
 			await addNote(
 				family.id,
-				{ memberId: who, text: note, icon: '📌', day: morning, weekdays: [] },
+				{ memberId: who, text: note, icon: '📌', day: morning, weekdays },
 				actor?.id ?? null
 			);
 			const name = who ? (ctx.members.find((m) => m.id === who)?.displayName ?? '') : '';
 			await record(actor, 'morning.note', `Morgen-Erinnerung: ${note}`, null);
-			const when = morning === today ? 'heute' : `${dayLabel(morning, today)} früh`;
-			return reply(`Okay – ${when} steht am Tablet groß: „${note}“${name ? ` für ${name}` : ''}.`);
+			const when = morning
+				? morning === today
+					? 'heute'
+					: `${dayLabel(morning, today)} früh`
+				: `${weekdaysWords(weekdays)} früh`;
+			const phone = family.notePushAt
+				? ` Um ${family.notePushAt.replace(/^0/, '')} Uhr kommt sie aufs Handy.`
+				: '';
+			return reply(
+				`Okay – ${when} steht am Tablet groß: „${note}“${name ? ` für ${name}` : ''}.${phone}`
+			);
 		}
 		case 'morning.note.list': {
 			const notes = await notesOfDay(family.id, today);
@@ -700,6 +715,7 @@ async function execute(
 			const titles = hit ? hit.titles : [text!.slice(0, 60)];
 			const points = num(p.number) ?? hit?.template.points ?? 1;
 			const rhythm = typeof p.rhythm === 'string' ? p.rhythm : null;
+			const urgent = p.urgent === 1;
 			for (const title of titles) {
 				const input = parseChoreForm(
 					form({
@@ -709,7 +725,8 @@ async function execute(
 						...(rhythm ? rhythmFields(rhythm) : { recurrence: 'once' }),
 						anchor: day ?? today,
 						assignment: member ? 'each' : 'anyone',
-						assigneeIds: member ? [member.id] : undefined
+						assigneeIds: member ? [member.id] : undefined,
+						...(urgent ? { urgent: 'on' } : {})
 					}),
 					ctx.members.map((m) => m.id)
 				);
@@ -718,7 +735,7 @@ async function execute(
 			const named = titles.join(', ');
 			await record(parent, 'chore.add', `Aufgabe: ${named}`, null);
 			return reply(
-				`${titles.length > 1 ? `${titles.length} neue Aufgaben` : 'Neue Aufgabe'}: ${named}${member ? ` für ${member.displayName}` : ' für alle'}${rhythm ? `, ${rhythmWords(rhythm)}` : day ? `, ${dayLabel(day, today)}` : ''}.`
+				`${titles.length > 1 ? `${titles.length} neue ${urgent ? 'dringende ' : ''}Aufgaben` : `Neue ${urgent ? 'dringende ' : ''}Aufgabe`}: ${named}${member ? ` für ${member.displayName}` : ' für alle'}${rhythm ? `, ${rhythmWords(rhythm)}` : day ? `, ${dayLabel(day, today)}` : ''}.`
 			);
 		}
 		case 'chore.count': {

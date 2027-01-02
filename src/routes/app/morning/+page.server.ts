@@ -76,7 +76,9 @@ export const load: PageServerLoad = async (event) => {
 			lead: family.morningLeadMinutes,
 			weather: family.morningWeather,
 			buffer: family.morningWeatherBuffer,
-			announce: family.morningAnnounce
+			announce: family.morningAnnounce,
+			notePushAt: family.notePushAt ?? '',
+			urgentAgainAt: family.urgentAgainAt ?? ''
 		}
 	};
 };

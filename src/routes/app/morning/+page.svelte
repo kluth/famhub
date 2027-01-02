@@ -199,8 +199,11 @@
 <section class="card" aria-labelledby="notes-heading" data-testid="morning-notes-card">
 	<h2 id="notes-heading" class="text-lg font-bold">Erinnerungen am Morgen</h2>
 	<p class="mb-3 text-sm text-muted">
-		Erscheinen morgens groß am Tablet unter „Nicht vergessen“ und in der Morgen-Ansage – für eine
-		Person oder alle, auch ohne eigenen Fahrplan. Am Tablet antippen hakt sie für heute ab.
+		Erscheinen morgens groß am Tablet unter „Nicht vergessen“, in der Morgen-Ansage und
+		{data.settings.notePushAt
+			? `um ${data.settings.notePushAt} Uhr als Mitteilung aufs Handy`
+			: 'auf Wunsch als Mitteilung aufs Handy (Uhrzeit unten)'} – für eine Person oder alle, auch ohne
+		eigenen Fahrplan. Am Tablet antippen hakt sie für heute ab.
 	</p>
 	{#if data.notes.length}
 		<ul class="mb-4 divide-y divide-line">
@@ -539,7 +542,7 @@
 
 {#if isParent}
 	<section class="card" aria-labelledby="morning-settings">
-		<h2 id="morning-settings" class="mb-3 text-lg font-bold">Am Tablet</h2>
+		<h2 id="morning-settings" class="mb-3 text-lg font-bold">Am Tablet und auf dem Handy</h2>
 		<form
 			method="POST"
 			action="?/settings"
@@ -594,6 +597,35 @@
 					</span>
 				</span>
 			</label>
+			<fieldset class="space-y-3 rounded-control border border-line p-3" data-testid="push-times">
+				<legend class="px-1 font-semibold">📱 Aufs Handy</legend>
+				<div>
+					<label class="label" for="note-push-at">Erinnerungen und dringende Aufgaben um</label>
+					<input
+						class="input w-36"
+						type="time"
+						id="note-push-at"
+						name="notePushAt"
+						value={data.settings.notePushAt}
+					/>
+					<p class="mt-1 text-sm text-muted">
+						Jede Erinnerung des Tages und jede dringende Aufgabe kommt dann als Mitteilung – an die
+						Person selbst, bei Kindern auch an die Eltern. Leer lassen: keine Mitteilung.
+					</p>
+				</div>
+				<div>
+					<label class="label" for="urgent-again-at">
+						Dringendes, das noch offen ist, nochmal um
+					</label>
+					<input
+						class="input w-36"
+						type="time"
+						id="urgent-again-at"
+						name="urgentAgainAt"
+						value={data.settings.urgentAgainAt}
+					/>
+				</div>
+			</fieldset>
 			{#if at === 'settings'}{@render feedback()}{/if}
 			<button class="btn-primary">Speichern</button>
 		</form>

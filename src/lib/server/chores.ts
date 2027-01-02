@@ -116,6 +116,8 @@ export type ChoreInput = {
 	repeatable?: boolean;
 	/** Punkte höchstens für so viele Erledigungen je Person und Zeitraum */
 	pointsCap?: number | null;
+	/** Dringend: oben, hervorgehoben und als Erinnerung aufs Handy */
+	urgent?: boolean;
 };
 
 /** Runden aus dem Formular: fest („3× am Tag“) oder nach Personenzahl („1× je 2 Personen“) */
@@ -238,7 +240,8 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		project,
 		...parseProof(form),
 		...rounds,
-		...repeat
+		...repeat,
+		urgent: form.has('urgent')
 	};
 }
 
@@ -354,6 +357,8 @@ export type BoardChore = {
 	pool: boolean;
 	/** Darf über das Ziel hinaus weiter abgehakt werden */
 	repeatable: boolean;
+	/** Dringend: steht ganz oben und kommt aufs Handy */
+	urgent: boolean;
 	/** Spielraum: irgendwann bis … („diese Woche · noch 3 Tage“, „überfällig“), sonst null */
 	window:
 		| (ChoreWindow & {
@@ -588,6 +593,7 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			rounds,
 			pool: chore.assignment === 'pool',
 			repeatable: chore.repeatable,
+			urgent: chore.urgent,
 			window: window
 				? {
 						...window,

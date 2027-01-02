@@ -173,6 +173,10 @@ export const families = pgTable('families', {
 	clearingDuty: boolean('clearing_duty').notNull().default(false),
 	/** Bei der ersten Bewegung am Morgen den Tag ansagen */
 	morningAnnounce: boolean('morning_announce').notNull().default(true),
+	/** Morgen-Erinnerungen und dringende Aufgaben um diese Uhrzeit aufs Handy (null: aus) */
+	notePushAt: text('note_push_at').default('06:30'),
+	/** Dringende Aufgaben, die noch offen sind, um diese Uhrzeit nochmal (null: aus) */
+	urgentAgainAt: text('urgent_again_at').default('16:00'),
 	/** Anmeldung am Tablet per Gesicht / Stimme: off | relaxed | normal | strict */
 	faceLevel: text('face_level').notNull().default('normal'),
 	/** Nach der Anmeldung per Gesicht persönlich begrüßen (mit der eingestellten Stimme) */
@@ -1135,6 +1139,8 @@ export const chores = pgTable(
 		repeatable: boolean('repeatable').notNull().default(false),
 		/** Punkte höchstens für so viele Erledigungen je Person und Zeitraum (null = jedes Mal) */
 		pointsCap: integer('points_cap'),
+		/** Dringend: oben und hervorgehoben, morgens (und nachmittags, falls offen) aufs Handy */
+		urgent: boolean('urgent').notNull().default(false),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},
