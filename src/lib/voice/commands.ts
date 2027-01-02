@@ -625,7 +625,7 @@ export const COMMANDS = [
 		id: 'chore.add',
 		area: 'Aufgaben',
 		label: 'Aufgabe anlegen',
-		example: 'Neue Aufgabe für Ben: Rasen mähen, 10 Punkte',
+		example: 'Neue Aufgabe für Ben: Bad und Flur aufräumen',
 		phrases: ['neue aufgabe', 'aufgabe anlegen', 'aufgabe eintragen', 'aufgabe erstellen'],
 		params: [
 			TEXT('Welche Aufgabe?'),
@@ -633,7 +633,33 @@ export const COMMANDS = [
 			{ name: 'number', type: 'number', ask: 'Wie viele Punkte?', optional: true },
 			DAY('Für welchen Tag?', true)
 		],
-		parentOnly: true
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'chore.option.add',
+		area: 'Aufgaben',
+		label: 'Eintrag in eine Auswahlliste der Vorlagen (Räume, Dinge …)',
+		example: 'Neuer Raum: Dachboden',
+		phrases: [
+			'neuer raum',
+			'neues zimmer',
+			'raum hinzufuegen',
+			'zimmer hinzufuegen',
+			'auswahlliste',
+			'zur auswahl'
+		],
+		params: [TEXT('Was soll in die Liste?')],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'chore.templates',
+		area: 'Aufgaben',
+		label: 'Aufgaben-Vorlagen vorlesen',
+		example: 'Welche Aufgaben-Vorlagen gibt es?',
+		phrases: ['aufgabenvorlagen', 'aufgaben vorlagen', 'welche vorlagen', 'vorlagen vorlesen'],
+		strong: true
 	},
 	{
 		id: 'chore.pool',

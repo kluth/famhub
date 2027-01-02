@@ -734,11 +734,19 @@
 	<div class="flex items-center justify-between">
 		<h2 class="eyebrow">Alle Aufgaben</h2>
 		{#if isParent && !creating}
-			<button type="button" class="btn-primary" onclick={() => (creating = true)}>
-				<Plus class="size-4" aria-hidden="true" />Neue Aufgabe
-			</button>
+			<div class="flex flex-wrap gap-2">
+				<a href="/app/chores/vorlagen" class="btn-secondary px-3">Vorlagen & Listen</a>
+				<button type="button" class="btn-primary" onclick={() => (creating = true)}>
+					<Plus class="size-4" aria-hidden="true" />Neue Aufgabe
+				</button>
+			</div>
 		{/if}
 	</div>
+	{#if form && 'created' in form && !creating}
+		<p class="alert-success" role="status">
+			{form.created === 1 ? 'Aufgabe angelegt.' : `${form.created} Aufgaben angelegt.`}
+		</p>
+	{/if}
 
 	{#if creating}
 		<form
@@ -754,7 +762,13 @@
 			})}
 		>
 			{#key formKey}
-				<ChoreForm members={data.members} today={data.today} />
+				<ChoreForm
+					members={data.members}
+					today={data.today}
+					templates={data.templates}
+					lists={data.lists}
+					manageHref="/app/chores/vorlagen"
+				/>
 			{/key}
 			<div class="flex flex-wrap gap-2">
 				<button class="btn-primary grow sm:grow-0">Aufgabe anlegen</button>

@@ -5,6 +5,7 @@ import { publicMember } from '#lib/server/public.js';
 import {
 	balances,
 	choreBoard,
+	choreTitles,
 	claimChore,
 	completeChore,
 	createChore,
@@ -26,6 +27,7 @@ import {
 	parseProposal
 } from '#lib/server/proposals.js';
 import { todayFor } from '#lib/server/today.js';
+import { loadTemplates } from '#lib/server/chore-templates.js';
 import { garden, replant } from '#lib/server/garden.js';
 import { formFail, raw } from '#lib/server/validation.js';
 import { liveKey } from '#lib/live-topics.js';
@@ -35,10 +37,11 @@ export const load: PageServerLoad = async (event) => {
 	event.depends(liveKey('chores'), liveKey('members'));
 	const today = todayFor(family);
 	const isParent = member.role === 'parent';
-	const [progress, trendList, proposalList] = await Promise.all([
+	const [progress, trendList, proposalList, templates] = await Promise.all([
 		childProgress(family),
 		isParent ? trends(family) : Promise.resolve([]),
-		listProposals(family.id)
+		listProposals(family.id),
+		isParent ? loadTemplates(family.id) : Promise.resolve({ templates: [], lists: [] })
 	]);
 	const [familyMembers, board, allChores, points, plants, last, review, week] = await Promise.all([
 		listFamilyMembers(family.id),
@@ -64,7 +67,9 @@ export const load: PageServerLoad = async (event) => {
 		trends: trendList,
 		// Kinder sehen nur die eigenen Vorschläge
 		proposals: isParent ? proposalList : proposalList.filter((p) => p.memberId === member.id),
-		goals: Object.fromEntries(familyMembers.map((m) => [m.id, m.weekGoal]))
+		goals: Object.fromEntries(familyMembers.map((m) => [m.id, m.weekGoal])),
+		templates: templates.templates,
+		lists: templates.lists
 	};
 };
 
@@ -74,8 +79,13 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		try {
 			const ids = (await listFamilyMembers(family.id)).map((m) => m.id);
-			await createChore(family.id, parseChoreForm(form, ids), todayFor(family));
-			return { created: true };
+			// Aus einer Vorlage: je Auswahl eine Aufgabe („Bad aufräumen“, „Flur aufräumen“)
+			const titles = choreTitles(form);
+			const input = parseChoreForm(form, ids);
+			for (const title of titles.length ? titles : [input.title]) {
+				await createChore(family.id, { ...input, title }, todayFor(family));
+			}
+			return { created: Math.max(1, titles.length) };
 		} catch (e) {
 			return formFail(e);
 		}

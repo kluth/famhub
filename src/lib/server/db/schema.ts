@@ -234,6 +234,8 @@ export const families = pgTable('families', {
 	poisonCentre: text('poison_centre'),
 	babysitterNote: text('babysitter_note'),
 	babysitterUntil: tstz('babysitter_until'),
+	/** Start-Vorlagen für Aufgaben („{Raum} aufräumen“) schon angelegt */
+	choreTemplatesSeeded: boolean('chore_templates_seeded').notNull().default(false),
 	disabledAt: tstz('disabled_at'),
 	createdAt: createdAt()
 });
@@ -1130,6 +1132,37 @@ export const chores = pgTable(
 		createdAt: createdAt()
 	},
 	(t) => [index('chores_family_idx').on(t.familyId)]
+);
+
+/** Auswahlliste für Aufgaben-Vorlagen („Raum“: Küche, Bad, …) */
+export const choreLists = pgTable(
+	'chore_lists',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		items: text('items').array().notNull().default([]),
+		createdAt: createdAt()
+	},
+	(t) => [uniqueIndex('chore_lists_name_uq').on(t.familyId, t.name)]
+);
+
+/** Aufgaben-Vorlage, optional mit Platzhaltern aus den Auswahllisten („{Raum} aufräumen“) */
+export const choreTemplates = pgTable(
+	'chore_templates',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		icon: text('icon').notNull(),
+		points: integer('points').notNull().default(5),
+		createdAt: createdAt()
+	},
+	(t) => [index('chore_templates_family_idx').on(t.familyId)]
 );
 
 /** Aufgaben-Pool: „Nehm ich“ – eine Runde ist für diese Person reserviert, bis sie erledigt ist */

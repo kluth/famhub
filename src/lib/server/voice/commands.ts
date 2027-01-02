@@ -79,6 +79,8 @@ import { distanceSpoken } from '#lib/maps.js';
 import { addOuting, addWish, listPolls, listWishes, startEveningEarly } from '../together.js';
 import { startMorning, stopMorning } from '../morning.js';
 import { addNote, notesOfDay, setNoteDone } from '../morning-notes.js';
+import { addItems, loadTemplates } from '../chore-templates.js';
+import { listFor, matchTemplate, placeholders } from '#lib/chores/templates.js';
 import { cleanNoteText, notesSpoken } from '#lib/morning-notes.js';
 import {
 	advance as advancePartyRoom,
@@ -691,23 +693,85 @@ async function execute(
 		}
 
 		case 'chore.add': {
-			const input = parseChoreForm(
-				form({
-					title: text!.slice(0, 60),
-					icon: '⭐',
-					points: String(Math.max(0, Math.min(1000, num(p.number) ?? 1))),
-					recurrence: 'once',
-					anchor: day,
-					assignment: member ? 'each' : 'anyone',
-					assigneeIds: member ? [member.id] : undefined
-				}),
-				ctx.members.map((m) => m.id)
-			);
-			await createChore(family.id, input, today);
-			await record(parent, 'chore.add', `Aufgabe: ${text}`, null);
+			// Passt es zu einer Vorlage („Bad und Flur aufräumen“)? Dann deren Bild und Punkte
+			const { templates, lists } = await loadTemplates(family.id);
+			const hit = matchTemplate(text!, templates, lists);
+			const titles = hit ? hit.titles : [text!.slice(0, 60)];
+			const points = num(p.number) ?? hit?.template.points ?? 1;
+			for (const title of titles) {
+				const input = parseChoreForm(
+					form({
+						title,
+						icon: hit?.template.icon ?? '⭐',
+						points: String(Math.max(0, Math.min(1000, points))),
+						recurrence: 'once',
+						anchor: day,
+						assignment: member ? 'each' : 'anyone',
+						assigneeIds: member ? [member.id] : undefined
+					}),
+					ctx.members.map((m) => m.id)
+				);
+				await createChore(family.id, input, today);
+			}
+			const named = titles.join(', ');
+			await record(parent, 'chore.add', `Aufgabe: ${named}`, null);
 			return reply(
-				`Neue Aufgabe: ${text}${member ? ` für ${member.displayName}` : ' für alle'}${day ? `, ${dayLabel(day, today)}` : ''}.`
+				`${titles.length > 1 ? `${titles.length} neue Aufgaben` : 'Neue Aufgabe'}: ${named}${member ? ` für ${member.displayName}` : ' für alle'}${day ? `, ${dayLabel(day, today)}` : ''}.`
 			);
+		}
+		case 'chore.option.add': {
+			const { lists } = await loadTemplates(family.id);
+			if (!lists.length) return reply('Es gibt noch keine Auswahlliste – leg eine in der App an.');
+			// Liste im Satz genannt („… zu den Dingen“, „Räume“)? Sonst die Räume
+			const words = tokenize(text ?? '');
+			const base = (w: string) =>
+				w
+					.replace(/ae/g, 'a')
+					.replace(/oe/g, 'o')
+					.replace(/ue/g, 'u')
+					.replace(/(en|e|n|s)$/, '');
+			const isList = (w: string, name: string) => base(w) === base(tokenize(name)[0]?.norm ?? '');
+			const named = lists.find((l) => words.some((w) => isList(w.norm, l.name)));
+			const list = named ?? listFor('Raum', lists) ?? lists[0];
+			const skip = new Set([
+				'fuege',
+				'fueg',
+				'hinzu',
+				'zur',
+				'zu',
+				'zum',
+				'den',
+				'der',
+				'die',
+				'liste',
+				'bitte'
+			]);
+			const item = words
+				.filter((w) => !skip.has(w.norm) && !(named && isList(w.norm, named.name)))
+				.map((w) => w.raw)
+				.join(' ');
+			if (!item) return reply(`Was soll in die Liste „${list.name}“?`);
+			const r = await addItems(
+				family.id,
+				list.id,
+				item[0].toLocaleUpperCase('de-DE') + item.slice(1)
+			);
+			await record(parent, 'chore.option.add', `${r.list}: ${r.added.join(', ')}`, null);
+			return reply(`${r.added.join(', ')} steht jetzt in der Liste „${r.list}“.`);
+		}
+		case 'chore.templates': {
+			const { templates, lists } = await loadTemplates(family.id);
+			const slotted = templates.filter((t) => placeholders(t.title).length);
+			if (!slotted.length) return reply('Es gibt noch keine Vorlagen mit Auswahl.');
+			const spoken = slotted.map((t) => t.title.replace(/[{}]/g, '')).join(', ');
+			const choices = lists
+				.filter((l) => l.items.length)
+				.map(
+					(l) =>
+						`${l.name}: ${l.items.slice(0, 6).join(', ')}${l.items.length > 6 ? ' und mehr' : ''}`
+				)
+				.join('. ');
+			return reply(`Vorlagen mit Auswahl: ${spoken}. ${choices}.`);
 		}
 		case 'points.give': {
 			const delta = Math.trunc(num(p.number) ?? 0);

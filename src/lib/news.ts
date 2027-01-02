@@ -13,6 +13,12 @@ export type NewsEntry = {
 
 export const NEWS: NewsEntry[] = [
 	{
+		date: '2027-01-02',
+		title: 'Aufgaben-Vorlagen mit Auswahl',
+		text: 'Vorlagen wie „{Raum} aufräumen“ oder „{Ding} wegräumen“: Beim Anlegen einer Aufgabe tippt ihr die Vorlage an und wählt Räume oder Dinge aus – einen oder mehrere, als eigene Aufgaben oder zusammen als eine. Vorlagen und Auswahllisten (Räume, Dinge oder eigene wie „Fenster“) pflegt ihr unter Aufgaben → Vorlagen & Listen. Per Sprache: „Neue Aufgabe für Ben: Bad und Flur aufräumen“ oder „Neuer Raum: Dachboden“.',
+		href: '/app/chores/vorlagen'
+	},
+	{
 		date: '2027-01-01',
 		title: 'Morgen-Erinnerungen für alle',
 		text: 'Unter Morgen in der App gibt es jetzt „Erinnerungen am Morgen“: für eine Person oder alle, an einem Tag oder jede Woche – auch für Erwachsene ohne eigenen Fahrplan. Morgens stehen sie groß am Tablet unter „Nicht vergessen“, oben auf der Startseite und in der Morgen-Ansage. Antippen hakt sie für heute ab. Per Sprache: „Erinnere mich morgen früh an den Zahnarzttermin“ oder „Was soll ich heute nicht vergessen?“.',

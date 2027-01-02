@@ -4,6 +4,13 @@
 	import { MAX_ROUNDS, WEEKDAYS, type Assignment, type Recurrence } from '#lib/chores/schedule.js';
 	import Avatar from './Avatar.svelte';
 	import { MAX_SPOT_CHECK, PROOFS } from '#lib/motivation/fairness.js';
+	import {
+		expandTemplate,
+		listFor,
+		placeholders,
+		type ChoreList,
+		type ChoreTemplate
+	} from '#lib/chores/templates.js';
 
 	type Initial = {
 		title: string;
@@ -29,12 +36,21 @@
 	let {
 		members,
 		initial,
-		today = ''
+		today = '',
+		templates,
+		lists = [],
+		manageHref
 	}: {
 		members: { id: string; displayName: string; avatar: string; color: string; role: string }[];
 		initial?: Initial;
 		/** Vorschlag für „ab“ */
 		today?: string;
+		/** Vorlagen der Familie (sonst die festen) */
+		templates?: ChoreTemplate[];
+		/** Auswahllisten für die Platzhalter („Raum“: Küche, Bad, …) */
+		lists?: ChoreList[];
+		/** Link zum Bearbeiten der Vorlagen */
+		manageHref?: string;
 	} = $props();
 
 	// Startwerte bewusst nur einmal übernehmen (Formular)
@@ -118,43 +134,161 @@
 	];
 
 	const chip = 'chip min-h-10 px-3';
+
+	/** Vorlage mit Platzhaltern: Auswahl je Platzhalter, einzeln oder zusammen */
+	let active = $state<ChoreTemplate | null>(null);
+	let picks = $state<Record<string, string[]>>({});
+	let together = $state(false);
+	const slots = $derived(active ? placeholders(active.title) : []);
+	const expanded = $derived(active ? expandTemplate(active.title, picks, together) : []);
+	const several = $derived(slots.some((n) => (picks[n]?.length ?? 0) > 1));
+	const quick = $derived(
+		templates ??
+			CHORE_TEMPLATES.map((t) => ({ id: t.title, title: t.title, icon: t.icon, points: 5 }))
+	);
+
+	/** Vorlagen mit Auswahl immer, von den übrigen erst acht – der Rest auf Wunsch */
+	const QUICK_SHOWN = 8;
+	let showAll = $state(false);
+	const simple = $derived(quick.filter((t) => !placeholders(t.title).length));
+	const visible = $derived(
+		showAll
+			? quick
+			: quick.filter(
+					(t) =>
+						placeholders(t.title).length || simple.indexOf(t) < QUICK_SHOWN || active?.id === t.id
+				)
+	);
+
+	function useTemplate(t: ChoreTemplate) {
+		icon = t.icon;
+		points = t.points;
+		if (placeholders(t.title).length) {
+			active = t;
+			picks = {};
+			together = false;
+		} else {
+			active = null;
+			title = t.title;
+		}
+	}
+
+	function togglePick(name: string, item: string) {
+		const now = picks[name] ?? [];
+		picks = {
+			...picks,
+			[name]: now.includes(item) ? now.filter((x) => x !== item) : [...now, item]
+		};
+	}
 </script>
 
 {#if !initial}
 	<div>
-		<p class="label">Vorlagen</p>
-		<div class="flex flex-wrap gap-2">
-			{#each CHORE_TEMPLATES as t (t.title)}
+		<div class="flex items-baseline justify-between gap-2">
+			<p class="label">Vorlagen</p>
+			{#if manageHref}
+				<a class="text-sm text-accent underline" href={manageHref}>Vorlagen & Listen bearbeiten</a>
+			{/if}
+		</div>
+		<div class="flex flex-wrap gap-2" data-testid="chore-templates">
+			{#each visible as t (t.id)}
 				<button
 					type="button"
-					class="min-h-11 rounded-full border border-line bg-raised px-3 text-sm hover:border-line-strong"
-					onclick={() => {
-						title = t.title;
-						icon = t.icon;
-					}}
+					class="min-h-11 rounded-full border px-3 text-sm {active?.id === t.id
+						? 'border-accent bg-accent-soft'
+						: 'border-line bg-raised hover:border-line-strong'}"
+					aria-pressed={active?.id === t.id}
+					onclick={() => useTemplate(t)}
 				>
 					{t.icon}
 					{t.title}
 				</button>
 			{/each}
+			{#if simple.length > QUICK_SHOWN}
+				<button
+					type="button"
+					class="min-h-11 rounded-full px-3 text-sm text-accent underline"
+					aria-expanded={showAll}
+					onclick={() => (showAll = !showAll)}
+				>
+					{showAll ? 'Weniger Vorlagen' : `Weitere Vorlagen (${simple.length - QUICK_SHOWN})`}
+				</button>
+			{/if}
 		</div>
 	</div>
 {/if}
 
-<label class="block">
-	<span class="label">Aufgabe</span>
-	<input
-		class="input"
-		name="title"
-		bind:value={title}
-		maxlength="60"
-		required
-		autocomplete="off"
-		autocapitalize="sentences"
-		enterkeyhint="next"
-		placeholder="z. B. Tisch decken"
-	/>
-</label>
+{#if active}
+	<div
+		class="space-y-3 rounded-control border border-accent/60 bg-accent-soft/40 p-3"
+		data-testid="template-picker"
+	>
+		<div class="flex items-center justify-between gap-2">
+			<p class="font-semibold">{active.icon} {active.title}</p>
+			<button type="button" class="btn-ghost px-2 text-sm" onclick={() => (active = null)}>
+				Ohne Vorlage
+			</button>
+		</div>
+		<input type="hidden" name="fromTemplate" value={active.title} />
+		{#each slots as name (name)}
+			<fieldset>
+				<legend class="label">{name} – eins oder mehrere</legend>
+				{#if listFor(name, lists)?.items.length}
+					<div class="flex flex-wrap gap-2">
+						{#each listFor(name, lists)?.items ?? [] as item (item)}
+							<label class={chip}>
+								<input
+									type="checkbox"
+									class="sr-only"
+									checked={picks[name]?.includes(item) ?? false}
+									onchange={() => togglePick(name, item)}
+								/>
+								{item}
+							</label>
+						{/each}
+					</div>
+				{:else}
+					<p class="text-sm text-muted">
+						Die Liste „{name}“ ist leer – unter „Vorlagen & Listen bearbeiten“ Einträge ergänzen.
+					</p>
+				{/if}
+			</fieldset>
+		{/each}
+		{#if several}
+			<label class="flex items-center gap-2 text-sm">
+				<input type="checkbox" bind:checked={together} />
+				Als eine Aufgabe zusammen (sonst je Auswahl eine eigene)
+			</label>
+		{/if}
+		<p class="text-sm" role="status" data-testid="template-preview">
+			{#if expanded.length}
+				{expanded.length === 1
+					? 'Wird angelegt:'
+					: `Es werden ${expanded.length} Aufgaben angelegt:`}
+				<strong>{expanded.join(' · ')}</strong>
+			{:else}
+				Bitte oben etwas auswählen.
+			{/if}
+		</p>
+		{#each expanded as t (t)}<input type="hidden" name="titles" value={t} />{/each}
+		<input type="hidden" name="title" value={expanded[0] ?? ''} />
+	</div>
+{:else}
+	<label class="block">
+		<span class="label">Aufgabe</span>
+		<input
+			class="input"
+			name="title"
+			bind:value={title}
+			maxlength="60"
+			required
+			autocomplete="off"
+			autocapitalize="sentences"
+			enterkeyhint="next"
+			placeholder="z. B. Tisch decken"
+		/>
+	</label>
+{/if}
 
 <fieldset>
 	<legend class="label">Bild (für Kinder, die noch nicht lesen)</legend>

@@ -31,6 +31,7 @@ import {
 	type Assignment,
 	type Recurrence
 } from '#lib/chores/schedule.js';
+import { MAX_EXPAND } from '#lib/chores/templates.js';
 import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
 import { getWeather } from './weather.js';
 import { isRainy } from '#lib/morning.js';
@@ -195,6 +196,26 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		...parseProof(form),
 		...rounds
 	};
+}
+
+/**
+ * Mehrere Titel aus einer Vorlage („Bad aufräumen“, „Flur aufräumen“): je Titel eine Aufgabe
+ * mit denselben Einstellungen. Ohne Vorlage: leer (dann gilt das Feld „Aufgabe“).
+ */
+export function choreTitles(form: FormData): string[] {
+	if (!form.has('fromTemplate')) return [];
+	const titles = [
+		...new Set(
+			form
+				.getAll('titles')
+				.map((v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''))
+				.filter((t) => t.length > 0 && t.length <= 60)
+		)
+	].slice(0, MAX_EXPAND);
+	if (!titles.length) {
+		throw new FormError('Bitte bei der Vorlage mindestens eine Auswahl treffen.', 'title');
+	}
+	return titles;
 }
 
 function parseProof(form: FormData): { proof: Proof; spotCheck: number } {
