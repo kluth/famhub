@@ -1,6 +1,8 @@
 /**
  * Führt einen gesprochenen Befehl am Tablet aus und formuliert die Antwort.
  */
+import { spokenChore } from '#lib/chores/spoken-window.js';
+import { byUrgency } from '#lib/chores/urgency.js';
 import { familyDictionary } from './dictionary.js';
 import { applyDictionary } from '#lib/voice/dictionary.js';
 import { listPetNames, petVoiceDone, petVoiceStatus } from '#lib/server/pets.js';
@@ -2782,7 +2784,7 @@ function choreListText(ctx: Ctx, speaker: Member | null): string {
 			c.slots.some((s) => !s.done && (s.memberId === speaker.id || s.memberId === null))
 		);
 		if (mine.length === 0) return `Super, ${speaker.displayName}! Du hast heute alles erledigt.`;
-		return `${speaker.displayName}, heute ist noch offen: ${listJoin(mine.slice(0, 6).map((c) => c.title))}.`;
+		return `${speaker.displayName}, heute ist noch offen: ${listJoin(byUrgency(mine).slice(0, 6).map(spokenChore))}.`;
 	}
 	const counts = new Map<string, number>();
 	let anyone = 0;

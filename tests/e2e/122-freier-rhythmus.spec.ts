@@ -129,6 +129,16 @@ test('Kaninchenstall alle 2 Wochen, irgendwann in der Woche – mit Wetter-Tipp'
 				say: string;
 			}
 		).say;
+	// Vorlesen: Überfälliges zuerst, mit der verbleibenden Zeit
+	const [ben] = await sql<{ id: string }[]>`
+		select id from members where family_id = ${fam.id} and display_name = 'Ben'`;
+	await sql`update devices set active_member_id = ${ben.id}, active_member_via = 'tap'
+		where family_id = ${fam.id}`;
+	expect(await say('Welche Aufgaben habe ich heute?')).toBe(
+		`Ben, heute ist noch offen: ${left === 1 ? 'Fahrrad ölen, heute letzter Tag' : 'Fahrrad ölen, Zeit bis Sonntag'}.`
+	);
+	await sql`update devices set active_member_id = ${dad.id}, active_member_via = 'pin'
+		where family_id = ${fam.id}`;
 	expect(await say('Neue Aufgabe für Ben: Hasenstall ausmisten alle zwei Wochen, 5 Punkte')).toBe(
 		'Neue Aufgabe: Hasenstall ausmisten für Ben, alle 2 Wochen, irgendwann in der Woche.'
 	);
