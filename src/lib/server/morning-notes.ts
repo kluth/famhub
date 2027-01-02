@@ -83,18 +83,21 @@ export function checkDay(day: string, today: string): string {
 	return day;
 }
 
+async function checkMember(familyId: string, memberId: string | null) {
+	if (!memberId) return;
+	const ok =
+		UUID.test(memberId) &&
+		(
+			await db
+				.select({ id: members.id })
+				.from(members)
+				.where(and(eq(members.familyId, familyId), eq(members.id, memberId)))
+		).length > 0;
+	if (!ok) throw new FormError('Unbekanntes Familienmitglied.');
+}
+
 export async function addNote(familyId: string, input: NoteInput, createdBy: string | null) {
-	if (input.memberId) {
-		const ok =
-			UUID.test(input.memberId) &&
-			(
-				await db
-					.select({ id: members.id })
-					.from(members)
-					.where(and(eq(members.familyId, familyId), eq(members.id, input.memberId)))
-			).length > 0;
-		if (!ok) throw new FormError('Unbekanntes Familienmitglied.');
-	}
+	await checkMember(familyId, input.memberId);
 	const [{ n }] = await db
 		.select({ n: count() })
 		.from(morningNotes)
@@ -106,6 +109,19 @@ export async function addNote(familyId: string, input: NoteInput, createdBy: str
 		.returning({ id: morningNotes.id });
 	publish(familyId, 'morning');
 	return row.id;
+}
+
+/** Erinnerung ändern (Text, Person, Tag oder Wochentage) – direkt am Eintrag */
+export async function updateNote(familyId: string, id: string, input: NoteInput) {
+	if (!UUID.test(id)) throw new FormError('Erinnerung nicht gefunden.');
+	await checkMember(familyId, input.memberId);
+	const changed = await db
+		.update(morningNotes)
+		.set(input)
+		.where(and(eq(morningNotes.familyId, familyId), eq(morningNotes.id, id)))
+		.returning({ id: morningNotes.id });
+	if (!changed.length) throw new FormError('Erinnerung nicht gefunden.');
+	publish(familyId, 'morning');
 }
 
 export async function deleteNote(familyId: string, id: string) {

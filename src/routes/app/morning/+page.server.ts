@@ -7,6 +7,7 @@ import {
 	addPackRule,
 	deletePackItem,
 	deletePackRule,
+	updatePackRule,
 	listPackItems,
 	parsePackItemForm,
 	listPackRules,
@@ -22,7 +23,13 @@ import {
 } from '#lib/server/morning.js';
 import { isTime } from '#lib/morning.js';
 import { nextOn } from '#lib/morning-notes.js';
-import { addNote, deleteNote, listNotes, parseNoteForm } from '#lib/server/morning-notes.js';
+import {
+	addNote,
+	deleteNote,
+	listNotes,
+	parseNoteForm,
+	updateNote
+} from '#lib/server/morning-notes.js';
 import { publicMember } from '#lib/server/public.js';
 import { todayFor } from '#lib/server/today.js';
 import { FormError, formFail, raw } from '#lib/server/validation.js';
@@ -108,6 +115,16 @@ export const actions: Actions = {
 			return formFail(e);
 		}
 	},
+	updateRule: async (event) => {
+		const { family } = requireParent(event);
+		const form = await event.request.formData();
+		try {
+			await updatePackRule(family.id, raw(form, 'id'), parsePackRuleForm(form));
+			return { saved: 'Regel geändert.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
 	removeRule: async (event) => {
 		const { family } = requireParent(event);
 		const form = await event.request.formData();
@@ -124,6 +141,27 @@ export const actions: Actions = {
 			if (member.role !== 'parent') input.memberId = member.id;
 			await addNote(family.id, input, member.id);
 			return { saved: 'Erinnerung gespeichert – sie erscheint morgens groß am Tablet.' };
+		} catch (e) {
+			return formFail(e);
+		}
+	},
+	/** Ändern: Eltern alles, Kinder nur ihre eigenen (für sich oder von sich angelegt) */
+	updateNote: async (event) => {
+		const { family, member } = requireFamilyMember(event);
+		if (member.role === 'guest') return formFail(new FormError('Nur für die Familie.'));
+		const form = await event.request.formData();
+		const id = raw(form, 'id');
+		try {
+			const input = parseNoteForm(form, todayFor(family));
+			if (member.role !== 'parent') {
+				const mine = (await listNotes(family.id, todayFor(family))).find((n) => n.id === id);
+				if (!mine || (mine.createdBy !== member.id && mine.memberId !== member.id)) {
+					throw new FormError('Das dürfen nur Mama oder Papa ändern.');
+				}
+				input.memberId = member.id;
+			}
+			await updateNote(family.id, id, input);
+			return { saved: 'Erinnerung geändert.' };
 		} catch (e) {
 			return formFail(e);
 		}

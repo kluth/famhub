@@ -121,6 +121,7 @@ test('Eltern richten den Morgen ein', async () => {
 	await expect(lina.getByLabel('Schritt 6', { exact: true })).toHaveValue('Vitamine nehmen');
 
 	// Mitnehmen: heute Turnbeutel, und Badesachen bei „Schwimm…“-Terminen
+	await parent.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await parent.getByLabel('Was mitnehmen?').fill('Turnbeutel');
 	await parent.getByLabel('Für wen?').selectOption({ label: 'Lina' });
 	await parent
@@ -130,6 +131,7 @@ test('Eltern richten den Morgen ein', async () => {
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();
 	await expect(parent.getByText('Regel hinzugefügt.')).toBeVisible();
 
+	await parent.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await parent.getByLabel('Was mitnehmen?').fill('Badesachen');
 	await parent.getByLabel('Bild', { exact: true }).selectOption('🩱');
 	await parent.getByText('Bei Termin oder Fach').click();
@@ -144,6 +146,7 @@ test('Eltern richten den Morgen ein', async () => {
 	);
 
 	// Ohne Wochentag und Stichwort geht es nicht
+	await parent.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await parent.getByLabel('Was mitnehmen?').fill('Mütze');
 	await parent.getByText('An festen Tagen').click();
 	await parent.getByRole('button', { name: 'Hinzufügen' }).click();

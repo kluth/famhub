@@ -65,11 +65,13 @@ test('Erinnerungen: App, Tablet-Morgen, Abhaken und Sprache', async ({ browser }
 	await mama.goto('/app/morning');
 	const card = mama.getByTestId('morning-notes-card');
 	await expect(card.getByTestId('notes-empty')).toBeVisible();
+	await card.getByRole('button', { name: 'Neue Erinnerung' }).click();
 	await card.getByLabel('Woran erinnern?').fill('Arzt anrufen');
 	await card.getByLabel('Erinnerung für').selectOption({ label: 'Mama' });
 	await card.getByLabel('Am Morgen vom').fill(today);
 	await card.getByRole('button', { name: 'Erinnerung speichern' }).click();
 	await expect(mama.getByText('Erinnerung gespeichert')).toBeVisible();
+	await card.getByRole('button', { name: 'Neue Erinnerung' }).click();
 	await card.getByLabel('Woran erinnern?').fill('Sportbeutel für alle');
 	await card.getByRole('button', { name: 'Jede Woche' }).click();
 	// ohne Wochentag: Fehler

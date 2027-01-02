@@ -346,6 +346,7 @@
 				bind:this={inputEl}
 				bind:value={input}
 				name="item"
+				data-quick-focus
 				class="input grow {large ? 'min-h-16 px-5 text-2xl' : ''}"
 				placeholder="z. B. 2 Liter Milch"
 				aria-label="Artikel hinzufügen"

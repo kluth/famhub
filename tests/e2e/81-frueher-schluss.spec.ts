@@ -137,6 +137,7 @@ test('Früher Schluss per Sprache: Abholen umgelegt, wer frei ist', async () => 
 test('Mitbringsel mit Vorlauf: besorgen → Einkaufsliste, backen → Hinweis', async () => {
 	await gotoReady(mama, '/app/morning');
 	const add = async (item: string) => {
+		await mama.getByRole('button', { name: 'Neuer Eintrag' }).click();
 		await mama.getByLabel('Was mitnehmen?').fill(item);
 		await mama.getByLabel('Für wen?').selectOption({ label: 'Ben' });
 		await mama.getByRole('button', { name: 'Nur an einem Tag' }).click();

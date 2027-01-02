@@ -2,6 +2,7 @@
 	import { PACK_PREP_LABELS } from '#lib/pack-prep.js';
 	import { TRANSPORT_MODES } from '#lib/transport.js';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import type { SubmitFunction } from '$app/forms';
@@ -9,6 +10,9 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
+	import Sheet from '#lib/components/Sheet.svelte';
+	import { dropParam } from '#lib/drop-param.js';
+	import { page } from '$app/state';
 	import { enhanced } from '#lib/forms.js';
 	import { addDays, WEEKDAYS } from '#lib/chores/schedule.js';
 	import {
@@ -65,6 +69,44 @@
 			at = key;
 			return async ({ update }) => update({ reset });
 		};
+
+	type Note = (typeof data.notes)[number];
+	type Rule = (typeof data.rules)[number];
+	/** Fenster für neue oder zu ändernde Erinnerung / Mitnehmen-Regel */
+	let noteSheet = $state(false);
+	let noteEdit = $state<Note | null>(null);
+	let ruleSheet = $state(false);
+	let ruleEdit = $state<Rule | null>(null);
+
+	function openNote(note: Note | null) {
+		noteEdit = note;
+		noteMode = note && !note.day ? 'weekly' : 'once';
+		noteSheet = true;
+	}
+	function openRule(rule: Rule | null) {
+		ruleEdit = rule;
+		ruleMode = rule?.keyword ? 'keyword' : 'weekday';
+		ruleSheet = true;
+	}
+	/** Im Fenster abgeschickt: bei Erfolg zu, die Rückmeldung steht dann an der Karte */
+	const inSheet =
+		(key: string, close: () => void): SubmitFunction =>
+		() => {
+			at = key;
+			return async ({ result, update }) => {
+				await update();
+				if (result.type === 'success') close();
+			};
+		};
+
+	// „＋“ unten rechts: ?neu=erinnerung bzw. ?neu=mitnehmen öffnet das passende Formular
+	$effect(() => {
+		const neu = page.url.searchParams.get('neu');
+		if (neu !== 'erinnerung' && neu !== 'mitnehmen') return;
+		if (neu === 'erinnerung' && canNote) openNote(null);
+		if (neu === 'mitnehmen' && isParent) openRule(null);
+		dropParam('neu');
+	});
 
 	/** Montag auf Di–Fr übernehmen: die häufigste Eingabe */
 	function copyMonday(e: MouseEvent) {
@@ -197,7 +239,14 @@
 {/if}
 
 <section class="card" aria-labelledby="notes-heading" data-testid="morning-notes-card">
-	<h2 id="notes-heading" class="text-lg font-bold">Erinnerungen am Morgen</h2>
+	<div class="flex items-center justify-between gap-3">
+		<h2 id="notes-heading" class="text-lg font-bold">Erinnerungen am Morgen</h2>
+		{#if canNote}
+			<button type="button" class="btn-primary shrink-0" onclick={() => openNote(null)}>
+				<Plus class="size-4" aria-hidden="true" />Neue Erinnerung
+			</button>
+		{/if}
+	</div>
 	<p class="mb-3 text-sm text-muted">
 		Erscheinen morgens groß am Tablet unter „Nicht vergessen“, in der Morgen-Ansage und
 		{data.settings.notePushAt
@@ -205,6 +254,7 @@
 			: 'auf Wunsch als Mitteilung aufs Handy (Uhrzeit unten)'} – für eine Person oder alle, auch ohne
 		eigenen Fahrplan. Am Tablet antippen hakt sie für heute ab.
 	</p>
+	{#if at === 'note' && !noteSheet}{@render feedback()}{/if}
 	{#if data.notes.length}
 		<ul class="mb-4 divide-y divide-line">
 			{#each data.notes as note (note.id)}
@@ -219,6 +269,14 @@
 						</span>
 					</span>
 					{#if mayRemove(note)}
+						<button
+							type="button"
+							class="btn-ghost px-3"
+							aria-label="{note.text} bearbeiten"
+							onclick={() => openNote(note)}
+						>
+							<Pencil class="size-4" aria-hidden="true" />
+						</button>
 						<form method="POST" action="?/removeNote" {@attach enhanced(from('note'))}>
 							<input type="hidden" name="id" value={note.id} />
 							<button class="btn-secondary" aria-label="{note.text} löschen">
@@ -236,18 +294,28 @@
 		</p>
 	{/if}
 
-	{#if canNote}
+	<Sheet
+		bind:open={noteSheet}
+		title={noteEdit ? 'Erinnerung ändern' : 'Neue Erinnerung'}
+		testid="note-sheet"
+	>
 		<form
 			method="POST"
-			action="?/addNote"
-			class="space-y-3 border-t border-line pt-3"
-			{@attach enhanced(from('note'))}
+			action={noteEdit ? '?/updateNote' : '?/addNote'}
+			class="space-y-3"
+			{@attach enhanced(inSheet('note', () => (noteSheet = false)))}
 		>
+			{#if noteEdit}<input type="hidden" name="id" value={noteEdit.id} />{/if}
 			<div class="grid grid-cols-[auto_1fr] gap-2">
 				<div>
 					<label class="label" for="note-icon">Symbol</label>
 					<select class="input text-xl" id="note-icon" name="icon">
-						{#each NOTE_ICONS as icon (icon)}<option value={icon}>{icon}</option>{/each}
+						{#each NOTE_ICONS as icon (icon)}<option
+								value={icon}
+								selected={icon === noteEdit?.icon}
+							>
+								{icon}
+							</option>{/each}
 					</select>
 				</div>
 				<div>
@@ -258,6 +326,7 @@
 						name="text"
 						maxlength={NOTE_TEXT_MAX}
 						placeholder="Arzt anrufen"
+						value={noteEdit?.text ?? ''}
 						enterkeyhint="done"
 						required
 					/>
@@ -268,7 +337,12 @@
 					<label class="label" for="note-member">Erinnerung für</label>
 					<select class="input" id="note-member" name="memberId">
 						<option value="">Alle</option>
-						{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+						{#each data.people as p (p.id)}<option
+								value={p.id}
+								selected={p.id === noteEdit?.memberId}
+							>
+								{p.displayName}
+							</option>{/each}
 					</select>
 				</div>
 			{/if}
@@ -303,7 +377,7 @@
 						name="day"
 						type="date"
 						min={data.today}
-						value={addDays(data.today, 1)}
+						value={noteEdit?.day ?? addDays(data.today, 1)}
 						required
 					/>
 				</div>
@@ -311,7 +385,13 @@
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage der Erinnerung">
 					{#each WEEKDAYS as d (d.value)}
 						<label class="chip px-3" title={d.long}>
-							<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
+							<input
+								type="checkbox"
+								name="weekday"
+								value={d.value}
+								class="sr-only"
+								checked={noteEdit?.weekdays.includes(d.value)}
+							/>
 							{d.short}
 						</label>
 					{/each}
@@ -319,10 +399,10 @@
 			{/if}
 			{#if at === 'note'}{@render feedback()}{/if}
 			<button class="btn-primary">
-				<Plus class="size-4" aria-hidden="true" />Erinnerung speichern
+				{#if !noteEdit}<Plus class="size-4" aria-hidden="true" />{/if}Erinnerung speichern
 			</button>
 		</form>
-	{/if}
+	</Sheet>
 </section>
 
 {#if !children.length}
@@ -340,11 +420,19 @@
 {/each}
 
 <section class="card" aria-labelledby="pack-heading">
-	<h2 id="pack-heading" class="text-lg font-bold">Mitnehmen</h2>
+	<div class="flex items-center justify-between gap-3">
+		<h2 id="pack-heading" class="text-lg font-bold">Mitnehmen</h2>
+		{#if isParent}
+			<button type="button" class="btn-primary shrink-0" onclick={() => openRule(null)}>
+				<Plus class="size-4" aria-hidden="true" />Neuer Eintrag
+			</button>
+		{/if}
+	</div>
 	<p class="mb-3 text-sm text-muted">
 		Was an bestimmten Tagen mit muss – oder immer dann, wenn ein Termin des Kindes ein Stichwort
 		enthält („Schwimmen“ → Badesachen).
 	</p>
+	{#if at === 'pack' && !ruleSheet}{@render feedback()}{/if}
 	{#if data.items.length}
 		<h3 class="mb-1 eyebrow">Nur an einem Tag</h3>
 		<ul class="mb-4 divide-y divide-line">
@@ -390,6 +478,14 @@
 						</span>
 					</span>
 					{#if isParent}
+						<button
+							type="button"
+							class="btn-ghost px-3"
+							aria-label="{rule.item} bearbeiten"
+							onclick={() => openRule(rule)}
+						>
+							<Pencil class="size-4" aria-hidden="true" />
+						</button>
 						<form method="POST" action="?/removeRule" {@attach enhanced(from('pack'))}>
 							<input type="hidden" name="id" value={rule.id} />
 							<button class="btn-secondary" aria-label="{rule.item} löschen">
@@ -402,19 +498,24 @@
 		</ul>
 	{/if}
 
-	{#if isParent}
+	<Sheet
+		bind:open={ruleSheet}
+		title={ruleEdit ? 'Mitnehmen ändern' : 'Neu: Mitnehmen'}
+		testid="rule-sheet"
+	>
 		<form
 			method="POST"
-			action="?/addRule"
-			class="space-y-3 border-t border-line pt-3"
-			{@attach enhanced(from('pack'))}
+			action={ruleEdit ? '?/updateRule' : '?/addRule'}
+			class="space-y-3"
+			{@attach enhanced(inSheet('pack', () => (ruleSheet = false)))}
 		>
+			{#if ruleEdit}<input type="hidden" name="id" value={ruleEdit.id} />{/if}
 			<div class="grid grid-cols-[auto_1fr] gap-2">
 				<div>
 					<label class="label" for="rule-icon">Bild</label>
 					<select class="input text-xl" id="rule-icon" name="icon">
 						{#each MORNING_ICONS as icon (icon)}
-							<option value={icon} selected={icon === '🎒'}>{icon}</option>
+							<option value={icon} selected={icon === (ruleEdit?.icon ?? '🎒')}>{icon}</option>
 						{/each}
 					</select>
 				</div>
@@ -426,6 +527,7 @@
 						name="item"
 						maxlength={PACK_ITEM_MAX}
 						placeholder="Turnbeutel"
+						value={ruleEdit?.item ?? ''}
 						enterkeyhint="done"
 						required
 					/>
@@ -435,7 +537,12 @@
 				<label class="label" for="rule-member">Für wen?</label>
 				<select class="input" id="rule-member" name="memberId">
 					<option value="">Alle mit Morgen-Fahrplan</option>
-					{#each data.people as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
+					{#each data.people as p (p.id)}<option
+							value={p.id}
+							selected={p.id === ruleEdit?.memberId}
+						>
+							{p.displayName}
+						</option>{/each}
 				</select>
 			</div>
 			<div>
@@ -457,14 +564,16 @@
 					>
 						Bei Termin oder Fach
 					</button>
-					<button
-						type="button"
-						class="chip px-3"
-						aria-pressed={ruleMode === 'day'}
-						onclick={() => (ruleMode = 'day')}
-					>
-						Nur an einem Tag
-					</button>
+					{#if !ruleEdit}
+						<button
+							type="button"
+							class="chip px-3"
+							aria-pressed={ruleMode === 'day'}
+							onclick={() => (ruleMode = 'day')}
+						>
+							Nur an einem Tag
+						</button>
+					{/if}
 				</div>
 			</div>
 			{#if ruleMode === 'keyword'}
@@ -476,6 +585,7 @@
 						name="keyword"
 						maxlength={KEYWORD_MAX}
 						placeholder="Schwimmen"
+						value={ruleEdit?.keyword ?? ''}
 						required
 					/>
 					<p class="mt-1 text-sm text-muted">
@@ -502,7 +612,13 @@
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Wochentage">
 					{#each WEEKDAYS as d (d.value)}
 						<label class="chip px-3" title={d.long}>
-							<input type="checkbox" name="weekday" value={d.value} class="sr-only" />
+							<input
+								type="checkbox"
+								name="weekday"
+								value={d.value}
+								class="sr-only"
+								checked={ruleEdit?.weekdays.includes(d.value)}
+							/>
 							{d.short}
 						</label>
 					{/each}
@@ -515,18 +631,32 @@
 				<div class="grid grid-cols-2 gap-3">
 					<div>
 						<label class="label" for="rule-from">Gültig ab (optional)</label>
-						<input class="input" id="rule-from" name="validFrom" type="date" />
+						<input
+							class="input"
+							id="rule-from"
+							name="validFrom"
+							type="date"
+							value={ruleEdit?.validFrom ?? ''}
+						/>
 					</div>
 					<div>
 						<label class="label" for="rule-until">Gültig bis (optional)</label>
-						<input class="input" id="rule-until" name="validUntil" type="date" />
+						<input
+							class="input"
+							id="rule-until"
+							name="validUntil"
+							type="date"
+							value={ruleEdit?.validUntil ?? ''}
+						/>
 					</div>
 				</div>
 			{/if}
 			{#if at === 'pack'}{@render feedback(['day', 'validFrom'])}{/if}
-			<button class="btn-primary"><Plus class="size-4" aria-hidden="true" />Hinzufügen</button>
+			<button class="btn-primary">
+				{#if ruleEdit}Speichern{:else}<Plus class="size-4" aria-hidden="true" />Hinzufügen{/if}
+			</button>
 		</form>
-	{/if}
+	</Sheet>
 </section>
 
 {#if adults.length}

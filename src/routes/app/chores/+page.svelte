@@ -6,8 +6,10 @@
 	import Hand from '@lucide/svelte/icons/hand';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { tick } from 'svelte';
+	import { dropParam } from '#lib/drop-param.js';
+	import { page } from '$app/state';
 	import { enhanced } from '#lib/forms.js';
+	import Sheet from '#lib/components/Sheet.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ChoreForm from '#lib/components/ChoreForm.svelte';
 	import FormError from '#lib/components/FormError.svelte';
@@ -42,17 +44,19 @@
 	const shortDate = (d: string) =>
 		`${Number(d.slice(8, 10))}.${Number(d.slice(5, 7))}.${d.slice(0, 4)}`;
 	let creating = $state(false);
-	let newSection: HTMLElement | undefined = $state();
+	/** Aufgabe, die gerade im Fenster bearbeitet wird */
+	let editId: string | null = $state(null);
+	const editChore = $derived(data.chores.find((c) => c.id === editId));
 
-	/** Formular öffnen und hinscrollen – aus dem Leerzustand oben heraus */
-	async function startCreating() {
+	function startCreating() {
 		creating = true;
-		await tick();
-		newSection?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-		newSection
-			?.querySelector<HTMLInputElement>('input[name="title"]')
-			?.focus({ preventScroll: true });
 	}
+	// „＋“ unten rechts → „Neue Aufgabe“: kommt als ?neu=aufgabe und öffnet das Formular
+	$effect(() => {
+		if (page.url.searchParams.get('neu') !== 'aufgabe') return;
+		if (isParent) creating = true;
+		dropParam('neu');
+	});
 	let formKey = $state(0);
 
 	const isParent = $derived(data.member?.role === 'parent');
@@ -114,7 +118,8 @@
 	</a>
 </div>
 
-<FormError {form} />
+<!-- Mit offenem Fenster steht die Meldung dort, nicht doppelt hier oben -->
+{#if !creating && !editId}<FormError {form} />{/if}
 
 <section class="space-y-3 card">
 	<h2 class="eyebrow">Punktestand</h2>
@@ -834,15 +839,17 @@
 	</li>
 {/snippet}
 
-<section class="scroll-mt-4 space-y-3 card" bind:this={newSection}>
+<section class="space-y-3 card">
 	<div class="flex items-center justify-between">
 		<h2 class="eyebrow">Alle Aufgaben</h2>
-		{#if isParent && !creating}
+		{#if isParent}
 			<div class="flex flex-wrap gap-2">
 				<a href="/app/chores/vorlagen" class="btn-secondary px-3">Vorlagen & Listen</a>
-				<button type="button" class="btn-primary" onclick={() => (creating = true)}>
-					<Plus class="size-4" aria-hidden="true" />Neue Aufgabe
-				</button>
+				{#if !creating}
+					<button type="button" class="btn-primary" onclick={startCreating}>
+						<Plus class="size-4" aria-hidden="true" />Neue Aufgabe
+					</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -852,11 +859,12 @@
 		</p>
 	{/if}
 
-	{#if creating}
+	<Sheet bind:open={creating} title="Neue Aufgabe" testid="chore-create-sheet">
+		<FormError {form} />
 		<form
 			method="POST"
 			action="?/create"
-			class="space-y-4 rounded-control border border-line bg-raised p-4"
+			class="space-y-4"
 			{@attach enhanced(() => async ({ result, update }) => {
 				await update({ reset: false });
 				if (result.type === 'success') {
@@ -881,10 +889,56 @@
 				</button>
 			</div>
 		</form>
+	</Sheet>
+
+	{#if editChore}
+		<Sheet
+			open
+			title="{editChore.icon} {editChore.title}"
+			testid="chore-edit-sheet"
+			onclose={() => (editId = null)}
+		>
+			<FormError {form} />
+			<form
+				method="POST"
+				action="/app/chores/{editChore.id}?/update"
+				class="space-y-4"
+				{@attach enhanced(() => async ({ result, update }) => {
+					if (result.type === 'redirect') editId = null;
+					await update({ reset: false });
+				})}
+			>
+				<ChoreForm members={data.members} initial={editChore} today={data.today} />
+				<div class="flex flex-wrap gap-2">
+					<button class="btn-primary grow sm:grow-0">Speichern</button>
+					<button type="button" class="btn-secondary" onclick={() => (editId = null)}>
+						Abbrechen
+					</button>
+				</div>
+			</form>
+			<form
+				method="POST"
+				action="/app/chores/{editChore.id}?/archive"
+				class="flex items-center justify-between gap-4 border-t border-line pt-4"
+				{@attach enhanced(({ cancel }) => {
+					if (!confirm(`„${editChore?.title}“ entfernen? Gesammelte Punkte bleiben erhalten.`)) {
+						cancel();
+						return;
+					}
+					return async ({ result, update }) => {
+						if (result.type === 'redirect') editId = null;
+						await update();
+					};
+				})}
+			>
+				<p class="text-sm text-muted">Entfernen – gesammelte Punkte bleiben erhalten.</p>
+				<button class="btn-danger">Entfernen</button>
+			</form>
+		</Sheet>
 	{/if}
 
 	{#if data.chores.length === 0}
-		{#if !creating}<p class="text-sm text-muted">Noch keine Aufgaben angelegt.</p>{/if}
+		<p class="text-sm text-muted">Noch keine Aufgaben angelegt.</p>
 	{:else}
 		{#if projects.length}
 			<ul class="mb-3 space-y-1" aria-label="Projekte" data-testid="chore-projects">
@@ -947,6 +1001,10 @@
 							href="/app/chores/{chore.id}"
 							class="btn-ghost px-3"
 							aria-label="{chore.title} bearbeiten"
+							onclick={(e) => {
+								e.preventDefault();
+								editId = chore.id;
+							}}
 						>
 							<Pencil class="size-4" aria-hidden="true" />
 						</a>

@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-02',
+		title: 'Übersichtlicher am Handy: „＋“ unten rechts und Bearbeiten direkt am Eintrag',
+		text: 'Unten rechts sitzt jetzt ein „＋“: antippen, und es klappt ein Menü auf – Neuer Termin, Neue Aufgabe, Auf die Einkaufsliste, Notiz an die Pinnwand, Morgen-Erinnerung, Mitnehmen-Regel. Was zur gerade offenen Seite gehört, steht ganz unten, direkt am Daumen. Formulare öffnen sich als Fenster von unten statt als lange Liste, und jeder Eintrag hat seinen Stift: Aufgaben, Morgen-Erinnerungen und Mitnehmen-Regeln lassen sich direkt dort ändern.',
+		href: '/app/chores'
+	},
+	{
+		date: '2027-01-02',
 		title: 'Nichts mehr vergessen: Erinnerungen aufs Handy und dringende Aufgaben',
 		text: 'Morgen-Erinnerungen („Nicht vergessen“) kommen jetzt zur eingestellten Uhrzeit (Standard 6:30) als Mitteilung aufs Handy, bei Kindern auch an die Eltern. Neue Aufgaben lassen sich als „❗ Dringend“ markieren: Sie stehen ganz oben und hervorgehoben, kommen morgens aufs Handy und nachmittags (Standard 16:00) nochmal, falls sie noch offen sind. Beide Uhrzeiten stehen unter Morgen. Per Sprache: „Erinnere Ben jeden Montag früh an die Schwimmsachen“ oder „Neue dringende Aufgabe: Anmeldung unterschreiben“.',
 		href: '/app/morning'

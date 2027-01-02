@@ -108,6 +108,7 @@
 			bind:this={textarea}
 			bind:value={text}
 			id="note-text"
+			data-quick-focus
 			name="text"
 			rows={large ? (photo ? 2 : 3) : 3}
 			autocapitalize="sentences"

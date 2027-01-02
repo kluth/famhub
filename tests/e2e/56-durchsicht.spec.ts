@@ -101,6 +101,7 @@ test('Zeitumstellung vorbereiten lässt sich je Kind einschalten', async () => {
 test('Mitbringregel mit „gültig ab“ zeigt den Zeitraum', async () => {
 	await gotoReady(mama, '/app/morning');
 	const from = berlinDay(30);
+	await mama.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await mama.getByLabel('Was mitnehmen?').fill('Schwimmsachen');
 	await mama.getByRole('group', { name: 'Wochentage' }).getByText('Di', { exact: true }).click();
 	await mama.getByLabel('Gültig ab (optional)').fill(from);

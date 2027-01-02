@@ -21,6 +21,7 @@
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import QuickAddFab from '#lib/components/QuickAddFab.svelte';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -100,7 +101,7 @@
 	(wirkt, sobald der Viewport „viewport-fit=cover“ setzt; sonst sind die Werte 0).
 -->
 <div
-	class="min-h-dvh pr-[env(safe-area-inset-right)] pb-[calc(5.5rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]"
+	class="min-h-dvh pr-[env(safe-area-inset-right)] pb-[calc(9rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
 >
 	<header
 		class="border-b border-line bg-canvas/95 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-canvas/80"
@@ -195,6 +196,7 @@
 	</main>
 
 	{#if data.family}
+		<QuickAddFab role={data.member?.role ?? 'parent'} />
 		<!-- Untere Navigation für Handys -->
 		<nav
 			class="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-canvas/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur md:hidden"

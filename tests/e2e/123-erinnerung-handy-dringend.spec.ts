@@ -71,6 +71,7 @@ test('Erinnerung und dringende Aufgabe aufs Handy, „jeden Montag“ per Sprach
 	// Wöchentliche Erinnerung für Ben, heute dran: kommt gleich aufs Handy
 	const card = papa.getByTestId('morning-notes-card');
 	await expect(card).toContainText('um 00:00 Uhr als Mitteilung aufs Handy');
+	await card.getByRole('button', { name: 'Neue Erinnerung' }).click();
 	await card.getByLabel('Woran erinnern?').fill('Turnbeutel');
 	await card.getByLabel('Erinnerung für').selectOption({ label: 'Ben' });
 	await card.getByRole('button', { name: 'Jede Woche' }).click();

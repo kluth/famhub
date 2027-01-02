@@ -96,6 +96,7 @@ test.afterAll(async () => {
 
 test('Mitbring-Regel am Fach und Wetterpuffer einstellen', async () => {
 	await papa.goto('/app/morning');
+	await papa.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await papa.getByLabel('Was mitnehmen?').fill('Turnbeutel');
 	await papa.getByLabel('Für wen?').selectOption({ label: 'Ben' });
 	await papa.getByText('Bei Termin oder Fach').click();

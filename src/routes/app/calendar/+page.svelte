@@ -82,15 +82,6 @@
 	</div>
 </div>
 
-<!-- Am Handy liegt „Neuer Termin“ unten rechts in Daumenreichweite, über der Navigation -->
-<a
-	href="/app/calendar/new"
-	class="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 btn-primary min-h-14 rounded-full px-5 text-base shadow-lg shadow-black/50 md:hidden"
-	data-testid="calendar-fab"
->
-	<Plus class="size-5" aria-hidden="true" />Termin
-</a>
-
 <nav class="flex items-center justify-between text-sm" aria-label="Zeitraum">
 	<a href="?from={addDays(data.from, -data.days)}" class="btn-ghost px-2 text-accent">
 		<ChevronLeft class="size-4" aria-hidden="true" />Früher

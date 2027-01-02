@@ -268,6 +268,25 @@ export async function addPackRule(familyId: string, input: ReturnType<typeof par
 	publish(familyId, 'morning');
 }
 
+/** Mitnehmen-Regel ändern – direkt am Eintrag */
+export async function updatePackRule(
+	familyId: string,
+	id: string,
+	input: ReturnType<typeof parsePackRuleForm>
+) {
+	if (!UUID.test(id)) throw new FormError('Regel nicht gefunden.');
+	if (input.memberId && !(await memberOf(familyId, input.memberId))) {
+		throw new FormError('Person nicht gefunden.');
+	}
+	const changed = await db
+		.update(packRules)
+		.set(input)
+		.where(and(eq(packRules.familyId, familyId), eq(packRules.id, id)))
+		.returning({ id: packRules.id });
+	if (!changed.length) throw new FormError('Regel nicht gefunden.');
+	publish(familyId, 'morning');
+}
+
 export async function deletePackRule(familyId: string, id: string) {
 	if (!UUID.test(id)) return;
 	await db.delete(packRules).where(and(eq(packRules.familyId, familyId), eq(packRules.id, id)));
