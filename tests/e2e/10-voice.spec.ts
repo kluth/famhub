@@ -143,7 +143,8 @@ test('Kinder ohne PIN haken per Name ab, Kinder mit PIN brauchen die Freigabe', 
 	expect((await say('Wie viele Punkte hat Lina?')).say).toContain('Lina');
 
 	await parent.goto('/app/chores');
-	const row = parent.getByTestId('today-Zähne putzen');
+	// Beide fertig: die Aufgabe steht jetzt bei „Erledigt heute“
+	const row = parent.getByTestId('finished-Zähne putzen');
 	await expect(row.getByRole('button', { name: /Lina hat es erledigt/ })).toBeVisible();
 	await expect(row.getByRole('button', { name: /Tom hat es erledigt/ })).toBeVisible();
 });

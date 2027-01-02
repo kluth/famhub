@@ -166,7 +166,7 @@ test('Serie mit Joker, Abzeichen und Motivationstrend', async () => {
 		.getByRole('button', { name: 'Erledigt von Ben' })
 		.click();
 	await expect(
-		mama.getByTestId('today-Zähne putzen').getByRole('button', { name: /Ben hat es erledigt/ })
+		mama.getByTestId('finished-Zähne putzen').getByRole('button', { name: /Ben hat es erledigt/ })
 	).toBeVisible();
 
 	await mama.goto('/app/chores');

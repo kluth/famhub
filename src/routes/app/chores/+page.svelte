@@ -15,6 +15,7 @@
 	import { STAGE_LABELS } from '#lib/motivation/garden.js';
 	import { describeAssignment, describeRounds, describeTiming } from '#lib/chores/schedule.js';
 	import { roundProgress, shownSlots } from '#lib/chores/rounds.js';
+	import { dayProgress, isFinished, timesDone } from '#lib/chores/repeat.js';
 	import { goalProgress } from '#lib/motivation/fairness.js';
 	import {
 		PROPOSAL_DETAIL_MAX,
@@ -72,8 +73,20 @@
 		declined: 'diesmal nicht'
 	};
 
-	const today = $derived(data.board.filter((c) => !c.pool));
-	const pool = $derived(data.board.filter((c) => c.pool));
+	/** Offen steht oben, Fertiges wandert in „Erledigt heute“ – so sieht man den Fortschritt */
+	const today = $derived(data.board.filter((c) => !c.pool && !isFinished(c.slots)));
+	const pool = $derived(data.board.filter((c) => c.pool && !isFinished(c.slots)));
+	const finished = $derived(data.board.filter((c) => isFinished(c.slots)));
+	const progress = $derived(dayProgress(data.board));
+
+	/** „Noch einmal“: wer die Aufgabe heute (wieder) machen darf */
+	function againFor(chore: (typeof finished)[number]) {
+		if (chore.pool || chore.slots.some((s) => !s.extra && !s.memberId)) return eligible(chore.id);
+		const ids = [
+			...new Set(chore.slots.filter((s) => !s.extra && s.memberId).map((s) => s.memberId))
+		].filter((id) => id !== null);
+		return membersOf(ids);
+	}
 	/** Pool: hat sich das angemeldete Mitglied schon eine Runde genommen? */
 	const mineClaimed = (chore: (typeof pool)[number]) =>
 		chore.slots.some((s) => s.claimed && s.memberId === data.member?.id);
@@ -121,12 +134,31 @@
 </section>
 
 <section class="space-y-3 card">
-	<h2 class="eyebrow">Heute</h2>
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<h2 class="eyebrow">Heute</h2>
+		{#if progress.total}
+			<span class="flex items-center gap-2 text-sm font-semibold" data-testid="day-progress">
+				<span
+					class="block h-2 w-28 overflow-hidden rounded-full bg-raised"
+					role="progressbar"
+					aria-label="Heute erledigt"
+					aria-valuemin={0}
+					aria-valuemax={100}
+					aria-valuenow={progress.percent}
+				>
+					<span class="block h-full bg-accent" style="width: {progress.percent}%"></span>
+				</span>
+				{progress.finished} von {progress.total} erledigt
+			</span>
+		{/if}
+	</div>
 	{#if today.length === 0}
 		<p class="font-semibold">
-			{pool.length
-				? 'Heute ist niemand fest eingeteilt – schau in den Pool.'
-				: 'Heute steht nichts an.'}
+			{finished.length && !pool.length
+				? 'Alles geschafft für heute – stark! 🎉'
+				: pool.length
+					? 'Heute ist niemand fest eingeteilt – schau in den Pool.'
+					: 'Heute steht nichts an.'}
 		</p>
 		{#if data.chores.length === 0}
 			<p class="text-sm text-muted">
@@ -147,7 +179,9 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{chore.title}</p>
 						<p class="text-xs font-semibold text-star">
-							⭐ {chore.points}{chore.rounds > 1 ? ` je Runde · ${chore.rounds}×` : ''}
+							⭐ {chore.points}{chore.rounds > 1
+								? ` je Runde · ${chore.rounds}×`
+								: ''}{chore.repeatable ? ' · auch öfter' : ''}
 						</p>
 					</div>
 					<div class="flex flex-wrap gap-2">
@@ -237,6 +271,42 @@
 								</span>
 							{/if}
 						{/each}
+					</div>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#if finished.length}
+	<section
+		class="space-y-3 card"
+		id="erledigt"
+		aria-labelledby="finished-heading"
+		data-testid="chores-finished"
+	>
+		<h2 id="finished-heading" class="eyebrow">Erledigt heute · {finished.length}</h2>
+		<ul class="divide-y divide-line">
+			{#each finished as chore (chore.id)}
+				<li class="flex flex-wrap items-center gap-3 py-3" data-testid="finished-{chore.title}">
+					<span class="text-3xl opacity-60" aria-hidden="true">{chore.icon}</span>
+					<div class="min-w-0 grow">
+						<p class="font-semibold text-muted line-through decoration-2">{chore.title}</p>
+						{#if timesDone(chore.slots) > 1}
+							<p class="text-xs font-semibold text-accent" data-testid="times-done">
+								heute {timesDone(chore.slots)}× erledigt
+							</p>
+						{/if}
+					</div>
+					<div class="flex flex-wrap gap-2">
+						{#each chore.slots as slot, i (i)}
+							{#if slot.done}{@render doneBadge(slot.done)}{/if}
+						{/each}
+						{#if chore.repeatable}
+							{#each againFor(chore) as m (m.id)}
+								{@render doButton(chore.id, m, `Noch einmal erledigt von ${m.displayName}`)}
+							{/each}
+						{/if}
 					</div>
 				</li>
 			{/each}
@@ -382,7 +452,7 @@
 	{/if}
 {/snippet}
 
-{#snippet doButton(choreId: string, m: ReturnType<typeof memberOf>)}
+{#snippet doButton(choreId: string, m: ReturnType<typeof memberOf>, label?: string)}
 	{#if m && proofOf(choreId) === 'photo' && !isParent}
 		<form
 			method="POST"
@@ -398,7 +468,9 @@
 			>
 				<Avatar member={m} size="sm" />
 				<Camera class="size-5 text-subtle" aria-hidden="true" />
-				<span class="sr-only">Foto vom Ergebnis machen und abhaken ({m.displayName})</span>
+				<span class="sr-only">
+					{label ?? `Foto vom Ergebnis machen und abhaken (${m.displayName})`}
+				</span>
 				<input
 					type="file"
 					name="photo"
@@ -437,10 +509,14 @@
 			<input type="hidden" name="forMemberId" value={m.id} />
 			<button
 				class="flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong py-1 pr-2.5 pl-1 text-sm transition-colors hover:border-accent hover:bg-accent-soft"
-				aria-label="Erledigt von {m.displayName}"
+				aria-label={label ?? `Erledigt von ${m.displayName}`}
 			>
 				<Avatar member={m} size="sm" />
-				<Circle class="size-5 text-subtle" aria-hidden="true" />
+				{#if label}
+					<Plus class="size-5 text-accent" aria-hidden="true" />
+				{:else}
+					<Circle class="size-5 text-subtle" aria-hidden="true" />
+				{/if}
 			</button>
 		</form>
 	{/if}
@@ -810,7 +886,12 @@
 					<div class="min-w-0 grow">
 						<p class="font-semibold">{chore.title}</p>
 						<p class="text-xs text-muted">
-							{[describeTiming(chore), describeRounds(chore), describeAssignment(chore.assignment)]
+							{[
+								describeTiming(chore),
+								describeRounds(chore),
+								chore.repeatable ? 'auch öfter' : '',
+								describeAssignment(chore.assignment)
+							]
 								.filter(Boolean)
 								.join(' · ')} · ⭐ {chore.points}{chore.habit ? ' · 🌱 Gewohnheit' : ''}
 						</p>

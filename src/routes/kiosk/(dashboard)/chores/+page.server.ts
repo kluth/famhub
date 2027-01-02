@@ -43,7 +43,8 @@ export const actions: Actions = {
 				badge: result.badge ? `${result.badge.icon} ${result.badge.label}` : null,
 				memberId: result.memberId,
 				bloomed: result.bloomed,
-				jarFull: result.jarFull
+				jarFull: result.jarFull,
+				times: result.times
 			};
 		} catch (e) {
 			return formFail(e);

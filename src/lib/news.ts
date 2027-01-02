@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-02',
+		title: 'Aufgaben beliebig oft abhaken',
+		text: 'Beim Anlegen einer Aufgabe gibt es „Auch öfter abhaken“ – für die fünfte Waschmaschine am Tag. Auf Wunsch gibt es Punkte nur für die ersten Male. Fertige Aufgaben wandern in der App nach „Erledigt heute“ und am Tablet in „Erledigt“ unter jeder Person; ein Balken zeigt, wie viel vom Tag geschafft ist. Dort lässt sich jederzeit „noch einmal“ abhaken. Per Sprache: „Ich habe die Waschmaschine angemacht“ oder „Wie oft wurde heute die Waschmaschine angemacht?“.',
+		href: '/app/chores'
+	},
+	{
+		date: '2027-01-02',
 		title: 'Aufgaben-Vorlagen mit Auswahl',
 		text: 'Vorlagen wie „{Raum} aufräumen“ oder „{Ding} wegräumen“: Beim Anlegen einer Aufgabe tippt ihr die Vorlage an und wählt Räume oder Dinge aus – einen oder mehrere, als eigene Aufgaben oder zusammen als eine. Vorlagen und Auswahllisten (Räume, Dinge oder eigene wie „Fenster“) pflegt ihr unter Aufgaben → Vorlagen & Listen. Per Sprache: „Neue Aufgabe für Ben: Bad und Flur aufräumen“ oder „Neuer Raum: Dachboden“.',
 		href: '/app/chores/vorlagen'

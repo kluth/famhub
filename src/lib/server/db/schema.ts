@@ -1128,6 +1128,10 @@ export const chores = pgTable(
 		rounds: integer('rounds').notNull().default(1),
 		/** Steigt mit dem Haushalt: eine Runde je so vielen anwesenden Personen */
 		roundsPer: integer('rounds_per'),
+		/** Darf über das Ziel hinaus beliebig oft abgehakt werden (5 Waschmaschinen am Tag) */
+		repeatable: boolean('repeatable').notNull().default(false),
+		/** Punkte höchstens für so viele Erledigungen je Person und Zeitraum (null = jedes Mal) */
+		pointsCap: integer('points_cap'),
 		archivedAt: tstz('archived_at'),
 		createdAt: createdAt()
 	},

@@ -719,6 +719,24 @@ async function execute(
 				`${titles.length > 1 ? `${titles.length} neue Aufgaben` : 'Neue Aufgabe'}: ${named}${member ? ` für ${member.displayName}` : ' für alle'}${day ? `, ${dayLabel(day, today)}` : ''}.`
 			);
 		}
+		case 'chore.count': {
+			const spoken = tokenize(text ?? '');
+			const chore = (await choreBoard(family.id, today))
+				.map((c) => ({ c, score: titleScore(c.title, spoken) }))
+				.filter((x) => x.score > 0)
+				.sort((a, b) => b.score - a.score)[0]?.c;
+			if (!chore) return reply(`„${text}“ finde ich heute nicht bei den Aufgaben.`);
+			const done = chore.slots.flatMap((sl) => (sl.done ? [sl.done] : []));
+			if (!done.length) return reply(`„${chore.title}“ ist heute noch nicht erledigt.`);
+			const names = [
+				...new Set(
+					done.map((d) => ctx.members.find((m) => m.id === d.memberId)?.displayName ?? 'jemand')
+				)
+			];
+			return reply(
+				`„${chore.title}“ heute ${done.length === 1 ? 'einmal' : `${done.length} Mal`} – von ${names.join(' und ')}.`
+			);
+		}
 		case 'chore.option.add': {
 			const { lists } = await loadTemplates(family.id);
 			if (!lists.length) return reply('Es gibt noch keine Auswahlliste – leg eine in der App an.');

@@ -31,6 +31,8 @@
 		spotCheck?: number;
 		rounds?: number;
 		roundsPer?: number | null;
+		repeatable?: boolean;
+		pointsCap?: number | null;
 	};
 
 	let {
@@ -76,9 +78,13 @@
 	let roundsMode = $state<'fixed' | 'people'>(start.roundsPer ? 'people' : 'fixed');
 	let rounds = $state(start.rounds ?? 1);
 	let roundsPer = $state(start.roundsPer ?? 2);
+	let repeatable = $state(start.repeatable ?? false);
 	const single = $derived(roundsMode === 'fixed' && rounds <= 1);
 	const habitPossible = $derived(
-		['daily', 'weekdays', 'weekly'].includes(recurrence) && assignment === 'each' && single
+		['daily', 'weekdays', 'weekly'].includes(recurrence) &&
+			assignment === 'each' &&
+			single &&
+			!repeatable
 	);
 	const perLabel = $derived(
 		{
@@ -456,6 +462,38 @@
 			Gezählt werden alle Mitglieder und Gäste, ohne wer an dem Tag als abwesend eingetragen ist:
 			bei 5 Personen und „je 2“ sind es 3 Runden.
 		</p>
+	{/if}
+	<label class="flex items-start gap-2">
+		<input
+			type="checkbox"
+			name="repeatable"
+			bind:checked={repeatable}
+			class="mt-1 size-5 accent-accent"
+		/>
+		<span>
+			<span class="font-semibold">Auch öfter abhaken</span>
+			<span class="block text-sm text-muted">
+				Nach dem Ziel zählt jedes weitere Abhaken mit – etwa 5 Waschmaschinen an einem Tag. Die
+				Aufgabe steht dann bei „Erledigt“, lässt sich dort aber jederzeit noch einmal abhaken.
+			</span>
+		</span>
+	</label>
+	{#if repeatable}
+		<label class="flex flex-wrap items-center gap-2">
+			<span>Punkte höchstens für</span>
+			<input
+				class="input w-20"
+				type="number"
+				inputmode="numeric"
+				name="pointsCap"
+				min="0"
+				max="50"
+				value={start.pointsCap ?? ''}
+				placeholder="∞"
+				aria-label="Punkte höchstens für so viele Male"
+			/>
+			<span>Mal {perLabel} (leer = jedes Mal)</span>
+		</label>
 	{/if}
 </fieldset>
 

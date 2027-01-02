@@ -1127,8 +1127,10 @@ async function runIntent(
 					choreId: chore.id,
 					day: today
 				});
+				const times =
+					chore.repeatable && result.times > 1 ? ` Das war heute das ${result.times}. Mal.` : '';
 				return reply(
-					`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${points}${bloom}${jar}`,
+					`Super, ${doer.displayName}! ${chore.title} ist abgehakt.${times}${points}${bloom}${jar}`,
 					{ undoId }
 				);
 			} catch (e) {

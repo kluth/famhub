@@ -35,11 +35,15 @@
 		claimed: boolean;
 		/** Pool: noch frei – antippen heißt „Nehm ich“ */
 		free: boolean;
+		/** Über das Ziel hinaus erledigt („auch öfter abhaken“) */
+		extraCount: number;
 	};
 
 	let completeForm: HTMLFormElement | undefined = $state();
 	let pending = $state({ choreId: '', forMemberId: '' });
 	let undoTarget = $state<{ tile: Tile; done: Done } | null>(null);
+	/** Fertig, darf aber öfter: noch einmal oder die letzte zurücknehmen? */
+	let againTarget = $state<Tile | null>(null);
 	/** Pool: genommene Aufgabe – erledigt oder doch nicht? */
 	let claimTarget = $state<Tile | null>(null);
 	let claimForm: HTMLFormElement | undefined = $state();
@@ -57,6 +61,7 @@
 		const groups: Record<string, Tile> = {};
 		const order: Tile[] = [];
 		for (const slot of chore.slots) {
+			if (slot.extra) continue;
 			const claimed = !!slot.claimed;
 			const key = `${slot.memberId ?? ''}|${claimed ? 'c' : ''}`;
 			let tile = groups[key];
@@ -71,7 +76,8 @@
 					doneCount: 0,
 					total: 0,
 					claimed,
-					free: chore.pool && !slot.memberId && !claimed
+					free: chore.pool && !slot.memberId && !claimed,
+					extraCount: 0
 				};
 				order.push(tile);
 			}
@@ -80,6 +86,14 @@
 				tile.doneCount++;
 				tile.done = slot.done;
 			}
+		}
+		// Extras (Waschmaschine Nr. 3, 4 …) gehören zur Kachel der Person, sonst zur ersten
+		for (const slot of chore.slots) {
+			if (!slot.extra || !slot.done) continue;
+			const tile = order.find((t) => t.memberId === slot.memberId) ?? order[0];
+			if (!tile) continue;
+			tile.extraCount++;
+			tile.done = slot.done;
 		}
 		// Erledigt heißt: alle Runden der Kachel
 		for (const t of order) if (t.doneCount < t.total) t.done = null;
@@ -106,16 +120,36 @@
 				key: m.id,
 				member: m,
 				tiles: perMember[m.id],
-				allDone: perMember[m.id].every((t) => t.done)
+				allDone: perMember[m.id].every((t) => t.done),
+				finished: perMember[m.id].filter((t) => t.done).length
 			}))
 			// Wer angemeldet ist, sieht die eigene Spalte zuerst
 			.sort((a, b) => Number(b.key === me) - Number(a.key === me));
 		return { cols, shared, pool };
 	});
 
-	/** Was noch offen ist, steht oben – Erledigtes rutscht nach unten */
-	function openFirst(tiles: Tile[]) {
-		return [...tiles].sort((a, b) => Number(!!a.done) - Number(!!b.done));
+	/** Offenes oben, Erledigtes in der eigenen Liste darunter */
+	const openOf = (tiles: Tile[]) => tiles.filter((t) => !t.done);
+	const doneOf = (tiles: Tile[]) => tiles.filter((t) => t.done);
+
+	/** Vorgelesener Name der Kachel – in der Reihenfolge des sichtbaren Texts */
+	function labelOf(tile: Tile): string {
+		const times = tile.doneCount + tile.extraCount;
+		return [
+			tile.chore.title,
+			tile.total > 1 ? `${tile.doneCount} von ${tile.total} Runden` : '',
+			tile.chore.repeatable && times > 1 ? `heute ${times}×` : '',
+			tile.done && tile.chore.repeatable ? 'Antippen: noch einmal' : '',
+			tile.free
+				? 'Nehm ich'
+				: tile.claimed && !tile.done
+					? `genommen von ${nameOf(tile.memberId)}`
+					: '',
+			tile.bloom ? 'Gewohnheit' : tile.chore.points ? `${tile.chore.points} Punkte` : '',
+			tile.done ? `erledigt von ${nameOf(tile.done.memberId)}` : ''
+		]
+			.filter(Boolean)
+			.join(', ');
 	}
 
 	function keyOf(tile: Tile) {
@@ -177,6 +211,12 @@
 			);
 			return;
 		}
+		if (tile.done && tile.chore.repeatable) {
+			ctx.withMember(() => (againTarget = tile), 'Wer war es? Tippe unten auf dein Bild 👇', {
+				once: true
+			});
+			return;
+		}
 		if (tile.done) {
 			const done = tile.done;
 			ctx.withMember(
@@ -232,9 +272,14 @@
 		} else if (result?.jarFull === true) {
 			celebration = { icon: '🫙', text: 'Das Familien-Glas ist voll! Ihr habt es geschafft!' };
 		} else {
+			// Mehrfach abgehakt: mitzählen („heute schon 4×“)
+			const times =
+				chore?.repeatable && typeof result?.times === 'number' && result.times > 1
+					? ` Heute schon ${result.times}×.`
+					: '';
 			celebration = {
 				icon: chore?.icon ?? '⭐',
-				text: points ? `+${points} ⭐ Super, ${who}!` : `Super, ${who}!`
+				text: `${points ? `+${points} ⭐ ` : ''}Super, ${who}!${times}`
 			};
 		}
 	}
@@ -273,6 +318,12 @@
 							<p class="text-2xl leading-tight font-bold break-words hyphens-auto">
 								{col.member.displayName}
 							</p>
+							<p
+								class="text-base font-semibold text-muted tabular-nums"
+								data-testid="column-progress"
+							>
+								{col.finished} von {col.tiles.length} erledigt
+							</p>
 							{#if showPoints(col.member.id, col.member.hidePoints)}
 								<p class="text-xl font-bold text-star tabular-nums">
 									⭐ {data.points[col.member.id] ?? 0}
@@ -289,9 +340,7 @@
 						{/if}
 					</header>
 					<ScrollMore class="flex flex-col gap-3">
-						{#each openFirst(col.tiles) as tile (keyOf(tile))}
-							{@render tileButton(tile)}
-						{/each}
+						{@render tileList(col.tiles)}
 					</ScrollMore>
 				</section>
 			{/each}
@@ -310,9 +359,7 @@
 						<p class="text-2xl font-bold">Wer mag?</p>
 					</header>
 					<ScrollMore class="flex flex-col gap-3">
-						{#each openFirst(columns.shared) as tile (keyOf(tile))}
-							{@render tileButton(tile)}
-						{/each}
+						{@render tileList(columns.shared)}
 					</ScrollMore>
 				</section>
 			{/if}
@@ -345,28 +392,37 @@
 	{/if}
 </div>
 
+{#snippet tileList(tiles: Tile[])}
+	{#each openOf(tiles) as tile (keyOf(tile))}
+		{@render tileButton(tile)}
+	{/each}
+	{#if doneOf(tiles).length}
+		<p
+			class="mt-1 flex items-center gap-2 border-t border-line pt-3 text-lg font-bold text-accent"
+			data-testid="done-heading"
+		>
+			<Check class="size-5" strokeWidth={3} aria-hidden="true" />Erledigt · {doneOf(tiles).length}
+		</p>
+		{#each doneOf(tiles) as tile (keyOf(tile))}
+			{@render tileButton(tile)}
+		{/each}
+	{/if}
+{/snippet}
+
 {#snippet tileButton(tile: Tile)}
 	<button
 		type="button"
-		class="relative flex min-h-28 shrink-0 items-center gap-4 rounded-control border-2 px-4 py-3 text-left transition active:scale-95 {tile.done
-			? 'border-accent/60 bg-accent-soft'
-			: 'border-line bg-raised'} {busy === keyOf(tile) ? 'animate-pulse border-accent' : ''}"
+		class="relative flex shrink-0 items-center gap-4 rounded-control border-2 px-4 text-left transition active:scale-95 {tile.done
+			? 'min-h-20 border-accent/60 bg-accent-soft py-2'
+			: 'min-h-28 border-line bg-raised py-3'} {busy === keyOf(tile)
+			? 'animate-pulse border-accent'
+			: ''}"
 		onclick={() => tap(tile)}
 		aria-busy={busy === keyOf(tile) || undefined}
-		aria-label="{tile.chore.title}{tile.total > 1
-			? `, ${tile.doneCount} von ${tile.total} Runden`
-			: ''}{tile.free
-			? ', Nehm ich'
-			: tile.claimed && !tile.done
-				? `, genommen von ${nameOf(tile.memberId)}`
-				: ''}{tile.bloom
-			? ', Gewohnheit'
-			: tile.chore.points
-				? `, ${tile.chore.points} Punkte`
-				: ''}{tile.done ? `, erledigt von ${nameOf(tile.done.memberId)}` : ''}"
+		aria-label={labelOf(tile)}
 		data-testid="chore-tile"
 	>
-		<span class="text-5xl leading-none {tile.done ? 'opacity-50' : ''}" aria-hidden="true">
+		<span class="leading-none {tile.done ? 'text-4xl opacity-50' : 'text-5xl'}" aria-hidden="true">
 			{tile.chore.icon}
 		</span>
 		<span class="min-w-0 grow">
@@ -383,6 +439,16 @@
 					data-testid="tile-rounds"
 				>
 					{tile.doneCount} von {tile.total} Runden
+				</span>
+			{/if}
+			{#if tile.chore.repeatable && tile.doneCount + tile.extraCount > 1}
+				<span class="block text-base font-bold text-accent tabular-nums" data-testid="tile-times">
+					heute {tile.doneCount + tile.extraCount}×
+				</span>
+			{/if}
+			{#if tile.done && tile.chore.repeatable}
+				<span class="block text-base font-semibold text-accent">
+					<span aria-hidden="true">＋ </span>Antippen: noch einmal
 				</span>
 			{/if}
 			{#if tile.free}
@@ -550,6 +616,59 @@
 				</label>
 			</div>
 		</form>
+	</div>
+{/if}
+
+{#if againTarget}
+	<div class="scrim" role="dialog" aria-modal="true" aria-label="Noch einmal erledigt?">
+		<div class="w-[36rem] space-y-6 panel p-8 text-center" data-testid="again-dialog">
+			<p class="text-6xl" aria-hidden="true">{againTarget.chore.icon}</p>
+			<p class="text-2xl font-semibold">
+				„{againTarget.chore.title}“ – heute schon {againTarget.doneCount + againTarget.extraCount}×.
+			</p>
+			<div class="flex flex-wrap justify-center gap-3">
+				<button
+					type="button"
+					class="btn-ghost min-h-14 px-6 text-xl"
+					onclick={() => (againTarget = null)}
+				>
+					Abbrechen
+				</button>
+				{#if againTarget.done}
+					<form
+						method="POST"
+						action="?/undo"
+						{@attach enhanced(kioskSubmit(ctx, () => (againTarget = null)))}
+					>
+						<input type="hidden" name="completionId" value={againTarget.done.id} />
+						<button class="btn-secondary min-h-14 px-6 text-xl">
+							<Undo2 class="size-6" aria-hidden="true" />Letzte zurücknehmen
+						</button>
+					</form>
+				{/if}
+				<button
+					type="button"
+					class="btn-primary min-h-14 px-7 text-xl"
+					onclick={() => {
+						const tile = againTarget;
+						againTarget = null;
+						if (!tile) return;
+						pending = {
+							choreId: tile.chore.id,
+							forMemberId: tile.chore.pool || !tile.memberId ? '' : tile.memberId
+						};
+						if (tile.chore.proof === 'photo' && ctx.activeMember?.role !== 'parent') {
+							photoFor = tile;
+							return;
+						}
+						busy = keyOf(tile);
+						void tick().then(() => completeForm?.requestSubmit());
+					}}
+				>
+					<Check class="size-6" aria-hidden="true" />Noch einmal erledigt
+				</button>
+			</div>
+		</div>
 	</div>
 {/if}
 

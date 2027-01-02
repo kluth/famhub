@@ -637,6 +637,24 @@ export const COMMANDS = [
 		strong: true
 	},
 	{
+		id: 'chore.count',
+		area: 'Aufgaben',
+		label: 'Wie oft eine Aufgabe heute erledigt wurde',
+		example: 'Wie oft wurde heute die Waschmaschine angemacht?',
+		phrases: [
+			'wie oft heute',
+			'wie oft habe',
+			'wie oft hab',
+			'wie oft hat',
+			'wie oft haben',
+			'wie oft wurde',
+			'wie oft schon',
+			'wievielte mal'
+		],
+		params: [TEXT('Welche Aufgabe?')],
+		strong: true
+	},
+	{
 		id: 'chore.option.add',
 		area: 'Aufgaben',
 		label: 'Eintrag in eine Auswahlliste der Vorlagen (Räume, Dinge …)',

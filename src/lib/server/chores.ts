@@ -22,6 +22,7 @@ import {
 	MAX_ROUNDS,
 	canDo,
 	nextRound,
+	roundOf,
 	occursOn,
 	periodKey,
 	roundSlot,
@@ -32,6 +33,7 @@ import {
 	type Recurrence
 } from '#lib/chores/schedule.js';
 import { MAX_EXPAND } from '#lib/chores/templates.js';
+import { MAX_REPEATS, extraRound, pointsWithCap } from '#lib/chores/repeat.js';
 import { CHORE_ICONS, REWARD_ICONS } from '#lib/chores/icons.js';
 import { getWeather } from './weather.js';
 import { isRainy } from '#lib/morning.js';
@@ -99,6 +101,10 @@ export type ChoreInput = {
 	rounds?: number;
 	/** Eine Runde je so vielen Personen (statt fest) */
 	roundsPer?: number | null;
+	/** Über das Ziel hinaus beliebig oft abhaken */
+	repeatable?: boolean;
+	/** Punkte höchstens für so viele Erledigungen je Person und Zeitraum */
+	pointsCap?: number | null;
 };
 
 /** Runden aus dem Formular: fest („3× am Tag“) oder nach Personenzahl („1× je 2 Personen“) */
@@ -117,6 +123,18 @@ function parseRounds(form: FormData): { rounds: number; roundsPer: number | null
 		throw new FormError(`Wie oft? 1 bis ${MAX_ROUNDS} Mal.`, 'rounds');
 	}
 	return { rounds, roundsPer: null };
+}
+
+/** „Auch öfter abhaken“ und die optionale Punkte-Obergrenze */
+function parseRepeat(form: FormData): { repeatable: boolean; pointsCap: number | null } {
+	const repeatable = form.has('repeatable');
+	const text = raw(form, 'pointsCap').trim();
+	if (!repeatable || text === '') return { repeatable, pointsCap: null };
+	const cap = Number(text);
+	if (!Number.isInteger(cap) || cap < 0 || cap > MAX_REPEATS) {
+		throw new FormError(`Punkte höchstens wie oft? 0 bis ${MAX_REPEATS} Mal.`, 'pointsCap');
+	}
+	return { repeatable, pointsCap: cap };
 }
 
 export function parseChoreForm(form: FormData, familyMemberIds: string[]): ChoreInput {
@@ -177,6 +195,10 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 	if (habit && (rounds.rounds > 1 || rounds.roundsPer)) {
 		throw new FormError('Eine Gewohnheit zählt einmal je Zeitraum – ohne Runden.', 'habit');
 	}
+	const repeat = parseRepeat(form);
+	if (habit && repeat.repeatable) {
+		throw new FormError('Eine Gewohnheit zählt einmal je Zeitraum – nicht öfter.', 'habit');
+	}
 	return {
 		title,
 		icon: CHORE_ICONS.includes(icon) ? icon : '⭐',
@@ -194,7 +216,8 @@ export function parseChoreForm(form: FormData, familyMemberIds: string[]): Chore
 		skipRain: form.has('skipRain'),
 		project,
 		...parseProof(form),
-		...rounds
+		...rounds,
+		...repeat
 	};
 }
 
@@ -291,6 +314,8 @@ export type BoardSlot = {
 	round?: number;
 	/** Pool: diese Runde hat sich `memberId` genommen („Nehm ich“) */
 	claimed?: boolean;
+	/** Über das Ziel hinaus erledigt (nur bei „auch öfter abhaken“) */
+	extra?: boolean;
 };
 
 export type BoardChore = {
@@ -306,6 +331,8 @@ export type BoardChore = {
 	rounds: number;
 	/** Aus dem Aufgaben-Pool: man nimmt sie sich */
 	pool: boolean;
+	/** Darf über das Ziel hinaus weiter abgehakt werden */
+	repeatable: boolean;
 	slots: BoardSlot[];
 };
 
@@ -482,6 +509,25 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 							}))
 						: each((k) => ({ memberId: null, done: find(roundSlot('all', k)), ...round(k) }));
 		if (slots.length === 0) continue;
+		// Über das Ziel hinaus Erledigtes (Waschmaschine Nr. 3, 4, 5 …) – in der Reihenfolge
+		if (chore.repeatable) {
+			const extras = done
+				.filter((d) => roundOf(d.slot) > rounds)
+				.sort((a, b) => roundOf(a.slot) - roundOf(b.slot));
+			for (const d of extras) {
+				slots.push({
+					memberId: d.memberId,
+					done: {
+						id: d.id,
+						memberId: d.memberId,
+						points: d.points,
+						pending: d.status === 'pending'
+					},
+					round: roundOf(d.slot),
+					extra: true
+				});
+			}
+		}
 		// Einmalige Aufgaben verschwinden am Tag nach der letzten Runde
 		if (
 			chore.recurrence === 'once' &&
@@ -501,6 +547,7 @@ export async function choreBoard(familyId: string, date: string): Promise<BoardC
 			proof: chore.proof,
 			rounds,
 			pool: chore.assignment === 'pool',
+			repeatable: chore.repeatable,
 			slots
 		});
 	}
@@ -560,58 +607,65 @@ export async function completeChore(opts: {
 			? 0
 			: scaledPoints(chore.points, doer.factor);
 	const bonus = standIn ? await standInBonus(opts.familyId) : 0;
-	const points = base + bonus;
+	const key = periodKey(r, opts.date);
+	// Punkte-Obergrenze: ab der N-ten Erledigung dieser Person im Zeitraum zählt es ohne Punkte
+	const doneBefore = chore.pointsCap === null ? 0 : await doneCount(chore.id, key, doerId);
+	const points = pointsWithCap(base + bonus, doneBefore, chore.pointsCap);
 	// Nachweis (P12): Eltern-Daumen oder Stichprobe → Punkte erst nach dem Nachsehen
 	const pending = points > 0 && needsReview(chore, byParent, opts.random);
 	const standInName = standIn ? await memberName(standIn) : null;
-	const key = periodKey(r, opts.date);
-	const slot = await freeRound(opts.familyId, chore, key, doerId, absent);
 
-	const done = await db.transaction(async (tx) => {
-		const [completion] = await tx
-			.insert(choreCompletions)
-			.values({
-				familyId: opts.familyId,
-				choreId: chore.id,
-				periodKey: key,
-				slot,
-				memberId: doerId,
-				doneOn: opts.date,
-				points,
-				fullPoints: points,
-				status: pending ? 'pending' : 'ok',
-				photo: after?.data ?? null,
-				photoMime: after?.mime ?? null,
-				photoBefore: before?.data ?? null,
-				photoBeforeMime: before?.mime ?? null
-			})
-			.onConflictDoNothing()
-			.returning({ id: choreCompletions.id });
-		if (!completion) return null;
-		// Pool: die genommene Runde ist jetzt erledigt
-		await tx
-			.delete(choreClaims)
-			.where(
-				and(
-					eq(choreClaims.choreId, chore.id),
-					eq(choreClaims.periodKey, key),
-					eq(choreClaims.slot, slot)
-				)
-			);
-		if (points !== 0 && !pending) {
-			await tx.insert(pointsLedger).values({
-				familyId: opts.familyId,
-				memberId: doerId,
-				delta: points,
-				kind: 'chore',
-				reason: standInName
-					? `${chore.icon} ${chore.title} (für ${standInName} eingesprungen)`
-					: `${chore.icon} ${chore.title}`,
-				byMemberId: opts.actor.id
-			});
-		}
-		return completion;
-	});
+	const insertCompletion = (slot: string) =>
+		db.transaction(async (tx) => {
+			const [completion] = await tx
+				.insert(choreCompletions)
+				.values({
+					familyId: opts.familyId,
+					choreId: chore.id,
+					periodKey: key,
+					slot,
+					memberId: doerId,
+					doneOn: opts.date,
+					points,
+					fullPoints: points,
+					status: pending ? 'pending' : 'ok',
+					photo: after?.data ?? null,
+					photoMime: after?.mime ?? null,
+					photoBefore: before?.data ?? null,
+					photoBeforeMime: before?.mime ?? null
+				})
+				.onConflictDoNothing()
+				.returning({ id: choreCompletions.id });
+			if (!completion) return null;
+			// Pool: die genommene Runde ist jetzt erledigt
+			await tx
+				.delete(choreClaims)
+				.where(
+					and(
+						eq(choreClaims.choreId, chore.id),
+						eq(choreClaims.periodKey, key),
+						eq(choreClaims.slot, slot)
+					)
+				);
+			if (points !== 0 && !pending) {
+				await tx.insert(pointsLedger).values({
+					familyId: opts.familyId,
+					memberId: doerId,
+					delta: points,
+					kind: 'chore',
+					reason: standInName
+						? `${chore.icon} ${chore.title} (für ${standInName} eingesprungen)`
+						: `${chore.icon} ${chore.title}`,
+					byMemberId: opts.actor.id
+				});
+			}
+			return completion;
+		});
+	// Gleichzeitig getippt (zwei Geräte)? Bei „auch öfter“ einfach die nächste Nummer nehmen
+	let done: { id: string } | null = null;
+	for (let attempt = 0; attempt < (chore.repeatable ? 3 : 1) && !done; attempt++) {
+		done = await insertCompletion(await freeRound(opts.familyId, chore, key, doerId, absent));
+	}
 	if (!done) throw new FormError('Schon erledigt.');
 	const bloomed = chore.habit ? await checkBloom(opts.familyId, chore.id, doerId, opts.date) : null;
 	const jarFull = pending ? false : await checkJar(opts.familyId);
@@ -652,7 +706,9 @@ export async function completeChore(opts: {
 		jarFull,
 		completionId: done.id,
 		pending,
-		badge
+		badge,
+		/** Wie oft die Aufgabe in diesem Zeitraum jetzt erledigt ist (alle zusammen) */
+		times: await timesInPeriod(chore.id, key)
 	};
 }
 
@@ -686,6 +742,9 @@ async function freeRound(
 			...used,
 			...claims.filter((c) => c.memberId !== doerId).map((c) => c.slot)
 		]);
+		if (k === null && chore.repeatable) {
+			return repeatSlot(base, total, [...used, ...claims.map((c) => c.slot)]);
+		}
 		if (k === null) {
 			throw new FormError(
 				claims.length
@@ -696,8 +755,42 @@ async function freeRound(
 		return roundSlot(base, k);
 	}
 	const k = nextRound(base, total, used);
+	if (k === null && chore.repeatable) return repeatSlot(base, total, used);
 	if (k === null) throw new FormError('Schon erledigt.');
 	return roundSlot(base, k);
+}
+
+/** Über das Ziel hinaus: die nächste freie Nummer */
+function repeatSlot(base: string, total: number, used: string[]): string {
+	const k = extraRound(base, total, used);
+	if (k === null) {
+		throw new FormError(`Mehr als ${MAX_REPEATS}× in einem Zeitraum geht nicht – ein Versehen?`);
+	}
+	return roundSlot(base, k);
+}
+
+/** Wie oft ist die Aufgabe im Zeitraum erledigt (von allen)? */
+async function timesInPeriod(choreId: string, key: string): Promise<number> {
+	const [row] = await db
+		.select({ n: sql<number>`count(*)::int` })
+		.from(choreCompletions)
+		.where(and(eq(choreCompletions.choreId, choreId), eq(choreCompletions.periodKey, key)));
+	return row?.n ?? 0;
+}
+
+/** Wie oft hat `memberId` die Aufgabe im Zeitraum schon erledigt? */
+async function doneCount(choreId: string, key: string, memberId: string): Promise<number> {
+	const [row] = await db
+		.select({ n: sql<number>`count(*)::int` })
+		.from(choreCompletions)
+		.where(
+			and(
+				eq(choreCompletions.choreId, choreId),
+				eq(choreCompletions.periodKey, key),
+				eq(choreCompletions.memberId, memberId)
+			)
+		);
+	return row?.n ?? 0;
 }
 
 /** Aufgaben-Pool: „Nehm ich“ – reserviert die nächste freie Runde für diese Person */

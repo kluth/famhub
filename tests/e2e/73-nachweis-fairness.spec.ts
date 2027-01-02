@@ -78,7 +78,10 @@ test('Eltern-Daumen: erst nachsehen, dann Teilpunkte mit Begründung', async () 
 	await lina.goto('/app/chores');
 	const row = lina.getByTestId('today-Zimmer aufräumen');
 	await row.getByRole('button', { name: 'Erledigt von Lina' }).click();
-	await expect(row.getByTestId('chore-pending')).toBeVisible();
+	// Fertig (wartet auf den Daumen): steht jetzt bei „Erledigt heute“
+	await expect(
+		lina.getByTestId('finished-Zimmer aufräumen').getByTestId('chore-pending')
+	).toBeVisible();
 	expect(await balance('Lina')).toBe(0);
 
 	await mama.goto('/app/chores');
@@ -105,7 +108,9 @@ test('Foto-Nachweis: Kind fotografiert, Eltern sehen das Bild', async () => {
 		mimeType: 'image/png',
 		buffer: PNG
 	});
-	await expect(row.getByRole('button', { name: /Lina hat es erledigt/ })).toBeVisible();
+	await expect(
+		lina.getByTestId('finished-Tisch decken').getByRole('button', { name: /Lina hat es erledigt/ })
+	).toBeVisible();
 	expect(await balance('Lina')).toBe(10);
 
 	await mama.goto('/app/chores');
