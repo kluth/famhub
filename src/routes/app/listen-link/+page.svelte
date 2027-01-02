@@ -25,7 +25,7 @@
 <svelte:head><title>Listen per Link · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🔗 Listen per Link</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	„Wer bringt was?“ fürs Klassenfest, die Fahrgemeinschaft zum Training oder das Grillen mit den
 	Nachbarn: andere Haushalte tragen sich ohne Konto über den Link ein. Nach dem Ablaufdatum ist der
 	Link tot und die Liste samt fremder Namen gelöscht.

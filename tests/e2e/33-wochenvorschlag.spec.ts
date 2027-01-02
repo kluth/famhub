@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { MOCK_URL, addChild, createFamily } from './helpers';
+import { MOCK_URL, addChild, createFamily, gotoOpen } from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
 /**
@@ -138,7 +138,7 @@ test('Vorschlag nach Regeln: Vorrat, Angebote, tauschen, übernehmen', async () 
 });
 
 test('Mit KI: Wünsche zählen, neue Ideen sind möglich, Antwort wird geprüft', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.locator('#verstehen').getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await parent.locator('#verstehen').getByRole('button', { name: 'Speichern' }).click();
 	await expect(

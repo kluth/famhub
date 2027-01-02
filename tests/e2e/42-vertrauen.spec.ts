@@ -9,7 +9,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	gotoOpen
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -57,7 +58,7 @@ test.beforeAll(async ({ browser }) => {
 	await pairTablet(papa, tablet, 'Flur');
 	const [fam] = await sql<{ id: string }[]>`select id from families where name = ${PAPA.family}`;
 	familyId = fam.id;
-	await papa.goto('/app/settings');
+	await gotoOpen(papa, '/app/settings');
 	const box = papa.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();

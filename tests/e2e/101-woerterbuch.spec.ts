@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, createFamily, newPage, pairTablet } from './helpers';
+import { TABLET, createFamily, newPage, pairTablet, gotoOpen } from './helpers';
 
 /** P14: Familien-Wörterbuch – Dialekt verstehen und aus Korrekturen lernen */
 test.describe.configure({ mode: 'serial' });
@@ -43,7 +43,7 @@ test('Wörterbuch: eintragen, verstehen, aus Korrekturen lernen', async ({ brows
 	};
 
 	// Papa trägt „Brötle“ ein
-	await papa.goto('/app/sprachbefehle');
+	await gotoOpen(papa, '/app/sprachbefehle');
 	const card = papa.getByTestId('voice-words');
 	await card.getByLabel('Gehört').fill('Brötle');
 	await card.getByLabel('Gemeint').fill('Brötchen');
@@ -61,7 +61,7 @@ test('Wörterbuch: eintragen, verstehen, aus Korrekturen lernen', async ({ brows
 	expect(miss.understood).toBe(false);
 	const ok = await say('Wie wird das Wetter heute');
 	expect(ok.understood).not.toBe(false);
-	await papa.goto('/app/sprachbefehle');
+	await gotoOpen(papa, '/app/sprachbefehle');
 	const suggestion = card.getByTestId('word-suggestion');
 	await expect(suggestion).toContainText('„wedder“ heißt wohl „wetter“');
 	await suggestion.getByRole('button', { name: /^Merken/ }).click();

@@ -58,7 +58,7 @@
 	{#if data.days.length === 0}
 		<div class="space-y-1 p-4">
 			<p class="font-semibold">Noch nichts eingetragen.</p>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Urlaub, Einschulung oder Omas Geburtstag – das Tablet zählt die Tage mit.
 			</p>
 			{#if isParent}

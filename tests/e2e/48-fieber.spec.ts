@@ -7,7 +7,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	gotoOpen
 } from './helpers';
 
 /**
@@ -105,7 +106,7 @@ test('Per Sprache: Fieber notieren, Medizin zu früh, Verlauf vorlesen', async (
 });
 
 test('Verlauf für die Kinderärztin in der App', async () => {
-	await gotoReady(mama, '/app/health');
+	await gotoOpen(mama, '/app/health');
 	const box = mama.getByTestId('symptoms');
 	await box.getByLabel('Wer', { exact: true }).selectOption(ids.Lina);
 	await box.getByLabel('Temperatur').fill('39,1');
@@ -137,7 +138,7 @@ test('Nachts antwortet das Tablet nur auf dem Bildschirm', async () => {
 		where id = ${familyId}`;
 	expect((await speak('Wie spät ist es?')).quiet).toBe(true);
 
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('whisper-at-night');
 	await expect(box).toBeChecked();
 	await box.uncheck();

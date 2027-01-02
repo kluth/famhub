@@ -26,7 +26,7 @@
 
 <BackLink href="/app/health" label="Gesundheit" />
 <h1 class="text-2xl font-bold">Angehörige pflegen</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Für Oma, Opa und alle, um die ihr euch kümmert: wer sie fährt, welche Fristen bei der Pflegekasse
 	anstehen und ein Pflegetagebuch für den Begutachtungstermin. Wer als „gefährdet“ markiert ist,
 	wird erwähnt, sobald jemand in der Familie krank eingetragen wird.

@@ -31,7 +31,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Familienregeln</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Was bei euch gilt – das Tablet zitiert es wörtlich, für Kinder, Oma und Babysitter. Neue Regeln
 	gelten, wenn beide Eltern einverstanden sind; Kinder dürfen Änderungen vorschlagen.
 </p>
@@ -182,7 +182,7 @@
 
 <section class="space-y-3 card" aria-labelledby="tally-heading" data-testid="rules-tally">
 	<h2 id="tally-heading" class="text-lg font-bold">Strichliste dieser Woche</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Am Tablet sagen: „Ben hatte ein Eis“ – dann steht hier ein Strich.
 	</p>
 	{#if data.tallies.length === 0}

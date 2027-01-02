@@ -29,7 +29,7 @@
 	{/if}
 </div>
 
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Alle Lieblingsgerichte und übernommenen Rezepte – mit Zutaten und Zubereitung, auch am Tablet.
 </p>
 

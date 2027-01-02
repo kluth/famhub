@@ -62,7 +62,7 @@
 
 <BackLink href="/app/calendar" label="Kalender" />
 <h1 class="text-2xl font-bold">Termine auf der Karte</h1>
-<p class="text-muted">Wohin es in den nächsten zwei Wochen geht.</p>
+<p class="hint text-muted">Wohin es in den nächsten zwei Wochen geht.</p>
 
 {#if !data.enabled}
 	<p class="card">
@@ -140,7 +140,7 @@
 	{#if missing.length}
 		<section class="space-y-2 card" aria-labelledby="missing-heading" data-testid="map-missing">
 			<h2 id="missing-heading" class="font-bold">Noch nicht auf der Karte</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				FamHub sucht diese Orte noch – oder hat sie nicht gefunden. Am Termin kannst du die Stelle
 				selbst antippen.
 			</p>

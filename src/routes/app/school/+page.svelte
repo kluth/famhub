@@ -98,7 +98,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Stundenplan</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Aus WebUntis, mit Ausfällen und Vertretungen. FamHub gleicht tagsüber alle halbe Stunde ab und
 	sagt den Eltern Bescheid, wenn sich für heute oder morgen etwas ändert.
 </p>
@@ -274,7 +274,7 @@
 
 	<section class="card" id="von-hand" aria-labelledby="von-hand-h">
 		<h2 id="von-hand-h" class="text-lg font-bold">Stundenplan von Hand und Hort</h2>
-		<p class="mb-3 text-sm text-muted">
+		<p class="hint mb-3 text-sm text-muted">
 			Für Schulen ohne WebUntis, und für Hort- oder Betreuungszeiten. Stunden von Hand zählen wie
 			WebUntis-Stunden (Losgehzeit, Mitbringliste) – an Ferien und Feiertagen nicht.
 		</p>
@@ -354,7 +354,7 @@
 					<input class="input" type="date" name="validUntil" />
 				</label>
 			</div>
-			<p class="-mt-1 text-xs text-muted">
+			<p class="hint -mt-1 text-xs text-muted">
 				Zum neuen Schuljahr: den neuen Plan „ab“ dem ersten Schultag eintragen, beim alten das „bis“
 				– dann wechselt er von selbst.
 			</p>
@@ -491,7 +491,7 @@
 			</div>
 			<button class="btn-primary w-full sm:w-auto sm:self-start">Verbinden</button>
 		</form>
-		<p class="mt-3 text-sm text-muted">
+		<p class="hint mt-3 text-sm text-muted">
 			FamHub nutzt dieselbe Schnittstelle wie die WebUntis-Webseite. Untis bietet dafür keine
 			offizielle Schnittstelle für Familien an – sollte sich etwas ändern, kann der Abgleich
 			ausfallen.

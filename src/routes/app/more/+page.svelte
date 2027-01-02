@@ -45,7 +45,6 @@
 	import Clock8 from '@lucide/svelte/icons/clock-8';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Sunrise from '@lucide/svelte/icons/sunrise';
 	import Tablet from '@lucide/svelte/icons/tablet';
@@ -563,12 +562,14 @@
 {#each shown as group (group.title)}
 	<section aria-labelledby="more-{group.title}">
 		<h2 id="more-{group.title}" class="mb-2 px-1 eyebrow">{group.title}</h2>
-		<ul class="divide-y divide-line overflow-hidden card p-0">
+		<!-- Kacheln ohne Beschreibung: das Suchfeld findet auch Wörter aus der Beschreibung -->
+		<ul class="grid grid-cols-3 gap-2 sm:grid-cols-4">
 			{#each group.links as link (link.href)}
 				<li>
 					<a
 						href={link.href}
-						class="flex min-h-16 items-center gap-4 px-4 py-3 transition-colors hover:bg-raised active:bg-raised"
+						title={link.hint}
+						class="flex h-full min-h-24 flex-col items-center justify-center gap-2 rounded-card border border-line bg-surface px-1 py-3 text-center text-sm leading-tight font-semibold transition-colors hover:bg-raised active:bg-raised"
 					>
 						<span
 							class="flex size-10 shrink-0 items-center justify-center rounded-control bg-raised text-accent"
@@ -576,11 +577,7 @@
 						>
 							<link.icon class="size-5" />
 						</span>
-						<span class="min-w-0 grow">
-							<span class="block font-bold">{link.label}</span>
-							<span class="block text-sm text-muted">{link.hint}</span>
-						</span>
-						<ChevronRight class="size-5 shrink-0 text-subtle" aria-hidden="true" />
+						<span class="break-words hyphens-auto">{link.label}</span>
 					</a>
 				</li>
 			{/each}

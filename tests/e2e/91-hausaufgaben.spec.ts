@@ -9,7 +9,8 @@ import {
 	MOCK_URL,
 	newPage,
 	pairTablet,
-	TABLET
+	TABLET,
+	gotoOpen
 } from './helpers';
 
 /** P13b Hausaufgaben und Klassenarbeiten: Countdown, Lernplan, Wochenplan-Foto, Sprache */
@@ -123,7 +124,7 @@ test('Hausaufgabe und Klassenarbeit mit Lernplan, am Tablet und per Sprache', as
 test('Wochenplan abfotografieren, prüfen und übernehmen', async ({ browser }) => {
 	const mock = (await browser.newContext()).request;
 	await mock.delete(`${MOCK_URL}/mock/anthropic`);
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

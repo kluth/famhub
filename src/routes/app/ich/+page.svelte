@@ -37,7 +37,7 @@
 {#if data.siblings.length}
 	<section class="space-y-3 card" aria-labelledby="msg-heading" data-testid="kid-messages">
 		<h2 id="msg-heading" class="text-lg font-bold">💬 Nachrichten</h2>
-		<p class="text-sm text-muted">Nur zwischen euch Kindern – die Eltern lesen nicht mit.</p>
+		<p class="hint text-sm text-muted">Nur zwischen euch Kindern – die Eltern lesen nicht mit.</p>
 		{#if data.messages.length}
 			<ul class="divide-y divide-line">
 				{#each data.messages as m (m.id)}
@@ -202,7 +202,7 @@
 
 <section class="space-y-3 card" aria-labelledby="a11y-heading" data-testid="me-a11y">
 	<h2 id="a11y-heading" class="text-lg font-bold">👓 Lesen und Hören</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Größere Schrift hier in der App. Am Tablet spricht FamHub langsamer oder lauter, sobald es dich
 		erkennt, und lässt Antworten länger stehen.
 	</p>
@@ -214,7 +214,7 @@
 
 <section class="space-y-3 card" aria-labelledby="sessions-heading" data-testid="me-sessions">
 	<h2 id="sessions-heading" class="text-lg font-bold">📱 Wo bin ich angemeldet?</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Handy verloren oder ein fremder Rechner? Hier meldest du einzelne Geräte ab. Mama oder Papa
 		können das auch für dich tun (unter Mitglieder).
 	</p>

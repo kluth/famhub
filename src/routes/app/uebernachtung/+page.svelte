@@ -20,7 +20,7 @@
 <svelte:head><title>Übernachtungen · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🛏️ Übernachtungen</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Wer schläft wann wo? Am Tablet fragt ihr „Wo schläft Oma?“. Vor jeder Anreise steht „Bett
 	beziehen“ im Fristenwächter.
 </p>

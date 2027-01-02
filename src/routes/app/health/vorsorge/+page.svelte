@@ -39,7 +39,7 @@
 
 <BackLink href="/app/health" label="Gesundheit" />
 <h1 class="text-2xl font-bold">Vorsorge & Jahreslauf</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Zahnarzt, Check-up, Grippe im Herbst, Zecken im Sommer: FamHub erinnert, wenn es wieder dran ist.
 	Die U-Untersuchungen der Kinder stehen weiter auf der Gesundheitsseite.
 </p>
@@ -140,7 +140,7 @@
 
 <section class="space-y-3 card" aria-labelledby="tick-heading" data-testid="ticks">
 	<h2 id="tick-heading" class="text-lg font-bold">🕷️ Zeckenstich</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Zecke entfernt? Tragt es ein – FamHub erinnert nach 7, 14 und 28 Tagen daran, die Stelle
 		anzusehen. Wird eine Rötung größer (Wanderröte) oder kommt Fieber dazu: zur Ärztin.
 	</p>
@@ -208,7 +208,7 @@
 
 <section class="space-y-3 card" aria-labelledby="steps-heading" data-testid="steps">
 	<h2 id="steps-heading" class="text-lg font-bold">🤧 Pollentage und 🥵 Hitzetage</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		An starken Pollentagen (für alle, die auf der Gesundheitsseite Allergien eingetragen haben) und
 		bei einer amtlichen Hitzewarnung zeigt das Tablet diese Schritte.
 	</p>
@@ -238,7 +238,7 @@
 					placeholder={data.defaultHeat.join('\n')}
 					value={data.heatSteps.join('\n')}></textarea>
 			</div>
-			<p class="text-sm text-muted sm:col-span-2">
+			<p class="hint text-sm text-muted sm:col-span-2">
 				Leer lassen: die grau angezeigten Vorschläge gelten.
 			</p>
 			<div class="sm:col-span-2">
@@ -258,7 +258,7 @@
 {#if children.length}
 	<section class="space-y-2 card" aria-labelledby="sheet-heading">
 		<h2 id="sheet-heading" class="text-lg font-bold">📋 Gesundheitsbogen</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Für Klassenfahrt, Ferienlager oder Schulanmeldung: alles Wichtige auf einer Seite, aus dem,
 			was in FamHub steht – zum Ausdrucken oder Kopieren.
 		</p>

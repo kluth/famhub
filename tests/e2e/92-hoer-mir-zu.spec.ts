@@ -9,7 +9,8 @@ import {
 	MOCK_URL,
 	newPage,
 	pairTablet,
-	TABLET
+	TABLET,
+	gotoOpen
 } from './helpers';
 
 /** P13 „Hör mir zu“: Buchseite fotografieren, vorlesen, Lob und Übungswörter – nichts gespeichert */
@@ -49,7 +50,7 @@ test('Buchseite vorlesen: Lob, markierte Wörter, Übungswörter', async ({ brow
 	await addChild(mama, 'Ben');
 	const mock = (await browser.newContext()).request;
 	await mock.delete(`${MOCK_URL}/mock/anthropic`);
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

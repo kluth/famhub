@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, createFamily, gotoReady, newPage, pairTablet } from './helpers';
+import { TABLET, createFamily, gotoReady, newPage, pairTablet, gotoOpen } from './helpers';
 import { ALERT_LAT, ALERT_LON } from './mock-brightsky.mjs';
 
 /**
@@ -48,7 +48,7 @@ test.afterAll(async () => {
 });
 
 test('Räumpflicht in den Einstellungen einschalten', async () => {
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('warning-settings');
 	await expect(box.getByLabel(/Amtliche Warnungen/)).toBeChecked();
 	await expect(box.getByLabel(/Räumpflicht/)).not.toBeChecked();
@@ -91,7 +91,7 @@ test('Glätte: Hinweis am Tablet, eine Mitteilung, eine Räum-Aufgabe', async ()
 });
 
 test('Warnungen aus: das Tablet zeigt nichts mehr', async () => {
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('warning-settings');
 	await box.getByLabel(/Amtliche Warnungen/).uncheck();
 	await box.getByRole('button', { name: 'Speichern' }).click();

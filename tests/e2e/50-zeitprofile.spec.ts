@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, gotoReady, newPage, pairTablet } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet,
+	gotoOpen
+} from './helpers';
 
 /**
  * Zeitprofile (P8): In den Ferien gilt die Ferien-Aufstehzeit, Ausnahmen per Sprache (Eltern
@@ -79,7 +87,7 @@ test.afterAll(async () => {
 });
 
 test('Ferien-Aufstehzeit gilt in den Ferien für die Ampel', async () => {
-	await gotoReady(mama, '/app/evening');
+	await gotoOpen(mama, '/app/evening');
 	await expect(mama.getByLabel('Aufstehen in den Ferien')).toBeVisible();
 	await mama.getByLabel('Aufstehen in den Ferien').fill('09:10');
 	await mama.getByLabel('Schlafenszeit vor freien Tagen').fill('20:40');
@@ -106,7 +114,7 @@ test('Ausnahme per Sprache: Eltern sofort, Kind fragt und Eltern sagen „Passt�
 		'Ich frage Mama und Papa, ob du heute um 21:00 Uhr ins Bett darfst. Mit Daumen hoch gilt es.'
 	);
 	// Kein anderes Kind für Ben entscheiden
-	await gotoReady(mama, '/app/evening');
+	await gotoOpen(mama, '/app/evening');
 	const list = mama.getByTestId('time-exceptions');
 	const pending = list.getByTestId('time-exception').filter({ hasText: 'wartet auf 👍' });
 	await expect(pending).toContainText('ins Bett um 21:00');
@@ -134,7 +142,7 @@ test('Ausnahme per Sprache: Eltern sofort, Kind fragt und Eltern sagen „Passt�
 });
 
 test('Schulstart-Liste kommt drei Tage vor Ferienende als Aufgaben', async () => {
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByLabel('Schulstart-Liste');
 	await expect(box).toHaveValue(/Ranzen packen/);
 	await box.fill('🎒 Ranzen packen\n🖍️ Stifte spitzen');

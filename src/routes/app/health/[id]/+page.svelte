@@ -57,7 +57,7 @@
 	<section class="card p-0" aria-labelledby="u-heading" data-testid="checkups">
 		<div class="px-4 pt-4">
 			<h2 id="u-heading" class="text-lg font-bold">Vorsorge-Untersuchungen</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Zeiträume aus der Kinder-Richtlinie (gelbes Heft) und der Jugend-Richtlinie (J1). FamHub
 				erinnert, wenn eine Untersuchung dran ist und zwei Wochen bevor sie zu spät wäre.
 			</p>

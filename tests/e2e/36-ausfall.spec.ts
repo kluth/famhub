@@ -8,7 +8,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	gotoOpen
 } from './helpers';
 
 /**
@@ -115,7 +116,7 @@ test('Am Tablet: Kind krank melden – nur Eltern, „Wieder da“ hebt es auf',
 
 test('Per Sprache: „Ben ist heute krank“ – Rückfrage, dann eingetragen; „wieder gesund“', async () => {
 	// Sprachsteuerung an
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();

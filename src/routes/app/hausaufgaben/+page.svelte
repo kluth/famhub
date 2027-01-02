@@ -47,7 +47,7 @@
 <svelte:head><title>Hausaufgaben · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">📝 Hausaufgaben & Arbeiten</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Hausaufgaben und Klassenarbeiten je Kind. Für jede Arbeit verteilt FamHub einen kleinen Lernplan
 	auf die Tage davor. Am Tablet: „Was habe ich auf?“, „Wann ist die nächste Arbeit?“ oder
 	„Mathe-Hausaufgabe fertig“.

@@ -69,7 +69,7 @@
 
 <section class="space-y-3 card" aria-labelledby="jar-heading">
 	<h2 id="jar-heading" class="text-lg font-bold">Familien-Glas</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Ein gemeinsames Ziel für alle: Jede erledigte Aufgabe wirft ihre Punkte zusätzlich ins Glas –
 		den Kindern wird nichts abgezogen. Ist es voll, gibt es die Belohnung für die ganze Familie.
 	</p>
@@ -200,7 +200,7 @@
 				value={data.jar?.goal ?? 300}
 				required
 			/>
-			<p class="mt-1 text-xs text-muted">
+			<p class="hint mt-1 text-xs text-muted">
 				Tipp: etwa die Punkte, die alle zusammen in zwei bis drei Wochen sammeln.
 			</p>
 		</div>
@@ -392,7 +392,7 @@
 			<input class="input" type="number" name="cost" min="0" value={cost} required />
 		</label>
 	</div>
-	<p class="text-sm text-muted">0 Punkte = Privileg: Das darf man einfach, ohne einzulösen.</p>
+	<p class="hint text-sm text-muted">0 Punkte = Privileg: Das darf man einfach, ohne einzulösen.</p>
 	{#if data.mediaTime}
 		<label class="block w-56">
 			<span class="label">Gibt Medienzeit (Minuten)</span>
@@ -597,7 +597,7 @@
 {#if isParent && data.fairness}
 	<section class="space-y-3 card" aria-labelledby="fair-heading">
 		<h2 id="fair-heading" class="text-lg font-bold">Fair für alle</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Jüngere bekommen für dieselbe Aufgabe mehr Sterne, oder jede Person hat ein eigenes Wochenziel
 			– so kann niemand dauerhaft abgehängt werden.
 		</p>

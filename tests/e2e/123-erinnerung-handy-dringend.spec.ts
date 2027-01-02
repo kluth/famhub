@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, gotoReady, newPage, pairTablet } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet,
+	gotoOpen
+} from './helpers';
 
 /**
  * Nichts vergessen: Morgen-Erinnerungen und dringende Aufgaben kommen zur eingestellten Uhrzeit
@@ -52,16 +60,13 @@ test('Erinnerung und dringende Aufgabe aufs Handy, „jeden Montag“ per Sprach
 		).map((r) => r.key);
 
 	// Uhrzeiten einstellen: Standard 06:30 / 16:00, hier „sofort“ und „nachmittags nie“
-	await gotoReady(papa, '/app/morning');
+	await gotoOpen(papa, '/app/morning');
 	const times = papa.getByTestId('push-times');
 	await expect(times.getByLabel('Erinnerungen und dringende Aufgaben um')).toHaveValue('06:30');
 	await expect(times.getByLabel('Dringendes, das noch offen ist, nochmal um')).toHaveValue('16:00');
 	await times.getByLabel('Erinnerungen und dringende Aufgaben um').fill('00:00');
 	await times.getByLabel('Dringendes, das noch offen ist, nochmal um').fill('');
-	await papa
-		.getByRole('region', { name: 'Am Tablet und auf dem Handy' })
-		.getByRole('button', { name: 'Speichern' })
-		.click();
+	await papa.getByTestId('morning-settings').getByRole('button', { name: 'Speichern' }).click();
 	await expect(papa.getByText('Gespeichert.')).toBeVisible();
 	const [saved] = await sql<{ note_push_at: string | null; urgent_again_at: string | null }[]>`
 		select note_push_at, urgent_again_at from families where id = ${fam.id}`;

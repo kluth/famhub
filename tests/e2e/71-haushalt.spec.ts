@@ -8,7 +8,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	gotoOpen
 } from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
@@ -159,7 +160,7 @@ test('Rechnung: Frist entsteht, per Sprache bezahlt – landet im Haushaltsbuch'
 });
 
 test('Brief-Scanner schlägt Rechnungen vor – Betrag lässt sich korrigieren', async () => {
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

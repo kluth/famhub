@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Fold from '#lib/components/Fold.svelte';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
 	import type { SubmitFunction } from '$app/forms';
@@ -12,6 +14,8 @@
 			await update({ reset: false });
 		};
 	let query = $state('');
+	/** Von Hand aufgeklappte Bereiche; beim Suchen ist alles offen */
+	let areaOpen = $state<Record<string, boolean>>({});
 	const needle = $derived(query.trim().toLowerCase());
 	const shown = $derived(
 		data.areas
@@ -33,7 +37,8 @@
 <svelte:head><title>Sprachbefehle · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🎙️ Sprachbefehle</h1>
-<p class="text-muted">
+<p class="text-muted">{total} Befehle fürs Tablet – nach Bereich sortiert.</p>
+<p class="hint text-muted">
 	Alles, was ihr dem Tablet sagen könnt – {total} Befehle. Jeder Befehl versteht seine Wörter, die von
 	der KI ergänzten Alternativen und eure eigenen. Fehlt eine Angabe („Bis wann?“), fragt das Tablet nach.
 	Was nur Eltern dürfen, ist markiert.
@@ -53,8 +58,7 @@
 {#if form && 'saved' in form}<p class="alert-success" role="status">{form.saved}</p>{/if}
 
 {#if data.isParent}
-	<section class="space-y-2 card" aria-labelledby="ai-heading">
-		<h2 id="ai-heading" class="text-lg font-bold">Alternativwörter mit KI</h2>
+	<Fold title="Alternativwörter mit KI" summary={data.ai ? 'KI ergänzt Formulierungen' : 'Ohne KI'}>
 		{#if data.ai}
 			<p class="text-muted">
 				Die KI schlägt für jeden Befehl weitere Formulierungen vor („Streich die Milch“, „Milch ist
@@ -81,12 +85,20 @@
 				</a> ein.
 			</p>
 		{/if}
-	</section>
+	</Fold>
 {/if}
 
-<section class="space-y-3 card" aria-labelledby="words-heading" data-testid="voice-words">
-	<h2 id="words-heading" class="text-lg font-bold">📖 Familien-Wörterbuch</h2>
-	<p class="text-muted">
+<Fold
+	title="📖 Familien-Wörterbuch"
+	summary="{data.words.filter((w) => w.confirmed).length} Wörter{data.words.some(
+		(w) => !w.confirmed
+	)
+		? ' · neue Vorschläge'
+		: ''}"
+	open={data.words.some((w) => !w.confirmed)}
+	testid="voice-words"
+>
+	<p class="hint text-muted">
 		Dialekt, Kosenamen und eure eigenen Wörter: Was links gehört wird, versteht das Tablet wie das
 		Wort rechts („Brötle“ → „Brötchen“, „Mimi“ → „Lina“). Sagt jemand etwas gleich noch einmal
 		anders, schlägt FamHub das Wortpaar hier vor.
@@ -148,7 +160,7 @@
 			<button class="btn-secondary" data-testid="word-add">Eintragen</button>
 		</form>
 	{/if}
-</section>
+</Fold>
 
 <label class="block">
 	<span class="label">Befehl suchen</span>
@@ -156,8 +168,23 @@
 </label>
 
 {#each shown as a (a.area)}
-	<section class="space-y-3" aria-labelledby="area-{a.area}">
-		<h2 id="area-{a.area}" class="text-xl font-bold">{a.area}</h2>
+	<details
+		class="group space-y-3"
+		bind:open={
+			() => query.trim() !== '' || (areaOpen[a.area] ?? false), (v) => (areaOpen[a.area] = v)
+		}
+		data-fold
+	>
+		<summary
+			class="flex min-h-12 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden"
+		>
+			<h2 class="grow text-xl font-bold">{a.area}</h2>
+			<span class="text-sm text-muted">{a.commands.length}</span>
+			<ChevronDown
+				class="size-5 text-subtle transition-transform group-open:rotate-180"
+				aria-hidden="true"
+			/>
+		</summary>
 		{#each a.commands as c (c.id)}
 			<article
 				class="space-y-2 card {c.disabled ? 'border-dashed' : ''}"
@@ -219,7 +246,7 @@
 				</details>
 			</article>
 		{/each}
-	</section>
+	</details>
 {:else}
 	<p class="card text-muted">Kein Befehl passt zu „{query}“.</p>
 {/each}

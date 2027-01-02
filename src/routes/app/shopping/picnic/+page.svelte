@@ -67,7 +67,7 @@
 				{data.status.lastError}
 			</p>
 		{/if}
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			FamHub legt die Artikel eurer Einkaufsliste in den Picnic-Warenkorb. Lieferzeit wählen und
 			bezahlen macht ihr wie gewohnt in der Picnic-App. Picnic hat keine offizielle Schnittstelle –
 			FamHub nutzt die der App. Das Passwort wird nicht gespeichert, nur der Anmeldeschlüssel
@@ -180,7 +180,7 @@
 					{@attach enhanced(submit((r) => (checked = r?.checked as typeof checked)))}
 				>
 					<h2 class="text-lg font-bold">Lieferung prüfen</h2>
-					<p class="text-sm text-muted">
+					<p class="hint text-sm text-muted">
 						Was fehlt, kommt wieder auf die Liste. Mit Datum kommt es in den Vorrat.
 					</p>
 					<input type="hidden" name="deliveryId" value={check.id} />

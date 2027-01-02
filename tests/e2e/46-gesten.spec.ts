@@ -1,6 +1,14 @@
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, pairTablet, setOwnPin, voiceReady } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	pairTablet,
+	setOwnPin,
+	voiceReady,
+	gotoOpen
+} from './helpers';
 
 /**
  * Gesten vor dem Tablet (P5) mit einer Ersatz-Erkennung: Gesicht und Hand kommen aus
@@ -201,7 +209,7 @@ test('Offene Hand zwei Sekunden: Kamera und Mikro eine Stunde aus', async () => 
 });
 
 test('Gesten lassen sich in den Einstellungen abschalten', async () => {
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	await expect(mama.getByTestId('ratings')).toBeVisible();
 	const box = mama.getByTestId('gestures-on');
 	await expect(box).toBeChecked();

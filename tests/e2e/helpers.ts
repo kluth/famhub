@@ -38,6 +38,19 @@ export async function gotoReady(page: Page, url: string) {
 	await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
 
+/** Klappt alle zugeklappten Bereiche der Seite auf (Einstellungen, Fahrpläne …) */
+export async function unfold(page: Page) {
+	await page.locator('details[data-fold]:not([open])').evaluateAll((all) => {
+		for (const d of all) (d as HTMLDetailsElement).open = true;
+	});
+}
+
+/** Wie gotoReady, danach sind alle zugeklappten Bereiche offen */
+export async function gotoOpen(page: Page, url: string) {
+	await gotoReady(page, url);
+	await unfold(page);
+}
+
 export async function createFamily(
 	browser: Browser,
 	user: { name: string; email: string; password: string; family: string }

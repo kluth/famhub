@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, newPage, pairTablet, TABLET } from './helpers';
+import { addChild, createFamily, newPage, pairTablet, TABLET, gotoOpen } from './helpers';
 
 /** Morgenroutine jederzeit starten (Wochenende, nachmittags): Tablet, App und Sprache */
 test.describe.configure({ mode: 'serial' });
@@ -111,7 +111,7 @@ test('Morgenroutine ohne Schultag starten: Tablet, App und Sprache', async ({ br
 	await expect(lina.getByTestId('morning-leave')).toContainText(`Los um ${await start('Lina')}`);
 
 	// App: läuft für Lina; Ben mit eigener Uhrzeit dazu
-	await mama.goto('/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	const now = mama.getByTestId('morning-now');
 	await expect(now).toContainText(`Läuft: Lina los um ${await start('Lina')}`);
 	const later = berlinClock(60);

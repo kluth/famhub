@@ -16,7 +16,7 @@
 	<BackLink href="/app/tiere" label="Haustiere" />
 </div>
 <h1 class="text-2xl font-bold">Tiersitter-Zettel {data.name}</h1>
-<p class="text-sm text-muted print:hidden">
+<p class="hint text-sm text-muted print:hidden">
 	Alles, was der Tiersitter wissen muss – zum Ausdrucken oder per Nachricht schicken.
 </p>
 <pre class="card font-sans text-sm whitespace-pre-wrap" data-testid="sitter-text">{data.text}</pre>

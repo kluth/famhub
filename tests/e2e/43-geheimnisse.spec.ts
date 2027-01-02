@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, newPage, pairTablet, setOwnPin } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	setOwnPin,
+	gotoOpen
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -57,7 +65,7 @@ test.beforeAll(async ({ browser }) => {
 		select id, display_name from members where family_id = ${familyId}`) {
 		ids[m.display_name] = m.id;
 	}
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();

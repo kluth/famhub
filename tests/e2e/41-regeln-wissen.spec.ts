@@ -9,7 +9,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	gotoOpen
 } from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
@@ -78,7 +79,7 @@ test.beforeAll(async ({ browser }) => {
 		values (${familyId}, 'parent', 'Mama Uschi', '🦊', '#f59e0b')
 		returning id`;
 	mamaId = mama.id;
-	await papa.goto('/app/settings');
+	await gotoOpen(papa, '/app/settings');
 	const box = papa.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -152,7 +153,7 @@ test('Familienwissen: die freie Frage bekommt die Daten mit Quelle – nach Rech
 	await sql`insert into medication_doses (family_id, medication_id, day, time)
 		values (${familyId}, ${med.id}, to_char(now(), 'YYYY-MM-DD'), to_char(now(), 'HH24:MI'))`;
 
-	await papa.goto('/app/settings');
+	await gotoOpen(papa, '/app/settings');
 	await papa.locator('#verstehen').getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await papa.locator('#verstehen').getByRole('button', { name: 'Speichern' }).click();
 	await expect(

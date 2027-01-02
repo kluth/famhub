@@ -7,7 +7,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	setOwnPin
+	setOwnPin,
+	gotoOpen
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -74,7 +75,7 @@ test('Erkennung lernt dazu, zeigt sich in den Einstellungen und warnt bei knappe
 	>`select count(*)::int as n from biometric_samples where member_id = ${linaId}`;
 	expect(n).toBe(6);
 
-	await papa.goto('/app/settings');
+	await gotoOpen(papa, '/app/settings');
 	const box = papa.getByTestId('recognition');
 	await expect(box.getByTestId('recognition-table')).toContainText('Lina · Gesicht');
 	await expect(box.getByTestId('recognition-table').locator('tbody tr')).toHaveText(
@@ -97,7 +98,7 @@ test('Erkennung lernt dazu, zeigt sich in den Einstellungen und warnt bei knappe
 });
 
 test('Verkleidungstag: Gesicht meldet niemanden an, danach wieder', async () => {
-	await papa.goto('/app/settings');
+	await gotoOpen(papa, '/app/settings');
 	const box = papa.getByTestId('recognition');
 	await box.getByRole('button', { name: 'Heute ist Verkleidungstag' }).click();
 	await expect(box.getByTestId('disguise-on')).toBeVisible();

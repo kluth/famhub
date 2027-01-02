@@ -102,7 +102,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Fotos & Bildschirmschoner</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Wenn am Tablet eine Weile niemand tippt, zeigt es eure Fotos als Diashow – mit Uhrzeit, Wetter und
 	was heute ansteht. Antippen weckt es wieder auf.
 </p>
@@ -234,7 +234,7 @@
 	{#if data.photos.length === 0}
 		<div class="card text-center">
 			<p class="font-semibold">Noch keine Fotos.</p>
-			<p class="mt-1 text-sm text-muted">
+			<p class="hint mt-1 text-sm text-muted">
 				Ohne Fotos bleibt das Tablet einfach beim Startbildschirm. Oben „Fotos hochladen“ antippen –
 				Landschaften und Ausflüge wirken am besten.
 			</p>
@@ -482,7 +482,7 @@
 					{/each}
 				</select>
 			</div>
-			<p class="text-sm text-muted sm:col-span-2">
+			<p class="hint text-sm text-muted sm:col-span-2">
 				In der Nachtruhe zeigt das Tablet keine Fotos, dunkelt den Bildschirm ab und spricht nicht.
 				Gleiche Uhrzeit bei Beginn und Ende heißt: keine Nachtruhe. In den Schulferien und an
 				Feiertagen darf sie länger dauern.

@@ -1,6 +1,14 @@
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { MOCK_URL, TABLET, addChild, createFamily, pairTablet, setOwnPin } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	addChild,
+	createFamily,
+	pairTablet,
+	setOwnPin,
+	gotoOpen
+} from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
 /**
@@ -73,7 +81,7 @@ test.afterAll(async () => {
 });
 
 test('Einstellungen: Gesicht und Stimme lassen sich einzeln einstellen', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await expect(parent.getByLabel('Gesicht erkennen')).toHaveValue('normal');
 	await expect(parent.getByLabel('Stimme erkennen')).toHaveValue('normal');
 	await parent.goto('/app/members');
@@ -201,7 +209,7 @@ test('Erkannt am Gesicht: persönliche Begrüßung – jedes Mal neu, nur einmal
 		.locator('xpath=ancestor::form')
 		.getByRole('button', { name: 'Speichern' })
 		.click();
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await expect(parent.getByTestId('greet-on-face')).toBeChecked();
 	await expect(parent.getByTestId('greet-hint')).toContainText(
 		'Sprachsteuerung eingeschaltet sein'
@@ -257,7 +265,7 @@ test('Erkannt am Gesicht: persönliche Begrüßung – jedes Mal neu, nur einmal
 	await tablet.getByRole('button', { name: 'Abmelden' }).click();
 
 	// Aufräumen
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.getByTestId('ai-forget').click();
 	await expect(parent.getByText('Anthropic-Schlüssel gelöscht.', { exact: false })).toBeVisible();
 	await parent.getByTestId('voice-enabled').uncheck();
@@ -270,7 +278,7 @@ test('Erkannt am Gesicht: persönliche Begrüßung – jedes Mal neu, nur einmal
 });
 
 test('Ausschalten und Löschen', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.getByLabel('Gesicht erkennen').selectOption('off');
 	await parent.locator('#anmeldung').getByRole('button', { name: 'Speichern' }).click();
 	await expect(parent.getByText('Anmeldung am Tablet gespeichert.')).toBeVisible();

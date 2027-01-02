@@ -29,7 +29,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">🏖️ Ferienbetreuung</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Wer passt in den Ferien auf? Was offen ist, meldet FamHub eine Woche vorher. Urlaub aus „Abwesend“
 	zählt als geregelt.
 </p>
@@ -191,7 +191,7 @@
 	{#if data.isParent && data.plan.children.length}
 		<section class="space-y-3 card" aria-labelledby="ask-heading" data-testid="care-ask">
 			<h2 id="ask-heading" class="text-lg font-bold">Oma fragen</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Ein Link ohne Anmeldung: Wer ihn hat, sieht nur die offenen Tage und die Vornamen der Kinder
 				und kann ankreuzen, was er übernimmt. Ihr bekommt Bescheid.
 			</p>

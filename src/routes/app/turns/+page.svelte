@@ -54,7 +54,7 @@
 {#if data.turns.length === 0}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Noch keine Reihenfolge angelegt.</p>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Zum Beispiel: wer vorne sitzt, wer die Gute-Nacht-Geschichte aussucht, wer zuerst baden darf.
 			FamHub merkt sich, wer dran ist.
 		</p>

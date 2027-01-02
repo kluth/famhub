@@ -9,7 +9,8 @@ import {
 	focusItem,
 	gotoReady,
 	newPage,
-	pairTablet
+	pairTablet,
+	gotoOpen
 } from './helpers';
 
 /**
@@ -135,7 +136,7 @@ test('Nach dem Nachtdienst: Tablet zeigt „schläft bis …“', async ({ brows
 
 test('Dienstplan-Foto: Claude liest, FamHub schlägt das Muster vor', async () => {
 	await mama.request.delete(`${MOCK_URL}/mock/anthropic`);
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

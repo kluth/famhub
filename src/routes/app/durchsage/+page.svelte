@@ -14,7 +14,7 @@
 <svelte:head><title>Durchsage · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">📣 Durchsage</h1>
-<p class="text-muted">Das Tablet sagt es laut an und zeigt es groß – wie eine Sprechanlage.</p>
+<p class="hint text-muted">Das Tablet sagt es laut an und zeigt es groß – wie eine Sprechanlage.</p>
 
 <FormError {form} />
 {#if form && 'sent' in form}

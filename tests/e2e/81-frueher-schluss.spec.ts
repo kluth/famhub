@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, gotoReady, newPage, pairTablet, TABLET } from './helpers';
+import {
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet,
+	TABLET,
+	gotoOpen
+} from './helpers';
 
 /**
  * P21c (Teil 1): Ferienprogramm wie ein Schultag (Zeiten → Bringen & Abholen), früher Schluss
@@ -135,7 +143,7 @@ test('Früher Schluss per Sprache: Abholen umgelegt, wer frei ist', async () => 
 });
 
 test('Mitbringsel mit Vorlauf: besorgen → Einkaufsliste, backen → Hinweis', async () => {
-	await gotoReady(mama, '/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	const add = async (item: string) => {
 		await mama.getByRole('button', { name: 'Neuer Eintrag' }).click();
 		await mama.getByLabel('Was mitnehmen?').fill(item);

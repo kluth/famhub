@@ -234,7 +234,7 @@
 	<section class="space-y-3 card" id="pool" aria-labelledby="pool-heading" data-testid="chore-pool">
 		<div>
 			<h2 id="pool-heading" class="eyebrow">Aufgaben-Pool</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Niemand ist eingeteilt: Such dir was aus und tippe „Nehm ich“ – dann sehen alle, wer es
 				macht.
 			</p>
@@ -931,7 +931,7 @@
 					};
 				})}
 			>
-				<p class="text-sm text-muted">Entfernen – gesammelte Punkte bleiben erhalten.</p>
+				<p class="hint text-sm text-muted">Entfernen – gesammelte Punkte bleiben erhalten.</p>
 				<button class="btn-danger">Entfernen</button>
 			</form>
 		</Sheet>

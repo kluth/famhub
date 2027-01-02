@@ -52,7 +52,7 @@
 
 <BackLink href="/app/health" label="Gesundheit" />
 <h1 class="text-2xl font-bold">Hausapotheke</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Was da ist, was bald abläuft und was angebrochen ist. Am Tablet fragt ihr einfach „Haben wir noch
 	Fiebersaft?“.
 </p>
@@ -90,7 +90,7 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			FamHub rechnet aus dem Fieber- und Beschwerdeprotokoll. Was wirklich gilt, steht im Merkblatt
 			eurer Schule – im Zweifel fragt die Kinderärztin.
 		</p>

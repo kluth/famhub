@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, newPage, pairTablet, TABLET } from './helpers';
+import { addChild, createFamily, newPage, pairTablet, TABLET, gotoOpen } from './helpers';
 
 /** Morgen-Erinnerungen: in der App anlegen, am Tablet groß sehen und abhaken, per Sprache */
 test.describe.configure({ mode: 'serial' });
@@ -62,7 +62,7 @@ test('Erinnerungen: App, Tablet-Morgen, Abhaken und Sprache', async ({ browser }
 		values (${id('Lina')}, ${fam.id}, ${sql.json([{ id: 's', icon: '👟', label: 'Schuhe an' }])})`;
 
 	// App: eine für Mama heute, eine wöchentliche für alle
-	await mama.goto('/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	const card = mama.getByTestId('morning-notes-card');
 	await expect(card.getByTestId('notes-empty')).toBeVisible();
 	await card.getByRole('button', { name: 'Neue Erinnerung' }).click();
@@ -142,7 +142,7 @@ test('Erinnerungen: App, Tablet-Morgen, Abhaken und Sprache', async ({ browser }
 	expect(added.day > today).toBe(true);
 
 	// App zeigt den Status und löscht
-	await mama.goto('/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	await expect(card).toContainText('heute erledigt ✓');
 	await expect(card.getByTestId('morning-note-row')).toHaveCount(3);
 	await card.getByRole('button', { name: 'Turnschuhe löschen' }).click();

@@ -45,7 +45,7 @@
 		}}
 		onfail={(text: string) => (status = { ok: false, text })}
 	/>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Antippen, sprechen, nochmal antippen zum Senden. Höchstens 2 Minuten. Alle Kinder hören sie am
 		Tablet.
 	</p>

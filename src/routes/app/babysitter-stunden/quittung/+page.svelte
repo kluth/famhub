@@ -41,7 +41,7 @@
 			{/each}
 		</tbody>
 	</table>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Für die Steuer zählen Kinderbetreuungskosten nur mit Rechnung oder Quittung und Zahlung aufs
 		Konto (nicht bar).
 	</p>

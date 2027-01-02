@@ -71,7 +71,7 @@
 	>
 		<div>
 			<h2 class="text-lg font-bold">Angebote aus deiner Nähe</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				FamHub holt die aktuellen Prospekt-Angebote der Supermärkte rund um eure Postleitzahl von
 				marktguru.de und zeigt sie an passenden Artikeln der Einkaufsliste. Leer lassen schaltet es
 				aus.
@@ -92,7 +92,7 @@
 		{#if data.zip}
 			<fieldset>
 				<legend class="label">Nur diese Märkte (keiner angehakt = alle)</legend>
-				<p class="mb-2 text-xs text-muted">
+				<p class="hint mb-2 text-xs text-muted">
 					Tipp: Großhändler wie METRO (nur mit Kundenkarte) oder Möbelhäuser einfach weglassen.
 				</p>
 				{#if data.retailers.length === 0}

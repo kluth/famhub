@@ -43,7 +43,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Abfahrten</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Bus und Bahn an euren Haltestellen, mit Verspätungen und Fußweg. Auf dem Tablet erscheinen sie
 	morgens im gewählten Zeitfenster auf der Startseite.
 </p>
@@ -233,7 +233,7 @@
 			</div>
 		</div>
 		<div class="grid gap-3 rounded-control border border-line p-3 sm:grid-cols-2">
-			<p class="text-sm text-muted sm:col-span-2">
+			<p class="hint text-sm text-muted sm:col-span-2">
 				Mitteilung, wenn die eigene Verbindung ausfällt oder sich um 5 Minuten oder mehr verspätet
 				(Montag bis Freitag, in der Stunde davor). Mit Fahrzeit prüft FamHub bei Kindern auch, ob es
 				noch zur ersten Stunde reicht.

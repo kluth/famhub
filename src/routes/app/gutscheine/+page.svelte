@@ -22,7 +22,7 @@
 <svelte:head><title>Gutscheine · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🎟️ Gutscheine</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Geschenkte Gutscheine – „Kino mit Oma“, „Eis bei Opa“. FamHub erinnert 30 und 7 Tage vor Ablauf.
 </p>
 

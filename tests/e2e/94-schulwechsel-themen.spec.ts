@@ -9,7 +9,8 @@ import {
 	MOCK_URL,
 	newPage,
 	pairTablet,
-	TABLET
+	TABLET,
+	gotoOpen
 } from './helpers';
 
 /** P13: Schulwechsel-Projekt und „Was beschäftigt …?“ (Themen aus Wissensfragen, abschaltbar) */
@@ -94,7 +95,7 @@ test('Themen: nur eingeschaltet gemerkt, löschbar, Ausschalten löscht', async 
 	await sql`update families set voice_enabled = true where name = ${MAMA.family}`;
 	const mock = (await browser.newContext()).request;
 	await mock.delete(`${MOCK_URL}/mock/anthropic`);
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

@@ -32,7 +32,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Haustiere</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Wer hat Bello schon gefüttert? Tagesablauf zum Abhaken, Impfungen und Entwurmung mit Erinnerung,
 	Tierarzt und ein Zettel für den Tiersitter. Am Tablet erscheint, was gerade dran ist – Tiere
 	werden aber nie begrüßt oder angesprochen.

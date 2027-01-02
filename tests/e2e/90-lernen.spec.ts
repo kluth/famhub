@@ -9,7 +9,8 @@ import {
 	MOCK_URL,
 	newPage,
 	pairTablet,
-	TABLET
+	TABLET,
+	gotoOpen
 } from './helpers';
 
 /** P13a Übungsmodus: Lernwörter, Diktat und Einmaleins am Tablet */
@@ -151,7 +152,7 @@ test('Mit KI: Lernwörter vom Foto, Diktat-Blatt prüfen, erklären statt vorsag
 }) => {
 	const mock = (await browser.newContext()).request;
 	await mock.delete(`${MOCK_URL}/mock/anthropic`);
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

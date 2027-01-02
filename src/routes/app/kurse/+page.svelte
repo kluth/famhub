@@ -24,7 +24,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Kurse & Mensa</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Was ein Kind für den Kurs braucht, steht an dem Tag auf seiner Mitbringliste. Zwei Wochen vor dem
 	Block-Ende fragt FamHub, ob es weitergeht; eine Anmeldefrist landet im Fristenwächter. Am Tablet:
 	„Welche Kurse hat Ben?“
@@ -197,7 +197,7 @@
 
 	<section class="space-y-3 card" aria-labelledby="practice-heading">
 		<h2 id="practice-heading" class="text-lg font-bold">Üben fürs Instrument</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Am Tablet: „Ich übe jetzt Klavier“ – der Timer läuft, das Tablet hört bis „fertig mit üben“
 			weg und sagt vorher die Notiz der Lehrkraft. Die Minuten zählen fürs Wochenziel.
 		</p>
@@ -282,7 +282,7 @@
 
 	<section class="space-y-3 card" aria-labelledby="mensa-heading">
 		<h2 id="mensa-heading" class="text-lg font-bold">Mensa</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			An Mensa-Tagen steht im Essensplan, dass abends etwas Leichtes reicht. Am Bestelltag erinnert
 			FamHub morgens, bei knappem Guthaben am Abend.
 		</p>

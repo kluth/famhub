@@ -66,7 +66,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Haushaltsbuch</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Ohne Bankanbindung: Ausgaben per Sprache („Rewe 34,20“), hier oder automatisch nach dem
 	Picnic-Abgleich. Rechnungen landen mit Fälligkeit bei den Fristen, Garantien aus der Geräte-Akte
 	auch.
@@ -373,7 +373,7 @@
 
 <section class="card p-0" aria-labelledby="geraete-titel" data-testid="appliances">
 	<h2 id="geraete-titel" class="px-4 pt-4 text-lg font-bold">Geräte-Akte</h2>
-	<p class="px-4 text-sm text-muted">
+	<p class="hint px-4 text-sm text-muted">
 		Modell, Kaufdatum, Garantie und Kundendienst. Das Tablet kennt die Modelle – fragt einfach „Was
 		heißt E15 bei der Spülmaschine?“.
 	</p>

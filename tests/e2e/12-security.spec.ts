@@ -5,7 +5,15 @@
  */
 import postgres from 'postgres';
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
-import { TABLET, addChild, createFamily, newPage, pairTablet, setOwnPin } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	setOwnPin,
+	gotoOpen
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -243,7 +251,7 @@ test('Eltern von A können Daten von B weder ändern noch löschen', async () =>
 		(await sql<Row[]>`select count(*) from events where title = 'Untergeschoben'`)[0].count
 	).toBe('0');
 	// Nach dem Wechselversuch ist A weiterhin in der eigenen Familie
-	await a.goto('/app/settings');
+	await gotoOpen(a, '/app/settings');
 	await expect(a.getByLabel('Familienname')).toHaveValue(A.family);
 });
 

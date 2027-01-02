@@ -142,7 +142,7 @@
 {#if isParent}
 	<section class="space-y-3 card" aria-labelledby="local-heading" data-testid="local-url">
 		<h2 id="local-heading" class="text-lg font-bold">🏠 Wenn das Internet weg ist</h2>
-		<p class="text-muted">
+		<p class="hint text-muted">
 			Läuft FamHub bei euch zu Hause, erreichen die Tablets den Server auch ohne Internet über seine
 			Adresse im Heimnetz. Tragt sie hier ein: Antwortet die Hauptadresse eine Weile nicht, wechselt
 			das Tablet dorthin und kommt von selbst zurück, sobald das Internet wieder da ist.

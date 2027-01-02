@@ -34,7 +34,7 @@
 
 <BackLink href="/app/health" label="Gesundheit" />
 <h1 class="text-2xl font-bold">Babysitter</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Im Babysitter-Modus zeigt das Tablet ohne Anmeldung alles Wichtige: Notrufnummern, eure Nummern,
 	Hinweise und Schlafenszeiten der Kinder und die heutigen Medikamente zum Abhaken. Zur
 	eingestellten Uhrzeit endet der Modus von selbst.

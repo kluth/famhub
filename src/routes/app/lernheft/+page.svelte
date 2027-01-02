@@ -14,7 +14,7 @@
 <svelte:head><title>Lernheft · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">📒 Lernheft</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Noten und Lernnotizen – nur für dich. Teilen kannst du einzelne Einträge selbst. Am Tablet und in
 	KI-Antworten erscheint davon nichts.
 </p>

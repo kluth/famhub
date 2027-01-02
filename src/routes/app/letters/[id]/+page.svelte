@@ -57,7 +57,7 @@
 {#if data.scan.proposals.length === 0}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Nichts zum Übernehmen gefunden.</p>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Claude hat keinen Termin, kein Mitbringsel und keine Frist mit Datum erkannt. Ist das Foto
 			unscharf oder abgeschnitten, hilft ein neues.
 		</p>
@@ -231,7 +231,7 @@
 						{/each}
 					</select>
 				</div>
-				<p class="text-sm text-muted sm:col-span-2">
+				<p class="hint text-sm text-muted sm:col-span-2">
 					Kommt auf die Mitbringliste – am Vorabend erinnert FamHub daran, passend.
 				</p>
 			{/if}

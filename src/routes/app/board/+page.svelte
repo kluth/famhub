@@ -34,7 +34,7 @@
 		<NoteComposer bind:this={composer} bind:busy={photoBusy} />
 		<details class="rounded-control border border-line p-3">
 			<summary class="cursor-pointer font-semibold">🎁 Später zeigen (Überraschung)</summary>
-			<p class="mt-2 text-sm text-muted">
+			<p class="hint mt-2 text-sm text-muted">
 				Die Nachricht erscheint erst dann am Tablet und bei den anderen – bis dahin siehst nur du
 				sie.
 			</p>
@@ -57,7 +57,7 @@
 {#if data.posts.length === 0}
 	<div class="space-y-1 text-center">
 		<p class="font-semibold">Noch keine Nachrichten.</p>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Was du oben schreibst, hängt sofort am Tablet – etwa „Schlüssel liegt beim Nachbarn“.
 		</p>
 	</div>

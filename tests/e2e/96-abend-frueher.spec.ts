@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, newPage, pairTablet, TABLET } from './helpers';
+import { addChild, createFamily, newPage, pairTablet, TABLET, gotoOpen } from './helpers';
 
 /** Abendroutine früher starten, wenn die Kinder schon müde sind: App, Sprache, Tablet */
 test.describe.configure({ mode: 'serial' });
@@ -68,7 +68,7 @@ test('Schon müde: in der App, per Sprache und am Tablet früher anfangen', asyn
 		)[0]?.evening_early ?? null;
 
 	// App: Ben jetzt starten
-	await mama.goto('/app/evening');
+	await gotoOpen(mama, '/app/evening');
 	const tonight = mama.getByTestId('evening-tonight');
 	await expect(tonight).toContainText('Ben: beginnt um');
 	await tonight.getByRole('button', { name: 'Ben jetzt starten' }).click();

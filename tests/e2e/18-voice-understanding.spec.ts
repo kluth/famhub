@@ -6,7 +6,8 @@ import {
 	createFamily,
 	newPage,
 	pairTablet,
-	voiceReady
+	voiceReady,
+	gotoOpen
 } from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
@@ -71,7 +72,7 @@ async function asked(): Promise<Asked[]> {
 }
 
 async function saveUnderstanding(opts: { key?: string; model?: string; followUp?: boolean }) {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const section = parent.locator('#verstehen');
 	if (opts.key !== undefined) await section.getByTestId('ai-key').fill(opts.key);
 	if (opts.model) await section.getByTestId('ai-model').selectOption(opts.model);
@@ -86,7 +87,7 @@ test.beforeAll(async ({ browser }) => {
 	await addChild(parent, 'Mila');
 	tablet = await newPage(browser, TABLET);
 	await pairTablet(parent, tablet);
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -161,7 +162,7 @@ test('Beim Nachhören bleibt das Tablet bei Geräuschen still', async () => {
 });
 
 test('Eltern tragen einen Anthropic-Schlüssel ein – falsche werden abgelehnt', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await expect(parent.getByTestId('ai-status')).toContainText('Kein Schlüssel');
 	await saveUnderstanding({ key: 'sk-ant-falsch-0000000000000000' });
 	await expect(parent.getByText('Anthropic nimmt diesen Schlüssel nicht an.')).toBeVisible();
@@ -241,7 +242,7 @@ test('Mit Claude: freie Sätze verstehen, Antworten prüfen, bei Fehlern Regeln'
 });
 
 test('Schlüssel löschen: zurück zu den Regeln', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.getByTestId('ai-forget').click();
 	await expect(parent.getByText('Anthropic-Schlüssel gelöscht.', { exact: false })).toBeVisible();
 	await expect(parent.getByTestId('ai-status')).toContainText('Kein Schlüssel');

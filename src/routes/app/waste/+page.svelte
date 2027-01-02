@@ -172,7 +172,7 @@
 	<section class="space-y-4 card">
 		<div>
 			<h2 class="text-lg font-bold">Abfuhrkalender der Stadt</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Die meisten Städte und Landkreise bieten ihren Abfuhrkalender als iCal/ICS-Link an (oft
 				„Kalender abonnieren“ in der Abfall-App oder auf der Website). Er wird zweimal täglich neu
 				geladen.
@@ -212,7 +212,7 @@
 	<section class="space-y-4 card">
 		<div>
 			<h2 class="text-lg font-bold">Fester Rhythmus</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Ohne Kalender-Link: Abholung ab einem Tag regelmäßig, z. B. Restmüll alle 2 Wochen.
 			</p>
 		</div>
@@ -293,7 +293,7 @@
 			</div>
 			<button class="btn-primary w-full sm:w-auto">Hinzufügen</button>
 		</form>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Heißt eine Abholung „Weihnachtsbaum“, legt FamHub eine Woche vorher die Aufgabe „Baum
 			abschmücken“ an.
 		</p>

@@ -29,6 +29,6 @@
 		}
 	}}
 >
-	<p class="text-sm text-muted">Aufgabe entfernen – gesammelte Punkte bleiben erhalten.</p>
+	<p class="hint text-sm text-muted">Aufgabe entfernen – gesammelte Punkte bleiben erhalten.</p>
 	<button class="btn-danger">Entfernen</button>
 </form>

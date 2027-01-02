@@ -16,7 +16,7 @@
 	<BackLink href="/app/health/angehoerige" label="Angehörige pflegen" />
 </div>
 <h1 class="text-2xl font-bold">Pflegetagebuch {data.name}</h1>
-<p class="text-sm text-muted print:hidden">
+<p class="hint text-sm text-muted print:hidden">
 	Für den Begutachtungstermin beim Medizinischen Dienst: was wann wie lange gebraucht wurde.
 </p>
 <pre class="card font-sans text-sm whitespace-pre-wrap" data-testid="diary-text">{data.text}</pre>

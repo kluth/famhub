@@ -122,7 +122,7 @@
 	{#if !data.terms}
 		<section class="space-y-3 card" aria-labelledby="fp-zip">
 			<h2 id="fp-zip" class="text-lg font-bold">Wohin liefert Flaschenpost?</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				FamHub sucht zu eurer Einkaufsliste passende Getränke und Artikel bei Flaschenpost, mit
 				Preis, Pfand und Mindestbestellwert. Ein Konto braucht ihr dafür nicht.
 			</p>
@@ -233,7 +233,7 @@
 					</section>
 				{/if}
 
-				<p class="text-sm text-muted">
+				<p class="hint text-sm text-muted">
 					Bestellen könnt ihr nur im Shop oder in der Flaschenpost-App: Den Warenkorb lässt
 					Flaschenpost von außen nicht füllen. Tippt bei jedem Artikel auf „im Shop“ oder kopiert
 					den Zettel.
@@ -292,7 +292,7 @@
 				</label>
 				<button class="btn-secondary" disabled={busy}>Speichern</button>
 			</form>
-			<p class="mt-2 text-xs text-muted">
+			<p class="hint mt-2 text-xs text-muted">
 				Flaschenpost hat keine offizielle Schnittstelle. FamHub liest nur den öffentlichen Katalog,
 				höchstens einmal je sechs Stunden. Ändert der Shop etwas, kann die Suche zeitweise hängen.
 			</p>

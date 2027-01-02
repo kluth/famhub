@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { TABLET, addChild, createFamily, newPage, pairTablet, gotoOpen } from './helpers';
 
 /**
  * Essensvorschläge am Tablet: „Was sollen wir diese Woche kochen?“ – vorlesen, und wenn ein
@@ -47,7 +47,7 @@ test.beforeAll(async ({ browser }) => {
 	await addChild(parent, 'Juna');
 	tablet = await newPage(browser, TABLET);
 	await pairTablet(parent, tablet);
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();

@@ -22,6 +22,8 @@
 	import WifiOff from '@lucide/svelte/icons/wifi-off';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import QuickAddFab from '#lib/components/QuickAddFab.svelte';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
+	import { help } from '#lib/help.svelte.js';
 
 	let { data, children }: LayoutProps = $props();
 
@@ -131,6 +133,16 @@
 				</div>
 			</div>
 			<div class="flex items-center gap-2">
+				<!-- Erklärtexte ein/aus: die Seiten bleiben sonst knapp -->
+				<button
+					type="button"
+					class="btn-ghost px-2 {help.on ? 'text-accent' : ''}"
+					aria-pressed={help.on}
+					onclick={() => help.toggle()}
+					data-testid="help-toggle"
+				>
+					<CircleHelp class="size-5" aria-hidden="true" /><span class="sr-only">Erklärungen</span>
+				</button>
 				{#if data.user.isServerAdmin}
 					<a href="/admin" class="btn-ghost">Admin</a>
 				{/if}

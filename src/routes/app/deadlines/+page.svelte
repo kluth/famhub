@@ -67,7 +67,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Fristen</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Ausweis, TÜV, Verträge, „Abschnitt unterschreiben bis Donnerstag“: FamHub erinnert die Eltern
 	rechtzeitig am Abend. Wiederkehrende Fristen rücken beim Erledigen weiter.
 </p>

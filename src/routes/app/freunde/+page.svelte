@@ -17,7 +17,7 @@
 <svelte:head><title>Freunde · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🤝 Freunde</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Freunde mit dem Kontakt ihrer Eltern – und Verabredungen, die die Eltern mit einem Tipp zusagen.
 </p>
 

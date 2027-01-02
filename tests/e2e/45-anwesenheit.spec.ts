@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, newPage, pairTablet, setOwnPin } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	setOwnPin,
+	gotoOpen
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -60,7 +68,7 @@ test.beforeAll(async ({ browser }) => {
 		select id, role from members where family_id = ${familyId}`;
 	mamaId = rows.find((r) => r.role === 'parent')!.id;
 	linaId = rows.find((r) => r.role === 'child')!.id;
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -131,7 +139,7 @@ test('Besuch: Privates verschwindet vom Tablet, Kinder können ihn nicht beenden
 });
 
 test('Party aus den Einstellungen: nur Uhr, Timer, Ablauf und Witze', async () => {
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('company-settings');
 	await box.getByTestId('company-mode').selectOption('party');
 	await box.getByLabel(/Bis/).fill('23:45');

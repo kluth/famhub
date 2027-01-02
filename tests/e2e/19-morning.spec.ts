@@ -7,7 +7,8 @@ import {
 	createFamily,
 	newPage,
 	pairTablet,
-	voiceReady
+	voiceReady,
+	gotoOpen
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -82,7 +83,7 @@ test.beforeAll(async ({ browser }) => {
 	await addChild(parent, 'Lina');
 	tablet = await newPage(browser, TABLET);
 	await pairTablet(parent, tablet);
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -254,16 +255,13 @@ test('Sprach-Timer: „Zwei Minuten Zähneputzen“', async () => {
 });
 
 test('Einstellungen: Ansage aus, Morgenansicht später', async () => {
-	await parent.goto('/app/morning');
+	await gotoOpen(parent, '/app/morning');
 	await parent.getByLabel('Morgenansicht beginnt').selectOption('30');
 	await parent.getByTestId('morning-announce').uncheck();
 	await parent.getByTestId('morning-weather').uncheck();
-	await parent
-		.getByRole('region', { name: 'Am Tablet' })
-		.getByRole('button', { name: 'Speichern' })
-		.click();
+	await parent.getByTestId('morning-settings').getByRole('button', { name: 'Speichern' }).click();
 	await expect(parent.getByText('Gespeichert.', { exact: true })).toBeVisible();
-	await parent.reload();
+	await gotoOpen(parent, '/app/morning');
 	await expect(parent.getByTestId('morning-announce')).not.toBeChecked();
 	await expect(parent.getByTestId('morning-weather')).not.toBeChecked();
 	await expect(parent.getByLabel('Morgenansicht beginnt')).toHaveValue('30');

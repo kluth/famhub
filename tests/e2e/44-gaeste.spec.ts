@@ -1,7 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, newPage, pairTablet, setOwnPin } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	newPage,
+	pairTablet,
+	setOwnPin,
+	gotoOpen
+} from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -46,7 +54,7 @@ test.beforeAll(async ({ browser }) => {
 	const [m] = await sql<{ id: string }[]>`
 		select id from members where family_id = ${familyId} and role = 'parent'`;
 	mamaId = m.id;
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const box = mama.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -87,7 +95,7 @@ test('Gast anlegen und per QR aufs Handy holen', async ({ browser }) => {
 	// Einkauf geht, Einstellungen und Mitglieder nicht
 	await oma.goto('/app/shopping');
 	await expect(oma).toHaveURL(/\/app\/shopping/);
-	await oma.goto('/app/settings');
+	await gotoOpen(oma, '/app/settings');
 	await expect(oma).toHaveURL(/\/app$/);
 	await oma.goto('/app/members');
 	await expect(oma).toHaveURL(/\/app$/);

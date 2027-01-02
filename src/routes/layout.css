@@ -337,3 +337,8 @@
 @utility bottom-safe {
 	bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
+
+/* Erklärtexte: nur mit „?“ (Erklärungen) oben in der App sichtbar – die Seiten bleiben knapp */
+html:not([data-help]) .hint {
+	display: none;
+}

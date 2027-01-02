@@ -262,7 +262,7 @@
 	<section class="space-y-4 card" aria-labelledby="filter-titel" id="ausblenden">
 		<div>
 			<h2 id="filter-titel" class="text-lg font-bold">Termine ausblenden</h2>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Termine, deren Titel einen bestimmten Text enthält, verschwinden vom Tablet – zum Beispiel
 				Lernzeiten oder Erinnerungen, die nur dich betreffen. In Google bleiben sie, wie sie sind.
 			</p>

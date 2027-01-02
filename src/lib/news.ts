@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-02',
+		title: 'Aufgeräumt: jede Seite zeigt nur das Nötige',
+		text: 'Erklärtexte sind jetzt ausgeblendet – das „?“ oben rechts blendet sie wieder ein, wenn ihr etwas nachlesen wollt. Einstellungen, Fahrpläne und Abendroutinen sind zugeklappt und zeigen nur eine Zeile Stand; antippen klappt sie auf. „Mehr“ ist ein Kachelraster, die Suche findet weiter alles. Sprachbefehle sind nach Bereich sortiert und zugeklappt, beim Suchen gehen sie auf.',
+		href: '/app/more'
+	},
+	{
+		date: '2027-01-02',
 		title: 'Übersichtlicher am Handy: „＋“ unten rechts und Bearbeiten direkt am Eintrag',
 		text: 'Unten rechts sitzt jetzt ein „＋“: antippen, und es klappt ein Menü auf – Neuer Termin, Neue Aufgabe, Auf die Einkaufsliste, Notiz an die Pinnwand, Morgen-Erinnerung, Mitnehmen-Regel. Was zur gerade offenen Seite gehört, steht ganz unten, direkt am Daumen. Formulare öffnen sich als Fenster von unten statt als lange Liste, und jeder Eintrag hat seinen Stift: Aufgaben, Morgen-Erinnerungen und Mitnehmen-Regeln lassen sich direkt dort ändern.',
 		href: '/app/chores'

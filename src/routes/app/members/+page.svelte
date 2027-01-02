@@ -182,7 +182,7 @@
 
 	<section class="space-y-4 card" aria-labelledby="guests-heading" data-testid="guests">
 		<h2 id="guests-heading" class="text-lg font-bold">Gäste: Oma, Opa, Babysitterin</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Gäste dürfen bis zum gewählten Tag mitmachen: Kalender lesen, Einkaufsliste, Timer, Medizin
 			und Abendroutine abhaken, Bringen und Abholen übernehmen, Sprachnachrichten. Geld, Fristen,
 			Briefe und Einstellungen bleiben zu. Am Ende löscht FamHub Gesicht, Stimme und Handy-Zugang.
@@ -233,7 +233,7 @@
 										<!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG vom Server, nur aus der URL erzeugt -->
 										{@html form.guestQr.svg}
 									</div>
-									<p class="text-sm text-muted">
+									<p class="hint text-sm text-muted">
 										Mit der Handy-Kamera abscannen – der Link gilt einmal und bis zum Ende des
 										Besuchs.
 									</p>
@@ -267,7 +267,7 @@
 
 	<section class="space-y-4 card">
 		<h2 class="text-lg font-bold">Weiteren Erwachsenen einladen</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Erzeuge einen Einladungslink (7 Tage gültig, einmal verwendbar) und schicke ihn z. B. per
 			Messenger.
 		</p>

@@ -13,7 +13,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Feste</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Geburtstagsfeier & Co.: Gäste mit Zusage-Link, Allergien, Abholer, Mitgebsel, Ablauf und eigene
 	Einkaufsliste. Eine Woche nach dem Fest löscht FamHub die Gastdaten.
 </p>

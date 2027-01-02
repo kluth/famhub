@@ -29,7 +29,7 @@
 <svelte:head><title>Lernen · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">📚 Lernen</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Lernwörter und Einmaleins-Reihen fürs Tablet. Dort sagt ihr „Frag mich das Einmaleins“, „Diktat
 	üben“ oder „Lernwörter abfragen“. Was beim letzten Mal schwer war, kommt zuerst dran – mehr wird
 	nicht gespeichert.

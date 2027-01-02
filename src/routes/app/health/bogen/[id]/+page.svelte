@@ -18,7 +18,7 @@
 	<BackLink href="/app/health/vorsorge" label="Vorsorge & Jahreslauf" />
 </div>
 <h1 class="text-2xl font-bold">Gesundheitsbogen {data.name}</h1>
-<p class="text-sm text-muted print:hidden">
+<p class="hint text-sm text-muted print:hidden">
 	Aus dem, was in FamHub steht. Ergänzt hier, was fehlt (z. B. Lebensmittel-Allergien,
 	Schwimmabzeichen) – geändert wird nur dieser Bogen.
 </p>

@@ -162,7 +162,7 @@
 
 <section class="space-y-2 card" aria-labelledby="next-heading">
 	<h2 id="next-heading" class="text-lg font-bold">📝 Fürs nächste Mal</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Was war gut, was lieber anders? Steht beim nächsten Mal ganz oben.
 	</p>
 	<form method="POST" action="?/nextTime" class="space-y-2" {@attach enhanced(keep)}>

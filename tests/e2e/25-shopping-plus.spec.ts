@@ -1,7 +1,15 @@
 import postgres from 'postgres';
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { MOCK_URL, TABLET, createFamily, focusItem, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	createFamily,
+	focusItem,
+	newPage,
+	pairTablet,
+	gotoOpen
+} from './helpers';
 import { PICNIC_LOGIN } from './mock-picnic.mjs';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
@@ -372,7 +380,7 @@ test('Picnic: verbinden mit SMS-Code, Warenkorb füllen, Lieferfenster', async (
 	// Mit KI: andere Namen werden im Hintergrund ergänzt und gespeichert
 	await mama.goto('/app/shopping');
 	await addToList(mama, 'Schwammerl');
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	await mama.locator('#verstehen').getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await mama.locator('#verstehen').getByRole('button', { name: 'Speichern' }).click();
 	await expect(

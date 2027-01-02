@@ -15,7 +15,7 @@
 <svelte:head><title>Meilensteine · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🏆 Meilensteine</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Die Erfolge-Wand: was geschafft ist – vom Seepferdchen bis zum ersten Buch. Dazu jeden Monat ein
 	kurzer Rückblick mit Abzeichen, Aufgaben und Punkten.
 </p>

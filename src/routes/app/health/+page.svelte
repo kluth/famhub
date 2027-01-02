@@ -10,6 +10,7 @@
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import Disclose from '#lib/components/Disclose.svelte';
 	import { POLLEN_TYPES, levelWord, pollenLabel, pollenRegionName, uvWord } from '#lib/health.js';
 	import { TREATMENT_TEMPLATES, type TreatmentTemplate } from '#lib/pharmacy.js';
 	import type { PageProps } from './$types';
@@ -48,6 +49,9 @@
 
 	/** Rückmeldung erscheint am Bereich, in dem abgeschickt wurde (lange Seite) */
 	let at = $state<string | null>(null);
+	/** Aufgeklappt von Hand (null: von selbst, solange noch nichts eingetragen ist) */
+	let symptomOpen = $state<boolean | null>(null);
+	let pollenOpen = $state<boolean | null>(null);
 	const from =
 		(key: string, reset = true, after?: () => void): SubmitFunction =>
 		() => {
@@ -70,7 +74,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Gesundheit</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Medikamente mit Erinnerung, Vorsorge und Impfungen, Pollenflug und UV – und alles, was ein
 	Babysitter wissen muss.
 </p>
@@ -158,7 +162,7 @@
 
 <section class="card" aria-labelledby="symptoms-heading" data-testid="symptoms">
 	<h2 id="symptoms-heading" class="mb-1 text-lg font-bold">🌡️ Fieber und Beschwerden</h2>
-	<p class="mb-2 text-sm text-muted">
+	<p class="hint mb-2 text-sm text-muted">
 		Am Tablet sagen: „Lina hat 38,5 Fieber“, „Ben hat Bauchweh“ – oder hier notieren. Zusammen mit
 		den gegebenen Medikamenten ist das der Verlauf für die Kinderärztin.
 	</p>
@@ -203,44 +207,51 @@
 			</details>
 		</div>
 	{/each}
-	<form
-		method="POST"
-		action="?/symptom"
-		class="mt-3 grid gap-3 sm:grid-cols-4"
-		{@attach enhanced(from('symptoms'))}
+	<Disclose
+		label="Eintrag notieren"
+		bind:open={
+			() => symptomOpen ?? (!data.symptoms.length || at === 'symptoms'), (v) => (symptomOpen = v)
+		}
 	>
-		{#if isParent || data.member?.role !== 'child'}
+		<form
+			method="POST"
+			action="?/symptom"
+			class="grid gap-3 sm:grid-cols-4"
+			{@attach enhanced(from('symptoms'))}
+		>
+			{#if isParent || data.member?.role !== 'child'}
+				<div>
+					<label class="label" for="symptom-member">Wer</label>
+					<select class="input" id="symptom-member" name="memberId">
+						{#each children.length ? children : data.people as p (p.id)}
+							<option value={p.id}>{p.displayName}</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
 			<div>
-				<label class="label" for="symptom-member">Wer</label>
-				<select class="input" id="symptom-member" name="memberId">
-					{#each children.length ? children : data.people as p (p.id)}
-						<option value={p.id}>{p.displayName}</option>
-					{/each}
-				</select>
+				<label class="label" for="symptom-temp">Temperatur</label>
+				<input
+					class="input"
+					id="symptom-temp"
+					name="temperature"
+					inputmode="decimal"
+					placeholder="38,5"
+				/>
 			</div>
-		{/if}
-		<div>
-			<label class="label" for="symptom-temp">Temperatur</label>
-			<input
-				class="input"
-				id="symptom-temp"
-				name="temperature"
-				inputmode="decimal"
-				placeholder="38,5"
-			/>
-		</div>
-		<div>
-			<label class="label" for="symptom-text">Beschwerden</label>
-			<input class="input" id="symptom-text" name="text" maxlength="200" placeholder="Husten" />
-		</div>
-		<div>
-			<label class="label" for="symptom-time">Uhrzeit (leer: jetzt)</label>
-			<input class="input" id="symptom-time" name="time" type="time" />
-		</div>
-		<div class="sm:col-span-4">
-			<button class="btn-primary">Notieren</button>
-		</div>
-	</form>
+			<div>
+				<label class="label" for="symptom-text">Beschwerden</label>
+				<input class="input" id="symptom-text" name="text" maxlength="200" placeholder="Husten" />
+			</div>
+			<div>
+				<label class="label" for="symptom-time">Uhrzeit (leer: jetzt)</label>
+				<input class="input" id="symptom-time" name="time" type="time" />
+			</div>
+			<div class="sm:col-span-4">
+				<button class="btn-primary">Notieren</button>
+			</div>
+		</form>
+	</Disclose>
 </section>
 
 <section class="card p-0" aria-labelledby="meds-heading">
@@ -449,7 +460,7 @@
 				/>
 				{#if at === medKey(m)}<FieldError {form} name="maxPerDay" />{/if}
 			</div>
-			<p class="text-sm text-muted sm:col-span-2">
+			<p class="hint text-sm text-muted sm:col-span-2">
 				Steht auf dem Beipackzettel oder sagt die Kinderärztin. Wer zu früh „gegeben“ tippt, bekommt
 				eine Warnung.
 			</p>
@@ -657,7 +668,7 @@
 	{#if Object.keys(data.hayfever).length}
 		<div class="space-y-2" data-testid="hayfever">
 			<h3 class="font-semibold">Heuschnupfen-Tagebuch</h3>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Wie geht's heute? Ein Tipp genügt – fürs Gespräch mit der Ärztin seht ihr, an welchen Tagen
 				es schlimm war und welche Pollen da flogen.
 			</p>
@@ -682,71 +693,81 @@
 	{/if}
 
 	{#if isParent}
-		<form
-			method="POST"
-			action="?/region"
-			class="flex flex-wrap items-end gap-2"
-			{@attach enhanced(from('pollen'))}
+		<Disclose
+			label="Gebiet und Allergien einstellen"
+			bind:open={
+				() => pollenOpen ?? (data.pollen.region === null || at === 'pollen'),
+				(v) => (pollenOpen = v)
+			}
 		>
-			<div class="grow">
-				<label class="label" for="pollen-region">Gebiet</label>
-				<select class="input" id="pollen-region" name="region">
-					<option value="">Kein Pollenflug</option>
-					{#if data.pollen.regions.mine.length}
-						<optgroup label="In eurem Bundesland">
-							{#each data.pollen.regions.mine as r (r.id)}
-								<option value={r.id} selected={data.pollen.region === r.id}>{r.name}</option>
-							{/each}
-						</optgroup>
-					{/if}
-					<optgroup label={data.pollen.regions.mine.length ? 'Andere' : 'Gebiete'}>
-						{#each data.pollen.regions.others as r (r.id)}
-							<option value={r.id} selected={data.pollen.region === r.id}>{r.name}</option>
-						{/each}
-					</optgroup>
-				</select>
-			</div>
-			<button class="btn-secondary">Speichern</button>
-		</form>
-
-		<div class="space-y-2">
-			<h3 class="font-semibold">Wer reagiert auf welche Pollen?</h3>
-			<p class="text-sm text-muted">
-				Wird es für jemanden stark, zeigt die Startseite einen Hinweis.
-			</p>
-			{#each data.people as p (p.id)}
+			<div class="space-y-3">
 				<form
 					method="POST"
-					action="?/allergies"
-					class="rounded-control border border-line p-3"
-					{@attach enhanced(from('pollen', false))}
+					action="?/region"
+					class="flex flex-wrap items-end gap-2"
+					{@attach enhanced(from('pollen'))}
 				>
-					<input type="hidden" name="memberId" value={p.id} />
-					<fieldset>
-						<legend class="mb-1 flex items-center gap-2 font-semibold">
-							<Avatar member={p} size="sm" />{p.displayName}
-						</legend>
-						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-							{#each POLLEN_TYPES as t (t.key)}
-								<label
-									class="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line bg-raised px-3 text-sm has-[:checked]:border-accent"
-								>
-									<input
-										type="checkbox"
-										name="pollen"
-										value={t.key}
-										class="size-5 rounded"
-										checked={p.pollenAllergies.includes(t.key)}
-									/>
-									{pollenLabel(t.key)}
-								</label>
-							{/each}
-						</div>
-					</fieldset>
-					<button class="mt-3 btn-secondary">Speichern</button>
+					<div class="grow">
+						<label class="label" for="pollen-region">Gebiet</label>
+						<select class="input" id="pollen-region" name="region">
+							<option value="">Kein Pollenflug</option>
+							{#if data.pollen.regions.mine.length}
+								<optgroup label="In eurem Bundesland">
+									{#each data.pollen.regions.mine as r (r.id)}
+										<option value={r.id} selected={data.pollen.region === r.id}>{r.name}</option>
+									{/each}
+								</optgroup>
+							{/if}
+							<optgroup label={data.pollen.regions.mine.length ? 'Andere' : 'Gebiete'}>
+								{#each data.pollen.regions.others as r (r.id)}
+									<option value={r.id} selected={data.pollen.region === r.id}>{r.name}</option>
+								{/each}
+							</optgroup>
+						</select>
+					</div>
+					<button class="btn-secondary">Speichern</button>
 				</form>
-			{/each}
-		</div>
+
+				<div class="space-y-2">
+					<h3 class="font-semibold">Wer reagiert auf welche Pollen?</h3>
+					<p class="hint text-sm text-muted">
+						Wird es für jemanden stark, zeigt die Startseite einen Hinweis.
+					</p>
+					{#each data.people as p (p.id)}
+						<form
+							method="POST"
+							action="?/allergies"
+							class="rounded-control border border-line p-3"
+							{@attach enhanced(from('pollen', false))}
+						>
+							<input type="hidden" name="memberId" value={p.id} />
+							<fieldset>
+								<legend class="mb-1 flex items-center gap-2 font-semibold">
+									<Avatar member={p} size="sm" />{p.displayName}
+								</legend>
+								<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+									{#each POLLEN_TYPES as t (t.key)}
+										<label
+											class="flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line bg-raised px-3 text-sm has-[:checked]:border-accent"
+										>
+											<input
+												type="checkbox"
+												name="pollen"
+												value={t.key}
+												class="size-5 rounded"
+												checked={p.pollenAllergies.includes(t.key)}
+											/>
+											{pollenLabel(t.key)}
+										</label>
+									{/each}
+								</div>
+							</fieldset>
+							<button class="mt-3 btn-secondary">Speichern</button>
+						</form>
+					{/each}
+				</div>
+			</div>
+		</Disclose>
 	{/if}
 </section>
 

@@ -8,7 +8,8 @@ import {
 	newPage,
 	pairTablet,
 	setOwnPin,
-	showTile
+	showTile,
+	gotoOpen
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -32,7 +33,7 @@ test('Standort per Ortssuche festlegen, Wetter erscheint in der App', async () =
 	await parent.goto('/app');
 	await expect(parent.getByText('Kein Standort für das Wetter gesetzt.')).toBeVisible();
 
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.getByLabel('Ort suchen').fill('Nirgendwo');
 	await parent.getByRole('button', { name: 'Suchen' }).click();
 	await expect(parent.getByText('Kein Ort gefunden.')).toBeVisible();
@@ -45,7 +46,8 @@ test('Standort per Ortssuche festlegen, Wetter erscheint in der App', async () =
 		.getByRole('button', { name: 'Übernehmen' })
 		.click();
 	await expect(parent.getByText('Standort „Musterstadt, Hessen“ gespeichert.')).toBeVisible();
-	await expect(parent.getByText('Musterstadt, Hessen', { exact: true })).toBeVisible();
+	// Steht in der Karte und zugeklappt in der Zeile darüber
+	await expect(parent.getByText('Musterstadt, Hessen', { exact: true })).toHaveCount(2);
 
 	await parent.goto('/app');
 	const weather = parent.getByTestId('weather');

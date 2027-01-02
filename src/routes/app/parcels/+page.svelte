@@ -50,7 +50,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Pakete</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Sendungsnummer eintragen, FamHub erkennt den Paketdienst. DHL-Pakete verfolgt FamHub selbst und
 	sagt Bescheid, wenn eins in Zustellung ist oder ankommt; bei anderen Diensten gibt es den Link zur
 	Sendungsverfolgung.
@@ -63,7 +63,7 @@
 	{#if !open.length}
 		<div class="p-4">
 			<p class="text-sm font-semibold">Gerade ist kein Paket unterwegs.</p>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Bestellt? Die Sendungsnummer aus der Versandmail unten einfügen.
 			</p>
 		</div>

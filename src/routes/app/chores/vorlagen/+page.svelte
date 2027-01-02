@@ -37,7 +37,7 @@
 
 <BackLink href="/app/chores" label="Aufgaben" />
 <h1 class="text-2xl font-bold">Vorlagen & Auswahllisten</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Eine Vorlage wie <strong>„&#123;Raum&#125; aufräumen“</strong> hat einen Platzhalter in geschweiften
 	Klammern. Beim Anlegen einer Aufgabe wählt ihr dann aus der Liste „Raum“ – ein Zimmer oder mehrere auf
 	einmal. Auch per Sprache: „Neue Aufgabe für Ben: Bad und Flur aufräumen“.

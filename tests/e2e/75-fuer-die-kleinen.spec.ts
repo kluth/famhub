@@ -1,7 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, gotoReady, newPage, pairTablet, TABLET } from './helpers';
+import {
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet,
+	TABLET,
+	gotoOpen
+} from './helpers';
 
 /**
  * Für die Kleinen (P12c): Sparziel am Tablet, Medienzeit-Sanduhr, Kinder-Sprachruhe mit einer
@@ -139,7 +147,7 @@ test('Medienzeit: Mama schaltet das Konto ein, Mia startet und stoppt die Sanduh
 });
 
 test('Sprachruhe: nach der Schlafenszeit eine Geschichte, dann nur noch „Psst“', async () => {
-	await mama.goto('/app/evening');
+	await gotoOpen(mama, '/app/evening');
 	await mama.getByLabel(/Nach der Schlafenszeit gibt das Tablet/).check();
 	await mama.getByRole('button', { name: 'Sprachruhe speichern' }).click();
 	await expect
@@ -205,7 +213,7 @@ test('Vorlese-Modus: Für Tom liest das Tablet vor und sagt, was als Nächstes k
 });
 
 test('Ampel: Sterne fürs Warten (einmal am Morgen) und Einstellung am Abend', async () => {
-	await mama.goto('/app/evening');
+	await gotoOpen(mama, '/app/evening');
 	const wait = mama.getByLabel('Sterne fürs Warten bis Grün').first();
 	await expect(wait).toBeVisible();
 	await axe(mama);

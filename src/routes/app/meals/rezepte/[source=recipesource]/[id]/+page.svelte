@@ -125,7 +125,7 @@
 
 	<section class="space-y-2 card" aria-labelledby="zutaten">
 		<h2 class="text-lg font-bold" id="zutaten">Zutaten für {portions} Portionen</h2>
-		<p class="text-xs text-muted">Angehakt = kommt auf die Einkaufsliste.</p>
+		<p class="hint text-xs text-muted">Angehakt = kommt auf die Einkaufsliste.</p>
 		<ul class="divide-y divide-line">
 			{#each scaled as ing, i (i)}
 				<li>
@@ -190,7 +190,7 @@
 				<option value="">Nicht auf die Einkaufsliste</option>
 				{#each data.lists as l (l.id)}<option value={l.id}>{l.icon} {l.name}</option>{/each}
 			</select>
-			<p class="mt-1 text-xs text-muted">
+			<p class="hint mt-1 text-xs text-muted">
 				Steht etwas schon auf der Liste, werden die Mengen zusammengerechnet.
 			</p>
 		</div>

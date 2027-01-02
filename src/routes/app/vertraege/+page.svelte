@@ -26,7 +26,7 @@
 <svelte:head><title>Verträge · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">📑 Verträge & Mitgliedschaften</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Vereine, Abos, Versicherungen: was es kostet, wann es abgebucht wird und bis wann ihr kündigen
 	müsst. „Kündigen bis“ steht im Fristenwächter – abgehakt heißt „läuft weiter“, dann erinnert
 	FamHub zur nächsten Laufzeit wieder. Nur für Eltern.

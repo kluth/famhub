@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, createFamily, gotoReady } from './helpers';
+import { addChild, createFamily, gotoReady, gotoOpen } from './helpers';
 
 /**
  * Durchsicht (P15): Alters-Check zum Geburtstag, Aufräum-Assistent, Zeitumstellung vorbereiten,
@@ -89,7 +89,7 @@ test('Aufräumen: behalten oder archivieren', async () => {
 });
 
 test('Zeitumstellung vorbereiten lässt sich je Kind einschalten', async () => {
-	await gotoReady(mama, '/app/evening');
+	await gotoOpen(mama, '/app/evening');
 	await mama.getByText('Zeitumstellung vorbereiten').click();
 	await mama.getByRole('button', { name: 'Speichern', exact: true }).first().click();
 	await expect(mama.getByText('Abendroutine gespeichert.')).toBeVisible();
@@ -99,7 +99,7 @@ test('Zeitumstellung vorbereiten lässt sich je Kind einschalten', async () => {
 });
 
 test('Mitbringregel mit „gültig ab“ zeigt den Zeitraum', async () => {
-	await gotoReady(mama, '/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	const from = berlinDay(30);
 	await mama.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await mama.getByLabel('Was mitnehmen?').fill('Schwimmsachen');

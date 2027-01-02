@@ -8,7 +8,8 @@ import {
 	gotoReady,
 	newPage,
 	pairTablet,
-	voiceReady
+	voiceReady,
+	gotoOpen
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -50,7 +51,7 @@ async function say(text: string, pending?: unknown): Promise<Reply> {
 }
 
 async function saveVoice(enabled: boolean, wakeWord = 'hallo computer') {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	if (enabled) await box.check();
 	else await box.uncheck();
@@ -95,7 +96,7 @@ test('Eltern schalten die Sprachsteuerung ein – das Tablet zeigt sofort das Mi
 	const off = await tablet.request.post('/kiosk/voice', { data: { text: 'Wie spät ist es?' } });
 	expect(off.status()).toBe(403);
 
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await expect(parent.getByTestId('voice-stt-status')).toContainText(
 		'Spracherkennung (Whisper) auf dem Server ist erreichbar'
 	);
@@ -267,7 +268,7 @@ test('Vorlesen lassen kann das Tablet nur eigene Antworten', async () => {
 });
 
 test('ElevenLabs: Schlüssel prüfen, Stimme wählen, damit erkennen und vorlesen', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const section = parent.locator('#sprachausgabe');
 	const save = section.getByRole('button', { name: 'Speichern' });
 
@@ -362,7 +363,7 @@ test('ElevenLabs: Schlüssel prüfen, Stimme wählen, damit erkennen und vorlese
 });
 
 test('„Das Tablet spricht selbst“: Fully Kiosk liest vor', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const section = parent.locator('#sprachausgabe');
 	await section.getByLabel('Sprachausgabe').selectOption('tablet');
 	await section.getByRole('button', { name: 'Speichern' }).click();

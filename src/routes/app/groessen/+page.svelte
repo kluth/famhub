@@ -25,7 +25,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Kleidergrößen</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Damit beim Geschenk oder im Laden die richtige Größe klar ist – Großeltern sehen sie auch. Am
 	Tablet: „Ben hat jetzt Schuhgröße 32“ oder „Welche Größe hat Lina?“
 </p>

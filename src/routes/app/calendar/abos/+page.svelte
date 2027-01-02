@@ -19,7 +19,7 @@
 
 <BackLink href="/app/calendar/settings" label="Kalender & Google" />
 <h1 class="text-2xl font-bold">Kalender abonnieren</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Outlook im Büro, die Dienstplan-App oder der Schulkalender: Viele Kalender lassen sich per Link
 	(iCal/ICS, oft „Kalender veröffentlichen“ oder „Abonnieren“) teilen. FamHub liest sie alle zwei
 	Stunden neu – nur lesen, nichts geht zurück. Mit „Nur belegt“ sieht die Familie, dass jemand keine

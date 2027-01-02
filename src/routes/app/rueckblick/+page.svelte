@@ -9,7 +9,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Jahresrückblick</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Was euer Jahr ausgemacht hat. Die Zahlen eines Jahres bleiben hier, auch wenn alte Fotos oder
 	Einträge längst aufgeräumt sind.
 </p>

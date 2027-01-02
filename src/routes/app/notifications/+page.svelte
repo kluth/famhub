@@ -205,7 +205,7 @@
 		</div>
 	{:else}
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<p class="text-sm text-muted">Erhalte Erinnerungen und Neuigkeiten auf dieses Gerät.</p>
+			<p class="hint text-sm text-muted">Erhalte Erinnerungen und Neuigkeiten auf dieses Gerät.</p>
 			<button class="btn-primary" onclick={enable} disabled={busy}>
 				Auf diesem Gerät aktivieren
 			</button>
@@ -216,7 +216,7 @@
 <section class="card">
 	<form method="POST" action="?/prefs" {@attach enhanced(keep('prefs'))} class="space-y-4">
 		<h2 class="text-lg font-bold">Worüber möchtest du informiert werden?</h2>
-		<p class="text-sm text-muted">Gilt für alle deine Geräte in dieser Familie.</p>
+		<p class="hint text-sm text-muted">Gilt für alle deine Geräte in dieser Familie.</p>
 		<div class="space-y-3">
 			{#each KINDS as kind (kind.key)}
 				<label
@@ -252,7 +252,7 @@
 
 <section class="space-y-3 card" aria-labelledby="budget-heading" data-testid="push-budget">
 	<h2 id="budget-heading" class="text-lg font-bold">🌙 Ruhezeit und weniger Klingeln</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		In der Ruhezeit sammelt FamHub deine Meldungen und schickt danach eine Zusammenfassung.
 		Dringendes vom Tablet („Kannst du kommen?“) kommt trotzdem.
 	</p>

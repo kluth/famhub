@@ -4,7 +4,15 @@ import { mkdir, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import postgres from 'postgres';
-import { MOCK_URL, TABLET, createFamily, loginAdmin, newPage, pairTablet } from './helpers';
+import {
+	MOCK_URL,
+	TABLET,
+	createFamily,
+	loginAdmin,
+	newPage,
+	pairTablet,
+	gotoOpen
+} from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 import { NEWS } from '../../src/lib/news';
 
@@ -156,7 +164,7 @@ test('Notfall-Handbuch aus dem Ist-Stand', async () => {
 
 test('KI-Status: Nutzung zählen, Ausweichmodell, Monatsgrenze', async () => {
 	await papa.request.delete(`${MOCK_URL}/mock/anthropic`);
-	await papa.goto('/app/settings');
+	await gotoOpen(papa, '/app/settings');
 	await expect(papa.getByTestId('ai-usage')).toHaveCount(0);
 	const box = papa.getByTestId('voice-enabled');
 	await box.check();
@@ -187,7 +195,7 @@ test('KI-Status: Nutzung zählen, Ausweichmodell, Monatsgrenze', async () => {
 	expect(models.slice(0, 2)).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6']);
 
 	await papa.goto('/app/settings#ki-status');
-	await papa.reload();
+	await gotoOpen(papa, '/app/settings');
 	const status = papa.getByTestId('ai-usage');
 	await expect(status).toContainText('Anthropic-Schlüssel');
 	await expect(status.getByTestId('ai-model-problem')).toContainText('Claude Opus 5.6');
@@ -205,7 +213,7 @@ test('KI-Status: Nutzung zählen, Ausweichmodell, Monatsgrenze', async () => {
 	await expect(papa.getByText('Grenze gespeichert: höchstens 5 $ im Monat.')).toBeVisible();
 	const [fam] = await sql<{ id: string }[]>`select id from families where name = ${PAPA.family}`;
 	await sql`update ai_usage set cost_micros = 6000000 where family_id = ${fam.id}`;
-	await papa.reload();
+	await gotoOpen(papa, '/app/settings');
 	await expect(status.getByTestId('ai-cap-reached')).toBeVisible();
 	await expect(status.getByTestId('ai-cost')).toHaveText('6,00 $');
 	const before = (await asked()).length;
@@ -216,7 +224,7 @@ test('KI-Status: Nutzung zählen, Ausweichmodell, Monatsgrenze', async () => {
 	await section.getByTestId('ai-model').selectOption('claude-sonnet-5-6');
 	await section.getByRole('button', { name: 'Speichern' }).click();
 	await expect(papa.getByText('Gespeichert.', { exact: true })).toBeVisible();
-	await papa.reload();
+	await gotoOpen(papa, '/app/settings');
 	await expect(status.getByTestId('ai-model-problem')).toHaveCount(0);
 });
 

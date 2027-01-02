@@ -9,7 +9,9 @@ import {
 	MOCK_URL,
 	newPage,
 	pairTablet,
-	TABLET
+	TABLET,
+	gotoOpen,
+	unfold
 } from './helpers';
 
 /**
@@ -91,6 +93,9 @@ test('App: Befehle ansehen, eigene Wörter und abschalten', async () => {
 	await gotoReady(mama, '/app/more');
 	await mama.getByRole('link', { name: /Sprachbefehle/ }).click();
 	await expect(mama.getByRole('heading', { name: /Sprachbefehle/ })).toBeVisible();
+	// Die Bereiche sind zugeklappt
+	await expect(mama.getByTestId('command-wish.add')).toBeHidden();
+	await unfold(mama);
 	const wish = mama.getByTestId('command-wish.add');
 	await expect(wish).toContainText('Schreib ein Fahrrad auf meinen Wunschzettel');
 
@@ -106,6 +111,7 @@ test('App: Befehle ansehen, eigene Wörter und abschalten', async () => {
 	await expect(mama.getByTestId('command-deadline.add')).toBeVisible();
 	await expect(wish).toHaveCount(0);
 	await mama.getByLabel('Befehl suchen').fill('');
+	await unfold(mama);
 
 	// Abschalten: der Befehl wird am Tablet nicht mehr erkannt
 	await wish.getByRole('button', { name: 'Ausschalten' }).click();
@@ -126,7 +132,7 @@ test('App: Befehle ansehen, eigene Wörter und abschalten', async () => {
 test('KI: Alternativwörter erzeugen und Befehle auswählen', async () => {
 	const mock = mama.request;
 	await mock.delete(`${MOCK_URL}/mock/anthropic`);
-	await gotoReady(mama, '/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();
@@ -139,7 +145,7 @@ test('KI: Alternativwörter erzeugen und Befehle auswählen', async () => {
 		commands: [{ id: 'wish.add', phrases: ['wünsch dir was', 'Geschenkidee 2!'] }]
 	};
 	for (let i = 0; i < 10; i++) await mock.post(`${MOCK_URL}/mock/anthropic`, { data: alt });
-	await gotoReady(mama, '/app/sprachbefehle');
+	await gotoOpen(mama, '/app/sprachbefehle');
 	await mama.getByTestId('commands-fill').click();
 	await expect(mama.getByText(/Die KI hat für 1 Befehle Alternativwörter ergänzt/)).toBeVisible();
 	await mock.delete(`${MOCK_URL}/mock/anthropic`);

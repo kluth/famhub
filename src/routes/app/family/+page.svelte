@@ -67,7 +67,7 @@
 	{#if !open.length}
 		<div class="px-4 pt-2">
 			<p class="text-sm font-semibold">Gerade läuft keine Abstimmung.</p>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Fragt die Familie, was es am Samstag gibt oder wohin es geht. Die Kinder tippen am Tablet
 				auf ihr Bild und stimmen mit ab.
 			</p>
@@ -236,7 +236,7 @@
 
 <section id="ausfluege" class="card p-0" aria-labelledby="outings-heading">
 	<h2 id="outings-heading" class="px-4 pt-4 text-lg font-bold">🌳 Ausflugsideen</h2>
-	<p class="px-4 text-sm text-muted">
+	<p class="hint px-4 text-sm text-muted">
 		Sammelt, was ihr mal machen wollt. Freitagabend schlägt FamHub etwas Passendes fürs Wochenende
 		vor: bei Regen drinnen, bald endende Veranstaltungen zuerst.
 	</p>
@@ -245,7 +245,7 @@
 	{/if}
 	{#if !data.outings.length}
 		<p class="px-4 pt-2 text-sm font-semibold">Noch keine Ideen.</p>
-		<p class="px-4 text-sm text-muted">
+		<p class="hint px-4 text-sm text-muted">
 			Fangt unten mit einer an – Zoo, Schwimmbad, der Weihnachtsmarkt im Dezember.
 		</p>
 	{/if}

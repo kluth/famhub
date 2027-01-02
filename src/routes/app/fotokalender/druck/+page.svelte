@@ -11,7 +11,7 @@
 
 <div class="space-y-3 print:hidden">
 	<h1 class="text-2xl font-bold">Fotokalender {data.year} – Druckansicht</h1>
-	<p class="text-muted">
+	<p class="hint text-muted">
 		Jedes Blatt passt auf eine A4-Seite quer. Im Druckdialog „Als PDF speichern“ wählen, um den
 		Kalender zur Druckerei zu geben.
 	</p>

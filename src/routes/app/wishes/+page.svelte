@@ -62,7 +62,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Wunschzettel</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Jeder schreibt auf, was er sich wünscht. Wer etwas besorgt, tippt „Ich besorge das“ – das sieht
 	nur der Rest der Familie, nie der, der es sich wünscht. Dasselbe gilt für geheime Ideen.
 </p>

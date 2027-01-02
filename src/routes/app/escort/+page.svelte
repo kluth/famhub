@@ -136,13 +136,13 @@
 {#if children.length === 0}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
-		<p class="text-sm text-muted">Wer bringt und abholt, plant ihr für jedes Kind einzeln.</p>
+		<p class="hint text-sm text-muted">Wer bringt und abholt, plant ihr für jedes Kind einzeln.</p>
 		{#if isParent}<a class="btn-primary" href="/app/members">Kind anlegen</a>{/if}
 	</div>
 {:else if nothingPlanned}
 	<div class="space-y-3 card" data-testid="escort-empty">
 		<p class="font-semibold">Noch kein Wochenplan.</p>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Tragt einmal ein, wer an welchem Wochentag bringt und abholt. Danach seht ihr hier die
 			nächsten zwei Wochen, mit Ferien und Feiertagen.
 		</p>
@@ -445,7 +445,9 @@
 						<option value="">Person wählen …</option>
 						{#each morePlanPeople as p (p.id)}<option value={p.id}>{p.displayName}</option>{/each}
 					</select>
-					<p class="mt-1 text-sm text-muted">Zum Beispiel Oma jeden Dienstag zur Physiotherapie.</p>
+					<p class="hint mt-1 text-sm text-muted">
+						Zum Beispiel Oma jeden Dienstag zur Physiotherapie.
+					</p>
 				</div>
 			{/if}
 			<form
@@ -490,7 +492,7 @@
 					/>
 				</div>
 				<button class="btn-secondary">Speichern</button>
-				<p class="w-full text-sm text-muted">
+				<p class="hint w-full text-sm text-muted">
 					Wer bringt oder abholt, bekommt die Punkte, sobald die Uhrzeit vorbei ist (ohne Uhrzeit:
 					Bringen ab 12 Uhr, Abholen ab 18 Uhr). Wer übernimmt, bekommt sie statt der geplanten
 					Person. 0 = keine Punkte.
@@ -751,7 +753,7 @@
 					<li>{sickLine(sick, c.id, c.displayName)}</li>
 				{/each}
 			</ul>
-			<p class="text-xs text-muted">
+			<p class="hint text-xs text-muted">
 				Gezählt werden Werktage, an denen jemand zu Hause blieb. Wie viele Tage euch zustehen, sagt
 				eure Krankenkasse – unten einstellbar.
 			</p>
@@ -838,7 +840,7 @@
 					max="50"
 					value={sick.standInBonus}
 				/>
-				<p class="mt-1 text-xs text-muted">
+				<p class="hint mt-1 text-xs text-muted">
 					Fehlt jemand bei einer Aufgabe mit Reihum, ist die/der Nächste dran und bekommt diese
 					Extrapunkte.
 				</p>

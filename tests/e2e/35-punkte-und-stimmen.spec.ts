@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, gotoReady, newPage, pairTablet } from './helpers';
+import {
+	TABLET,
+	addChild,
+	createFamily,
+	gotoReady,
+	newPage,
+	pairTablet,
+	gotoOpen
+} from './helpers';
 
 /**
  * Jede Person behält ihre eigene Wahl: am Tablet zählt eine Stimme nur für die Person, die
@@ -162,7 +170,7 @@ test('„Will ich mit“ gleichzeitig: beide bleiben drin', async () => {
 
 test('Fertige Abendroutine gibt einmal am Abend Punkte', async () => {
 	test.skip(minutesToday() > 23 * 60 + 10 || minutesToday() < 50, 'kurz vor oder nach Mitternacht');
-	await parent.goto('/app/evening');
+	await gotoOpen(parent, '/app/evening');
 	const plan = parent.getByRole('form', { name: 'Abendroutine von Lina' });
 	await plan.getByLabel('Schlafenszeit', { exact: true }).fill(berlinClock(20));
 	await plan

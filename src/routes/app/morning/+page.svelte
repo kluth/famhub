@@ -11,6 +11,8 @@
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
 	import Sheet from '#lib/components/Sheet.svelte';
+	import Fold from '#lib/components/Fold.svelte';
+	import Disclose from '#lib/components/Disclose.svelte';
 	import { dropParam } from '#lib/drop-param.js';
 	import { page } from '$app/state';
 	import { enhanced } from '#lib/forms.js';
@@ -63,6 +65,8 @@
 
 	/** Rückmeldung erscheint am Formular, das abgeschickt wurde (lange Seite) */
 	let at = $state<string | null>(null);
+	/** Welche Fahrpläne aufgeklappt sind (nach dem Speichern bleibt der eigene offen) */
+	let planOpen = $state<Record<string, boolean>>({});
 	const from =
 		(key: string, reset = true): SubmitFunction =>
 		() => {
@@ -179,11 +183,11 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Morgen</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Vor dem Losgehen zeigt das Tablet jedem Kind seinen Fahrplan in Bildern, was heute mit muss und
 	wie viel Zeit noch bleibt.
 </p>
-<details class="text-sm text-muted">
+<details class="hint text-sm text-muted">
 	<summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent">
 		Ferien, Feiertage und frühe Termine
 	</summary>
@@ -199,7 +203,7 @@
 {#if isParent && data.plans.length}
 	<section class="card" aria-labelledby="morning-now" data-testid="morning-now">
 		<h2 id="morning-now" class="text-lg font-bold">Jetzt starten</h2>
-		<p class="mb-3 text-sm text-muted">
+		<p class="hint mb-3 text-sm text-muted">
 			Auch am Wochenende, in den Ferien oder nachmittags vor Sport und Ausflug: das Tablet zeigt
 			Fahrplan, Mitbringliste und die verbleibende Zeit wie morgens. Die Häkchen fangen neu an.
 		</p>
@@ -408,7 +412,7 @@
 {#if !children.length}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Den Morgen-Fahrplan gibt es für jedes Kind einzeln. Legt zuerst die Kinder an.
 		</p>
 		{#if isParent}<a class="btn-primary" href="/app/members">Kind anlegen</a>{/if}
@@ -428,7 +432,7 @@
 			</button>
 		{/if}
 	</div>
-	<p class="mb-3 text-sm text-muted">
+	<p class="hint mb-3 text-sm text-muted">
 		Was an bestimmten Tagen mit muss – oder immer dann, wenn ein Termin des Kindes ein Stichwort
 		enthält („Schwimmen“ → Badesachen).
 	</p>
@@ -671,8 +675,7 @@
 {/if}
 
 {#if isParent}
-	<section class="card" aria-labelledby="morning-settings">
-		<h2 id="morning-settings" class="mb-3 text-lg font-bold">Am Tablet und auf dem Handy</h2>
+	<Fold title="Am Tablet und auf dem Handy" testid="morning-settings">
 		<form
 			method="POST"
 			action="?/settings"
@@ -738,7 +741,7 @@
 						name="notePushAt"
 						value={data.settings.notePushAt}
 					/>
-					<p class="mt-1 text-sm text-muted">
+					<p class="hint mt-1 text-sm text-muted">
 						Jede Erinnerung des Tages und jede dringende Aufgabe kommt dann als Mitteilung – an die
 						Person selbst, bei Kindern auch an die Eltern. Leer lassen: keine Mitteilung.
 					</p>
@@ -759,7 +762,7 @@
 			{#if at === 'settings'}{@render feedback()}{/if}
 			<button class="btn-primary">Speichern</button>
 		</form>
-	</section>
+	</Fold>
 {/if}
 
 {#snippet planCard(person: Person)}
@@ -776,148 +779,157 @@
 			</div>
 		</div>
 		{#if isParent}
-			<form
-				method="POST"
-				action="?/plan"
-				class="space-y-4"
-				{@attach enhanced(from(person.id, false))}
+			<Disclose
+				label="Fahrplan einstellen"
+				bind:open={
+					() => planOpen[person.id] ?? (!planOf(person.id) || at === person.id),
+					(v) => (planOpen[person.id] = v)
+				}
 			>
-				<input type="hidden" name="memberId" value={person.id} />
-				<fieldset>
-					<legend class="label">Losgehen um</legend>
-					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-						{#each WEEKDAYS as d, i (d.value)}
-							<label class="text-sm">
-								<span class="mb-0.5 block text-muted">{d.short}</span>
-								<input
-									class="input px-2"
-									type="time"
-									name="leave{d.value}"
-									value={planOf(person.id)?.leaveTimes[i] ?? ''}
-									aria-label="{d.long} losgehen um"
-								/>
-							</label>
-						{/each}
-					</div>
-					<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-						<p class="text-sm text-muted">Leer lassen, wenn an dem Tag niemand losmuss.</p>
-						<button type="button" class="btn-secondary" onclick={copyMonday}>Mo für Di–Fr</button>
-					</div>
-				</fieldset>
-				<fieldset>
-					<legend class="label">Unterwegs mit</legend>
-					<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-						{#each WEEKDAYS as d, i (d.value)}
-							<label class="text-sm">
-								<span class="mb-0.5 block text-muted">{d.short}</span>
-								<select
-									class="input px-2"
-									name="mode{d.value}"
-									value={planOf(person.id)?.modes[i] ?? ''}
-									aria-label="{d.long} unterwegs mit"
-								>
-									<option value="">–</option>
-									{#each Object.entries(TRANSPORT_MODES) as [value, m] (value)}
-										<option {value}>{m.icon} {m.label}</option>
-									{/each}
-								</select>
-							</label>
-						{/each}
-					</div>
-					<p class="mt-1 text-sm text-muted">
-						Mit Rad oder Roller kommt der Helm auf die Liste, mit dem Bus die Fahrkarte – und bei
-						Regen oder Glätte schlägt FamHub vor, das Rad stehen zu lassen.
-					</p>
-				</fieldset>
-				<div>
-					<label class="label" for="travel-{person.id}">Wegzeit zu Terminen (Minuten)</label>
-					<input
-						class="input w-28"
-						id="travel-{person.id}"
-						name="travel"
-						type="number"
-						inputmode="numeric"
-						min="0"
-						max="120"
-						value={planOf(person.id)?.travelMinutes ?? 15}
-					/>
-					{#if at === person.id}<FieldError {form} name="travel" />{/if}
-				</div>
-				<input type="hidden" name="holidayFreeShown" value="1" />
-				<label class="flex items-start gap-3">
-					<input
-						type="checkbox"
-						name="holidayFree"
-						class="mt-1 size-5 accent-accent"
-						checked={planOf(person.id)?.holidayFree ?? true}
-					/>
-					<span>
-						In den Schulferien frei
-						<span class="block text-sm text-muted">
-							Für Schulkinder. Bei Kita-Kindern ausschalten – Schließtage als ganztägigen Termin
-							eintragen.
-						</span>
-					</span>
-				</label>
-				<fieldset>
-					<legend class="label">Fahrplan</legend>
-					{#if (drafts[person.id] ?? []).length === 0}
-						<p class="mb-2 text-sm text-muted">
-							Noch keine Schritte. Der Vorschlag bringt sieben übliche, vom Anziehen bis zu Schuhen
-							und Jacke – danach anpassen.
+				<form
+					method="POST"
+					action="?/plan"
+					class="space-y-4"
+					{@attach enhanced(from(person.id, false))}
+				>
+					<input type="hidden" name="memberId" value={person.id} />
+					<fieldset>
+						<legend class="label">Losgehen um</legend>
+						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+							{#each WEEKDAYS as d, i (d.value)}
+								<label class="text-sm">
+									<span class="mb-0.5 block text-muted">{d.short}</span>
+									<input
+										class="input px-2"
+										type="time"
+										name="leave{d.value}"
+										value={planOf(person.id)?.leaveTimes[i] ?? ''}
+										aria-label="{d.long} losgehen um"
+									/>
+								</label>
+							{/each}
+						</div>
+						<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+							<p class="hint text-sm text-muted">Leer lassen, wenn an dem Tag niemand losmuss.</p>
+							<button type="button" class="btn-secondary" onclick={copyMonday}>Mo für Di–Fr</button>
+						</div>
+					</fieldset>
+					<fieldset>
+						<legend class="label">Unterwegs mit</legend>
+						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+							{#each WEEKDAYS as d, i (d.value)}
+								<label class="text-sm">
+									<span class="mb-0.5 block text-muted">{d.short}</span>
+									<select
+										class="input px-2"
+										name="mode{d.value}"
+										value={planOf(person.id)?.modes[i] ?? ''}
+										aria-label="{d.long} unterwegs mit"
+									>
+										<option value="">–</option>
+										{#each Object.entries(TRANSPORT_MODES) as [value, m] (value)}
+											<option {value}>{m.icon} {m.label}</option>
+										{/each}
+									</select>
+								</label>
+							{/each}
+						</div>
+						<p class="mt-1 text-sm text-muted">
+							Mit Rad oder Roller kommt der Helm auf die Liste, mit dem Bus die Fahrkarte – und bei
+							Regen oder Glätte schlägt FamHub vor, das Rad stehen zu lassen.
 						</p>
-						<button type="button" class="btn-secondary" onclick={() => useDefaults(person.id)}>
-							Vorschlag einfügen
-						</button>
-					{/if}
-					<ol class="space-y-2">
-						{#each drafts[person.id] ?? [] as step, i (step.id)}
-							<li class="flex items-center gap-1.5" data-testid="plan-step">
-								<input type="hidden" name="stepId" value={step.id} />
-								<select
-									class="input w-14 shrink-0 px-1 text-xl"
-									name="stepIcon"
-									bind:value={step.icon}
-									aria-label="Bild für Schritt {i + 1}"
-								>
-									{#each MORNING_ICONS as icon (icon)}<option value={icon}>{icon}</option>{/each}
-								</select>
-								<input
-									class="input min-w-0 grow"
-									name="stepLabel"
-									bind:value={step.label}
-									maxlength={STEP_LABEL_MAX}
-									aria-label="Schritt {i + 1}"
-								/>
-								<button
-									type="button"
-									class="btn-secondary min-w-11 shrink-0 px-0"
-									disabled={i === 0}
-									onclick={() => move(person.id, i, -1)}
-									aria-label="Schritt {i + 1} nach oben"
-								>
-									<ArrowUp class="size-4" aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									class="btn-secondary min-w-11 shrink-0 px-0"
-									onclick={() => (drafts[person.id] = drafts[person.id].filter((s) => s !== step))}
-									aria-label="Schritt {i + 1} entfernen"
-								>
-									<X class="size-4" aria-hidden="true" />
-								</button>
-							</li>
-						{/each}
-					</ol>
-					{#if (drafts[person.id] ?? []).length < MAX_STEPS}
-						<button type="button" class="mt-2 btn-secondary" onclick={() => addStep(person.id)}>
-							<Plus class="size-4" aria-hidden="true" />Schritt
-						</button>
-					{/if}
-				</fieldset>
-				{#if at === person.id}{@render feedback(['travel'])}{/if}
-				<button class="btn-primary w-full sm:w-auto">Speichern</button>
-			</form>
+					</fieldset>
+					<div>
+						<label class="label" for="travel-{person.id}">Wegzeit zu Terminen (Minuten)</label>
+						<input
+							class="input w-28"
+							id="travel-{person.id}"
+							name="travel"
+							type="number"
+							inputmode="numeric"
+							min="0"
+							max="120"
+							value={planOf(person.id)?.travelMinutes ?? 15}
+						/>
+						{#if at === person.id}<FieldError {form} name="travel" />{/if}
+					</div>
+					<input type="hidden" name="holidayFreeShown" value="1" />
+					<label class="flex items-start gap-3">
+						<input
+							type="checkbox"
+							name="holidayFree"
+							class="mt-1 size-5 accent-accent"
+							checked={planOf(person.id)?.holidayFree ?? true}
+						/>
+						<span>
+							In den Schulferien frei
+							<span class="block text-sm text-muted">
+								Für Schulkinder. Bei Kita-Kindern ausschalten – Schließtage als ganztägigen Termin
+								eintragen.
+							</span>
+						</span>
+					</label>
+					<fieldset>
+						<legend class="label">Fahrplan</legend>
+						{#if (drafts[person.id] ?? []).length === 0}
+							<p class="mb-2 text-sm text-muted">
+								Noch keine Schritte. Der Vorschlag bringt sieben übliche, vom Anziehen bis zu
+								Schuhen und Jacke – danach anpassen.
+							</p>
+							<button type="button" class="btn-secondary" onclick={() => useDefaults(person.id)}>
+								Vorschlag einfügen
+							</button>
+						{/if}
+						<ol class="space-y-2">
+							{#each drafts[person.id] ?? [] as step, i (step.id)}
+								<li class="flex items-center gap-1.5" data-testid="plan-step">
+									<input type="hidden" name="stepId" value={step.id} />
+									<select
+										class="input w-14 shrink-0 px-1 text-xl"
+										name="stepIcon"
+										bind:value={step.icon}
+										aria-label="Bild für Schritt {i + 1}"
+									>
+										{#each MORNING_ICONS as icon (icon)}<option value={icon}>{icon}</option>{/each}
+									</select>
+									<input
+										class="input min-w-0 grow"
+										name="stepLabel"
+										bind:value={step.label}
+										maxlength={STEP_LABEL_MAX}
+										aria-label="Schritt {i + 1}"
+									/>
+									<button
+										type="button"
+										class="btn-secondary min-w-11 shrink-0 px-0"
+										disabled={i === 0}
+										onclick={() => move(person.id, i, -1)}
+										aria-label="Schritt {i + 1} nach oben"
+									>
+										<ArrowUp class="size-4" aria-hidden="true" />
+									</button>
+									<button
+										type="button"
+										class="btn-secondary min-w-11 shrink-0 px-0"
+										onclick={() =>
+											(drafts[person.id] = drafts[person.id].filter((s) => s !== step))}
+										aria-label="Schritt {i + 1} entfernen"
+									>
+										<X class="size-4" aria-hidden="true" />
+									</button>
+								</li>
+							{/each}
+						</ol>
+						{#if (drafts[person.id] ?? []).length < MAX_STEPS}
+							<button type="button" class="mt-2 btn-secondary" onclick={() => addStep(person.id)}>
+								<Plus class="size-4" aria-hidden="true" />Schritt
+							</button>
+						{/if}
+					</fieldset>
+					{#if at === person.id}{@render feedback(['travel'])}{/if}
+					<button class="btn-primary w-full sm:w-auto">Speichern</button>
+				</form>
+			</Disclose>
 		{/if}
 	</section>
 {/snippet}

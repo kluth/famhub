@@ -3,6 +3,7 @@
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { enhanced } from '#lib/forms.js';
 	import FormError from '#lib/components/FormError.svelte';
+	import Fold from '#lib/components/Fold.svelte';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import { VOICE_WAKE_WORDS } from '#lib/voice/intents.js';
@@ -178,7 +179,7 @@
 					{#if device?.state === 'failed'}
 						<p class="alert-error" role="alert">{device.error}</p>
 					{/if}
-					<p class="text-sm text-muted">
+					<p class="hint text-sm text-muted">
 						Du bekommst einen Link und einen Code. Die Anmeldung machst du im Browser, auf dem Handy
 						oder am PC.
 					</p>
@@ -271,21 +272,12 @@
 
 <h1 class="text-2xl font-bold">Einstellungen</h1>
 
-{#if isParent && data.family}
-	<nav aria-label="Bereiche der Einstellungen" class="flex flex-wrap gap-2">
-		<a class="chip" href="#familie">Familie & Wetter</a>
-		<a class="chip" href="#tablet">Tablet & Sprache</a>
-		<a class="chip" href="#konto">Mein Konto</a>
-	</nav>
-{/if}
-
 {@render feedback(null)}
 
 {#if isParent && data.family}
 	<h2 id="familie" class="scroll-mt-20 pt-2 eyebrow">Familie & Wetter</h2>
-	<section class="card">
+	<Fold level={3} title="Familie" summary="{data.family.name} · {data.family.timezone}">
 		<form method="POST" action="?/family" {@attach enhanced(keep('family'))} class="space-y-4">
-			<h3 class="text-lg font-bold">Familie</h3>
 			<div>
 				<label class="label" for="name">Familienname</label>
 				<input
@@ -347,10 +339,13 @@
 			{@render feedback('family')}
 			<button class="btn-primary">Speichern</button>
 		</form>
-	</section>
+	</Fold>
 
-	<section class="space-y-4 card">
-		<h3 class="text-lg font-bold">Standort für das Wetter</h3>
+	<Fold
+		level={3}
+		title="Standort für das Wetter"
+		summary={data.family.locationName ?? 'Noch kein Ort'}
+	>
 		{@render feedback('location')}
 		{#if data.family.locationName}
 			<div class="flex items-center justify-between gap-3">
@@ -411,19 +406,19 @@
 				</ul>
 			{/if}
 		{/if}
-		<p class="text-xs text-muted">
+		<p class="hint text-xs text-muted">
 			Wetterdaten von Open-Meteo.com (CC BY 4.0). Die Zeitzone wird beim Übernehmen angepasst.
 		</p>
-	</section>
+	</Fold>
 
-	<section
-		class="scroll-mt-20 space-y-4 card"
+	<Fold
+		level={3}
+		title="Adresse des Haushalts"
+		summary={data.homeAddress ?? 'Keine Adresse'}
 		id="zuhause"
-		aria-labelledby="home-title"
-		data-testid="home-address"
+		testid="home-address"
 	>
-		<h3 class="text-lg font-bold" id="home-title">Adresse des Haushalts</h3>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Für Entfernungen und Routen bei Terminen mit Ort. Ohne Adresse zeigt FamHub keine Entfernung
 			an – die Ortsmitte des Wetter-Standorts wäre zu ungenau. Die Adresse bleibt auf eurem Server;
 			nur die Suche fragt einmal beim Kartendienst nach.
@@ -486,9 +481,9 @@
 				</ul>
 			{/if}
 		{/if}
-	</section>
+	</Fold>
 
-	<section class="card" id="warnungen" aria-labelledby="warnings-title">
+	<Fold level={3} title="Unwetter, Schnee und Glätte" id="warnungen">
 		<form
 			method="POST"
 			action="?/warnings"
@@ -496,7 +491,6 @@
 			class="space-y-3"
 			data-testid="warning-settings"
 		>
-			<h3 id="warnings-title" class="text-lg font-bold">Unwetter, Schnee und Glätte</h3>
 			{@render feedback('warnings')}
 			<label class="flex items-start gap-3">
 				<input
@@ -529,15 +523,21 @@
 				</span>
 			</label>
 			<button class="btn-secondary">Speichern</button>
-			<p class="text-xs text-muted">Warnungen: Deutscher Wetterdienst über Bright Sky.</p>
+			<p class="hint text-xs text-muted">Warnungen: Deutscher Wetterdienst über Bright Sky.</p>
 		</form>
-	</section>
+	</Fold>
 
 	<h2 id="tablet" class="scroll-mt-20 pt-4 eyebrow">Tablet & Sprache</h2>
 	{#if data.signin}
-		<section class="scroll-mt-20 card" id="anmeldung">
+		<Fold
+			level={3}
+			title="Anmeldung am Tablet"
+			summary="Gesicht: {LEVEL_LABELS[data.signin.face]} · Stimme: {LEVEL_LABELS[
+				data.signin.voice
+			]}"
+			id="anmeldung"
+		>
 			<form method="POST" action="?/signin" {@attach enhanced(keep('signin'))} class="space-y-4">
-				<h3 class="text-lg font-bold">Anmeldung am Tablet</h3>
 				<p class="text-sm text-muted">
 					Wer Zahlen noch nicht sicher tippt, kann sich am Tablet auch mit dem Gesicht oder der
 					Stimme anmelden. Eingelernt wird bei jedem Mitglied unter
@@ -562,7 +562,7 @@
 						</select>
 					</div>
 				</div>
-				<p class="text-xs text-muted">
+				<p class="hint text-xs text-muted">
 					Werden Geschwister verwechselt, „Streng“ wählen und am Tablet neu einlernen. Erkennt das
 					Tablet jemanden oft nicht, „Locker“ wählen. Kamera und Mikrofon brauchen die
 					https-Adresse.
@@ -605,7 +605,7 @@
 					</div>
 					<fieldset class="space-y-1">
 						<legend class="text-sm font-semibold">Wer darf veräppelt werden?</legend>
-						<p class="text-xs text-muted">
+						<p class="hint text-xs text-muted">
 							Frech heißt: ein kleiner, gutmütiger Spaß über Uhrzeit, Aufgaben oder Wetter – nie
 							über Aussehen, Schule oder Gefühle, und am Geburtstag gibt es Glückwünsche.
 						</p>
@@ -637,7 +637,7 @@
 						/>
 						<span>Kamera bleibt an: erkennt, wer vorbeikommt</span>
 					</label>
-					<p class="text-sm text-muted">
+					<p class="hint text-sm text-muted">
 						Dann muss niemand mehr „Gesicht“ antippen – das Tablet sagt von selbst Hallo, sobald es
 						jemanden erkennt. Angemeldet wird dabei niemand. Die Kamerabilder verlassen das Tablet
 						nie, nur die Merkmale zum Vergleichen. In der Nachtruhe ist die Kamera aus; am Tablet
@@ -681,7 +681,7 @@
 			</form>
 			<div class="mt-6 space-y-4 border-t border-line pt-4" data-testid="recognition">
 				<h4 class="font-bold">Erkennung im Blick</h4>
-				<p class="text-sm text-muted">
+				<p class="hint text-sm text-muted">
 					Kinder verändern sich. Erkennt das Tablet jemanden sehr sicher, lernt es höchstens einmal
 					pro Woche ein neues Bild bzw. eine neue Aufnahme dazu. Wird jemand nur noch knapp erkannt,
 					steht es hier.
@@ -731,7 +731,7 @@
 					class="space-y-2 rounded-control p-3 ring-1 ring-line"
 				>
 					<p class="font-semibold">Verkleidungstag</p>
-					<p class="text-sm text-muted">
+					<p class="hint text-sm text-muted">
 						Fasching oder Halloween: Bis heute Abend meldet das Gesicht niemanden an und begrüßt
 						niemanden – so wird kein verkleidetes Kind für Mama gehalten. PIN, Stimme und „Am Handy
 						bestätigen“ gehen weiter.
@@ -746,12 +746,17 @@
 					{@render feedback('disguise')}
 				</form>
 			</div>
-		</section>
+		</Fold>
 	{/if}
 
 	{#if data.company !== undefined && data.signin}
-		<section class="scroll-mt-20 space-y-3 card" id="besuch" data-testid="company-settings">
-			<h3 class="text-lg font-bold">Besuch &amp; Party am Tablet</h3>
+		<Fold
+			level={3}
+			title="Besuch & Party am Tablet"
+			summary={data.company ? 'Läuft gerade' : 'Aus'}
+			id="besuch"
+			testid="company-settings"
+		>
 			<p class="text-sm text-muted">
 				<strong>Besuch:</strong> keine Namen, Medizin, Punkte, Abwesenheiten und Nachrichten am
 				Tablet. <strong>Party:</strong> Kamera aus, nur Uhr, Timer, Ablauf und Witze. Am Tablet geht das
@@ -789,12 +794,15 @@
 				</form>
 			{/if}
 			{@render feedback('company')}
-		</section>
+		</Fold>
 	{/if}
 
-	<section class="card">
+	<Fold
+		level={3}
+		title="Sprachsteuerung am Tablet"
+		summary={data.family.voiceEnabled ? `An · „${data.family.voiceWakeWord}“` : 'Aus'}
+	>
 		<form method="POST" action="?/voice" {@attach enhanced(keep('voice'))} class="space-y-4">
-			<h3 class="text-lg font-bold">Sprachsteuerung am Tablet</h3>
 			<p class="text-sm text-muted">
 				Die Kinder sagen das Aktivierungswort und dann z. B. „Was gibt es heute zu essen?“, „Ich
 				habe Zähne geputzt“ oder „Schreib Milch auf die Einkaufsliste“. Das Aktivierungswort erkennt
@@ -858,18 +866,17 @@
 			{@render feedback('voice')}
 			<button class="btn-primary">Speichern</button>
 		</form>
-	</section>
+	</Fold>
 
 	{#if data.speech}
-		<section class="scroll-mt-20 space-y-4 card" id="sprachausgabe">
+		<Fold level={3} title="Erkennen und antworten" id="sprachausgabe">
 			<form
 				method="POST"
 				action="?/speech"
 				{@attach enhanced(keepButKey('speech'))}
 				class="space-y-4"
 			>
-				<h3 class="text-lg font-bold">Erkennen und antworten</h3>
-				<p class="text-sm text-muted">
+				<p class="hint text-sm text-muted">
 					Wer versteht, was am Tablet gesagt wird, und mit welcher Stimme antwortet es? Alles auf
 					eurem Server bleibt im Haus; ElevenLabs klingt natürlicher, braucht aber ein Konto und
 					schickt Aufnahmen und Antworten an ElevenLabs.
@@ -987,7 +994,7 @@
 							ElevenLabs-Kontingent gespart.
 						{/if}
 					</p>
-					<p class="text-xs text-muted">
+					<p class="hint text-xs text-muted">
 						Höchstens 50 MB je Familie; was am längsten nicht gebraucht wurde, fliegt zuerst raus.
 					</p>
 					{#if data.speech.saved.count > 0}
@@ -1004,19 +1011,18 @@
 					</button>
 				</form>
 			{/if}
-		</section>
+		</Fold>
 	{/if}
 
 	{#if data.understanding}
-		<section class="scroll-mt-20 space-y-4 card" id="verstehen">
+		<Fold level={3} title="Verstehen" id="verstehen">
 			<form
 				method="POST"
 				action="?/understanding"
 				{@attach enhanced(keepButKey('understanding'))}
 				class="space-y-4"
 			>
-				<h3 class="text-lg font-bold">Verstehen</h3>
-				<p class="text-sm text-muted">
+				<p class="hint text-sm text-muted">
 					Das Tablet merkt sich, worüber gerade gesprochen wird: Nach „Wie wird das Wetter?“ reicht
 					ein „Und morgen?“, nach „Schreib Milch auf“ ein „Und Brot“.
 				</p>
@@ -1073,7 +1079,7 @@
 									{m.label}
 								</option>{/each}
 						</select>
-						<p class="mt-1 text-xs text-muted">
+						<p class="hint mt-1 text-xs text-muted">
 							Antwortet Claude nicht innerhalb weniger Sekunden, versteht das Tablet mit den Regeln
 							weiter.
 						</p>
@@ -1098,12 +1104,11 @@
 					</button>
 				</form>
 			{/if}
-		</section>
+		</Fold>
 	{/if}
 
 	{#if data.subscriptions}
-		<section class="scroll-mt-20 space-y-4 card" id="ki-abo" data-testid="ai-subscriptions">
-			<h3 class="text-lg font-bold">KI über ein Abo</h3>
+		<Fold level={3} title="KI über ein Abo" id="ki-abo" testid="ai-subscriptions">
 			<p class="text-sm text-muted">
 				Statt des API-Schlüssels kann FamHub euer Abo bei Anthropic, OpenAI oder Google nutzen –
 				fürs Verstehen am Tablet und für die Begrüßung. Elternbriefe lesen geht nur mit dem
@@ -1156,11 +1161,10 @@
 					{@render subscription(item, data.subscriptions.device)}
 				{/each}
 			</div>
-		</section>
+		</Fold>
 	{/if}
 	{#if data.aiStatus}
-		<section class="scroll-mt-20 space-y-4 card" id="ki-status" data-testid="ai-usage">
-			<h3 class="text-lg font-bold">KI-Status</h3>
+		<Fold level={3} title="KI-Status" id="ki-status" testid="ai-usage">
 			<p class="text-sm text-muted">Läuft über: {data.aiStatus.via}</p>
 			{#if data.aiStatus.modelProblem}
 				<p class="alert-error" data-testid="ai-model-problem">{data.aiStatus.modelProblem}</p>
@@ -1238,7 +1242,7 @@
 				</form>
 				{@render feedback('ai-cap')}
 			{/if}
-		</section>
+		</Fold>
 	{/if}
 {/if}
 
@@ -1266,9 +1270,8 @@
 	</form>
 </section>
 
-<section class="card">
+<Fold level={isParent && data.family ? 3 : 2} title="Passwort ändern">
 	<form method="POST" action="?/password" {@attach enhanced(mark('password'))} class="space-y-4">
-		<svelte:element this={cardHeading} class="text-lg font-bold">Passwort ändern</svelte:element>
 		<!-- Für Passwort-Manager: zu welchem Konto das neue Passwort gehört -->
 		<input type="text" name="username" value={data.user.email} autocomplete="username" hidden />
 		<div>
@@ -1310,4 +1313,4 @@
 		{/if}
 		<button class="btn-primary">Passwort ändern</button>
 	</form>
-</section>
+</Fold>

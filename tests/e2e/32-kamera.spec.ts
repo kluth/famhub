@@ -1,6 +1,6 @@
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { MOCK_URL, TABLET, addChild, createFamily, pairTablet } from './helpers';
+import { MOCK_URL, TABLET, addChild, createFamily, pairTablet, gotoOpen } from './helpers';
 
 /**
  * „Kamera bleibt an“: Das Tablet erkennt ohne Antippen, wer vorbeikommt, und begrüßt –
@@ -46,7 +46,7 @@ const nextSeen = () =>
 		.then((r) => r.json() as Promise<Seen>);
 
 async function saveSignin(change: (form: Page) => Promise<void>) {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await change(parent);
 	await parent.locator('#anmeldung').getByRole('button', { name: 'Speichern' }).click();
 	await expect(parent.getByText('Anmeldung am Tablet gespeichert.')).toBeVisible();
@@ -111,7 +111,7 @@ test.beforeAll(async ({ browser }) => {
 		.locator('xpath=ancestor::form')
 		.getByRole('button', { name: 'Speichern' })
 		.click();
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const voice = parent.getByTestId('voice-enabled');
 	await voice.check();
 	await voice.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -136,7 +136,7 @@ test('Kamera bleibt an: Mia wird frech begrüßt, ohne angemeldet zu werden', as
 		// Tom möchte nicht veräppelt werden
 		await p.getByTestId('tease-ok-Tom').uncheck();
 	});
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await expect(parent.getByTestId('face-watch-on')).toBeChecked();
 	await expect(parent.getByTestId('greet-style')).toHaveValue('tease');
 	await expect(parent.getByTestId('tease-ok-Tom')).not.toBeChecked();

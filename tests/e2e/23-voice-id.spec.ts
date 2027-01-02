@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { MOCK_URL, TABLET, addChild, createFamily, newPage, pairTablet, gotoOpen } from './helpers';
 
 /**
  * Anmeldung per Stimme mit dem echten Sprecher-Modell auf dem Server. Statt des Mikrofons
@@ -153,7 +153,7 @@ test('Etwas sagen meldet an – auch beim Antippen des eigenen Bilds', async () 
 });
 
 test('Sprachbefehle wissen ohne Namen, wer spricht', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	if (!(await box.isChecked())) {
 		await box.check();
@@ -194,7 +194,7 @@ test('Server prüft selbst: kaputte Aufnahmen, Ausschalten, Löschen', async () 
 	});
 	expect(await short.json()).toMatchObject({ error: 'Die Aufnahme ist zu kurz.' });
 
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.getByLabel('Stimme erkennen').selectOption('off');
 	await parent.locator('#anmeldung').getByRole('button', { name: 'Speichern' }).click();
 	await expect(parent.getByText('Anmeldung am Tablet gespeichert.')).toBeVisible();

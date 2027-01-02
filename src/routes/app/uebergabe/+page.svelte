@@ -31,7 +31,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Übergabe & Haussitter</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Ein Link für Oma, Babysitter oder die Nachbarin – ohne Konto, nur im gewählten Zeitraum. FamHub
 	stellt alles aus euren Daten zusammen.
 </p>
@@ -50,7 +50,7 @@
 
 <section class="space-y-3 card" aria-labelledby="ueb-h">
 	<h2 id="ueb-h" class="text-lg font-bold">🧾 Übergabe-Briefing</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Für Vertretung, Oma-Woche oder Babysitter: Tag für Tag Aufstehen, Losgehen, Bringen und Abholen,
 		Hort, Termine und Schlafenszeit – dazu Medizin, Allergien, Kontakte, Regeln und was die Kinder
 		noch glauben.

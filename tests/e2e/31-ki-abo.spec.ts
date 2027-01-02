@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { TABLET, addChild, createFamily, newPage, pairTablet, gotoOpen } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -67,7 +67,7 @@ const UNDERSTOOD = {
 };
 
 async function chooseProvider(value: string) {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const section = parent.locator('#ki-abo');
 	await section.getByTestId('ai-provider').selectOption(value);
 	await section.getByRole('button', { name: 'Speichern' }).first().click();
@@ -80,7 +80,7 @@ test.beforeAll(async ({ browser }) => {
 	await addChild(parent, 'Juna');
 	tablet = await newPage(browser, TABLET);
 	await pairTablet(parent, tablet);
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const box = parent.getByTestId('voice-enabled');
 	await box.check();
 	await box.locator('xpath=ancestor::form').getByRole('button', { name: 'Speichern' }).click();
@@ -100,7 +100,7 @@ test('Ohne KI: eingebaute Witze, Fragen und Geschichten nur mit KI', async () =>
 });
 
 test('Claude-Abo: Token prüfen, dann versteht das Tablet über Claude Code', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const card = parent.getByTestId('ai-sub-claude');
 	await expect(card.getByTestId('ai-program-claude')).toContainText('installiert (Test)');
 	await expect(card.getByTestId('ai-sub-status-claude')).toHaveText('Nicht angemeldet');
@@ -187,7 +187,7 @@ test('Claude-Abo: Token prüfen, dann versteht das Tablet über Claude Code', as
 });
 
 test('ChatGPT-Abo: Anmelden mit Link und Code, erneuerte Anmeldung wird gespeichert', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const card = parent.getByTestId('ai-sub-chatgpt');
 	await card.getByTestId('ai-login-chatgpt').click();
 	await expect(card.getByTestId('chatgpt-url')).toHaveAttribute(
@@ -225,7 +225,7 @@ test('ChatGPT-Abo: Anmelden mit Link und Code, erneuerte Anmeldung wird gespeich
 });
 
 test('Gemini: Anmeldedatei einfügen, alle Werkzeuge aus', async () => {
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	const card = parent.getByTestId('ai-sub-gemini');
 	await card.getByTestId('ai-credential-gemini').fill('{"access_token":"nur-zugang"}');
 	await card.getByTestId('ai-login-gemini').click();
@@ -255,7 +255,7 @@ test('Gemini: Anmeldedatei einfügen, alle Werkzeuge aus', async () => {
 
 test('Abmelden löscht die Anmeldung, danach wieder Regeln', async () => {
 	await chooseProvider('gemini');
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	for (const provider of ['claude', 'chatgpt', 'gemini']) {
 		const card = parent.getByTestId(`ai-sub-${provider}`);
 		await card.getByTestId(`ai-logout-${provider}`).click();

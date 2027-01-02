@@ -11,7 +11,7 @@
 
 <BackLink href="/app/calendar" label="Kalender" />
 <h1 class="text-2xl font-bold">Papierkorb</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Gelöschte Termine der letzten 30 Tage – auch die, die bei Google verschwunden sind.
 	Wiederhergestellt wird ein neuer Termin, der auch bei Google wieder erscheint.
 </p>

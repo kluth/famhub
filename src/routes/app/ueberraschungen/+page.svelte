@@ -110,7 +110,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="text-sm text-muted">
+			<p class="hint text-sm text-muted">
 				Am Tablet beantwortet „Was fehlt noch an Geschenken?“ die offenen Ideen – nur wenn ein
 				Elternteil angemeldet ist.
 			</p>
@@ -119,7 +119,7 @@
 
 	<section class="space-y-3 card" aria-labelledby="wish-heading">
 		<h2 id="wish-heading" class="text-lg font-bold">Wunschzettel für Verwandte</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Ein Link für Oma, Opa oder Paten – ohne Konto. Sie sehen die Wünsche und können etwas
 			reservieren. Das Kind sieht nicht, was reserviert ist.
 		</p>
@@ -153,7 +153,7 @@
 
 	<section class="space-y-3 card" aria-labelledby="advent-heading">
 		<h2 id="advent-heading" class="text-lg font-bold">Adventskalender {data.year}</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Vom 1. bis 24. Dezember öffnet jedes Kind am Tablet sein Türchen („Türchen öffnen“), sobald es
 			angemeldet ist.
 		</p>
@@ -264,7 +264,7 @@
 
 	<section class="space-y-3 card" aria-labelledby="hunt-heading">
 		<h2 id="hunt-heading" class="text-lg font-bold">Schatzsuche</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Am Tablet sagen die Kinder „Schatzsuche“ für den Hinweis und dann das Lösungswort, das sie am
 			Versteck finden – das öffnet den nächsten Hinweis.
 		</p>

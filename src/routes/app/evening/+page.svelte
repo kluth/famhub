@@ -4,6 +4,7 @@
 	import Sunrise from '@lucide/svelte/icons/sunrise';
 	import { enhanced } from '#lib/forms.js';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import Disclose from '#lib/components/Disclose.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import FieldError from '#lib/components/FieldError.svelte';
 	import FormError from '#lib/components/FormError.svelte';
@@ -16,6 +17,8 @@
 
 	/** Rückmeldung erscheint an dem Kind, dessen Formular abgeschickt wurde */
 	let at = $state<string | null>(null);
+	/** Welche Routinen aufgeklappt sind – noch nicht eingerichtete sind es von selbst */
+	let planOpen = $state<Record<string, boolean>>({});
 	const keep =
 		(id: string): SubmitFunction =>
 		() => {
@@ -51,12 +54,12 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Abendroutine & Aufsteh-Ampel</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Abends zeigt das Tablet jedem Kind seine Schritte zum Abhaken. Nachts zeigt es die Aufsteh-Ampel:
 	<strong>Rot</strong> liegen bleiben, <strong>Gelb</strong> gleich ist es so weit,
 	<strong>Grün</strong> aufstehen.
 </p>
-<details class="text-sm text-muted">
+<details class="hint text-sm text-muted">
 	<summary class="inline-flex min-h-11 cursor-pointer items-center font-semibold text-accent">
 		Ampel im Kinderzimmer
 	</summary>
@@ -94,7 +97,7 @@
 {#if isParent && data.tonight.length}
 	<section class="space-y-3 card" aria-labelledby="tonight-heading" data-testid="evening-tonight">
 		<h2 id="tonight-heading" class="font-semibold">😴 Heute früher anfangen?</h2>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Sind die Kinder schon müde, startet die Abendroutine auf dem Tablet sofort – nur für heute.
 			Die Schlafenszeit bleibt, Punkte gibt es wie immer.
 		</p>
@@ -124,7 +127,7 @@
 {#if !data.children.length}
 	<div class="space-y-3 card">
 		<p class="font-semibold">Noch keine Kinder in der Familie.</p>
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Die Abendroutine und die Ampel gibt es für jedes Kind einzeln. Legt zuerst die Kinder an.
 		</p>
 		{#if isParent}<a class="btn-primary" href="/app/members">Kind anlegen</a>{/if}
@@ -150,241 +153,253 @@
 					(noch nicht eingerichtet)
 				</span>{/if}
 		</h2>
-		{#if !child.configured}
-			<p class="-mt-2 text-sm text-muted">
-				Vorschlag ist schon eingetragen. Schlafenszeit setzen und speichern, dann erscheint die
-				Routine am Tablet.
-			</p>
-		{/if}
-
-		<fieldset class="space-y-3">
-			<legend class="mb-2 flex items-center gap-2 font-semibold">
-				<Moon class="size-4 text-accent" aria-hidden="true" />Abends
-			</legend>
-			<div class="grid grid-cols-2 items-end gap-3">
-				<div>
-					<label class="label" for="bed-{child.id}">Schlafenszeit</label>
-					<input
-						class="input"
-						id="bed-{child.id}"
-						name="bedtime"
-						type="time"
-						value={child.bedtime}
-						disabled={!isParent}
-					/>
-					{#if at === child.id}<FieldError {form} name="bedtime" />{/if}
-				</div>
-				<div>
-					<label class="label" for="lead-{child.id}">Routine beginnt (Min. vorher)</label>
-					<input
-						class="input"
-						id="lead-{child.id}"
-						name="leadMinutes"
-						type="number"
-						inputmode="numeric"
-						min="10"
-						max="180"
-						value={child.leadMinutes}
-						disabled={!isParent}
-					/>
-					{#if at === child.id}<FieldError {form} name="leadMinutes" />{/if}
-				</div>
-				<div class="col-span-2">
-					<label class="label" for="points-{child.id}">Punkte, wenn alles geschafft ist</label>
-					<input
-						class="input w-32"
-						id="points-{child.id}"
-						name="points"
-						type="number"
-						inputmode="numeric"
-						min="0"
-						max="100"
-						value={child.points}
-						disabled={!isParent}
-						aria-describedby="points-hint-{child.id}"
-					/>
-					<p class="mt-1 text-xs text-muted" id="points-hint-{child.id}">
-						Einmal je Abend, 0 = keine Punkte.
+		<Disclose
+			label="Routine einstellen"
+			bind:open={
+				() => planOpen[child.id] ?? (!child.configured || at === child.id),
+				(v) => (planOpen[child.id] = v)
+			}
+		>
+			<div class="space-y-5">
+				{#if !child.configured}
+					<p class="-mt-2 text-sm text-muted">
+						Vorschlag ist schon eingetragen. Schlafenszeit setzen und speichern, dann erscheint die
+						Routine am Tablet.
 					</p>
-					{#if at === child.id}<FieldError {form} name="points" />{/if}
-				</div>
-			</div>
-			<div>
-				<label class="label" for="steps-{child.id}">
-					Abend-Schritte (ein Schritt je Zeile, Symbol vorne)
-				</label>
-				<textarea
-					class="input min-h-40"
-					id="steps-{child.id}"
-					name="steps"
-					disabled={!isParent}
-					aria-describedby="steps-hint-{child.id}">{child.steps}</textarea
-				>
-				<p class="mt-1 text-sm text-muted" id="steps-hint-{child.id}">
-					Ohne Symbol setzt FamHub einen ⭐ davor.
-				</p>
-			</div>
-		</fieldset>
+				{/if}
 
-		<fieldset class="space-y-3 border-t border-line pt-4">
-			<legend class="mb-2 flex items-center gap-2 font-semibold">
-				<Sunrise class="size-4 text-accent" aria-hidden="true" />Aufsteh-Ampel
-			</legend>
-			<div>
-				<p class="label" id="wake-label-{child.id}">Aufstehen erlaubt ab</p>
-				<div
-					class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
-					role="group"
-					aria-labelledby="wake-label-{child.id}"
-				>
-					{#each WEEKDAYS as day, i (day)}
+				<fieldset class="space-y-3">
+					<legend class="mb-2 flex items-center gap-2 font-semibold">
+						<Moon class="size-4 text-accent" aria-hidden="true" />Abends
+					</legend>
+					<div class="grid grid-cols-2 items-end gap-3">
 						<div>
-							<label class="block text-sm text-muted" for="wake-{child.id}-{i}" title={LONG[i]}>
-								{day}
-							</label>
+							<label class="label" for="bed-{child.id}">Schlafenszeit</label>
 							<input
-								class="input px-2"
-								id="wake-{child.id}-{i}"
-								name="wake{i}"
+								class="input"
+								id="bed-{child.id}"
+								name="bedtime"
 								type="time"
-								value={child.wakeTimes[i] ?? ''}
+								value={child.bedtime}
 								disabled={!isParent}
 							/>
+							{#if at === child.id}<FieldError {form} name="bedtime" />{/if}
 						</div>
-					{/each}
-					{#if isParent}
-						<button
-							type="button"
-							class="btn-secondary self-end"
-							onclick={copyMonday}
-							data-testid="wake-copy"
+						<div>
+							<label class="label" for="lead-{child.id}">Routine beginnt (Min. vorher)</label>
+							<input
+								class="input"
+								id="lead-{child.id}"
+								name="leadMinutes"
+								type="number"
+								inputmode="numeric"
+								min="10"
+								max="180"
+								value={child.leadMinutes}
+								disabled={!isParent}
+							/>
+							{#if at === child.id}<FieldError {form} name="leadMinutes" />{/if}
+						</div>
+						<div class="col-span-2">
+							<label class="label" for="points-{child.id}">Punkte, wenn alles geschafft ist</label>
+							<input
+								class="input w-32"
+								id="points-{child.id}"
+								name="points"
+								type="number"
+								inputmode="numeric"
+								min="0"
+								max="100"
+								value={child.points}
+								disabled={!isParent}
+								aria-describedby="points-hint-{child.id}"
+							/>
+							<p class="mt-1 text-xs text-muted" id="points-hint-{child.id}">
+								Einmal je Abend, 0 = keine Punkte.
+							</p>
+							{#if at === child.id}<FieldError {form} name="points" />{/if}
+						</div>
+					</div>
+					<div>
+						<label class="label" for="steps-{child.id}">
+							Abend-Schritte (ein Schritt je Zeile, Symbol vorne)
+						</label>
+						<textarea
+							class="input min-h-40"
+							id="steps-{child.id}"
+							name="steps"
+							disabled={!isParent}
+							aria-describedby="steps-hint-{child.id}">{child.steps}</textarea
 						>
-							Mo für Di–Fr
-						</button>
-					{/if}
-				</div>
-				<p class="mt-1 text-sm text-muted">Leer lassen heißt: an dem Tag keine Ampel.</p>
-			</div>
-			<div class="w-1/2 pr-1.5">
-				<label class="label" for="yellow-{child.id}">Gelb (Min. vor Grün)</label>
-				<input
-					class="input"
-					id="yellow-{child.id}"
-					name="yellowMinutes"
-					type="number"
-					inputmode="numeric"
-					min="0"
-					max="60"
-					value={child.yellowMinutes}
-					disabled={!isParent}
-				/>
-				{#if at === child.id}<FieldError {form} name="yellowMinutes" />{/if}
-			</div>
-			<div>
-				<label class="label" for="wait-{child.id}">Sterne fürs Warten bis Grün</label>
-				<input
-					class="input w-32"
-					id="wait-{child.id}"
-					name="waitPoints"
-					type="number"
-					inputmode="numeric"
-					min="0"
-					max="50"
-					value={child.waitPoints}
-					disabled={!isParent}
-					aria-describedby="wait-hint-{child.id}"
-				/>
-				<p class="mt-1 text-xs text-muted" id="wait-hint-{child.id}">
-					Wird die Ampel grün, kann {child.displayName} „Ich hab gewartet!“ antippen – einmal am Morgen,
-					leise gelobt. 0 = aus.
-				</p>
-				{#if at === child.id}<FieldError {form} name="waitPoints" />{/if}
-			</div>
-		</fieldset>
+						<p class="mt-1 text-sm text-muted" id="steps-hint-{child.id}">
+							Ohne Symbol setzt FamHub einen ⭐ davor.
+						</p>
+					</div>
+				</fieldset>
 
-		<fieldset class="space-y-3 border-t border-line pt-4">
-			<legend class="mb-2 font-semibold">🏖️ Ferien & freie Tage</legend>
-			<p class="text-sm text-muted">
-				Gilt in den Schulferien, an Feiertagen und an Kita-Schließtagen. Am Wochenende bleibt die
-				Ampel oben. Wer krank ist, hat keine Ampel.
-			</p>
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label class="label" for="holiday-wake-{child.id}">Aufstehen in den Ferien</label>
-					<input
-						class="input"
-						id="holiday-wake-{child.id}"
-						name="holidayWake"
-						type="time"
-						value={child.holidayWake}
-						disabled={!isParent}
-					/>
-					{#if at === child.id}<FieldError {form} name="holidayWake" />{/if}
-				</div>
-				<div>
-					<label class="label" for="holiday-bed-{child.id}">Schlafenszeit vor freien Tagen</label>
-					<input
-						class="input"
-						id="holiday-bed-{child.id}"
-						name="holidayBedtime"
-						type="time"
-						value={child.holidayBedtime}
-						disabled={!isParent}
-					/>
-					{#if at === child.id}<FieldError {form} name="holidayBedtime" />{/if}
-				</div>
-			</div>
-			<div class="w-1/2 pr-1.5">
-				<label class="label" for="ease-{child.id}">Eingewöhnung vor Schulstart (Tage)</label>
-				<input
-					class="input"
-					id="ease-{child.id}"
-					name="easeDays"
-					type="number"
-					inputmode="numeric"
-					min="0"
-					max="7"
-					value={child.easeDays}
-					disabled={!isParent}
-				/>
-				{#if at === child.id}<FieldError {form} name="easeDays" />{/if}
-			</div>
-			<p class="text-sm text-muted">
-				Die letzten Ferientage rücken Aufstehen und Schlafenszeit schrittweise an die Schulzeiten
-				heran. 0 heißt: am letzten Ferientag direkt umstellen.
-			</p>
-			<label class="flex items-start gap-3">
-				<input
-					type="checkbox"
-					name="dstEase"
-					class="mt-1 size-5 accent-accent"
-					checked={child.dstEase}
-					disabled={!isParent}
-				/>
-				<span>
-					<span class="block font-semibold">🕰️ Zeitumstellung vorbereiten</span>
-					<span class="block text-sm text-muted">
-						Drei Tage vorher rücken Ampel und Schlafenszeit in 15-Minuten-Schritten in Richtung der
-						neuen Uhrzeit – im Frühjahr früher, im Herbst später.
-					</span>
-				</span>
-			</label>
-		</fieldset>
+				<fieldset class="space-y-3 border-t border-line pt-4">
+					<legend class="mb-2 flex items-center gap-2 font-semibold">
+						<Sunrise class="size-4 text-accent" aria-hidden="true" />Aufsteh-Ampel
+					</legend>
+					<div>
+						<p class="label" id="wake-label-{child.id}">Aufstehen erlaubt ab</p>
+						<div
+							class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
+							role="group"
+							aria-labelledby="wake-label-{child.id}"
+						>
+							{#each WEEKDAYS as day, i (day)}
+								<div>
+									<label class="block text-sm text-muted" for="wake-{child.id}-{i}" title={LONG[i]}>
+										{day}
+									</label>
+									<input
+										class="input px-2"
+										id="wake-{child.id}-{i}"
+										name="wake{i}"
+										type="time"
+										value={child.wakeTimes[i] ?? ''}
+										disabled={!isParent}
+									/>
+								</div>
+							{/each}
+							{#if isParent}
+								<button
+									type="button"
+									class="btn-secondary self-end"
+									onclick={copyMonday}
+									data-testid="wake-copy"
+								>
+									Mo für Di–Fr
+								</button>
+							{/if}
+						</div>
+						<p class="hint mt-1 text-sm text-muted">Leer lassen heißt: an dem Tag keine Ampel.</p>
+					</div>
+					<div class="w-1/2 pr-1.5">
+						<label class="label" for="yellow-{child.id}">Gelb (Min. vor Grün)</label>
+						<input
+							class="input"
+							id="yellow-{child.id}"
+							name="yellowMinutes"
+							type="number"
+							inputmode="numeric"
+							min="0"
+							max="60"
+							value={child.yellowMinutes}
+							disabled={!isParent}
+						/>
+						{#if at === child.id}<FieldError {form} name="yellowMinutes" />{/if}
+					</div>
+					<div>
+						<label class="label" for="wait-{child.id}">Sterne fürs Warten bis Grün</label>
+						<input
+							class="input w-32"
+							id="wait-{child.id}"
+							name="waitPoints"
+							type="number"
+							inputmode="numeric"
+							min="0"
+							max="50"
+							value={child.waitPoints}
+							disabled={!isParent}
+							aria-describedby="wait-hint-{child.id}"
+						/>
+						<p class="mt-1 text-xs text-muted" id="wait-hint-{child.id}">
+							Wird die Ampel grün, kann {child.displayName} „Ich hab gewartet!“ antippen – einmal am Morgen,
+							leise gelobt. 0 = aus.
+						</p>
+						{#if at === child.id}<FieldError {form} name="waitPoints" />{/if}
+					</div>
+				</fieldset>
 
-		{#if at === child.id}{@render feedback([
-				'bedtime',
-				'leadMinutes',
-				'yellowMinutes',
-				'points',
-				'holidayWake',
-				'holidayBedtime',
-				'easeDays'
-			])}{/if}
-		{#if isParent}
-			<button class="btn-primary w-full sm:w-auto">Speichern</button>
-		{:else}
-			<p class="text-sm text-muted">Nur Eltern können das ändern.</p>
-		{/if}
+				<fieldset class="space-y-3 border-t border-line pt-4">
+					<legend class="mb-2 font-semibold">🏖️ Ferien & freie Tage</legend>
+					<p class="hint text-sm text-muted">
+						Gilt in den Schulferien, an Feiertagen und an Kita-Schließtagen. Am Wochenende bleibt
+						die Ampel oben. Wer krank ist, hat keine Ampel.
+					</p>
+					<div class="grid grid-cols-2 gap-3">
+						<div>
+							<label class="label" for="holiday-wake-{child.id}">Aufstehen in den Ferien</label>
+							<input
+								class="input"
+								id="holiday-wake-{child.id}"
+								name="holidayWake"
+								type="time"
+								value={child.holidayWake}
+								disabled={!isParent}
+							/>
+							{#if at === child.id}<FieldError {form} name="holidayWake" />{/if}
+						</div>
+						<div>
+							<label class="label" for="holiday-bed-{child.id}">
+								Schlafenszeit vor freien Tagen
+							</label>
+							<input
+								class="input"
+								id="holiday-bed-{child.id}"
+								name="holidayBedtime"
+								type="time"
+								value={child.holidayBedtime}
+								disabled={!isParent}
+							/>
+							{#if at === child.id}<FieldError {form} name="holidayBedtime" />{/if}
+						</div>
+					</div>
+					<div class="w-1/2 pr-1.5">
+						<label class="label" for="ease-{child.id}">Eingewöhnung vor Schulstart (Tage)</label>
+						<input
+							class="input"
+							id="ease-{child.id}"
+							name="easeDays"
+							type="number"
+							inputmode="numeric"
+							min="0"
+							max="7"
+							value={child.easeDays}
+							disabled={!isParent}
+						/>
+						{#if at === child.id}<FieldError {form} name="easeDays" />{/if}
+					</div>
+					<p class="hint text-sm text-muted">
+						Die letzten Ferientage rücken Aufstehen und Schlafenszeit schrittweise an die
+						Schulzeiten heran. 0 heißt: am letzten Ferientag direkt umstellen.
+					</p>
+					<label class="flex items-start gap-3">
+						<input
+							type="checkbox"
+							name="dstEase"
+							class="mt-1 size-5 accent-accent"
+							checked={child.dstEase}
+							disabled={!isParent}
+						/>
+						<span>
+							<span class="block font-semibold">🕰️ Zeitumstellung vorbereiten</span>
+							<span class="block text-sm text-muted">
+								Drei Tage vorher rücken Ampel und Schlafenszeit in 15-Minuten-Schritten in Richtung
+								der neuen Uhrzeit – im Frühjahr früher, im Herbst später.
+							</span>
+						</span>
+					</label>
+				</fieldset>
+
+				{#if at === child.id}{@render feedback([
+						'bedtime',
+						'leadMinutes',
+						'yellowMinutes',
+						'points',
+						'holidayWake',
+						'holidayBedtime',
+						'easeDays'
+					])}{/if}
+				{#if isParent}
+					<button class="btn-primary w-full sm:w-auto">Speichern</button>
+				{:else}
+					<p class="text-sm text-muted">Nur Eltern können das ändern.</p>
+				{/if}
+			</div>
+		</Disclose>
 	</form>
 {/each}
 

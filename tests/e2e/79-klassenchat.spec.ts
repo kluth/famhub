@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { addChild, berlinTime, createFamily, MOCK_URL, newPage } from './helpers';
+import { addChild, berlinTime, createFamily, MOCK_URL, newPage, gotoOpen } from './helpers';
 import { ANTHROPIC_KEY } from './mock-anthropic.mjs';
 
 /**
@@ -129,7 +129,7 @@ test('Lina teilt Läuse-Info: nur die Eltern sehen sie, der Termin ist vor Lina 
 });
 
 test('Elterngespräch: Zeitfenster gegen den Kalender geprüft (mit KI)', async () => {
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();

@@ -51,7 +51,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Elternbrief lesen</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Foto vom Elternbrief, Aushang, Zettel oder einer Rechnung machen – Claude liest ihn und schlägt
 	Termine, Mitbringsel, Fristen und Rechnungen fürs Haushaltsbuch vor. Du prüfst alles und
 	übernimmst nur, was passt.
@@ -166,7 +166,7 @@
 		<h2 id="scans-heading" class="px-4 pt-4 text-lg font-bold">
 			{data.q ? `Gefunden: „${data.q}“` : 'Zuletzt gelesen'}
 		</h2>
-		<p class="px-4 text-xs text-muted">Briefe bleiben bis zum Ende des Schuljahres hier.</p>
+		<p class="hint px-4 text-xs text-muted">Briefe bleiben bis zum Ende des Schuljahres hier.</p>
 		<ul class="divide-y divide-line">
 			{#each data.scans as scan (scan.id)}
 				<li>

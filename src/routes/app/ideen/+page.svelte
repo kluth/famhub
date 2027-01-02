@@ -11,7 +11,7 @@
 <svelte:head><title>Ideen-Glas · FamHub</title></svelte:head>
 
 <h1 class="text-2xl font-bold">🫙 Ideen-Glas</h1>
-<p class="text-muted">
+<p class="hint text-muted">
 	Sagt ein Kind am Tablet „Mir ist langweilig“, zieht FamHub eine Idee – passend zum Wetter, zur
 	Uhrzeit und zum Alter. Draußen-Ideen gibt es nur, wenn es draußen gerade geht.
 </p>

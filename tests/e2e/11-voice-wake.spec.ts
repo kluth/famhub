@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { MOCK_URL, TABLET, createFamily, newPage, pairTablet } from './helpers';
+import { MOCK_URL, TABLET, createFamily, newPage, pairTablet, gotoOpen } from './helpers';
 
 // Echtes Mikrofon-Signal: Chromium spielt die Datei als Mikrofon ab (in Schleife).
 // „Hallo Tablet.“ – kurze Pause – „Wie spät ist es?“ – Stille
@@ -27,7 +27,7 @@ test('Aktivierungswort am Tablet erkannt, Satz danach per Whisper verstanden', a
 }) => {
 	test.setTimeout(90_000);
 	const parent = await createFamily(browser, MAMA);
-	await parent.goto('/app/settings');
+	await gotoOpen(parent, '/app/settings');
 	await parent.getByTestId('voice-enabled').check();
 	await parent.getByLabel('Aktivierungswort').selectOption('hallo tablet');
 	// Der Test prüft das Vorlesen – auch wenn er nachts läuft

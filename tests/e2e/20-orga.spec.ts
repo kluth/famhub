@@ -11,7 +11,8 @@ import {
 	gotoReady,
 	kioskAt,
 	newPage,
-	pairTablet
+	pairTablet,
+	gotoOpen
 } from './helpers';
 
 test.describe.configure({ mode: 'serial' });
@@ -252,7 +253,7 @@ test('Bringen & Abholen: Wochenplan, „Ich kann nicht“, Papa übernimmt per M
 });
 
 test('Bundesland wählen: Ferien laden, im Kalender und als Countdown', async () => {
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	await mama.getByLabel('Bundesland').selectOption({ label: 'Nordrhein-Westfalen' });
 	await mama
 		.getByLabel('Bundesland')
@@ -286,7 +287,7 @@ test('Elternbrief: Foto lesen lassen, prüfen, übernehmen', async () => {
 	await expect(mama).toHaveURL(/\/app\/letters$/);
 	await expect(mama.getByTestId('letters-no-key')).toBeVisible();
 
-	await mama.goto('/app/settings');
+	await gotoOpen(mama, '/app/settings');
 	const section = mama.locator('#verstehen');
 	await section.getByTestId('ai-key').fill(ANTHROPIC_KEY);
 	await section.getByRole('button', { name: 'Speichern' }).click();
@@ -335,7 +336,7 @@ test('Elternbrief: Foto lesen lassen, prüfen, übernehmen', async () => {
 		'Übernommen: 1 Termin, 1 Mitbringsel, 1 Frist.'
 	);
 
-	await mama.goto('/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	await expect(mama.getByTestId('pack-item')).toContainText('5 € Eintritt');
 	await expect(mama.getByTestId('pack-item')).toContainText(dm(ausflug));
 	await mama.goto('/app/deadlines');

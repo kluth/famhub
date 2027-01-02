@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
-import { TABLET, addChild, createFamily, newPage, pairTablet } from './helpers';
+import { TABLET, addChild, createFamily, newPage, pairTablet, gotoOpen } from './helpers';
 
 /**
  * Morgen mit Stundenplan (P8): Fällt die erste Stunde aus, geht es später los; der Turnbeutel
@@ -95,7 +95,7 @@ test.afterAll(async () => {
 });
 
 test('Mitbring-Regel am Fach und Wetterpuffer einstellen', async () => {
-	await papa.goto('/app/morning');
+	await gotoOpen(papa, '/app/morning');
 	await papa.getByRole('button', { name: 'Neuer Eintrag' }).click();
 	await papa.getByLabel('Was mitnehmen?').fill('Turnbeutel');
 	await papa.getByLabel('Für wen?').selectOption({ label: 'Ben' });
@@ -105,10 +105,7 @@ test('Mitbring-Regel am Fach und Wetterpuffer einstellen', async () => {
 	await expect(papa.getByTestId('pack-rule')).toContainText('Termin oder Fach enthält „Sport“');
 
 	await papa.getByTestId('morning-buffer-setting').selectOption('10');
-	await papa
-		.getByRole('region', { name: 'Am Tablet' })
-		.getByRole('button', { name: 'Speichern' })
-		.click();
+	await papa.getByTestId('morning-settings').getByRole('button', { name: 'Speichern' }).click();
 	await expect(papa.getByText('Gespeichert.')).toBeVisible();
 	await papa.reload();
 	await expect(papa.getByTestId('morning-buffer-setting')).toHaveValue('10');

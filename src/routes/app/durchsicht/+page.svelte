@@ -14,7 +14,7 @@
 
 <BackLink href="/app/more" label="Mehr" />
 <h1 class="text-2xl font-bold">Durchsicht</h1>
-<p class="text-sm text-muted">
+<p class="hint text-sm text-muted">
 	Was mit den Kindern mitwachsen sollte und was seit Wochen nicht mehr greift. Nur Vorschläge –
 	nichts ändert sich von selbst.
 </p>

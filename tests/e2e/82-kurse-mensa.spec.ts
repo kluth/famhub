@@ -8,7 +8,8 @@ import {
 	isNationalHoliday,
 	newPage,
 	pairTablet,
-	TABLET
+	TABLET,
+	gotoOpen
 } from './helpers';
 
 /**
@@ -97,7 +98,7 @@ test('Mit dem Rad: Helm auf der Liste, Kurs bringt Badesachen mit', async () => 
 	await axe(mama);
 
 	// Morgenplan: heute mit dem Rad
-	await gotoReady(mama, '/app/morning');
+	await gotoOpen(mama, '/app/morning');
 	const ben = mama.getByTestId('plan-Ben');
 	for (const day of LONG) await ben.getByLabel(`${day} losgehen um`).fill('07:30');
 	await ben.getByLabel(`${todayName} unterwegs mit`).selectOption('bike');

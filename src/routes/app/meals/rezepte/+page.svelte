@@ -119,7 +119,7 @@
 	<h2 class="flex items-center gap-2 text-lg font-bold">
 		<Link class="size-5" aria-hidden="true" /> Rezept per Link übernehmen
 	</h2>
-	<p class="text-sm text-muted">
+	<p class="hint text-sm text-muted">
 		Deutsche Rezepte von Chefkoch, Lecker, Essen &amp; Trinken und vielen anderen Seiten: Adresse
 		eines Rezepts einfügen.
 	</p>
@@ -147,7 +147,7 @@
 <details class="card" open={!!form && 'field' in form && form.field === 'spoonKey'}>
 	<summary class="cursor-pointer font-semibold">Mehr Rezepte mit Spoonacular</summary>
 	<div class="mt-3 space-y-3">
-		<p class="text-sm text-muted">
+		<p class="hint text-sm text-muted">
 			Spoonacular kennt über 5000 Rezepte mit genauen Mengen. Dafür braucht es einen kostenlosen
 			API-Schlüssel von spoonacular.com/food-api (Tageslimit). Der Schlüssel wird verschlüsselt
 			gespeichert und nie wieder angezeigt.
