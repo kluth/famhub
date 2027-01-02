@@ -4,6 +4,7 @@ import type { YearStats } from '#lib/memories.js';
 import type { ChangeUndo } from '#lib/changes.js';
 import type { TrashedEvent } from '#lib/trash.js';
 import type { UntisPerson } from '#lib/school.js';
+import type { OfferHit, PricePoint, SavingLine } from '#lib/acquisitions.js';
 import {
 	pgTable,
 	pgEnum,
@@ -3859,9 +3860,98 @@ export const contracts = pgTable(
 		/** Gekündigt: läuft bis currentEnd aus */
 		cancelledAt: tstz('cancelled_at'),
 		deadlineId: uuid('deadline_id').references(() => deadlines.id, { onDelete: 'set null' }),
+		/** KI-Recherche: aktueller Listenpreis je Abbuchung, Hinweis und Quelle */
+		researchCents: integer('research_cents'),
+		researchNote: text('research_note'),
+		researchUrl: text('research_url'),
+		researchedAt: tstz('researched_at'),
 		createdAt: createdAt()
 	},
 	(t) => [index('contracts_family_idx').on(t.familyId)]
+);
+
+/**
+ * Größere Anschaffungen (Waschmaschine, NAS mit Festplatten): Komponenten mit je bis zu drei
+ * Modellen, Zweck, Einsparungen (z. B. wegfallende Abos) und laufende Kosten für die Amortisation.
+ */
+export const acquisitions = pgTable(
+	'acquisitions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		purpose: text('purpose'),
+		/** planning | bought */
+		status: text('status').notNull().default('planning'),
+		boughtOn: text('bought_on'),
+		boughtCents: integer('bought_cents'),
+		/** Strom, Verbrauchsmaterial … je Monat */
+		runningMonthlyCents: integer('running_monthly_cents').notNull().default(0),
+		savings: jsonb('savings').$type<SavingLine[]>().notNull().default([]),
+		/** Von der KI (oder den Faustregeln) erkannte Zwecke */
+		purposes: jsonb('purposes').$type<string[]>().notNull().default([]),
+		aiNote: text('ai_note'),
+		aiAt: tstz('ai_at'),
+		/** KI sucht gerade Preise im Netz (seit) */
+		searchingAt: tstz('searching_at'),
+		/** Letzte KI-Preissuche (von selbst höchstens einmal die Woche) */
+		searchedAt: tstz('searched_at'),
+		createdAt: createdAt()
+	},
+	(t) => [index('acquisitions_family_idx').on(t.familyId)]
+);
+
+export const acquisitionParts = pgTable(
+	'acquisition_parts',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		acquisitionId: uuid('acquisition_id')
+			.notNull()
+			.references(() => acquisitions.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		quantity: integer('quantity').notNull().default(1),
+		/** Prospekt-Angebote zum Namen der Komponente (z. B. „Waschmaschine“) */
+		offers: jsonb('offers').$type<OfferHit[]>().notNull().default([]),
+		createdAt: createdAt()
+	},
+	(t) => [index('acquisition_parts_acq_idx').on(t.acquisitionId)]
+);
+
+export const acquisitionModels = pgTable(
+	'acquisition_models',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		partId: uuid('part_id')
+			.notNull()
+			.references(() => acquisitionParts.id, { onDelete: 'cascade' }),
+		familyId: uuid('family_id')
+			.notNull()
+			.references(() => families.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		/** Produkt- oder Preisvergleichsseite, von der FamHub den Preis liest */
+		url: text('url'),
+		priceCents: integer('price_cents'),
+		/** page | manual | ai */
+		priceSource: text('price_source'),
+		shop: text('shop'),
+		checkedAt: tstz('checked_at'),
+		checkError: text('check_error'),
+		lowestCents: integer('lowest_cents'),
+		lowestOn: text('lowest_on'),
+		/** Preisalarm: melden, sobald der Preis darunter fällt */
+		alertBelowCents: integer('alert_below_cents'),
+		history: jsonb('history').$type<PricePoint[]>().notNull().default([]),
+		offers: jsonb('offers').$type<OfferHit[]>().notNull().default([]),
+		/** Die Familie hat sich für dieses Modell entschieden */
+		chosen: boolean('chosen').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [index('acquisition_models_part_idx').on(t.partId)]
 );
 
 /** Meilensteine je Kind (AM-09): Erfolge-Wand und Monatsrückblick */

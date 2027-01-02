@@ -14,6 +14,12 @@ export type NewsEntry = {
 export const NEWS: NewsEntry[] = [
 	{
 		date: '2027-01-02',
+		title: 'Neu: Anschaffungen mit Preisvergleich – und aktuelle Vertragspreise',
+		text: 'Unter Mehr → Anschaffungen plant ihr größere Käufe wie eine Waschmaschine: bis zu drei Modelle je Gerät, FamHub prüft die Preise alle paar Stunden auf der Produktseite und in den Prospekten und meldet neue Tiefstpreise. Pakete wie ein NAS bekommen Komponenten (4× Festplatte …). Zweck und wegfallende Abos erkennt die KI – ohne KI helfen Faustregeln – und FamHub rechnet grob aus, wann sich der Kauf bezahlt macht. Mit eigenem Anthropic-Schlüssel sucht die KI fehlende Preise im Netz und recherchiert einmal im Monat die aktuellen Preise eurer Abos und Verträge; übernommen wird nur, was ihr antippt. Per Sprache: „Was kostet die Waschmaschine gerade?“',
+		href: '/app/anschaffungen'
+	},
+	{
+		date: '2027-01-02',
 		title: 'Aufgeräumt: jede Seite zeigt nur das Nötige',
 		text: 'Erklärtexte sind jetzt ausgeblendet – das „?“ oben rechts blendet sie wieder ein, wenn ihr etwas nachlesen wollt. Einstellungen, Fahrpläne und Abendroutinen sind zugeklappt und zeigen nur eine Zeile Stand; antippen klappt sie auf. „Mehr“ ist ein Kachelraster, die Suche findet weiter alles. Sprachbefehle sind nach Bereich sortiert und zugeklappt, beim Suchen gehen sie auf.',
 		href: '/app/more'

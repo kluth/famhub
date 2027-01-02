@@ -874,6 +874,54 @@ export const COMMANDS = [
 		strong: true
 	},
 	{
+		id: 'contracts.research',
+		area: 'Haushalt',
+		label: 'Aktuelle Preise der Verträge recherchieren (KI)',
+		example: 'Bitte die Vertragspreise recherchieren',
+		phrases: [
+			'vertragspreise recherchieren',
+			'vertraege recherchieren',
+			'preise der vertraege recherchieren'
+		],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'acquisition.query',
+		area: 'Haushalt',
+		label: 'Anschaffungen: aktueller Preis und wann es sich rechnet',
+		example: 'Was kostet die Waschmaschine gerade?',
+		phrases: [
+			'kostet gerade',
+			'wie teuer ist',
+			'preis gerade',
+			'anschaffungen',
+			'rechnet sich die anschaffung'
+		],
+		params: [TEXT('Welche Anschaffung?', true)],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'acquisition.add',
+		area: 'Haushalt',
+		label: 'Neue Anschaffung planen',
+		example: 'Neue Anschaffung Waschmaschine',
+		phrases: ['neue anschaffung', 'anschaffung planen', 'anschaffung anlegen'],
+		params: [TEXT('Was wollt ihr anschaffen?')],
+		parentOnly: true,
+		strong: true
+	},
+	{
+		id: 'acquisition.check',
+		area: 'Haushalt',
+		label: 'Preise der Anschaffungen jetzt prüfen',
+		example: 'Bitte die Anschaffungspreise prüfen',
+		phrases: ['anschaffungspreise pruefen', 'preise der anschaffungen pruefen', 'preise pruefen'],
+		parentOnly: true,
+		strong: true
+	},
+	{
 		id: 'tax.query',
 		area: 'Haushalt',
 		label: 'Steuer-Mappe: was noch fehlt',

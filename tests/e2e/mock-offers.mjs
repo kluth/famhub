@@ -43,6 +43,35 @@ const OFFERS = {
 	taschentuecher: [
 		offer(9020, 'Papiertaschentücher', 'Tempo', 'lidl', 'Lidl', 1.99, 2.49, 30, 'St', 'Drogerie')
 	],
+	// Anschaffungen: Prospekt-Angebot für ein bestimmtes Modell und für Waschmaschinen allgemein
+	wgg14400: [
+		offer(
+			9030,
+			'Waschmaschine WGG14400 Serie 6',
+			'Bosch',
+			'mediamarkt',
+			'MediaMarkt',
+			479,
+			649,
+			1,
+			'St',
+			'Haushaltsgeräte'
+		)
+	],
+	waschmaschine: [
+		offer(
+			9031,
+			'Waschmaschine WAN28K40',
+			'Bosch',
+			'saturn',
+			'Saturn',
+			399,
+			499,
+			1,
+			'St',
+			'Haushaltsgeräte'
+		)
+	],
 	champignons: [
 		offer(9021, 'Braune Champignons', null, 'lidl', 'Lidl', 1.49, 1.79, 250, 'g', 'Gemüse')
 	]

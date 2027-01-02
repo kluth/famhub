@@ -19,6 +19,7 @@
 	const kindOf = (k: string) => CONTRACT_KINDS.find((x) => x.value === k) ?? CONTRACT_KINDS[5];
 	const everyLabel = (m: number) => PAY_EVERY.find((p) => p.months === m)?.label ?? '';
 	const nameOf = (id: string | null) => data.people.find((p) => p.id === id)?.name ?? null;
+	const stand = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' });
 	const soon = (d: string | null) =>
 		!!d && d <= data.today.replace(/-(\d\d)$/, '-31') && d >= data.today;
 </script>
@@ -37,9 +38,23 @@
 	<p class="alert-success" role="status">{form.saved}</p>
 {/if}
 
-<p class="card text-lg" data-testid="contracts-total">
-	Zusammen <strong>{money(data.totals.monthCents)}</strong> im Monat ·
-	{money(data.totals.yearCents)} im Jahr
+<div class="flex flex-wrap items-center justify-between gap-3 card">
+	<p class="text-lg" data-testid="contracts-total">
+		Zusammen <strong>{money(data.totals.monthCents)}</strong> im Monat ·
+		{money(data.totals.yearCents)} im Jahr
+	</p>
+	{#if data.canResearch && data.contracts.length}
+		<form method="POST" action="?/research" {@attach enhanced()}>
+			<button class="btn-secondary" disabled={data.researching} data-testid="contracts-research">
+				{data.researching ? '🔎 KI recherchiert …' : '🔎 Aktuelle Preise recherchieren'}
+			</button>
+		</form>
+	{/if}
+</div>
+<p class="hint text-sm text-muted">
+	Mit eigenem Anthropic-Schlüssel sucht die KI etwa einmal im Monat die aktuellen Preise eurer Abos,
+	Handy- und Stromverträge im Netz und meldet Preiserhöhungen. Euren Beitrag ändert sie nur, wenn
+	ihr „Übernehmen“ tippt – alte Verträge laufen oft zum alten Preis weiter.
 </p>
 
 <section class="space-y-3 card" aria-labelledby="list-h">
@@ -70,7 +85,48 @@
 						{/if}
 						{#if c.note}· {c.note}{/if}
 					</p>
+					{#if c.researchedAt && (c.researchCents !== null || c.researchNote)}
+						<p class="text-sm" data-testid="contract-research">
+							🔎 Laut Recherche
+							{#if c.researchCents !== null}
+								<strong
+									class={c.researchCents > c.amountCents
+										? 'text-warn'
+										: c.researchCents < c.amountCents
+											? 'text-success'
+											: ''}
+								>
+									{money(c.researchCents)}
+								</strong>{c.researchCents === c.amountCents ? ' – wie gezahlt' : ''}
+							{/if}
+							<span class="text-muted">
+								(Stand {stand.format(c.researchedAt)}){#if c.researchNote}
+									· {c.researchNote}{/if}
+							</span>
+							{#if c.researchUrl}
+								· <a
+									class="underline"
+									href={c.researchUrl}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									Quelle
+								</a>
+							{/if}
+						</p>
+					{/if}
 					<div class="flex flex-wrap gap-2">
+						{#if c.researchCents !== null && c.researchCents !== c.amountCents && !c.cancelledAt}
+							<form method="POST" action="?/applyResearch" {@attach enhanced()}>
+								<input type="hidden" name="id" value={c.id} />
+								<button
+									class="btn-secondary"
+									aria-label="Übernehmen: {money(c.researchCents)} für {c.name}"
+								>
+									Übernehmen: {money(c.researchCents)}
+								</button>
+							</form>
+						{/if}
 						{#if !c.cancelledAt}
 							<form method="POST" action="?/cancel" {@attach enhanced()}>
 								<input type="hidden" name="id" value={c.id} />

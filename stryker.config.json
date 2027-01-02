@@ -121,6 +121,8 @@
 		"src/lib/waste-duty.ts",
 		"src/lib/milestones.ts",
 		"src/lib/contracts.ts",
+		"src/lib/acquisitions.ts",
+		"src/lib/contract-research.ts",
 		"src/lib/hourly.ts",
 		"src/lib/photo-calendar.ts",
 		"src/lib/sitter-hours.ts",

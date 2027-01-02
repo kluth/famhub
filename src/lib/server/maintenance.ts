@@ -1,4 +1,6 @@
 import { releaseScheduledPosts } from './posts.js';
+import { priceTick, searchTick } from './acquisitions.js';
+import { researchTick } from './contract-research.js';
 import { refreshStaleHolidays } from './holidays.js';
 import { cleanupOrga } from './orga-cleanup.js';
 import { and, isNotNull, lt } from 'drizzle-orm';
@@ -79,6 +81,9 @@ export function startMaintenance() {
 		schoolWorkTick().catch((e) => console.error('Hausaufgaben-Erinnerung fehlgeschlagen', e));
 		expireGuests().catch((e) => console.error('Gäste aufräumen fehlgeschlagen', e));
 		checkConnections().catch((e) => console.error('Verbindungswächter fehlgeschlagen', e));
+		priceTick().catch((e) => console.error('Anschaffungen: Preise prüfen fehlgeschlagen', e));
+		searchTick().catch((e) => console.error('Anschaffungen: KI-Preissuche fehlgeschlagen', e));
+		researchTick().catch((e) => console.error('Verträge: KI-Recherche fehlgeschlagen', e));
 		checkOps();
 	}, HOUR);
 	timer.unref();

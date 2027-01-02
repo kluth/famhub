@@ -58,7 +58,8 @@ test('Schnellmenü, Formular-Fenster und Bearbeiten am Eintrag', async ({ browse
 		/Auf die Einkaufsliste/,
 		/Notiz an die Pinnwand/,
 		/Morgen-Erinnerung/,
-		/Mitnehmen-Regel/
+		/Mitnehmen-Regel/,
+		/Neue Anschaffung/
 	]);
 	await axe(papa);
 	await papa.keyboard.press('Escape');

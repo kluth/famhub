@@ -215,3 +215,36 @@ export async function askClaudeJson(
 		throw e;
 	}
 }
+
+/**
+ * Recherche mit der Websuche von Anthropic (z. B. aktuelle Preise). Freie Antwort (das JSON
+ * darin prüft der Aufrufer) oder null. Dauert bis zu anderthalb Minuten.
+ */
+export async function searchWithClaude(
+	config: AiConfig,
+	system: string,
+	prompt: string,
+	maxSearches = 5
+): Promise<string | null> {
+	try {
+		const res = await createMessage(config, 90_000, {
+			max_tokens: 4000,
+			system: [{ type: 'text', text: system }],
+			output_config: { effort: 'low' },
+			tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: maxSearches }],
+			messages: [{ role: 'user', content: prompt }]
+		});
+		if (res.stop_reason !== 'end_turn') {
+			console.warn('KI-Recherche ohne verwertbare Antwort', res.stop_reason);
+			return null;
+		}
+		const text = res.content.filter((b) => b.type === 'text').at(-1);
+		return text && text.type === 'text' ? text.text : null;
+	} catch (e) {
+		if (e instanceof Anthropic.APIError) {
+			console.warn('KI-Recherche: Claude nicht erreichbar', e.status ?? e.message);
+			return null;
+		}
+		throw e;
+	}
+}

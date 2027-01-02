@@ -834,6 +834,13 @@
       "when": 1798900251541,
       "tag": "0118_dringend_push",
       "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1798911721963,
+      "tag": "0119_anschaffungen",
+      "breakpoints": true
     }
   ]
 }

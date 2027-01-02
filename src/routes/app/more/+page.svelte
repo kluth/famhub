@@ -15,6 +15,7 @@
 	import Timer from '@lucide/svelte/icons/timer';
 	import Link2 from '@lucide/svelte/icons/link-2';
 	import Signature from '@lucide/svelte/icons/signature';
+	import ShoppingBag from '@lucide/svelte/icons/shopping-bag';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import School from '@lucide/svelte/icons/school';
@@ -325,6 +326,13 @@
 					icon: Signature,
 					hint: 'Vereine, Abos, Versicherungen: Beitrag und Kündigungsfrist',
 					keys: 'vertrag vertraege abo mitgliedschaft verein versicherung kuendigen kuendigungsfrist beitrag'
+				},
+				{
+					href: '/app/anschaffungen',
+					label: 'Anschaffungen',
+					icon: ShoppingBag,
+					hint: 'Größere Käufe: bis zu 3 Modelle im Preisvergleich, Pakete, Zweck und wann es sich rechnet',
+					keys: 'anschaffung anschaffungen kaufen preis preisvergleich angebot waschmaschine nas festplatte paket amortisation sparen abo'
 				},
 				{
 					href: '/app/fotokalender',

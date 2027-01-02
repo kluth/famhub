@@ -28,6 +28,14 @@
 
 	let key = '';
 
+	// Schon vor dem Start der Seite aufgeklappt (langsames Netz): offen lassen
+	function openBeforeStart() {
+		if (typeof document === 'undefined') return false;
+		const name = CSS.escape(id ?? title);
+		return !!document.querySelector<HTMLDetailsElement>(`details[data-fold="${name}"]`)?.open;
+	}
+	if (openBeforeStart()) open = true;
+
 	onMount(() => {
 		key = `fold:${location.pathname}:${id ?? title}`;
 		try {
@@ -61,7 +69,7 @@
 	ontoggle={remember}
 	{id}
 	data-testid={testid}
-	data-fold
+	data-fold={id ?? title}
 >
 	<summary
 		class="-m-2 flex cursor-pointer list-none items-center gap-3 rounded-control p-2 [&::-webkit-details-marker]:hidden"

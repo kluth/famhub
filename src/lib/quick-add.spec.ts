@@ -11,6 +11,7 @@ it('Eltern sehen alles, was zur Seite gehört, steht unten am Knopf', () => {
 		'note',
 		'reminder',
 		'pack',
+		'acquisition',
 		'chore'
 	]);
 	expect(

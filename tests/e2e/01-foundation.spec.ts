@@ -107,11 +107,16 @@ test('Auch vorbelegte Felder und Häkchen überstehen die Hydration', async ({ b
 	const name = page.getByLabel('Familienname');
 	const voice = page.getByTestId('voice-enabled');
 	const wasOn = await voice.isChecked();
+	// „Familie“ ist zugeklappt: auch vor dem Skript lässt es sich aufklappen, und es bleibt offen
+	await page.locator('summary').filter({ hasText: 'Familie' }).first().click();
 	await name.fill('Familie Schnell');
+	await page.locator('summary').filter({ hasText: 'Sprachsteuerung am Tablet' }).click();
 	await voice.setChecked(!wasOn);
 	await page.releaseScripts();
 	await expect(name).toHaveValue('Familie Schnell');
+	await expect(name).toBeVisible();
 	await expect(voice).toBeChecked({ checked: !wasOn });
+	await expect(voice).toBeVisible();
 	await page.context().close();
 });
 

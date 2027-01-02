@@ -47,6 +47,9 @@ import { createDeadline } from '../deadlines.js';
 import { clearMeal, setMeal } from '../meals.js';
 import { listParcels } from '../parcels.js';
 import { cancelContract, listContracts } from '../contracts.js';
+import { startResearch } from '../contract-research.js';
+import { checkPrices, createAcquisition, listAcquisitions } from '../acquisitions.js';
+import { acquisitionAnswer, acquisitionsOverview } from '#lib/acquisitions.js';
 import { listCourses } from '../feast.js';
 import { parentLoads } from '../load.js';
 import { addMilestone } from '../milestones.js';
@@ -988,6 +991,53 @@ async function execute(
 			await cancelContract(family.id, hit.id);
 			await record(actor, 'contract', `${hit.name} gekündigt`, null);
 			return reply(`Notiert: ${hit.name} ist gekündigt. Die Kündigungsfrist ist erledigt.`);
+		}
+
+		case 'contracts.research': {
+			try {
+				await startResearch(family);
+			} catch (e) {
+				if (e instanceof FormError) return reply(e.message);
+				throw e;
+			}
+			return reply(
+				'Mach ich – die KI sucht die aktuellen Preise. In ein, zwei Minuten steht es bei den Verträgen.'
+			);
+		}
+
+		case 'acquisition.query': {
+			const list = (await listAcquisitions(family.id)).filter((a) => a.status === 'planning');
+			const spoken = tokenize(text ?? '');
+			const hit = list
+				.map((a) => ({
+					a,
+					score: Math.max(
+						titleScore(a.name, spoken),
+						...a.parts.map((p) => titleScore(p.name, spoken))
+					)
+				}))
+				.filter((x) => x.score > 0)
+				.sort((x, y) => y.score - x.score)[0]?.a;
+			return reply(hit ? acquisitionAnswer(hit) : acquisitionsOverview(list));
+		}
+
+		case 'acquisition.add': {
+			const name = (text ?? '').trim().slice(0, 60);
+			if (!name) return reply('Was wollt ihr anschaffen?');
+			const clean = name.charAt(0).toLocaleUpperCase('de-DE') + name.slice(1);
+			await createAcquisition(family.id, clean, null);
+			await record(actor, 'acquisition', `Anschaffung ${clean} angelegt`, null);
+			return reply(
+				`Notiert: ${clean} steht bei den Anschaffungen. Modelle und Links tragt ihr in der App ein.`
+			);
+		}
+
+		case 'acquisition.check': {
+			const list = (await listAcquisitions(family.id)).filter((a) => a.status === 'planning');
+			if (!list.length) return reply('Es ist gerade keine Anschaffung geplant.');
+			await checkPrices(family);
+			const fresh = (await listAcquisitions(family.id)).filter((a) => a.status === 'planning');
+			return reply(`Preise geprüft. ${acquisitionsOverview(fresh)}`);
 		}
 
 		case 'tax.query': {

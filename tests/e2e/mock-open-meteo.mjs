@@ -17,6 +17,7 @@ import { handleDwd } from './mock-dwd.mjs';
 import { handleBrightSky } from './mock-brightsky.mjs';
 import { handleFlaschenpost } from './mock-flaschenpost.mjs';
 import { handleMaps } from './mock-maps.mjs';
+import { handleShop } from './mock-shop.mjs';
 
 const port = Number(process.env.MOCK_PORT ?? 4199);
 /** @type {Record<string, number>} */
@@ -121,6 +122,7 @@ async function handle(req, res) {
 		return parsed;
 	};
 	if (await handleGoogle(url, req, send, readBody)) return;
+	if (await handleShop(url, req, send, res, readBody)) return;
 	if (url.pathname === '/holidays/SchoolHolidays') {
 		stats.holidays = (stats.holidays ?? 0) + 1;
 		// Ferien liegen im Test 20 Tage voraus: Countdown und Ferien im Kalender

@@ -35,6 +35,13 @@ export const QUICK_ADD: readonly QuickAdd[] = [
 		icon: '🎒',
 		href: '/app/morning?neu=mitnehmen',
 		parentOnly: true
+	},
+	{
+		key: 'acquisition',
+		label: 'Neue Anschaffung',
+		icon: '🛍️',
+		href: '/app/anschaffungen?neu=anschaffung',
+		parentOnly: true
 	}
 ];
 
